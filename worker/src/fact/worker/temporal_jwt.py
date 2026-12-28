@@ -61,11 +61,16 @@ async def keep_fresh(
     jwts: JwtSource,
     current: IssuedJwt,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    *,
+    serving: Callable[[], bool] = lambda: True,
 ) -> None:
-    """Replace the client's JWT before each one expires, until canceled."""
+    """Replace the client's JWT before each one expires, until canceled; none is asked for while no pool is served."""
     wait = refresh_delay(current, clock())
     while True:
         await asyncio.sleep(wait)
+        if not serving():
+            wait = RETRY_S
+            continue
         try:
             current = await jwts.issue()
         except httpx.HTTPError as exc:

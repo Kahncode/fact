@@ -77,17 +77,20 @@ async def admin(app: FastAPI) -> AsyncIterator[AsyncClient]:
         yield c
 
 
-async def _spend(app: FastAPI, run_id: str, *costs: Decimal | None, at: datetime) -> None:
-    """Record finished agent steps of the run, each with the cost its harness reported (None: none)."""
+async def _spend(
+    app: FastAPI, run_id: str, *costs: Decimal | None, at: datetime, script_model: str | None = None
+) -> None:
+    """Record finished agent steps of the run, or a script's that called `script_model`, each with its cost."""
     async with app.state.sessions() as session:
         for n, cost in enumerate(costs):
             session.add(
                 Step(
                     run_id=run_id,
                     stage_id=f"implement-{at:%d%H%M%S}-{n}",
-                    executor="agent",
+                    executor="agent" if script_model is None else "shell",
                     status=StepStatus.FINISHED,
-                    harness="claude",
+                    harness="claude" if script_model is None else None,
+                    served_model=script_model,
                     cost_usd=cost,
                     ended_at=at,
                 )
@@ -98,7 +101,8 @@ async def _spend(app: FastAPI, run_id: str, *costs: Decimal | None, at: datetime
 async def _held_run(app: FastAPI, client: AsyncClient, clock: Clock) -> tuple[str, str]:
     """Start acme's #4, spend the budget in it, and have it ask for its slot back: return its run and workflow ids."""
     started = (await start_next(app.state, PROJECT)).started[0]
-    await _spend(app, started.run_id, Decimal(4), None, Decimal(6), at=clock.now - timedelta(minutes=5))
+    await _spend(app, started.run_id, Decimal(4), None, at=clock.now - timedelta(minutes=5))
+    await _spend(app, started.run_id, Decimal(6), None, at=clock.now - timedelta(minutes=4), script_model="acme/judge")
     hold = (await client.get(f"/api/v1/runs/{started.run_id}/pool-hold")).json()["hold"]
     assert (hold["held_by"], hold["paused_until"][:10]) == ("daily_budget", "2026-12-18")  # its next runner step waits
     await client.post(f"/api/v1/runs/{started.run_id}/slot", json={"ask": False})
@@ -121,7 +125,7 @@ async def test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_an
     assert (result.granted, result.started, temporal.signals) == ([], [], [])  # a free slot, and nothing took it
     assert tasks["gh:acme/app#5"]["hold"] == Hold.BUDGET
     assert [s.workflow_id for s in other.started] == [f"run-fact-{BETA}-a-1"]  # beta has no budget: it goes on
-    assert (Decimal(spend["spent_usd"]), spend["unknown_steps"], spend["held"]) == (Decimal(10), 1, True)
+    assert (Decimal(spend["spent_usd"]), spend["unknown_steps"], spend["held"]) == (Decimal(10), 2, True)
     assert problems[0]["case"] == "budget_reached"
 
     lifted = await admin.post(f"/api/v1/projects/{PROJECT}/budget/lift")

@@ -34,9 +34,9 @@ from task_repo import PROJECT
 
 REPORT = {
     "next_step": "try_live",
-    "best_variant": "on",
+    "best_setup": "on",
     "summary": "on costs less and succeeds as often.",
-    "ranking": [{"variant": "on", "reason": "Cheaper."}, {"variant": "default", "reason": "As good."}],
+    "ranking": [{"setup": "on", "reason": "Cheaper."}, {"setup": "default", "reason": "As good."}],
     "report": "## What changed\n\non costs less.",
 }
 
@@ -154,7 +154,7 @@ async def test_the_agent_is_given_each_arms_results_and_the_task_left_out_with_w
     data = (await client.get(f"/api/v1/runner/runs/{analysis.run_id}/comparison")).json()
 
     assert (data["comparison"], data["experiment"], data["ending"]) == (comparison_id, RARE, "finished")
-    assert [(arm["variant"], arm["ended"], arm["succeeded"]) for arm in data["results"]] == [
+    assert [(arm["setup"], arm["ended"], arm["succeeded"]) for arm in data["results"]] == [
         ("on", 1, 1),
         ("default", 1, 1),
     ]

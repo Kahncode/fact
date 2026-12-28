@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 
 // The Improve tab's reads and writes (docs/spec/experiments.md, The Improve tab): a project's
@@ -160,11 +160,11 @@ export function useAnalyzeExperiment(project: string, name: string) {
   });
 }
 
-/** Run on a task: a live run of the experiment's `variant` on the task a person picked. */
+/** Run on a task: a live run of the experiment's `variant` on the task a person picked, kept to `pool` if any. */
 export function useRunExperiment(project: string, name: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: (body: { task_key: string; variant: string }) =>
+    mutationFn: (body: Schemas["ExperimentRunIn"]) =>
       answered(
         api.POST("/api/v1/projects/{project}/experiments/{name}/runs", {
           params: { path: { project, name } },

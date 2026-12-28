@@ -18,8 +18,9 @@ from fact.core.runner_auth import (
     runner_headers,
     token_problem,
 )
+from fact.core.runner_home import DATA_DIR_VAR
 from fact.core.runner_settings import RunnerPool, RunnerSettings
-from fact.core.settings import Settings
+from fact.core.settings import CONFIG_VAR, Settings, get_settings, reset_settings
 from typer.testing import CliRunner
 
 TOKEN = "fact_pool_secret"  # noqa: S105 - fake
@@ -97,6 +98,23 @@ def test_tokens_not_one_per_pool_or_a_pool_without_its_project_are_refused(
     result = CliRunner().invoke(app, ["runner", "--api", API, *args, "--no-follow"])
     assert result.exit_code == 2  # noqa: PLR2004
     assert error in result.output
+
+
+def test_a_runner_home_left_with_no_pool_still_runs_and_one_never_joined_does_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: list[Settings] = []
+    monkeypatch.setattr(runner_run, "run_until_drained", lambda *_args: started.append(get_settings()) or 0)
+    monkeypatch.setenv(CONFIG_VAR, str(tmp_path / "fact.yaml"))
+    monkeypatch.setenv(DATA_DIR_VAR, str(tmp_path))
+    reset_settings()
+    assert CliRunner().invoke(app, ["runner", "--no-follow"]).exit_code == 2  # noqa: PLR2004
+
+    (tmp_path / "fact.yaml").write_text(f"api: {{url: {API}}}\nrunner: {{pools: []}}\n", encoding="utf-8")
+    reset_settings()
+
+    assert CliRunner().invoke(app, ["runner", "--no-follow"]).exit_code == 0  # its worker waits for a pool
+    assert [s.api_url for s in started] == [API]
 
 
 def test_a_pool_named_without_its_token_keeps_the_variable_its_settings_name(

@@ -29,9 +29,7 @@ from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_workflows import workflow_scripts
 from fact.sdk.harnesses import CLAUDE_CODE_TOKEN, PI_PROVIDER_KEYS, claude_code, codex, secret
-from fact.sdk.interactive import Interactive
 from fact.sdk.runner_configuration import MissingSecretError
-from fact.sdk.stages import declarations
 
 type Logins = Callable[[str], Path | None]  # the login file the machine holds, by its path in the runner home
 
@@ -138,12 +136,10 @@ def fill(
     return env, held
 
 
-def missing_choice_secrets(
-    workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS
-) -> list[str]:
-    """Return the secret names the version's chat choices need and the machine lacks, sorted; names only."""
-    chats = [step for cls in workflows for step in declarations(cls) if isinstance(step, Interactive)]
-    return sorted({n for chat in chats for h in chat.choices.values() for n in missing_secrets(h, secrets, logins)})
+def lacked_secrets(names: Iterable[str], pool: str) -> list[str]:
+    """Return those of the secret `names` the machine lacks for `pool`, sorted, read now; never a value."""
+    held = runner_secrets(pool)
+    return sorted({name for name in names if not held.get(name)})
 
 
 def missing_script_secrets(workflows: Iterable[type[FactWorkflow]], secrets: Mapping[str, str]) -> list[str]:

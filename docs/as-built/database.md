@@ -75,7 +75,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
 | `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
-| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
+| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): the setups each compares (`variants` and `pools`, side by side) and which is the `reference`, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
 ### The factory's own state
 
@@ -86,6 +86,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
 | `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
+| `version_needs` | The harnesses each version's workflows and scorers need, one row per project and build id, fact's built-in workflows' included ([scheduler](scheduler.md#which-harnesses-a-run-needs)). |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
@@ -114,6 +115,8 @@ The factory stores no usage window and no harness credential: both belong to the
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
+- `chat_choices`: the choices its chats offer, as its last loaded version declares them ([interactive sessions](interactive-sessions.md#choices)).
+- `choices_missing`: unused, and kept because dropping a column is a breaking migration.
 - `onboarding_choices`: New project's choices, which the starter `project.yaml` is written from ([onboarding](onboarding.md)).
 - `internal`: every project of a development environment, none elsewhere, set at registration and at every API start ([auth](auth.md#organizations)).
 
@@ -135,11 +138,13 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
 - `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
-- `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
+- `pool`: the pool of the slot it holds, or held last; NULL until the first grant of a run that started without a slot: a restart, or a person's start [no pool has the harnesses for](scheduler.md#which-harnesses-a-run-needs) or [kept to a pool](scheduler.md#a-run-kept-to-a-pool) that takes none.
+- `kept_pool`: the one pool it may run on, for its whole life; null for any of its project's ([a run kept to a pool](scheduler.md#a-run-kept-to-a-pool)).
+- `choice`: the choice a chat's run started on, whose harness its pool must have; NULL when its step offers none.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
-- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps whose cost is unknown.
+- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the steps that ran a model and whose cost is unknown.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept`: its handoff note alone was left, for its task's next run ([retention](artifacts-and-streams.md#retention)).
@@ -152,11 +157,11 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `pool`, `machine_id`: the pool and the machine it ran on, NULL for a step that ran on no runner, such as a gate.
 - `wait_seconds`: time spent waiting for a person, kept apart from machine time.
 - `tokens_in`: every prompt token, fresh input plus cache. `cache_read_tokens` and `cache_write_tokens` are parts of it, not additions.
-- `cost_usd`: what the harness reported, for Codex an estimate nothing marks as one, and NULL when unknown, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+- `cost_usd`: what the harness or the script reported, for Codex an estimate nothing marks as one, and NULL when unknown, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 - `usage_partial`: the session was cut short, so its tokens are those of the messages received.
 - `turns`, `peak_context_tokens`: an agent session's model calls and the input of its largest turn; NULL for a step without one.
 - `provider`: who serves `model`, when the step's harness value names one (`pi()` does); NULL otherwise.
-- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie. Claude Code and Codex report the last model their session named.
+- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie. Claude Code and Codex report the last model their session named. A script step that called a model has one too, without a harness.
 - `served_models`: each model that answered, the main one first, with its calls, tokens and cost (`fact.core.served_models.ServedModel`). They add up to the step's. NULL when the harness does not tell them apart, as Claude Code and Codex.
 - `inputs`: what the attempt received, recorded at its start. `instructions`: each instruction a person gave that its session got.
 - `log_ref`, `transcript_ref`, `changes_ref`: artifact keys ([artifacts and streams](artifacts-and-streams.md)).
@@ -194,6 +199,7 @@ Why a table of its own: `audit_log.actor` is a person and never empty, and makin
 - `hold`: why it advertises no free slot, such as Docker being down.
 - `serving_state`: `loading`, `failed` or `stopped` when the hold is that the pool's project does not run on it, else NULL.
 - `harness_sign_ins`: by harness the machine runs, `subscription`, `api key` or `missing`, never a value.
+- `secrets_missing`: the names of the secrets its project's harness values need and the machine lacks.
 - `missing_secrets`: unused, and kept because dropping a column is a breaking migration.
 
 ## History is kept

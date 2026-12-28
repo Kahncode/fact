@@ -2,10 +2,10 @@
 What a comparison measured (`docs/spec/benchmarks.md`, Results): numbers alone, from the runs that count for it.
 
 How many of an arm's runs succeeded comes first. Cost, machine time and scores are the medians of those that succeeded
-alone, and an arm with none has none: a run that gave up is cheap, and would make its variant look cheap. A run with a
+alone, and an arm with none has none: a run that gave up is cheap, and would make its setup look cheap. A run with a
 step of unknown cost has no cost here.
 
-Each task is compared with itself, then the changes are combined, so a large task does not hide a small one. A cost's
+Each arm (a setup, by its name) is compared with the *reference*, one of them. Each task is compared with itself, then the changes are combined, so a large task does not hide a small one. A cost's
 or a time's change is relative (-0.2: a fifth less), combined as a geometric mean, so that twice and half cancel out;
 a score's is a difference, as a score may be zero, combined as a mean. An arm's own value over several tasks is the
 mean of its tasks' medians; only its change compares the arms on the same tasks.
@@ -24,9 +24,8 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from fact.core.comparison_data import ArmResult, ComparedMeasure
-from fact.core.experiments import DEFAULT_VARIANT
 
-type _Pair = tuple[list[float], list[float]]  # what a task's runs of an arm read, then the default's
+type _Pair = tuple[list[float], list[float]]  # what a task's runs of an arm read, then the reference's
 
 ENOUGH = (
     5  # an arm's ended runs before its numbers say anything, as an experiment's arms (`docs/as-built/web-pages.md`)
@@ -57,8 +56,8 @@ class _Reading:
     combine: Callable[[Sequence[float]], float]
 
 
-def _ratio(value: float, default: float) -> float | None:
-    return value / default if value > 0 and default > 0 else None
+def _ratio(value: float, reference: float) -> float | None:
+    return value / reference if value > 0 and reference > 0 else None
 
 
 def _relative(of: Callable[[MeasuredRun], float | None]) -> _Reading:
@@ -66,7 +65,7 @@ def _relative(of: Callable[[MeasuredRun], float | None]) -> _Reading:
 
 
 def _score(name: str) -> _Reading:
-    return _Reading(lambda run: run.scores.get(name), lambda value, default: value - default, statistics.fmean)
+    return _Reading(lambda run: run.scores.get(name), lambda value, reference: value - reference, statistics.fmean)
 
 
 COST, TIME = _relative(lambda run: run.cost_usd), _relative(lambda run: run.machine_seconds)
@@ -93,7 +92,7 @@ def _shuffled(pair: _Pair, rng: random.Random) -> _Pair:
 
 def _dealt(pairs: Sequence[_Pair]) -> Iterable[Sequence[_Pair]]:
     """Return every way to deal the tasks' runs to the arms, or `DRAWS` at random when there are more."""
-    if math.prod(math.comb(len(own) + len(default), len(own)) for own, default in pairs) <= DRAWS:
+    if math.prod(math.comb(len(own) + len(other), len(own)) for own, other in pairs) <= DRAWS:
         return itertools.product(*(_splits(pair) for pair in pairs))
     rng = random.Random(len(pairs))  # noqa: S311 - a statistic, the same at each read
     return [pairs, *([_shuffled(pair, rng) for pair in pairs] for _ in range(DRAWS - 1))]
@@ -101,13 +100,13 @@ def _dealt(pairs: Sequence[_Pair]) -> Iterable[Sequence[_Pair]]:
 
 def _mean_change(pairs: Sequence[_Pair], reading: _Reading) -> float | None:
     """Return the change of the means over `pairs`; None when it can be read on none."""
-    means = [(statistics.fmean(own), statistics.fmean(default)) for own, default in pairs]
-    changes = [change for own, default in means if (change := reading.change(own, default)) is not None]
+    means = [(statistics.fmean(own), statistics.fmean(other)) for own, other in pairs]
+    changes = [change for own, other in means if (change := reading.change(own, other)) is not None]
     return reading.combine(changes) if changes else None
 
 
 def _is_clear(pairs: Sequence[_Pair], change: float, reading: _Reading) -> bool:
-    """Whether `change`, over `pairs` (each a task's values of an arm and of the default), is more than chance."""
+    """Whether `change`, over `pairs` (each a task's values of an arm and of the reference), is more than chance."""
     found = _mean_change(pairs, reading)
     if found is None:
         return False
@@ -116,20 +115,22 @@ def _is_clear(pairs: Sequence[_Pair], change: float, reading: _Reading) -> bool:
     return as_far <= len(changes) * CHANCE
 
 
-def _measure(runs: Sequence[MeasuredRun], arm: str, tasks: Sequence[str], reading: _Reading) -> ComparedMeasure | None:
+def _measure(
+    runs: Sequence[MeasuredRun], arm: str, reference: str, tasks: Sequence[str], reading: _Reading
+) -> ComparedMeasure | None:
     values: list[float] = []
     changes: list[float] = []
     pairs: list[_Pair] = []
     for task in tasks:
-        own, default = (_values(runs, task, each, reading) for each in (arm, DEFAULT_VARIANT))
+        own, other = (_values(runs, task, each, reading) for each in (arm, reference))
         if not own:
             continue
         values.append(statistics.median(own))
-        if not default or arm == DEFAULT_VARIANT:
+        if not other or arm == reference:
             continue
-        if (changed := reading.change(values[-1], statistics.median(default))) is not None:
+        if (changed := reading.change(values[-1], statistics.median(other))) is not None:
             changes.append(changed)
-            pairs.append((own, default))
+            pairs.append((own, other))
     if not values:
         return None
     change = reading.combine(changes) if changes else None
@@ -142,21 +143,25 @@ def _measure(runs: Sequence[MeasuredRun], arm: str, tasks: Sequence[str], readin
 
 
 def results(
-    runs: Sequence[MeasuredRun], arms: Sequence[str], tasks: Sequence[str], scores: Sequence[str]
+    runs: Sequence[MeasuredRun], arms: Sequence[str], reference: str, tasks: Sequence[str], scores: Sequence[str]
 ) -> list[ArmResult]:
-    """Return each arm's result over `tasks`, in the order of `arms`; `scores` the names to read, in order."""
+    """
+    Return each arm's result over `tasks` against the `reference` arm's, in the order of `arms`.
+
+    `scores`: the names to read, in order.
+    """
     found: list[ArmResult] = []
     for arm in arms:
         own = [run for run in runs if run.arm == arm and run.task_key in tasks]
-        measured = {name: _measure(runs, arm, tasks, _score(name)) for name in scores}
+        measured = {name: _measure(runs, arm, reference, tasks, _score(name)) for name in scores}
         found.append(
             ArmResult(
-                variant=arm,
+                setup=arm,
                 ended=sum(run.ended for run in own),
                 running=sum(not run.ended for run in own),
                 succeeded=sum(run.succeeded for run in own),
-                cost_usd=_measure(runs, arm, tasks, COST),
-                machine_seconds=_measure(runs, arm, tasks, TIME),
+                cost_usd=_measure(runs, arm, reference, tasks, COST),
+                machine_seconds=_measure(runs, arm, reference, tasks, TIME),
                 scores={name: each for name, each in measured.items() if each is not None},
             )
         )

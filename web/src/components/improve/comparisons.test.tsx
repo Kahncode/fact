@@ -7,6 +7,7 @@ import { ComparisonView } from "@/components/improve/comparison-page";
 import {
   COMPARISON,
   LEFT_OUT,
+  POOLS_COMPARISON,
   result,
   RESULTS,
   serveComparison,
@@ -65,6 +66,60 @@ test("a variant none of whose runs succeeded shows no cost, time or score", asyn
   expect(cells.map((cell) => cell.textContent)).toEqual(["tool", "0 of 6", "—", "—", "—"]);
 });
 
+test("setups of one pool that ran on different machines warn that the times may show them", async () => {
+  const machines = [
+    { setup: "default", machine: "studio-1" },
+    { setup: "tool", machine: "studio-2" },
+  ];
+  serveComparison({ ...COMPARISON, machines });
+  renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
+
+  expect(await screen.findByRole("region", { name: "Result" })).toHaveTextContent(
+    "most runs of default were on studio-1, most of tool on studio-2.",
+  );
+});
+
+test.each([
+  ["run_more" as const, ["Run more"]],
+  [null, []],
+])("a comparison of pools alone whose report says %s offers %o", async (next_step, steps) => {
+  const report = {
+    next_step,
+    best_setup: "default on cloud",
+    summary: "cloud is slower.",
+    run_id: "analysis1",
+    recorded_at: "2026-12-10T19:00:00Z",
+    ranking: [{ setup: "default on cloud", reason: "Cheaper." }],
+    report: "Twelve runs.",
+  };
+  serveComparison({ ...POOLS_COMPARISON, report }, ["studio", "cloud"]);
+  renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
+
+  const title = "default on cloud against default on studio";
+  expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+  expect(screen.getByText("Comparison of runner pools")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Runner pools" })).toBeInTheDocument();
+  const [reference] = (await table("Result")).getAllByRole("row").slice(1);
+  expect(reference).toHaveTextContent("default on studio");
+  const shown = within(screen.getByRole("region", { name: "Report" }));
+  expect(shown.queryAllByText("Next step")).toHaveLength(steps.length);
+  const buttons = shown.queryAllByRole("button", { name: /^(Ship|Try|Run more|Drop)/ });
+  expect(buttons.map((each) => each.textContent)).toEqual(steps);
+});
+
+test.each([
+  ["a project with several pools names the one all its setups share", ["default", "cloud"], 1],
+  ["a project with one pool names none", ["default"], 0],
+])("%s", async (_, pools, shown) => {
+  serveComparison(COMPARISON, pools);
+  renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
+
+  await screen.findByRole("heading", { level: 1, name: "tool against default" });
+  await expect
+    .poll(() => screen.queryAllByText((_text, node) => node?.textContent === "On default").length)
+    .toBe(shown);
+});
+
 test("Stop comparison asks first, then the page shows it stopped with the runs that ended", async () => {
   const going = {
     ...COMPARISON,
@@ -117,13 +172,13 @@ test("the report shows its next step and ranking, and its text on demand", async
     ...COMPARISON,
     report: {
       next_step: "try_live",
-      best_variant: "tool",
+      best_setup: "tool",
       summary: "tool costs 35% less.",
       run_id: "analysis1",
       recorded_at: "2026-12-10T19:00:00Z",
       ranking: [
-        { variant: "tool", reason: "Cheaper." },
-        { variant: "default", reason: "Dearer." },
+        { setup: "tool", reason: "Cheaper." },
+        { setup: "default", reason: "Dearer." },
       ],
       report: "Twelve runs on one past task.",
     },

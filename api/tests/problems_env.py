@@ -25,11 +25,11 @@ async def stored(app: FastAPI) -> list[tuple[str, str]]:
         return sorted((item.notification_type, item.severity) for item in rows)
 
 
-async def heartbeat(client: AsyncClient, machine: str, hold: str | None = None) -> None:
-    """Send a heartbeat of a runner of `POOL` on `machine`, with a token of its own, as a project's admin makes it."""
+async def heartbeat(client: AsyncClient, machine: str, hold: str | None = None, **sign_ins: str) -> None:
+    """Send a heartbeat of a runner of `POOL` on `machine`, with a token of its own, as a project's admin makes it; `sign_ins` by harness."""
     made = await client.post("/api/v1/pools/fact/docker/tokens", json={"name": machine})
     runner = {"Authorization": f"Bearer {made.json()['token']}", "X-Fact-Machine-Id": machine}
-    pools = [{"pool": POOL, "slots": 2, "free": 2, "hold": hold}]
+    pools = [{"pool": POOL, "slots": 2, "free": 2, "hold": hold, "harness_sign_ins": sign_ins}]
     response = await client.put(HEARTBEAT, json={"machine_id": machine, "pools": pools}, headers=runner)
     assert response.status_code == HTTPStatus.OK
 

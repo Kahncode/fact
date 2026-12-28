@@ -4,10 +4,12 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from fact.api import capacity
 from fact.api.mirror import store
+from fact.core.capacity import SignIn
 from fact.core.hooks import HookOutput
 from fact.core.model_columns import utcnow
 from fact.core.slot_grants import GrantedPool
@@ -225,10 +227,16 @@ class Closed:
     failure: WorkflowFailureError | None = None  # what a failed one's `result()` raises
 
 
-async def connect_runner(
-    state: State, pool: str = POOL, free: int = 10, *, machine: str = "m1", seen: datetime | None = None
+async def connect_runner(  # noqa: PLR0913 - the heartbeat's facts
+    state: State,
+    pool: str = POOL,
+    free: int = 10,
+    *,
+    machine: str = "m1",
+    seen: datetime | None = None,
+    signs_in: Mapping[str, SignIn] = MappingProxyType({}),
 ) -> list[str]:
-    """Record a runner's heartbeat on `pool` with `free` slots free; return the pools whose capacity came back."""
-    slots = [capacity.PoolSlots(pool=pool, slots=max(free, 1), free=free)]
+    """Record a runner's heartbeat on `pool`, `free` slots free; return the pools whose capacity came back."""
+    slots = [capacity.PoolSlots(pool=pool, slots=max(free, 1), free=free, harness_sign_ins=dict(signs_in))]
     async with state.sessions() as session:
         return await capacity.record(session, machine, slots, seen or utcnow())

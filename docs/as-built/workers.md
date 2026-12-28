@@ -32,7 +32,7 @@ A token the API refuses with 403 or 409 (another project's run, a repository out
 
 ### Pools and settings read again
 
-A runner serves exactly the pools of its `runner.pools` settings and its `--pool` options, and reads nothing of a pool from the factory. With none it says so and exits. It never serves a `github` pool.
+A runner serves exactly the pools of its `runner.pools` settings and its `--pool` options, and reads nothing of a pool from the factory but that its token is revoked, which [removes the pool](runner-setup.md#a-pool-whose-token-is-revoked). With none it waits for one to be joined when its runner home has a `fact.yaml`, and otherwise says so and exits. It never serves a `github` pool.
 
 A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args` and `allow_unsafe_sandbox_args` (a workflow's `sandbox_args` that weaken the isolation pass, [sandboxes](sandboxes.md)). A `local` entry that sets one of these limits is refused. A bare `--pool` runs `docker` with fact's default limits.
 

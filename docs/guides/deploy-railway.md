@@ -85,7 +85,7 @@ The wait for the runs takes up to 20 minutes before the deploy's own, so the dep
 
 CI holds `RAILWAY_TOKEN`, a Railway project token for `production`, as a secret of the GitHub environment `production`. That environment's deployment branch rule admits `main` only, so no PR's code runs with it.
 
-The `Railway plan` workflow runs a PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the owner as required reviewer.
+The `Railway plan` workflow runs a PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the owner as required reviewer. Its `compare` job, which decides whether a push needs a new plan, runs before that approval: it has no environment, so it cannot read the token.
 
 ### The Supabase token
 
@@ -131,16 +131,25 @@ The `choose` job runs outside the `railway-production` concurrency group and wit
 ## Changing the project
 
 1. Edit `.railway/railway.py` in a PR.
-2. Read the change, then approve the `Railway plan` job: **Review deployments > Approve** on the PR's checks. It comments the plan on the PR.
+2. Read the change, then approve the `Railway plan` job: **Review deployments > Approve** on the PR's checks. It comments the plan on the PR. A later push asks again only when it changes the PR's `.railway/` change ([below](#when-a-push-asks-for-a-new-approval)).
 3. Merge. Nothing is applied yet: the next deploy of `main` applies it just before its code, within the hour or with a version bump.
 4. After that deploy, check that `uv run --group deploy python scripts/railway_config.py plan` reports the configuration up to date.
 
 The deploy never applies the PR's own plan, which goes stale once another change lands. It plans the deployed commit's file again (`scripts/railway_apply.py`), so every change waiting since the last deploy goes out together, and applies exactly that plan. Railway refuses it if the environment changed in between, and the deploy fails.
 
-Before it stops a run or changes anything, the deploy checks each destructive change of its plan: a deleted service, volume or variable, a volume or database moved. Each must be in the plan of a merged PR, at that PR's last commit, among those that changed `.railway/` since the commit the API runs. Otherwise the deploy fails and names the change. A change pushed to `main` without a PR has no plan, so it goes out only if it destroys nothing.
+Before it stops a run or changes anything, the deploy checks each destructive change of its plan: a deleted service, volume or variable, a volume or database moved. Each must be in the last approved plan of a merged PR, among those that changed `.railway/` since the commit the API runs. Otherwise the deploy fails and names the change. A PR merged while a new plan waited for its approval counts as having none, and so does a plan that expired. A change pushed to `main` without a PR has no plan, so it goes out only if it destroys nothing.
 
 When a deploy fails on such a change, open a PR that edits `.railway/`. If the change is wanted, its plan shows it, and merging confirms it. If not, declare in the file what must stay. Plans are kept for 90 days.
 
 Never change a setting on the dashboard, secret values aside: it is drift, which the next plan lists. The next deploy reverts it, or fails when that destroys something, such as a variable added there.
 
 Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` in a PR, as any other change. If, after the deploy that applies it, the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.
+
+### When a push asks for a new approval
+
+You approve a PR's plan once for each version of its `.railway/` change. On each push, the `compare` job (`scripts/railway_plans.py`) takes the PR's newest successful run whose plan has not expired, and compares the PR's `.railway/` change at that commit with the one now, each against its merge base:
+
+- **The same change**: `plan` is skipped and nothing waits. A merge of `main` is such a push, also when `main` changed other lines of `.railway/`.
+- **Another change, no such plan, or a comparison that failed**: `plan` runs and waits for your approval.
+
+Only runs on the PR's own commits since it was opened count, never those of an earlier PR from the same branch. The comment on the PR stays the approved plan's: the deploy plans again anyway.

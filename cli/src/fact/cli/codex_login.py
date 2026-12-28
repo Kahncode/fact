@@ -15,10 +15,10 @@ from pathlib import Path
 from fact.cli import harness_setup
 from fact.cli.harness_setup import CODEX
 from fact.cli.prompts import Prompts
-from fact.cli.runner_home import Home
 from fact.core.harness_spec import HARNESS_LOGINS
 from fact.core.pools import pool_slug
 from fact.core.runner_home import POOLS_DIR, shared_login_unused
+from fact.core.runner_home_files import Home
 
 LOGIN = HARNESS_LOGINS[CODEX.id]
 AUTH_FILE = Path(LOGIN).name

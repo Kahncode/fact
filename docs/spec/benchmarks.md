@@ -67,6 +67,8 @@ A point is filled to the project's `repetitions` runs and aggregates their measu
 
 A full point is never run again: the same key gives the same setup.
 
+The [pool](runner-pools.md) is recorded and not keyed. A benchmark run goes to a pool by priority like any run, so a point measures what live runs get, and more pools never mean more runs. The task's page shows each run's pool, so a change that comes from a pool, its machine or its models is not taken for one of the project.
+
 The [runtime versions](experiments.md#runtime-versions) are recorded and not keyed. A point that saw several shows them.
 
 ### Triggers
@@ -92,38 +94,46 @@ benchmarks:
 
 ### Comparisons
 
-A *comparison* runs benchmark tasks with an experiment's variants forced, to see what each variant changes against the default on the same work. It forces variants dry; [Run on a task](experiments.md#run-on-a-task) forces one live.
+A *comparison* runs the same benchmark tasks in several *setups*, to see what each changes against one of them, the *reference*. A setup is a variant, or the default, on one [pool](runner-pools.md). It runs them dry; [Run on a task](experiments.md#run-on-a-task) forces a variant live.
 
-It answers two questions with the same tool:
+It answers three questions with the same tool:
 
 - **Should this change be adopted?** It is tried on past tasks before it touches real work, then dropped, tried on a share of live runs, or shipped.
 - **Which model or harness does this work best?** Each is a variant of one experiment at probability 0, which nobody has to ship. Its payload names the model and the workflow's code passes it to the steps that vary, so trying a new model is one line of config.
+- **How do two pools compare?** The default on one against the default on the other compares their machines and accounts on the whole workflow. This needs no experiment.
+
+Why setups and not a rule about models or providers: fact cannot tell what a variant changes, and it need not. Two setups show exactly what differs between them, and the person decides what a fair pair is. Why a pool and not a machine: the machines of a pool have [the same sign-ins](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses), so they run the same models. To compare two machines, give each its pool.
 
 It is a thing of its own, apart from the fills that keep the timeline: it has its own runs, progress, results and end. Why: as points inside the project's one fill, a comparison had no name, no progress and no way to stop, and asking again could silently resume an old one.
 
 The person who starts it chooses:
 
-- the experiment and which of its variants, always beside the default. The project must declare it, so the change is on the default branch already;
+- the setups, two or more: the variant or the default of each, and its pool. The variants are of one experiment, which the project must declare, so the change is on the default branch already. The default is a setup like any other and may be left out;
+- which setup is the reference: the default when it is there, unless the person picks another;
 - one or more benchmark tasks. The form lists them first, and a search finds any other past task that may be added to the benchmarks: choosing one adds it;
-- how many runs each variant gets on each task, from the project's `repetitions` as a start.
+- how many runs each setup gets on each task, from the project's `repetitions` as a start.
 
-It starts from **New comparison** in the Comparisons view, or from **Compare** on an experiment's page, the same form with the experiment filled in. The form says how many runs that makes, how many are done already and how many are left to run, before anything starts.
+Every setup starts on the same pool, the highest priority one, so mixing pools is deliberate. A project with one pool shows no pool.
+
+It starts from **New comparison** in the Comparisons view, or from **Compare** on an experiment's page, the same form with the experiment, its default and its variants filled in. The form says how many runs that makes, how many are done already and how many are left to run, before anything starts.
 
 Several comparisons may go at once, on the same task too. fact refuses none for overlapping: what to pay for is the person's choice. A task still has one run at a time, so theirs wait for each other.
 
 #### Its runs
 
-**A run already done is not paid for twice.** The runs a task already has of a variant at the current version count, whichever comparison asked for them, and only the missing ones are run: the same task, variant and version are the same setup. So going from 3 runs each to 6 runs 3 more, and starting over after a stop loses nothing.
+**A run already done is not paid for twice.** The runs a task already has of a setup at the current version count, whichever comparison asked for them, and only the missing ones are run. They count only when the task, the variant, the version and the pool are all the same. So going from 3 runs each to 6 runs 3 more, and starting over after a stop loses nothing.
 
-The default's runs are the task's ordinary benchmark runs, which take the default of every experiment. They count for the comparison and for the task's timeline alike.
+The default's runs are the task's ordinary benchmark runs, which take the default of every experiment. They count for the task's timeline, and for a comparison whose setup has their pool.
 
-A comparison runs to its end whatever version is made current meanwhile. Each of its runs takes the version current when it starts, and the page says which. On each task, its variants run in turn, so a new version falls on all of them alike.
+**A run keeps to its setup's pool** for its whole life. While the pool is paused or has no runner, the comparison waits and says so.
+
+A comparison runs to its end whatever version is made current meanwhile. Each of its runs takes the version current when it starts, and the page says which. On each task, its setups run in turn, so a new version falls on all of them alike.
 
 Its runs take hours and versions change several times a day: starting again at each new version, for runs all on one, would never end.
 
 **A run that never reaches the experiment's code** measured nothing of the variant. Workflow code reads an experiment by its name, and that read records the run's [exposure](experiments.md#read-by-workflow-code). When a run succeeds without one, the comparison runs that task no more, says why and leaves it out of its results. Its other tasks go on.
 
-It ends early when the project no longer declares its experiment or one of its variants.
+It ends early when the project no longer declares its experiment, one of its variants or one of its pools.
 
 #### Stopping
 
@@ -135,30 +145,32 @@ A run a person stopped counts in no result: its cost and time are partial, so it
 
 #### Results
 
-The result opens with one line per variant against the default: its cost, its time, its scores and how many of its runs succeeded. Each task is compared with itself, then those changes are combined, so a large task does not hide a small one. A table per task and the runs follow.
+The result opens with one line per setup against the reference: its cost, its time, its scores and how many of its runs succeeded. Each task is compared with itself, then those changes are combined, so a large task does not hide a small one. A table per task and the runs follow.
 
 It says so when the runs are too few to conclude.
 
-**How many of its runs succeeded comes first.** A run that failed or ended needing a person counts against its variant there. Cost, time and scores are those of the runs that succeeded alone, and a variant with none shows none.
+It also says so when two setups of one pool ran mostly on different machines: their times may then show the machines. Scores and success do not depend on a machine's speed.
+
+**How many of its runs succeeded comes first.** A run that failed or ended needing a person counts against its setup there. Cost, time and scores are those of the runs that succeeded alone, and a setup with none shows none.
 
 Why: nobody can answer a benchmark run, so one that asks a person ends early, and its low cost would make a variant that gives up look cheap.
 
 **The report.** An agent reports on a comparison, as [one does on an experiment](experiments.md#analysis-is-an-agent). It is written by itself once every run has ended and been scored: one analysis costs little beside the runs. A stopped comparison has **Analyze** instead.
 
-It ranks the variants, the default included, names the best one, and recommends one next step:
+It ranks the setups, names the best one, and recommends one next step. A comparison of pools alone has no variant to act on, so its only step is **Run more**, when there are too few runs:
 
 | Next step | Means |
 | --- | --- |
 | **Ship** | Make the best variant the code's only path |
 | **Try on live runs** | Give it a share of the project's runs |
 | **Run more** | Too few runs to tell |
-| **Drop** | No variant beats the default: remove the experiment |
+| **Drop** | No variant beats the reference: remove the experiment |
 
 Each has its button, which opens the comparison's [chat](experiments.md#a-chat-on-the-results) with that request sent. Someone who only wants the ranking ignores the step.
 
 #### The Comparisons view
 
-It lists the project's comparisons, newest first: the experiment and its variants, how many tasks, whether it is waiting, running, finished or stopped, how many of its runs ended out of the total, and its result in one line. One that goes has Stop comparison.
+It lists the project's comparisons, newest first: the experiment if it has one, its setups, how many tasks, whether it is waiting, running, finished or stopped, how many of its runs ended out of the total, and its result in one line. One that goes has Stop comparison.
 
 A comparison's page shows its result, its report, a table per task, then its runs.
 

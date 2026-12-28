@@ -1,7 +1,5 @@
 """The `plan` workflow's test world: the workflow, a fake planner for its turns and its commit, and session helpers."""
 
-import importlib
-
 from fact.core.activity_contract import (
     AGENT_STEP,
     APPLY_PROPOSAL,
@@ -28,15 +26,14 @@ from fact.core.started_tasks import StartedTasks, StartedTasksInput
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import PRRef, RunInput, RunResult, StepResult
 from gate_harness import until_status
-from standard_env import WORKFLOW_QUEUE, load_standard
+from standard_env import WORKFLOW_QUEUE, load_workflow_module
 from standard_fakes import FakeActivities
 from standard_inputs import BRANCH, REPO
 from temporalio import activity
 from temporalio.client import WorkflowHandle
 from temporalio.exceptions import ApplicationError
 
-load_standard()  # puts `.fact/workflows/` on the path, so the sandbox can import `plan` again
-Plan = importlib.import_module("plan").Plan
+Plan = load_workflow_module("plan").Plan
 
 TITLE = "docs(spec): widgets have a route"
 PROPOSAL = {"create": [{"ref": "api", "title": "feat(api): the widget route", "ready": True}], "commit_title": TITLE}

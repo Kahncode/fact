@@ -18,6 +18,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
+| `harness` | no runner pool of its project [has the harnesses its run needs](scheduler.md#which-harnesses-a-run-needs); the reason names the missing one | a pool has it, on every connected machine |
 | `halted` | the whole factory is [halted](runner-pools.md#halting-the-factory) | a factory admin releases it |
 
 A project's hold is read before the task's own. The page shows both, so a paused project does not hide what its task waits for.

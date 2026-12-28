@@ -12,7 +12,8 @@ const HOME_PARTS = (() => {
 
   /** What waits on a person, by priority (`needs-you.tsx`): a project's problem first, one row per project; `chat` rows are the chats whose turn it is, after them. */
   const NEEDS = [
-    { tile: "failed", icon: "error", title: "Runner not set up: <code>studio-mac</code>, pool <code>docker</code>", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: true },
+    { tile: "failed", icon: "error", title: "Runner not set up: <code>studio-mac</code>, pool <code>docker</code>", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: "Several problems" },
+    { tile: "waiting", icon: "error", title: "Machines of pool <code>docker</code> sign in differently: <code>studio-mac</code> lacks Codex. Run <code>fact runner configure</code> there: until then, no run that needs it goes to this pool.", need: "Project problem", ask: "1 more in the project", project: "ledger", age: "12 min ago", unread: true, problem: "Machines sign in differently" },
     { tile: "waiting", icon: "needsHuman", title: "Add the deploy key to the repository's secrets", need: "Needs human action", ask: "Create the key, then add it as DEPLOY_KEY.", project: "atlas", key: "#240", priority: "high", age: "22 min ago", unread: true },
     { tile: "waiting", icon: "gate", title: "Retry failed webhook deliveries with backoff", need: "Gate", ask: "Review: the retry budget is per delivery, not per hook.", project: "atlas", key: "#228", priority: "high", age: "38 min ago", unread: true },
     { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },
@@ -24,7 +25,7 @@ const HOME_PARTS = (() => {
   const HIGH = new Set(["urgent", "high"]);
   /** One row of Needs you: a project's inbox item opens it in the inbox, a chat its chat, a problem its project. */
   function needsRow(r, across) {
-    const to = r.chat ? go("chat") : r.problem ? go("project-home", "Several problems") : go(across ? "home-inbox" : "inbox");
+    const to = r.chat ? go("chat") : r.problem ? go("project-home", r.problem) : go(across ? "home-inbox" : "inbox");
     const chipLine = (across ? `<span class="fx-pchip">${r.project}</span>` : "") + (r.key ? `<span class="key">${r.key}</span>` : "");
     const pri = r.priority ? `<span class="p ${HIGH.has(r.priority) ? "hi" : ""}">${r.priority}</span>` : "";
     return `<div class="fx-nrow"${to}><span class="fx-ntile ${r.tile}">${icon(r.icon)}</span><span class="x"><span class="t ${r.unread ? "unread" : ""}">${r.title}</span><span class="l"><b>${r.need}</b> · ${r.ask}</span><span class="k">${chipLine}</span></span><span class="r">${pri}<span>${r.age}</span></span></div>`;

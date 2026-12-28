@@ -61,7 +61,7 @@ from fact.core.score_models import RunScore  # noqa: F401 (registers its tables 
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.stage_manifest_models import StageManifest
 from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink, TaskToRead  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.version_models import BreakingUpgrade, FactoryVersion, VersionNeeds  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
     JSON,
@@ -120,8 +120,8 @@ class Project(QuietTimes, ProjectSync, Base):
     served_at: Mapped[datetime | None] = _ts()
     # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
     budget_lifted_at: Mapped[datetime | None] = _ts()
-    # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON), and the
-    # secret names of theirs its runner last reported lacking; None: not reported yet
+    # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON); None: not
+    # reported yet. `choices_missing` is unused since each pool's machines say what they lack; dropping it would break
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
@@ -179,13 +179,14 @@ class Run(WaitingStart, DeletedFiles, StageManifest, Base):
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cost_usd: Mapped[Decimal] = mapped_column(USD, default=Decimal(0))  # sum of the steps' known costs
-    cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # agent steps, no cost
+    cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # ran a model, no cost
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     # the variant forced on it (`fact.core.benchmarks.Forced`: a comparison, Run on a task); None: every one assigned
     forced_experiment: Mapped[str | None] = mapped_column(String(100))
     forced_variant: Mapped[str | None] = mapped_column(String(100))
+    kept_pool: Mapped[str | None] = mapped_column(String(200))  # the key of the one pool it ever runs on; None: any
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed
@@ -241,9 +242,9 @@ class Step(Base):
     # the pool and the machine it ran on; NULL for one that ran on no pool, such as a gate
     pool: Mapped[str | None] = mapped_column(String(200), nullable=True)
     machine_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # agent steps: what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
+    # what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
     harness_version: Mapped[str | None] = mapped_column(String(100))  # the harness CLI's version
-    served_model: Mapped[str | None] = mapped_column(String(100))  # the main model that answered
+    served_model: Mapped[str | None] = mapped_column(String(100))  # the main one that answered; a script's too
     served_models: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)  # each one (`ServedModel`), the main first
     queued_at: Mapped[datetime | None] = _ts()
     started_at: Mapped[datetime | None] = _ts()
@@ -253,7 +254,9 @@ class Step(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
-    cost_usd: Mapped[Decimal | None] = mapped_column(USD)  # as reported, or estimated for Codex; NULL: unknown
+    cost_usd: Mapped[Decimal | None] = mapped_column(
+        USD
+    )  # as reported, or estimated for Codex; NULL: unknown, or no model ran
     usage_partial: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # session cut short
     turns: Mapped[int | None] = mapped_column(Integer)  # agent steps: model calls over the whole session
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn

@@ -16,13 +16,16 @@ from fact.api.comparison_steps import UNREACHED
 from fact.core.benchmarks import BenchmarksConfig, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.experiments import DEFAULT_VARIANT
+from fact.core.experiments import DEFAULT_VARIANT, ExperimentConfig
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
-from fact.core.project_config import ProjectConfig
+from fact.core.project_config import ProjectConfig, project_pools
+from fact.core.setups import Setup
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+MIN_SETUPS = 2
 
 
 @dataclass(frozen=True)
@@ -39,15 +42,7 @@ def _refuse(detail: str) -> NoReturn:
 
 async def asked(session: AsyncSession, project: Project, config: ProjectConfig, ask: ComparisonAsk) -> Asked:
     """Check what a person asks to compare; refused with the reason (404, 409 or 422)."""
-    declared = config.experiments.get(ask.experiment)
-    if declared is None:
-        detail = f"Project {project.name} declares no experiment {ask.experiment}"
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail)
-    variants = tuple(dict.fromkeys(variant for variant in ask.variants if variant != DEFAULT_VARIANT))
-    if gone := [variant for variant in variants if variant not in declared.variants]:
-        _refuse(f"Experiment {ask.experiment} has no variant {gone[0]}: {', '.join(declared.variants)}")
-    if not variants:
-        _refuse("Choose at least one variant to compare with the default")
+    setups = _setups(project, config, ask)
     tasks = tuple(dict.fromkeys(ask.tasks))
     if not tasks:
         _refuse("Choose at least one benchmark task")
@@ -64,8 +59,9 @@ async def asked(session: AsyncSession, project: Project, config: ProjectConfig, 
     scope = Scope(
         id=0,
         project_id=project.id,
-        experiment=ask.experiment,
-        variants=variants,
+        experiment=ask.experiment or "",
+        setups=setups,
+        reference=ask.reference if ask.reference is not None else _reference(setups),
         tasks=tasks,
         runs_each=ask.runs_each or config.benchmarks.repetitions,
         config_version=key.config_version,
@@ -73,6 +69,42 @@ async def asked(session: AsyncSession, project: Project, config: ProjectConfig, 
         started_at=utcnow(),
     )
     return Asked(scope, config.benchmarks)
+
+
+def _setups(project: Project, config: ProjectConfig, ask: ComparisonAsk) -> tuple[Setup, ...]:
+    """Check the setups asked for, and which one is the reference."""
+    declared = config.experiments.get(ask.experiment) if ask.experiment is not None else None
+    if ask.experiment is not None and declared is None:
+        detail = f"Project {project.name} declares no experiment {ask.experiment}"
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail)
+    setups = tuple(ask.setups)
+    pools = [pool.name for pool in project_pools(project.name, config)]
+    for setup in setups:
+        if setup.pool not in pools:
+            _refuse(f"Project {project.name} has no runner pool {setup.pool}: {', '.join(pools)}")
+        if setup.variant != DEFAULT_VARIANT:
+            _check_variant(setup.variant, ask.experiment, declared)
+    if len(setups) < MIN_SETUPS:
+        _refuse("Choose at least two setups to compare")
+    if len(set(setups)) != len(setups):
+        _refuse("Two setups are the same: change the variant or the pool of one")
+    if declared is not None and all(setup.variant == DEFAULT_VARIANT for setup in setups):
+        _refuse(f"No setup is a variant of {ask.experiment}: choose one, or compare the pools with no experiment")
+    if ask.reference is not None and ask.reference >= len(setups):
+        _refuse("The reference is none of the setups")
+    return setups
+
+
+def _check_variant(variant: str, experiment: str | None, declared: ExperimentConfig | None) -> None:
+    if declared is None:
+        _refuse(f"Choose the experiment {variant} is a variant of")
+    if variant not in declared.variants:
+        _refuse(f"Experiment {experiment} has no variant {variant}: {', '.join(declared.variants)}")
+
+
+def _reference(setups: tuple[Setup, ...]) -> int:
+    """Return the reference no one picked: the default when it is there, else the first setup."""
+    return next((n for n, setup in enumerate(setups) if setup.variant == DEFAULT_VARIANT), 0)
 
 
 async def preview(session: AsyncSession, scope: Scope) -> ComparisonPreview:
@@ -125,7 +157,9 @@ async def start(session: AsyncSession, wanted: Asked, user: int | None) -> Compa
     row = Comparison(
         project_id=scope.project_id,
         experiment=scope.experiment,
-        variants=list(scope.variants),
+        variants=[setup.variant for setup in scope.setups],
+        pools=[setup.pool for setup in scope.setups],
+        reference=scope.reference,
         runs_each=scope.runs_each,
         scorers=list(wanted.benchmarks.scorers),
         config_version=scope.config_version,

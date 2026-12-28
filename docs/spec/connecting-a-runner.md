@@ -74,7 +74,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
 | `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses, shared sign-ins and usage reserves) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, the machine's slots, the [usage reserve](runner-pools.md#the-usage-reserve) of each harness signed in with a subscription, and for each pool whether it is connected, its runs, how each harness it runs signs in, with the command that fixes a missing one, and the secrets its project's scripts name and the machine lacks |
+| `fact runner status` | The service, the machine's slots, the [usage reserve](runner-pools.md#the-usage-reserve) of each harness signed in with a subscription, and for each pool whether it is connected, or that the API refuses the runner's calls, its runs, how each harness it runs signs in, with the command that fixes a missing one, and the secrets its project's scripts name and the machine lacks |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |
@@ -98,7 +98,7 @@ These commands operate one machine. Everything else is the UI.
 
 When a runner already runs, `join` waits until it is connected for the pool, up to 15 s, asking or not (`--yes`, no terminal), then shows the status. Past that it says the pool is not connected yet and names the runner's log. A script then sees the same as a person: the pool connected, or why not.
 
-`leave` waits for the runner to drop the pool, within seconds. `configure` says the runner applies the change now, and does not wait.
+`leave` and `configure` do not wait: the runner applies the change within seconds.
 
 ### What `join` asks
 
@@ -223,6 +223,12 @@ The same token from another machine is refused, with a message to connect that m
 A runner in Settings is therefore a token, and **Remove** revokes it. There is no separate list of tokens.
 
 A runner may revoke only the token it sends, so `leave` and `uninstall` leave nothing listed.
+
+**A revoked token ends its own pool, never the runner.** **Remove** in Settings and [deleting the project](ui-settings.md#deleting-a-project) revoke tokens. The API then refuses that pool alone, whatever other tokens the runner sends, and tells the runner which pool it is. The runner removes the pool from its home by itself, logs why, and goes on with the others. It keeps the pool's env file and Codex login, as `leave` does. Why by itself: whoever revokes a token is often not at the machine, and one project must not stop the others' work.
+
+Only the API saying that the token is revoked removes a pool. An API out of reach or failing, or one that refuses the runner for another reason, changes nothing on the machine: a mistake there would cost every runner its setup. A pool joined again with a new token stays.
+
+A runner left with no pool stays up, idle, and serves the next pool joined.
 
 ### The heartbeat
 

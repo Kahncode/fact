@@ -18,8 +18,13 @@ IDENTITY = "test-worker"  # a fixed worker identity instead of the host name
 OPTIONS: dict[str, Any] = {"identity": IDENTITY, "max_heartbeat_throttle_interval": timedelta(milliseconds=50)}
 
 
+def load_workflow_module(name: str) -> ModuleType:
+    """Import `.fact/workflows/<name>.py` in the package `workflows`, so it can import its helpers relatively."""
+    if str(WORKFLOWS_DIR.parent) not in sys.path:
+        sys.path.insert(0, str(WORKFLOWS_DIR.parent))
+    return importlib.import_module(f"workflows.{name}")
+
+
 def load_standard() -> ModuleType:
     """Import `.fact/workflows/standard.py` by name, so the workflow sandbox can import it again."""
-    if str(WORKFLOWS_DIR) not in sys.path:
-        sys.path.insert(0, str(WORKFLOWS_DIR))
-    return importlib.import_module("standard")
+    return load_workflow_module("standard")

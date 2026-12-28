@@ -42,9 +42,20 @@ Each agent role is a session of its own, in the same sandbox and on the same bra
 
 ### Claude Code or Codex, whichever the machine has
 
-The standard workflow runs its sessions with Claude Code or Codex, both supported by default, choosing for each session from what the machine running it provides. A project whose pools hold different accounts, such as a friend's Codex beside its own Claude, so uses every pool with no workflow code of its own.
+The whole stock workflow runs with Claude Code or Codex, whichever the machine running it has. A project whose pools hold different accounts, such as a friend's Codex beside its own Claude, so uses every pool with no workflow code of its own, and one with a single provider needs no other.
 
-Its chooser takes Claude Code when the machine holds a Claude Code secret, else Codex. A project changes the order in its own workflows.
+| Provider | Default | Compared with, by an [experiment](experiments.md) |
+| --- | --- | --- |
+| Claude Code | Opus | Sonnet |
+| Codex | Astra (`gpt-6.3-astra`) | Sol (`gpt-6.2-sol`) |
+
+Claude Code comes first on a machine that has both. This holds for the standard, planning and report workflows, and for fact's built-in chats: AI edit, a gate's chat, a chat on results. In planning the person may pick any of the four models.
+
+Scorers, and the reports on experiments and comparisons, run on Claude alone. Why: scores compare runs with each other, so one model has to judge them all.
+
+An experiment on a provider's models is read only by a run whose code is written on that provider, so its arms never mix the two. A run that moves to a pool of the other provider goes on with that one's default or variant.
+
+A full usage window does not move a run to the other provider on the same machine: the [pool pauses](runner-pools.md#the-usage-reserve), and the run may move to another pool. A project changes the order in its own workflows.
 
 This is the workflow's default and not an [experiment](experiments.md): an experiment compares variants on purpose, while this choice only follows the machine.
 

@@ -998,7 +998,7 @@ export interface paths {
         };
         /**
          * Read Comparison
-         * @description Return one comparison with what each variant measured against the default, over every task and per task.
+         * @description Return one comparison with what each setup measured against the reference, over every task and per task.
          */
         get: operations["read_comparison_api_v1_projects__project__comparisons__comparison_id__get"];
         put?: never;
@@ -2377,6 +2377,26 @@ export interface paths {
          *     it was quiet (`fact.api.quiet`).
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/version-needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Runner Version Needs
+         * @description Record what the workflows of a version of a project of its pools need of a pool.
+         */
+        put: operations["runner_version_needs_api_v1_runner_projects__project__version_needs_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4004,13 +4024,13 @@ export interface components {
             scores?: {
                 [key: string]: components["schemas"]["ComparedMeasure"];
             };
+            /** Setup */
+            setup: string;
             /**
              * Succeeded
              * @default 0
              */
             succeeded: number;
-            /** Variant */
-            variant: string;
         };
         /**
          * ArmRun
@@ -4165,6 +4185,10 @@ export interface components {
          * @description The background run a project would start next: a scoring run's or a benchmark run's task.
          */
         BackgroundRun: {
+            /** Kept Pool */
+            kept_pool?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /** Task Key */
             task_key: string;
             trigger: components["schemas"]["RunTrigger"];
@@ -4352,6 +4376,8 @@ export interface components {
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
          */
         ChatChoices: {
+            /** Blocked */
+            blocked?: string | null;
             /** Choices */
             choices?: components["schemas"]["ChoiceOut"][];
             /** Pick */
@@ -4473,7 +4499,7 @@ export interface components {
         };
         /**
          * ChoiceSpec
-         * @description One choice of a step: its `name`, its harness's `label` and `icon`, its `command` and the `secrets` it needs.
+         * @description One choice of a step: its `name`, its harness's `label` and `icon`, and its `command`.
          */
         ChoiceSpec: {
             /** Command */
@@ -4484,11 +4510,6 @@ export interface components {
             label: string;
             /** Name */
             name: string;
-            /**
-             * Secrets
-             * @default []
-             */
-            secrets: string[];
         };
         /** Closing */
         Closing: {
@@ -4512,7 +4533,7 @@ export interface components {
         };
         /**
          * ComparedMeasure
-         * @description A measure of an arm, and how it changed against the default on the same tasks.
+         * @description A measure of an arm, and how it changed against the reference on the same tasks.
          */
         ComparedMeasure: {
             /** Change */
@@ -4556,11 +4577,11 @@ export interface components {
             machine_seconds: number;
             not_counted?: components["schemas"]["NotCounted"] | null;
             outcome?: components["schemas"]["RunOutcome"] | null;
+            /** Setup */
+            setup: string;
             status: components["schemas"]["RunStatus"];
             /** Task Key */
             task_key: string;
-            /** Variant */
-            variant: string;
         };
         /**
          * ComparedTask
@@ -4587,17 +4608,19 @@ export interface components {
         };
         /**
          * ComparisonAsk
-         * @description What to compare: variants of an experiment, always beside the default, on benchmark tasks of the project.
+         * @description What to compare: setups, each a variant of the experiment or the default on a pool, on benchmark tasks.
          */
         ComparisonAsk: {
             /** Experiment */
-            experiment: string;
+            experiment?: string | null;
+            /** Reference */
+            reference?: number | null;
             /** Runs Each */
             runs_each?: number | null;
+            /** Setups */
+            setups?: components["schemas"]["Setup"][];
             /** Tasks */
             tasks?: string[];
-            /** Variants */
-            variants?: string[];
         };
         /** ComparisonAsked */
         ComparisonAsked: {
@@ -4626,7 +4649,11 @@ export interface components {
             /** Ending */
             ending: string;
             /** Experiment */
-            experiment: string;
+            experiment?: string | null;
+            /** Machines */
+            machines?: {
+                [key: string]: string;
+            };
             /** Payloads */
             payloads?: {
                 [key: string]: {
@@ -4635,6 +4662,8 @@ export interface components {
             };
             /** Project */
             project: string;
+            /** Reference */
+            reference: string;
             /** Results */
             results?: components["schemas"]["ArmResult"][];
             /** Runs */
@@ -4643,6 +4672,8 @@ export interface components {
             runs_each: number;
             /** Scorers */
             scorers?: string[];
+            /** Setups */
+            setups: components["schemas"]["NamedSetup"][];
             /** Tasks */
             tasks?: components["schemas"]["TaskResults"][];
             /**
@@ -4656,12 +4687,10 @@ export interface components {
             unscored?: {
                 [key: string]: number;
             };
-            /** Variants */
-            variants: string[];
         };
         /**
          * ComparisonOut
-         * @description One comparison with what it measured: each variant's line, then the default's, over every task and per task.
+         * @description One comparison with what it measured: each setup's line, over every task and per task.
          */
         ComparisonOut: {
             /**
@@ -4680,9 +4709,11 @@ export interface components {
             /** Ended At */
             ended_at?: string | null;
             /** Experiment */
-            experiment: string;
+            experiment: string | null;
             /** Id */
             id: number;
+            /** Machines */
+            machines?: components["schemas"]["SetupMachine"][];
             /**
              * More Ready
              * @default false
@@ -4693,6 +4724,8 @@ export interface components {
              * @default 0
              */
             ready_tasks: number;
+            /** Reference */
+            reference: string;
             report?: components["schemas"]["ComparisonReportOut"] | null;
             /** Results */
             results: components["schemas"]["ArmResult"][];
@@ -4706,6 +4739,8 @@ export interface components {
             runs_left_to_score?: number | null;
             /** Score Names */
             score_names?: string[];
+            /** Setups */
+            setups: components["schemas"]["NamedSetup"][];
             /**
              * Started At
              * Format: date-time
@@ -4722,10 +4757,10 @@ export interface components {
             tasks: string[];
             /** Too Few Runs */
             too_few_runs: boolean;
-            /** Variants */
-            variants: string[];
             verdict?: components["schemas"]["ComparisonVerdict"] | null;
             waits_for?: components["schemas"]["ComparisonWait"] | null;
+            /** Waits For Pool */
+            waits_for_pool?: string | null;
         };
         /**
          * ComparisonPreview
@@ -4754,15 +4789,12 @@ export interface components {
          * @description A comparison's latest report, whole.
          */
         ComparisonReportOut: {
-            /** Best Variant */
-            best_variant: string;
-            /**
-             * Next Step
-             * @enum {string}
-             */
-            next_step: "ship" | "try_live" | "run_more" | "drop";
+            /** Best Setup */
+            best_setup: string;
+            /** Next Step */
+            next_step?: ("ship" | "try_live" | "run_more" | "drop") | null;
             /** Ranking */
-            ranking: components["schemas"]["RankedVariant"][];
+            ranking: components["schemas"]["RankedSetup"][];
             /**
              * Recorded At
              * Format: date-time
@@ -4785,15 +4817,19 @@ export interface components {
             /** Ended At */
             ended_at?: string | null;
             /** Experiment */
-            experiment: string;
+            experiment: string | null;
             /** Id */
             id: number;
+            /** Reference */
+            reference: string;
             /** Runs */
             runs: number;
             /** Runs Each */
             runs_each: number;
             /** Runs Ended */
             runs_ended: number;
+            /** Setups */
+            setups: components["schemas"]["NamedSetup"][];
             /**
              * Started At
              * Format: date-time
@@ -4806,8 +4842,6 @@ export interface components {
             stopped_by?: string | null;
             /** Tasks */
             tasks: string[];
-            /** Variants */
-            variants: string[];
             verdict?: components["schemas"]["ComparisonVerdict"] | null;
         };
         /**
@@ -4821,7 +4855,7 @@ export interface components {
          */
         ComparisonUse: {
             /** Experiment */
-            experiment: string;
+            experiment: string | null;
             /** Id */
             id: number;
         };
@@ -4830,11 +4864,8 @@ export interface components {
          * @description What a comparison's latest report concludes, in the list.
          */
         ComparisonVerdict: {
-            /**
-             * Next Step
-             * @enum {string}
-             */
-            next_step: "ship" | "try_live" | "run_more" | "drop";
+            /** Next Step */
+            next_step?: ("ship" | "try_live" | "run_more" | "drop") | null;
             /** Summary */
             summary: string;
         };
@@ -4843,7 +4874,7 @@ export interface components {
          * @description Why a waiting comparison waits.
          * @enum {string}
          */
-        ComparisonWait: "paused" | "ready_tasks" | "background_runs";
+        ComparisonWait: "paused" | "ready_tasks" | "background_runs" | "pool_paused" | "no_runner";
         /**
          * ConfigPushes
          * @description The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
@@ -4882,9 +4913,9 @@ export interface components {
             /** Id */
             id: string;
             outcome?: components["schemas"]["RunOutcome"] | null;
+            /** Setup */
+            setup: string;
             status: components["schemas"]["RunStatus"];
-            /** Variant */
-            variant: string;
         };
         /**
          * CurrentEdit
@@ -5354,6 +5385,8 @@ export interface components {
         };
         /** ExperimentRunIn */
         ExperimentRunIn: {
+            /** Pool */
+            pool?: string | null;
             /** Task Key */
             task_key: string;
             /** Variant */
@@ -5386,7 +5419,7 @@ export interface components {
          * @description A workflow's headline numbers over a set of runs.
          *
          *     Shares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs
-         *     that ended; machine time and cost count finished runs, and the average cost only those whose every agent step
+         *     that ended; machine time and cost count finished runs, and the average cost only those whose every step that ran a model
          *     reported a cost (an unknown cost is never 0).
          */
         Figures: {
@@ -5778,6 +5811,26 @@ export interface components {
             set_by: string;
         };
         /**
+         * HarnessOption
+         * @description One harness a session can use, as far as a machine's heartbeat can tell whether it has it.
+         */
+        HarnessOption: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Secrets
+             * @default []
+             */
+            secrets: string[];
+            /**
+             * Signs In
+             * @default true
+             */
+            signs_in: boolean;
+        };
+        /**
          * Headline
          * @description The headline numbers and the same over the previous window, or over the previous version's runs.
          */
@@ -5829,7 +5882,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "chat_open" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted" | "upgrading";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "chat_open" | "failure_cap" | "cap" | "runners" | "pool_paused" | "harness" | "incompatible" | "factory" | "halted" | "upgrading";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -6072,6 +6125,20 @@ export interface components {
             steps: number;
             tokens: components["schemas"]["TokenTotals"];
         };
+        /** NamedSetup */
+        NamedSetup: {
+            /** Name */
+            name: string;
+            /** Pool */
+            pool: string;
+            /**
+             * Variant
+             * @default default
+             */
+            variant: string;
+        };
+        "Needs-Input": components["schemas"]["SessionNeed"][];
+        "Needs-Output": components["schemas"]["SessionNeed"][];
         /**
          * NeedsYouCount
          * @description How many tasks of a project need a person, one per task as the inbox groups its items.
@@ -6205,7 +6272,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "sign_ins_differ" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -6587,6 +6654,8 @@ export interface components {
             /** Machine Seconds */
             machine_seconds: number;
             outcome?: components["schemas"]["RunOutcome"] | null;
+            /** Pool */
+            pool?: string | null;
             status: components["schemas"]["RunStatus"];
         };
         /**
@@ -6702,6 +6771,8 @@ export interface components {
             pool: string;
             /** Runs */
             runs?: string[];
+            /** Secrets Missing */
+            secrets_missing?: string[];
             serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
@@ -6769,7 +6840,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "sign_ins_differ" | "default_branch_red";
         /**
          * ProblemLink
          * @description Something a problem's line names, and its page on GitHub when known.
@@ -7254,12 +7325,12 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** RankedVariant */
-        RankedVariant: {
+        /** RankedSetup */
+        RankedSetup: {
             /** Reason */
             reason: string;
-            /** Variant */
-            variant: string;
+            /** Setup */
+            setup: string;
         };
         /** ReachableRepositories */
         ReachableRepositories: {
@@ -7307,6 +7378,8 @@ export interface components {
             incompatible: string;
             /** Last Run Id */
             last_run_id?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /**
              * Priority
              * @default medium
@@ -7439,6 +7512,18 @@ export interface components {
             ref: string;
             /** Repo */
             repo: string;
+        };
+        /** ReportedNeeds */
+        ReportedNeeds: {
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
+            /** Needs */
+            needs: components["schemas"]["WorkflowNeeds"][];
+            /** Version */
+            version: string;
         };
         /** RepositoryAccess */
         RepositoryAccess: {
@@ -7781,7 +7866,9 @@ export interface components {
         RunEndCause: "out_of_attempts" | "timed_out" | "not_passed" | "code_error";
         /**
          * RunHold
-         * @description What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.
+         * @description What holds a run going on, until when (None: until resumed) and why.
+         *
+         *     Its pool's pause, no runner on the pool it keeps to, or its project's budget.
          */
         RunHold: {
             /** Detail */
@@ -7798,7 +7885,7 @@ export interface components {
          * @description What holds a run going on (`RunHold.held_by`).
          * @enum {string}
          */
-        RunHoldCause: "pool_pause" | "daily_budget";
+        RunHoldCause: "pool_pause" | "no_runner" | "daily_budget";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -8223,6 +8310,8 @@ export interface components {
             machine_id: string;
             /** Runs */
             runs?: string[];
+            /** Secrets Missing */
+            secrets_missing?: string[];
             serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
@@ -8627,6 +8716,7 @@ export interface components {
             /** Message */
             message: string;
         };
+        SessionNeed: components["schemas"]["HarnessOption"][];
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
@@ -8738,6 +8828,19 @@ export interface components {
              */
             turns: number;
         };
+        /**
+         * Setup
+         * @description A variant of the comparison's experiment, or the default, on one runner pool.
+         */
+        Setup: {
+            /** Pool */
+            pool: string;
+            /**
+             * Variant
+             * @default default
+             */
+            variant: string;
+        };
         /** SetupCheck */
         SetupCheck: {
             id: components["schemas"]["SetupCheckId"];
@@ -8754,6 +8857,13 @@ export interface components {
          * @enum {string}
          */
         SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules" | "secret_scanning";
+        /** SetupMachine */
+        SetupMachine: {
+            /** Machine */
+            machine: string;
+            /** Setup */
+            setup: string;
+        };
         /**
          * SetupStatus
          * @enum {string}
@@ -8816,6 +8926,10 @@ export interface components {
             by_person: boolean;
             /** Created At */
             created_at?: string | null;
+            /** Kept Pool */
+            kept_pool?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /** Project */
             project: string;
             /** Run Id */
@@ -9014,7 +9128,7 @@ export interface components {
         };
         /**
          * StepChoices
-         * @description An interactive step's choices, by `workflow` and `step`: the first is the default.
+         * @description An interactive step's choices, by `workflow` and `step`, in the order a new chat prefers them.
          */
         StepChoices: {
             /** Choices */
@@ -9953,8 +10067,6 @@ export interface components {
             base?: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
             chat_choices?: components["schemas"]["StepChoices"][] | null;
-            /** Choices Missing */
-            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -9967,8 +10079,6 @@ export interface components {
             base?: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
             chat_choices?: components["schemas"]["StepChoices"][] | null;
-            /** Choices Missing */
-            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -10103,6 +10213,20 @@ export interface components {
             versions: components["schemas"]["VersionInsight"][];
             /** Workflow Type */
             workflow_type: string;
+        };
+        /**
+         * WorkflowNeeds
+         * @description What a workflow's runs need: each distinct session's harnesses, and by name those a chat's person picks among.
+         */
+        WorkflowNeeds: {
+            /** Choices */
+            choices?: {
+                [key: string]: components["schemas"]["HarnessOption"];
+            };
+            /** @default [] */
+            sessions: components["schemas"]["Needs-Input"];
+            /** Workflow */
+            workflow: string;
         };
         /** WorkflowOut */
         WorkflowOut: {
@@ -11986,9 +12110,9 @@ export interface operations {
     };
     preview_comparison_api_v1_projects__project__comparison_preview_get: {
         parameters: {
-            query: {
-                experiment: string;
-                variants?: string[];
+            query?: {
+                experiment?: string | null;
+                setups?: string[];
                 tasks?: string[];
                 runs_each?: number | null;
             };
@@ -14382,6 +14506,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RouteHoldsReleased"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_version_needs_api_v1_runner_projects__project__version_needs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportedNeeds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

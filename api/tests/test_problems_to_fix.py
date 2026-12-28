@@ -32,6 +32,7 @@ PROBLEMS = {
     "pool_paused:fact:fact/docker:pool_paused": ("info", False),
     "budget_reached:fact": ("warning", False),
     "project_paused:fact": ("info", False),
+    "sign_ins_differ:fact:fact/docker": ("warning", True),
     "default_branch_red:fact:acme/app": ("warning", True),
 }
 TYPES = {"config_unreadable": "error", "version_refused": "error", "factory_held": "error"}

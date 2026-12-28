@@ -21,8 +21,8 @@ def _write(root: Path, name: str, text: str) -> Path:
 
 
 def test_committed_config_files_validate() -> None:
-    [pool] = project_pools("fact", load_project_config(REPO_ROOT))  # fact's own `docker` pool, in its project.yaml
-    assert (pool.name, pool.type) == ("fact/docker", None)  # served by the runners holding its tokens
+    pools = project_pools("fact", load_project_config(REPO_ROOT))  # fact's own, in its project.yaml
+    assert {pool.type for pool in pools} == {None}  # served by the runners holding their tokens
     load_repo_config(REPO_ROOT)
 
 

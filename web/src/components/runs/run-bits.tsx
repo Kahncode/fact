@@ -36,7 +36,11 @@ export function RunCost({ run }: { run: Run }) {
   const unknown = run.cost_unknown_steps;
   return (
     <Tooltip
-      content={unknown > 0 ? `${String(unknown)} agent step(s) reported no cost` : undefined}
+      content={
+        unknown > 0
+          ? `${String(unknown)} ${unknown === 1 ? "step" : "steps"} reported no cost`
+          : undefined
+      }
     >
       <span className="font-mono">
         {formatUsd(run.cost_usd)}

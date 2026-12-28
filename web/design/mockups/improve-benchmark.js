@@ -52,10 +52,11 @@
     return `${charts(state, phone)}<section class="stack">${sectionHead("History")}${history(phone)}</section>${earlier}`;
   }
 
-  /** The runs (`BenchmarkRuns`), newest first: [status, state, what changed, time, cost, queued]. */
+  /** The runs (`BenchmarkRuns`), newest first: [status, state, what changed, time, cost, queued], and its pool. */
+  const poolOf = (r, i) => (r[0] === "queued" ? "—" : i % 3 === 1 ? "cloud" : "studio"); // the pool each ran on
   function runs(rows, phone) {
-    if (phone) return list(rows.map((r) => ({ title: `${dot(r[0])} ${r[1]}`, facts: [r[2], mono(r[3]), mono(r[4]), r[5]], to: ["run"] })));
-    return table(["Status", "What changed", ["Machine time", "num"], ["Cost", "num"], ["Queued", "num"]], rows.map((r) => ({ cells: [`<span class="row" style="gap:6px">${dot(r[0])}${r[1]}</span>`, r[2], mono(r[3]), mono(r[4]), muted(r[5])], to: ["run"] })));
+    if (phone) return list(rows.map((r, i) => ({ title: `${dot(r[0])} ${r[1]}`, facts: [r[2], mono(poolOf(r, i)), mono(r[3]), mono(r[4]), r[5]], to: ["run"] })));
+    return table(["Status", "What changed", "Pool", ["Machine time", "num"], ["Cost", "num"], ["Queued", "num"]], rows.map((r, i) => ({ cells: [`<span class="row" style="gap:6px">${dot(r[0])}${r[1]}</span>`, r[2], mono(poolOf(r, i)), mono(r[3]), mono(r[4]), muted(r[5])], to: ["run"] })));
   }
   const RUNS = [["failed", "Failed", "Model: sonnet", "16m 02s", "$2.10", "4 days ago"], ["passed", "Succeeded", "Model: sonnet", "19m 00s", "$2.31", "4 days ago"], ["passed", "Succeeded", "Model: sonnet", "20m 11s", "$2.60", "4 days ago"], ["passed", "Succeeded", "Workflow changed", "20m 04s", "$2.62", "last week"], ["passed", "Succeeded", "Workflow changed", "18m 20s", "$2.40", "last week"]];
   const FIRST = [["queued", "Queued", "First runs", "—", "—", "12 minutes ago"], ["running", "Running", "First runs", "6m 00s", "$0.71", "12 minutes ago"], ["passed", "Succeeded", "First runs", "18m 10s", "$2.24", "32 minutes ago"]];

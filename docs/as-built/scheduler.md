@@ -57,6 +57,16 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap if it has one, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
 
+### A run kept to a pool
+
+A run may be kept to one pool for its whole life (`runs.kept_pool`): a [comparison](experiments-and-benchmarks.md#comparisons)'s run to its setup's, [Run on a task](experiments-and-benchmarks.md#run-on-a-task) to the one picked. Its start and every slot it asks back come from that pool alone (`fact.core.pool_choice.usable`), however long it waits and whatever the others have free.
+
+- That pool's pause holds it whoever started it: it has no other pool to go to, and going past the pause would spend what the pause keeps.
+- A person's start on a pool that is paused or has no runner is not refused. The run starts without a slot, as a restart does, and asks for one (`fact.api.start_pools.must_wait`), as when that pool lacks [its harnesses](#which-harnesses-a-run-needs), even if another has them. A pool only at its cap or without a free slot takes it [past the cap](#runs-past-the-cap).
+- Its `pool_hold` names its pool, held by `pool_pause`, or by `no_runner` when no runner is connected to it or the project no longer declares it.
+- fact's restart of it keeps the pool while the project declares it, else picks by priority.
+- While it waits for a slot, [background runs](#background-runs) and new tasks go on in the other pools.
+
 ### Background runs
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run, a comparison's before the open fill's, and in the fill what a person asked for first ([experiments and benchmarks](experiments-and-benchmarks.md)).
@@ -64,7 +74,7 @@ With no candidate and no run asking for a slot, a background run takes the slot:
 With candidates, every fourth start is kept for one (`fact.api.kept_starts`). `background_turn` reads the triggers of the project's latest 3 starts and whether a background run goes. The start is kept when all 3 were tasks (trigger `scheduler`), and `BackgroundTurn.kept_before` (`fact.core.scheduler`) refuses it while:
 
 - a background run goes, however it started;
-- a run asks for its slot back;
+- a run asks for its slot back, one [kept to a pool](#a-run-kept-to-a-pool) left out;
 - the first candidate is `urgent`;
 - a due scheduled task that nothing holds waits, whatever its priority (`due_waiting`).
 
@@ -80,12 +90,30 @@ Why any background run going holds the next one back: nothing records whether a 
 
 A project's runs use all its pools. `core/src/fact/core/pool_choice.py` picks the pool, purely, from each pool's load (`api/src/fact/api/pool_loads.py`); `start_next`, a start and the preview all call it.
 
+- **Only a pool with the run's harnesses is considered**, at every grant ([which harnesses a run needs](#which-harnesses-a-run-needs)).
 - **Priority is strict.** The highest `priority` that can take the run gets it. A lower pool gets work only while no higher one can: each is paused, at its `max_concurrent_runs`, or without a free advertised slot.
 - **Equal priorities are one tier.** Within it, the pool with the fewest runs holding a slot comes first, then the one given a run the longest ago (`pool_grants`, one row per pool, written at each start and grant).
-- **The pool is chosen at every grant**: at a run's start, and each time it gets a slot back after a long wait. A run holding a workspace never changes pool, and nothing is stopped to free a better one.
+- **The pool is chosen at every grant**: at a run's start, and each time it gets a slot back after a long wait. A [run kept to a pool](#a-run-kept-to-a-pool) is offered that one alone. A run holding a workspace never changes pool, and nothing is stopped to free a better one.
 - **A built-in workflow's run never takes a `github` pool**, whose job loads the project's own version alone.
 
-When no pool takes a run, the reason lists every pool's, in priority order. The hold is `cap` if any pool is at its cap, else `runners` if any lacks a free runner, else `pool_paused`. A pause is named only when every pool is paused, since otherwise the others' cap or runners are what a person can act on.
+When no pool has the harnesses, the hold is `harness` and its reason names what is missing: "No runner pool has Claude Code". It pauses no pool. When a pool has them and none takes the run, the reason lists each such pool's, in priority order. The hold is `cap` if any pool is at its cap, else `runners` if any lacks a free runner, else `pool_paused`. A pause is named only when every pool is paused, since otherwise the others' cap or runners are what a person can act on.
+
+#### Which harnesses a run needs
+
+A runner reports what each workflow and scorer of a version needs (`worker/src/fact/worker/version_needs.py`), read from its code: for each distinct agent session, the harnesses it can use (`fact.core.harness_needs.WorkflowNeeds`). That is the one it names, or any of a `first_usable` list. A chooser function of the project's own states nothing, so it filters nothing; the workflow's other sessions still do.
+
+It goes to `PUT /runner/projects/{project}/version-needs`: before a new config version is served, as a new generation makes the versions it started with current, and before fact's built-in workflows are. The API keeps a row per version (`version_needs`), since a run stays on its own version. A run with none yet, or whose version was not reported, takes the newest reported one's; a workflow nobody reported goes to any pool.
+
+A pool has a harness when every machine connected to it can sign in to it, with a subscription or an API key alike (`harness_sign_ins` in the heartbeat). A harness pointed at another endpoint, or a project's own program, is judged by the secrets its `env` names: the heartbeat lists those the machine lacks (`secrets_missing`). One that names none states nothing. A `github` pool, and one with no machine connected, is never filtered.
+
+A run is routed before its pool is picked (`api/src/fact/api/start_placement.py`), as its workflow says what it needs. When no pool fits:
+
+- **A scheduled start**, and a scoring or benchmark run's, is refused. The workflow `route` chose is kept on the task (`tasks.routed_workflow`, `routed_build`, `routed_at`), so the queue and the task say what is missing, and later passes skip it without routing it again until the task or the project's version changes.
+- **A person's start** is made, holding no slot, and asks for one as a restart does.
+- **A slot asked back** waits, a chat's too.
+- **A chat's start** is refused with the missing harness ([choices](interactive-sessions.md#choices)).
+
+A heartbeat whose sign-ins or missing secrets changed, and a runner that stops, fill the project's pools at once.
 
 The run's row records its pool (`runs.pool`), and each step the pool and machine it ran on (`steps.pool`, `steps.machine_id`), as a run may use several.
 
@@ -103,7 +131,7 @@ On Postgres it is a transaction-level advisory lock keyed by the project, held b
 
 A project's candidates are its first 10 tasks that nothing holds, read from the mirror alone (`api/src/fact/api/candidates.py`).
 
-The mirror is read narrowly (`api/src/fact/api/mirror/reads.py`). `start_next` reads its project's candidates a page of 20 at a time, in start order, with a `LIMIT` (`candidate_rows`). SQL leaves out what holds a task by itself: not ready, not trusted, `fact:needs-human`, a dependency not done, a run in progress. The rest is decided in Python on the page: an internal task's own rules, an ancestor not ready (its ancestors are read a generation at a time), the failure cap and a [chat open on it](task-holds.md#a-chat-open-on-a-ready-task) (the runs of the page's tasks alone). It stops once it has 10, or after 10 pages: a project whose first 200 such rows are all held that way offers nothing this time and logs `candidates_scan_capped`. The scheduler need not be perfect, but a pass must cost the same however many tasks are ready. A project its pause, budget or `fact` range holds is not read at all.
+The mirror is read narrowly (`api/src/fact/api/mirror/reads.py`). `start_next` reads its project's candidates a page of 20 at a time, in start order, with a `LIMIT` (`candidate_rows`). SQL leaves out what holds a task by itself: not ready, not trusted, `fact:needs-human`, a dependency not done, a run in progress. The rest is decided in Python on the page: an internal task's own rules, an ancestor not ready (its ancestors are read a generation at a time), the failure cap and a [chat open on it](task-holds.md#a-chat-open-on-a-ready-task) (the runs of the page's tasks alone), and a known [harness](#which-harnesses-a-run-needs) no pool that takes a run now has. It stops once it has 10, or after 10 pages: a project whose first 200 such rows are all held that way offers nothing this time and logs `candidates_scan_capped`. The scheduler need not be perfect, but a pass must cost the same however many tasks are ready. A project its pause, budget or `fact` range holds is not read at all.
 
 The preview reads each project's first 50 ready tasks (`PREVIEWED`, `previewed_rows`), held ones included, with their ancestors and runs, decides their holds the same way, and counts the project's others (`offered_counts`). The [task lists](task-lists.md) read a page.
 
@@ -137,7 +165,7 @@ A candidate that changed, or that the start refuses, is skipped and the next one
 
 A slot covers compute, not the whole run. A pool's `max_concurrent_runs` counts the runs that hold one in it (`runs.holds_slot`, `runs.pool`), on every machine of the pool. It is the only concurrency cap, and optional: without it, only the free slots the pool's runners advertise limit it. A `github` pool, whose runners advertise none, does not load without one.
 
-1. A run holds a slot from its start, but for a restart (below).
+1. A run holds a slot from its start, but for a restart (below) or a person's start no pool has the harnesses for.
 2. Before a long wait (a gate, a question, a review) the run gives it back, and another task may start.
 3. Its next work that needs compute asks for one: `runs.wants_slot_at` is set.
 4. `start_next` picks a pool and grants it with the `slot_granted` signal, which names that pool (`GrantedPool`).
@@ -161,9 +189,9 @@ A project version built on an older fact ignores the field: its run goes on with
 
 ### Runs past the cap
 
-A person's start never waits for a cap, a pause or a free slot. It takes the highest priority pool with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did. After a [runner configuration error](runner-pools.md#runner-configuration-errors) it asks for a slot as any run does, which a paused pool never gives it, unless it is a chat, which never waits for one.
+A person's start never waits for a cap, a pause or a free slot, only for a pool with [its harnesses](#which-harnesses-a-run-needs), or for the one it is [kept to](#a-run-kept-to-a-pool) while that is paused or has no runner. Of the pools with them, it takes the highest priority one with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did. After a [runner configuration error](runner-pools.md#runner-configuration-errors) it asks for a slot as any run does, which a paused pool never gives it, unless it is a chat, which never waits for one.
 
-A chat prepared while its person typed keeps the pool its workspace is on, while that pool is connected and not paused.
+A chat prepared while its person typed keeps the pool its workspace is on, while that pool has its harness, is connected and is not paused.
 
 Such a run still counts against its pool's cap, if it has one, so new tasks skip that pool until it is back under it. It also [uses one of the free slots](runner-pools.md#capacity) the runners advertise, when there is one, so a pool without a cap gives that slot to no new task; a prepared chat's start is the exception.
 
@@ -182,7 +210,7 @@ A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads 
 | Foreman | no pass is due for the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are, and only the problems of its runners left open are [resolved](project-problems.md#stored-as-notifications) as it falls quiet |
 | Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
 | Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
-| Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |
+| Problems | no `no_runner`, no `sign_ins_differ`, and no `runner_problem` from a runner's own hold |
 | Roles | the signed-in person's are read again as they open the UI ([auth](auth.md#where-roles-come-from)) |
 
 It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass, at most once every 5 minutes, which holds the project like any other and leaves it due for when it wakes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.

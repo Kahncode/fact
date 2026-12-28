@@ -13,8 +13,9 @@ gives each task to one. It holds no GitHub App key and no service token: its set
 start (`fact.core.runner_auth.factory_secrets_held`), and it refuses to start with any.
 
 A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token:
-exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`); with none it says so and
-exits. It builds each version's sandbox images (`docker`), and again in the background once one is a week old
+exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`). With none it waits for one
+to be joined to its runner home, or exits saying so without a home. A pool whose token is revoked leaves its home
+(`revoked_pools.py`). It builds each version's sandbox images (`docker`), and again in the background once one is a week old
 (`sandbox_refresh.py`), and joins its build id: for each, every workspace activity on
 its machine's queue
 `runner-<project>.<pool>-<machine id>`, and `prepare_workspace` on the pool's `runner-<project>.<pool>`
@@ -49,43 +50,42 @@ import asyncio
 import os
 import time
 from collections import ChainMap
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import httpx
 from fact.core import generations
-from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.dev_home_files import home_of
 from fact.core.logging import configure_logging, get_logger
-from fact.core.refusals import RefusalClass
-from fact.core.runner_auth import default_machine_id, runner_headers
+from fact.core.runner_auth import default_machine_id, runner_headers, serves_a_pool
 from fact.core.settings import Settings, config_file, get_settings
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import builtin_versions
-from fact.worker.capacity import Advertiser
-from fact.worker.client import api_http, connect
+from fact.worker.capacity import Advertiser, refusal_of, write_record
+from fact.worker.client import api_http
 from fact.worker.docker_watch import DockerWatch
 from fact.worker.error_reports import start_runner_reports
-from fact.worker.generation import Served, make_current, serve, still_newest
+from fact.worker.generation import serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
-from fact.worker.loader import ProjectWorkflows, factory_sha
+from fact.worker.loader import factory_sha
 from fact.worker.machine_generations import MachineGenerations, heartbeat_path
 from fact.worker.namespaces import TemporalClients, in_namespaces
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task
 from fact.worker.read_token import api_read_token
-from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
-from fact.worker.route_holds import release_route_holds
+from fact.worker.revoked_pools import RevokedPools, named_revoked
 from fact.worker.run_github import api_github
-from fact.worker.runner_config import HomeWatch, Reissue, Wakes, checked_settings, keep_reading
-from fact.worker.runner_pools import RunnerPools, pools_problem
+from fact.worker.runner_config import HomeWatch, Wakes, checked_settings, keep_reading, pools_to_serve
+from fact.worker.runner_pools import RunnerPools, pools_problem, wanted
 from fact.worker.runner_rounds import config_rounds
+from fact.worker.runner_start import connect_runner, log_started, make_served_current, refuse_now
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.secrets import runner_secrets
 from fact.worker.serving_holds import holds_of, replaces_older, serving_of
-from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
 
@@ -120,76 +120,58 @@ def runner_pools(
     return pools
 
 
-async def _connect(
-    settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack
-) -> tuple[TemporalClients, Reissue | None]:
-    """
-    Connect to Temporal, a client per namespace on one connection (`namespaces.py`); return it and its JWT's reissue.
-
-    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects alone, kept
-    fresh until the stack closes: set on the connection, each refresh reaches every namespace's client. The reissue
-    asks for one at once, after the runner's pools changed, so a pool's project joined is reached without waiting.
-    """
-    if not settings.temporal.jwt:
-        return TemporalClients(await connect(settings)), None
-    jwts = TemporalJwts(http, settings.api_url)
-    first = await jwts.issue()
-    client = await connect(settings, api_key=first.token)
-    refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, first))
-    stack.push_async_callback(stop_task, refreshing)
-
-    async def reissue() -> None:
-        try:
-            client.api_key = (await jwts.issue()).token
-        except httpx.HTTPError as exc:  # the refresh loop tries again before the current one expires
-            logger.warning("temporal_jwt_reissue_failed", error=str(exc) or type(exc).__name__)
-
-    return TemporalClients(client), reissue
-
-
-async def _make_current(clients: TemporalClients, served: Served, http: httpx.AsyncClient, settings: Settings) -> None:
-    """Make the projects it serves current, and resolve their refusals and routing holds."""
-    await make_current(clients, served)
-    if served.current:
-        for loaded in served.projects:
-            await resolve_refusals(http, settings.api_url, loaded.project)
-            await release_route_holds(http, settings.api_url, loaded.project, loaded.version)
-
-
-async def _refuse_now(http: httpx.AsyncClient, settings: Settings, served: Served, who: Who) -> None:
-    """Notify an older generation's `machine` refusals: it never watches, so no round would."""
-    if not served.current:
-        machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
-        await notify_refused(http, settings.api_url, machine, who)
-
-
-def _log_started(
-    settings: Settings, generation: str | None, machine_: Machine, projects: list[ProjectWorkflows]
-) -> None:
-    queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
-    queues += [p.task_queue for p in projects]
-    get_logger("fact.worker").info(
-        "worker_started",
-        role="runner",
-        generation=generation,
-        machine=machine_.id,
-        slots=next((s.machine.size for s in machine_.slots.values()), 0),
-        queues=queues,
-        address=settings.temporal.address,
-    )
-
-
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
+    """
+    Serve the runner's pools until canceled.
+
+    One with no pool to serve at its start, its last one left or revoked (the API says so at its first call), waits
+    for one to be joined, and counts as started: it holds up no upgrade.
+    """
     options = options or RunnerOptions()
-    watch = HomeWatch(config_file().parent, time.monotonic())  # before the read: no later change is missed
     configure_logging(get_settings().env)
-    settings = checked_settings(get_settings(), os.environ)
-    if problem := pools_problem(settings, options.pools):
-        raise ValueError(problem)
+    settings_class = type(get_settings())
+    revoked = RevokedPools(lambda: home_of(settings_class()))
+
+    def read() -> Settings:
+        return revoked.unrevoked(settings_class())
+
+    def idle() -> None:
+        if generation is not None:
+            generations.mark_started(generations.generations_dir(get_settings().data_dir), generation)
+
+    while True:
+        watch = HomeWatch(config_file().parent, time.monotonic())  # before the read: no later change is missed
+        named = await pools_to_serve(read, lambda s: pools_problem(s, options.pools), watch, idle=idle)
+        settings = checked_settings(named, os.environ)
+        try:
+            await _serve_pools(settings, generation, options, revoked=revoked, read=read, watch=watch)
+        except httpx.HTTPStatusError as exc:  # at its start: once it serves, each loop logs its own
+            if named_revoked(exc.response):
+                continue
+            if refused := refusal_of(exc):  # no heartbeat said it: `fact runner status` does
+                body = {"pools": [{"pool": pool} for pool in wanted(settings, options.pools)]}
+                write_record(heartbeat_path(settings.data_dir, generation), body, ok=False, refused=refused)
+            raise
+        return
+
+
+async def _serve_pools(  # noqa: PLR0913
+    settings: Settings,
+    generation: str | None,
+    options: RunnerOptions,
+    *,
+    revoked: RevokedPools,
+    read: Callable[[], Settings],
+    watch: HomeWatch,
+) -> None:
     # each pool's token, never the factory's credential
     headers = runner_headers(settings, machine_id := options.machine_id or default_machine_id())
-    async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
-        clients, reissue = await _connect(settings, http, stack)
+    async with api_http(settings, HTTP_TIMEOUT_S, headers, heard=revoked.heard) as http, AsyncExitStack() as stack:
+
+        def serving() -> bool:  # whether it serves a pool now: with none, the API refuses its calls
+            return serves_a_pool(http.headers)
+
+        clients, reissue = await connect_runner(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
@@ -230,14 +212,14 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         await (
             docker_watch.check()
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
-        refs = await (registry := ApiRegistry(http, settings.api_url)).projects()
+        refs = await (registry := ApiRegistry(http, settings.api_url, serving)).projects()
         bases = Bases.of(settings, local.remote_url, api_read_token(http, settings.api_url))  # one per process
         served = await in_namespaces(clients, await serve(settings, local, generation, refs, bases=bases))
-        await _refuse_now(http, settings, served, runner_who(machine_))
+        await refuse_now(http, settings, served, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
         workers = VersionWorkers(clients, settings, http, local, machine_, control, run_github=run_github)
-        advertiser.scripts_missing = workers.scripts_missing
+        advertiser.scripts_missing, advertiser.secrets_missing = workers.scripts_missing, workers.secrets_missing
 
         builtins = await builtin_versions(settings, factory := await factory_sha(), workers, served, refs, pools=pools)
         stack.push_async_callback(builtins.aclose)
@@ -251,7 +233,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pools,
             http,
             machine_.id,
-            type(settings),
+            read,
             reissue=reissue,
             wakes=Wakes(advertiser.woken, versions.woken),
             watch=watch,
@@ -259,14 +241,14 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(reading))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
-        await _make_current(clients, served, http, settings)
+        await make_served_current(clients, served, http, settings)
         await builtins.sync()  # each project's built-in workflows, whether its own load or not
         unserved.started(serving_of(versions, workers), advertiser.woken)
         if generation is not None:  # through its start: `fact dev` keeps it, and stops what no run needs any more
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
-        _log_started(settings, generation, machine_, served.projects)
+        log_started(settings, generation, machine_, served.projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
         # on this (the event-loop) thread: the keep-awake hold lasts only while its calling thread lives
         keeper = KeepAwake(enabled=settings.worker.keep_awake)
-        await watch_active_runs(keeper, api_active_runs(settings.api_url, http))  # until canceled
+        await watch_active_runs(keeper, api_active_runs(settings.api_url, http, serving))  # until canceled

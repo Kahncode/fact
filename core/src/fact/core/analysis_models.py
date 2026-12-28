@@ -46,7 +46,7 @@ class AnalysisRequest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
-    experiment: Mapped[str] = mapped_column(String(100))
+    experiment: Mapped[str] = mapped_column(String(100))  # "": its comparison is of runner pools alone
     # the comparison reported on, of `experiment`; None: the experiment itself is analysed
     comparison_id: Mapped[int | None] = mapped_column(ForeignKey("comparisons.id"))
     scorers: Mapped[list[str]] = mapped_column(JSON, default=list)  # the experiment's, or the comparison's, when asked

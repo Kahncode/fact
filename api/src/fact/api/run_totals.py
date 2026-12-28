@@ -12,6 +12,7 @@ writer at a time, the lock is a no-op.
 from typing import Any
 
 from fact.api.events import ChangeType, changed
+from fact.api.unknown_costs import cost_unknown
 from fact.core.enums import StepOutcome, StepStatus
 from fact.core.models import Run, Step
 from sqlalchemy import ColumnElement, Float, Integer, SQLColumnExpression, case, cast, func, select, update
@@ -83,9 +84,9 @@ async def recompute_totals(session: AsyncSession, run: Run) -> None:
             tokens_out=_total(Step.tokens_out),
             cache_read_tokens=_total(Step.cache_read_tokens),
             cache_write_tokens=_total(Step.cache_write_tokens),
-            # the known costs; a step that ran an agent without one is counted, never taken as 0
+            # the known costs; a step that ran a model without one is counted, never taken as 0
             cost_usd=_total(Step.cost_usd),
-            cost_unknown_steps=_total(cast(1, Integer), Step.harness.is_not(None), Step.cost_usd.is_(None)),
+            cost_unknown_steps=_total(cast(1, Integer), cost_unknown()),
         )
         .execution_options(synchronize_session=False)
     )

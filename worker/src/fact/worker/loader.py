@@ -22,7 +22,7 @@ served, and its config version is the base's tree and the home's together, so a 
 
 import asyncio
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -44,7 +44,7 @@ from fact.worker.home_git import (
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
 from fact.worker.project_version import ProjectWorkflows
 from fact.worker.version_checks import check_range, project_config_of
-from fact.worker.version_pools import pool_choices_missing, pool_entries, pool_images, served_first
+from fact.worker.version_pools import pool_entries, pool_images, served_first
 from fact.worker.workflow_imports import checked_workflows, refuse_wrong_types
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
@@ -133,7 +133,6 @@ async def load_home(  # noqa: PLR0913 - options are keyword-only
     *,
     bases: tuple[Bases, str | None],
     build_sandboxes: bool = True,
-    secrets: Mapping[str, str] | None = None,
 ) -> ProjectWorkflows:
     """
     Load the `.fact/` of a home checkout at (home SHA, factory SHA), laid over its base when it names one.
@@ -153,7 +152,6 @@ async def load_home(  # noqa: PLR0913 - options are keyword-only
             (sha, config_version, factory),
             settings,
             build_sandboxes=build_sandboxes,
-            secrets=secrets,
         )
     base, base_dir = await resolver.resolve(project, extends, factory, sha=base_sha)
     root, combined = await combined_checkout(checkout, config_version, base, base_dir)
@@ -164,7 +162,6 @@ async def load_home(  # noqa: PLR0913 - options are keyword-only
         (sha, combined, factory),
         settings,
         build_sandboxes=build_sandboxes,
-        secrets=secrets,
         module_key=combined,
     )
     return replace(loaded, base=base, home_tree=config_version, home_checkout=checkout)
@@ -178,7 +175,6 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     settings: Settings | None,
     *,
     build_sandboxes: bool = True,
-    secrets: Mapping[str, str] | None = None,
     module_key: str | None = None,
     builtin: bool = False,
 ) -> ProjectWorkflows:
@@ -194,8 +190,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     A runner (`build_sandboxes`) runs each pool of the project it serves as its entry says (`runner.pools`, else
     `docker`): with one run `docker`, it checks each sandbox's folder exists and builds its images; all `local`, none.
     With a `github` pool declared the folders are checked, and the job builds the images itself, from the home SHA.
-    A runner names which secrets of its chats' choices its environment lacks: `secrets`, else (`build_sandboxes`) its
-    own for each of those pools (`fact.worker.secrets.runner_secrets`). A secret it lacks never refuses the version.
+    A secret the runner lacks never refuses the version.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
@@ -211,9 +206,6 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox = config.default_sandbox if config is not None else None
         workflows, hooks = checked_workflows(project, checkout, module_key or sha, config, route=not builtin)
         await asyncio.to_thread(refuse_wrong_types, project, checkout)  # ty's process: the worker serves on meanwhile
-        choices_missing: tuple[str, ...] | None = None  # None: not checked
-        if secrets is not None or build_sandboxes:
-            choices_missing = pool_choices_missing(workflows, entries, secrets)
         images = await pool_images(project, checkout, default_sandbox, workflows, declared=declared, entries=entries)
     except WorkflowLoadError as exc:
         exc.pool = exc.pool or pool_key
@@ -243,7 +235,6 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         repositories,
         hooks,
         run=run,
-        choices_missing=choices_missing,
         built_in=builtin,
         pools=tuple(declared),
     )

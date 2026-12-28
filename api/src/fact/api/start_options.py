@@ -10,10 +10,10 @@ from fact.api.start_pools import Prepared
 from fact.api.waiting_starts import WaitingStart
 from fact.core.benchmarks import Forced
 from fact.core.chat_questions import QuestionAnswer
-from fact.core.pools import RunnerPoolSettings
 from temporalio.client import Client
 
 if TYPE_CHECKING:
+    from fact.api.start_placement import Placement
     from fact.api.start_task import RunStart
 
 
@@ -45,6 +45,7 @@ class StartOptions:
     )  # the chat's pick among its step's choices (`fact.api.chat_choices.start_pick` refuses a bad one)
     prepared: Prepared | None  # the session prepared while its person typed, whose id and pool the run takes
     forced: Forced | None  # the variant Run on a task forces (`fact.api.forced_starts`)
+    kept_pool: str | None  # the one pool its run keeps to: a comparison's setup's, or picked in Run on a task
     waiting: str | None  # the run that waited for a runner, which waits again when Temporal does not take it
     # a person's Run now, refused on a task held, an idea or not marked ready (`fact.api.run_now_rule`)
     run_now: bool
@@ -71,7 +72,6 @@ class RoutedStart:
     client: Client  # Temporal, in the project's namespace
     found: FoundTask
     workflow_type: str
-    pool: RunnerPoolSettings
+    placed: Placement  # its pool, and the chat's pick
     pin: dict[str, Any]  # the version that routed it, as `start_workflow` takes it; empty when it was not routed
-    picked: dict[str, Any]  # the `RunInput` fields of the chat's pick
     bases: dict[str, str]  # a dry run's base SHA of each repository, by full name

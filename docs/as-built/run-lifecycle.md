@@ -16,7 +16,7 @@ Workflow code is replayed, so reading settings would let a configuration change 
 
 ## The default workspace
 
-The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step. A [restart](scheduler.md#slots) holds no slot yet, so it waits for one before the workspace is prepared.
+The run's workspace is prepared the first time a step needs it. A project never passes a workspace to a step. A [restart](scheduler.md#slots), or a person's start no pool has the harnesses for, holds no slot yet, so it waits for one before the workspace is prepared.
 
 1. `prepare_workspace` gives the checkout. Agent sessions saved before a long wait are put back in it.
 2. Each repository's `setup` runs, before anything else touches the workspace. One that does not pass ends the run `needs_human` (`setup ended <outcome>: <summary>`).
@@ -187,7 +187,7 @@ A push or a session save that fails is retried on workflow timers, the delay dou
 
 Still failing after the hour, the run ends `failed`, its summary, and so its handoff note, naming what was not saved; its workspace is left as it is. Uncommitted work the checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once, as a retry would not change it. A push that ends a run anywhere still ends it here: a head fact did not push, or a held secret (`needs_human`).
 
-The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner, and on another of the project's pools: the grant names it ([choosing the pool](scheduler.md#choosing-the-pool)).
+The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner, and on another of the project's pools, unless it is [kept to one](scheduler.md#a-run-kept-to-a-pool): the grant names it ([choosing the pool](scheduler.md#choosing-the-pool)).
 
 Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
 

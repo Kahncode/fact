@@ -171,6 +171,8 @@ async def delete_project(
     except IntegrityError as exc:  # a run started meanwhile, on a database that did not lock the row
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project} has an open run") from exc
     state = request.app.state
+    for token_id in deleted.token_ids:
+        state.auth.seen_pool_tokens.drop(token_id)
     publish(state.broker, deleted)
     background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
     background.add_task(delete_namespace, state.temporal, project)

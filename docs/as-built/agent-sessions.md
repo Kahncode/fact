@@ -16,7 +16,9 @@ No workflow file and no `project.yaml` sets a harness or a model, and nothing ro
 
 `harness=` also takes a chooser, an async function of the run that returns a harness (`sdk/src/fact/sdk/run_machine.py`): on a call, an `Agent` or the workflow class, never for an `Interactive` step, whose turns resume one session.
 
-It is called before every session, a resume included, once the pool's hold was waited out and the workspace is on the machine that runs the session. It asks that machine:
+`first_usable([claude_code(model="opus"), codex()])` is the usual one: each session takes the first of the list its machine can use, and the first of all when it can use none, whose session then says what is missing. As a list, it is read without a run, so a run goes only to a pool that has one of them ([which harnesses a run needs](scheduler.md#which-harnesses-a-run-needs)). What a function of the project's own returns is known to its run alone: it works on any pool and its runs are not filtered by it.
+
+A chooser is called before every session, a resume included, once the pool's hold was waited out and the workspace is on the machine that runs the session. It asks that machine:
 
 - `await run.has_secret(name)`: whether the secret is in the pool's env file, the runner's `.env` or its environment. Yes or no, never the value.
 - `await run.can_use_harness(value)`: whether the harness's CLI is there (on `PATH` on `local`, in the run's container on `docker`), one of its sign-ins, and every secret its `env` references.

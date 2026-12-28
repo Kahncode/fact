@@ -5,8 +5,10 @@ Who a request is: the class of its credential, from its Bearer token or, without
 `local`, `test` and `dev`); a pool token (`pool_tokens`, stored hashed) is a `runner` credential limited to its pool,
 and its runner names its machine in `X-Fact-Machine-Id` on every call. A runner serving several pools sends the
 token of each: the first as its Bearer token, the others in `X-Fact-Pool-Tokens` (comma-separated); it reaches the
-pools of all of them, and any one not valid refuses the request; one bound to another machine (`pool_tokens.bind`, by
-its first heartbeat) refuses it with 403 (`OtherMachineError`). A GitHub runners job's OIDC token
+pools of all of them. A revoked one refuses its own pool alone (`Caller.revoked_pools`, named in the answer), and the
+request only when no valid one is beside it (`RevokedTokensError`). An unknown one refuses the request, and so does,
+with 403 (`OtherMachineError`), one bound to another machine (`pool_tokens.bind`, by its first heartbeat). A GitHub
+runners job's OIDC token
 (`fact.core.github.oidc`, verified against GitHub's JWKS with fact's audience) is a `runner` credential that only the
 exchange route takes (`Caller.github_job`), and the run token it gets there one limited to its run (`Caller.run_id`,
 `run_tokens`). A person's API token (`api_tokens`, stored hashed) is a `user` credential: that person, with the
@@ -45,7 +47,9 @@ class Caller:
     # the pools of a runner's pool tokens (`<project>/<pool>`): the only pools whose runs it reaches (None: any)
     pools: frozenset[str] | None = None
     machine_id: str | None = None  # the runner's machine, with a pool token
-    token_ids: tuple[int, ...] = ()  # the ids of its pool tokens, the Bearer one first
+    token_ids: tuple[int, ...] = ()  # the ids of its valid pool tokens
+    bearer_token_id: int | None = None  # the id of the one sent as Bearer; None: revoked, or no pool token
+    revoked_pools: frozenset[str] = frozenset()  # the pools of the revoked ones it sent, which it does not reach
     identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
     run_id: str | None = None  # a run token's run: the only run it reaches, on `runner(run=True)` routes only
     github_job: GitHubJob | None = None  # a GitHub runners job's verified OIDC token: the exchange route only
@@ -54,6 +58,14 @@ class Caller:
 
 class BadCredentialError(Exception):
     """A credential was sent but is not valid: the request is refused, never tried as anonymous."""
+
+
+class RevokedTokensError(BadCredentialError):
+    """Every pool token of the call is revoked: `pools`, theirs."""
+
+    def __init__(self, pools: frozenset[str]) -> None:
+        self.pools = pools
+        super().__init__(f"revoked pool tokens: {', '.join(sorted(pools))}")
 
 
 class NoMachineIdError(Exception):
@@ -98,8 +110,19 @@ class Authenticator:
         if not machine_id or len(machine_id) > MACHINE_ID_MAX:
             raise NoMachineIdError
         used = await self._used([token, *_more_tokens(request)], machine_id)
-        pools = frozenset(u.pool for u in used)
-        return Caller(AuthClass.RUNNER, pools=pools, machine_id=machine_id, token_ids=tuple(u.id for u in used))
+        valid = [u for u in used if not u.revoked]
+        pools = frozenset(u.pool for u in valid)
+        revoked = frozenset(u.pool for u in used) - pools
+        if not valid:
+            raise RevokedTokensError(revoked)
+        return Caller(
+            AuthClass.RUNNER,
+            pools=pools,
+            machine_id=machine_id,
+            token_ids=tuple(u.id for u in valid),
+            bearer_token_id=None if used[0].revoked else used[0].id,
+            revoked_pools=revoked,
+        )
 
     async def _api_token(self, token: str) -> Caller:
         """Return the person of a valid API token, with its rights; `BadCredentialError` for one not valid."""
@@ -112,9 +135,9 @@ class Authenticator:
 
     async def _used(self, tokens: list[str], machine_id: str) -> list[pool_tokens.Used]:
         """
-        Return the records of the runner's pool tokens, in order.
+        Return the records of the runner's pool tokens, in order, the revoked ones included.
 
-        Raise `BadCredentialError` for any one not valid, `pool_tokens.OtherMachineError` for one bound to another
+        Raise `BadCredentialError` for any one unknown, `pool_tokens.OtherMachineError` for one bound to another
         machine.
         """
         assert self.pool_sessions is not None  # noqa: S101 - checked by the caller
@@ -136,7 +159,8 @@ class Authenticator:
         """
         Return the caller, None without a credential.
 
-        Raise `BadCredentialError` for a credential that is not valid, `NoMachineIdError` for a pool token without
+        Raise `BadCredentialError` for a credential that is not valid (`RevokedTokensError` when every pool token sent is
+        revoked), `NoMachineIdError` for a pool token without
         its machine id, `pool_tokens.OtherMachineError` for a pool token bound to another machine.
         """
         header = request.headers.get("authorization")

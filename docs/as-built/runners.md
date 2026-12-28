@@ -114,7 +114,7 @@ Each generation's runner has the whole number of slots, so during an upgrade a m
 
 ### What the runner advertises
 
-Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and how each harness the machine runs signs in for the pool (`harness_sign_ins`: `subscription`, `api key` or `missing`, never a value).
+Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and how each harness the machine runs signs in for the pool (`harness_sign_ins`: `subscription`, `api key` or `missing`, never a value), and the names of the secrets the harness values of the project's versions running here need and the machine lacks (`secrets_missing`).
 
 The harnesses are `runner.harnesses` of its `fact.yaml` (`fact.local.yaml` under `fact dev`), the ones ticked in `fact runner join`. A machine never asked (joined with `--yes`) names each harness fact ships that it can sign in, and none as missing. The sign-in is the one a session would use, the subscription first (`fact.worker.secrets.sign_ins_held`), so a pool with secrets of its own may differ from the others.
 
@@ -122,7 +122,7 @@ A pool on hold advertises no free slot, with the reason. Its slots then poll for
 
 The heartbeat carries no usage. A runner whose Claude or Codex account reaches its reserve pauses its pools instead ([usage watch](runner-pools.md#usage-watch)).
 
-Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads. That file alone also names, per pool, the secrets the `Script` steps of the project's versions running here need and the machine lacks (`script_secrets_missing`, `VersionWorkers.scripts_missing`), read at each heartbeat. Only the generation advertising the machine writes one ([runner pools](runner-pools.md#capacity)).
+Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads, with whether the API took it and, on a 401 or 403, why it refused it (`refused`). A runner left with no pool sends no heartbeat and removes the file. That file alone also names, per pool, the secrets the `Script` steps of the project's versions running here need and the machine lacks (`script_secrets_missing`, `VersionWorkers.scripts_missing`), read at each heartbeat. Only the generation advertising the machine writes one ([runner pools](runner-pools.md#capacity)).
 
 ## Git in a clone
 

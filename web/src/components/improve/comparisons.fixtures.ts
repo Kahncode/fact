@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { BENCH, serveImprove } from "@/components/improve/improve.fixtures";
+import { BENCH, serveImprove, setup } from "@/components/improve/improve.fixtures";
 import { http, server } from "@/test/server";
 
 // What the comparison tests serve beside the rest of the tab (`improve.fixtures.ts`): one comparison's page, finished,
@@ -15,10 +15,10 @@ const measured = (value: number, change?: number, clear = false) => ({
 });
 
 export function result(
-  variant: string,
+  name: string,
   fields: Partial<Schemas["ArmResult"]> = {},
 ): Schemas["ArmResult"] {
-  return { variant, ended: 6, running: 0, succeeded: 6, scores: {}, ...fields };
+  return { setup: name, ended: 6, running: 0, succeeded: 6, scores: {}, ...fields };
 }
 
 /** The variant costs clearly less, its time says nothing, its score fell by 0.14; as the API gives them, default last. */
@@ -39,7 +39,8 @@ export const RESULTS: Schemas["ArmResult"][] = [
 export const COMPARISON: Schemas["ComparisonOut"] = {
   id: 1,
   experiment: "verify_tool",
-  variants: ["tool"],
+  setups: [setup("default"), setup("tool")],
+  reference: "default",
   tasks: [BENCH, "fact:demo/bench-2"],
   runs_each: 6,
   state: "finished",
@@ -63,7 +64,7 @@ export const COMPARISON: Schemas["ComparisonOut"] = {
       copied_from: "gh:example/demo#1",
       deleted: false,
       results: RESULTS,
-      runs: [{ id: "r-tool", variant: "tool", status: "finished", outcome: "succeeded" }],
+      runs: [{ id: "r-tool", setup: "tool", status: "finished", outcome: "succeeded" }],
     },
     {
       key: "fact:demo/bench-2",
@@ -80,7 +81,7 @@ function run(id: string, fields: Partial<Schemas["ComparedRun"]>): Schemas["Comp
   return {
     id,
     task_key: BENCH,
-    variant: "tool",
+    setup: "tool",
     status: "finished",
     outcome: "succeeded",
     cost_usd: 1.5,
@@ -96,12 +97,28 @@ function run(id: string, fields: Partial<Schemas["ComparedRun"]>): Schemas["Comp
 const RUNS = [
   run("r-stopped", { outcome: "stopped", not_counted: "stopped" }),
   run("r-tool", {}),
-  run("r-before", { variant: "default", before: true }),
+  run("r-before", { setup: "default", before: true }),
 ];
 
-/** The tab's reads, and `comparison` at every id. */
-export function serveComparison(comparison: Schemas["ComparisonOut"] = COMPARISON) {
-  serveImprove();
+/** The default on two pools, with no experiment: what the project compares when it compares its pools. */
+export const POOLS_COMPARISON: Schemas["ComparisonOut"] = {
+  ...COMPARISON,
+  experiment: null,
+  setups: [
+    { ...setup("default", "studio"), name: "default on studio" },
+    { ...setup("default", "cloud"), name: "default on cloud" },
+  ],
+  reference: "default on studio",
+  results: [result("default on cloud"), result("default on studio")],
+  task_results: [],
+};
+
+/** The tab's reads, for a project with `pools`, and `comparison` at every id. */
+export function serveComparison(
+  comparison: Schemas["ComparisonOut"] = COMPARISON,
+  pools?: readonly string[],
+) {
+  serveImprove(pools);
   server.use(
     http.get("/api/v1/projects/{project}/comparisons/{comparison_id}", ({ response }) =>
       response(200).json(comparison),
@@ -112,7 +129,7 @@ export function serveComparison(comparison: Schemas["ComparisonOut"] = COMPARISO
   );
 }
 
-/** The preview the API would give: 2 runs a variant and task are done, each run left costs a dollar. */
+/** The preview the API would give: 2 runs a setup and task are done, each run left costs a dollar. */
 export function servePreview(): URLSearchParams[] {
   const asked: URLSearchParams[] = [];
   server.use(
@@ -120,7 +137,7 @@ export function servePreview(): URLSearchParams[] {
       const query = new URL(request.url).searchParams;
       asked.push(query);
       const each = Number(query.get("runs_each") ?? 3);
-      const arms = (query.getAll("variants").length + 1) * query.getAll("tasks").length;
+      const arms = query.getAll("setups").length * query.getAll("tasks").length;
       const left = arms * Math.max(0, each - 2);
       return response(200).json({
         runs_each: each,

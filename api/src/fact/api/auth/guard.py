@@ -4,7 +4,8 @@ Deny by default: every route declares exactly one class, as a dependency.
 `mount` (`fact.api.auth.mounting`) refuses a router with a route that declares none, or two; or no policy, or two.
 
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`, `POOL`), on the route or
-on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
+on its whole router. No credential, or one that is not valid, answers 401 (naming the pools of
+the pool tokens it sent when all are revoked); a valid one of a class the route does not
 accept (`ACCEPTS`) answers 403, and so does a write the session cookie authenticates without the API's own `Origin`.
 A Read API token (`fact.api.auth.api_tokens`) is refused (403) on every method but GET and HEAD, whatever the route.
 A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
@@ -19,7 +20,13 @@ decides (`fact.api.auth.policy`). Any other request without a credential is 401 
 from collections.abc import Iterable
 from http import HTTPStatus
 
-from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
+from fact.api.auth.authenticator import (
+    MACHINE_HEADER,
+    BadCredentialError,
+    Caller,
+    NoMachineIdError,
+    RevokedTokensError,
+)
 from fact.api.auth.classes import ACCEPTS, AuthClass
 from fact.api.auth.pool_tokens import OtherMachineError
 from fact.api.auth.session import SAFE_METHODS, same_origin
@@ -30,6 +37,7 @@ from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 
 INVALID = "invalid credentials"
+REVOKED_POOLS = "revoked_pools"  # on the request's state: the pools `RevokedPoolsMiddleware` names in the answer
 READ_METHODS = frozenset({"GET", "HEAD"})  # the only methods an anonymous visitor ever passes
 SIGNED_OUT = "not signed in"
 READ_TOKEN = "a Read API token only reads"  # noqa: S105 - a message, no secret
@@ -70,16 +78,22 @@ async def identify(request: Request) -> Caller | None:
     Return the request's caller (`Authenticator.identify`), None without a credential.
 
     401 for a credential that is not valid, 400 for a pool token without its machine id, 403 for a pool token bound
-    to another machine.
+    to another machine. The pools of the revoked pool tokens it carried go on its state, for the answer to name.
     """
     try:
-        return await request.app.state.auth.identify(request)
+        caller: Caller | None = await request.app.state.auth.identify(request)
+    except RevokedTokensError as exc:
+        setattr(request.state, REVOKED_POOLS, exc.pools)
+        raise unauthorized(str(exc)) from None
     except BadCredentialError:
         raise unauthorized(INVALID) from None
     except NoMachineIdError:
         raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
     except OtherMachineError as exc:
         raise HTTPException(HTTPStatus.FORBIDDEN, str(exc)) from None
+    if caller is not None and caller.revoked_pools:
+        setattr(request.state, REVOKED_POOLS, caller.revoked_pools)
+    return caller
 
 
 def admits_anonymous(request: Request) -> bool:

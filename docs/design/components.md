@@ -225,7 +225,7 @@ Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, 
 
 ### CompactNumber
 
-`compact-number`. A token count, a turn count or an aggregate figure shows from 1,000 as `1.2K`, `3.4M`, `5.6B`, and a cost from $1,000 as `$1.2K`, with the exact value in a `Tooltip` on a focusable `TooltipTarget`. Below 1,000 it is the exact text alone.
+`compact-number`. A token count, a turn count or an aggregate figure shows from 1,000 as `1.2K`, `3.4M`, `5.6B`, and a cost from $1,000 as `$1.2K`, with the exact value in a `Tooltip` on a focusable `TooltipTarget`. Below 1,000 it is the exact text alone, except a cost above 0 and under a cent, which reads `<$0.01`; 0 stays `$0.00`.
 
 It is used on Insights, Home, the projects table, a run's usage tables, the step panel and the answer card (`formatCompact`, `formatCompactUsd` in `web/src/lib/format.ts`).
 

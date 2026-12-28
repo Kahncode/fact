@@ -48,6 +48,7 @@ const NOT_TYPED = new Set([
   "CommandsReport.harness", // the worker's
   "CommandsReport.repository",
   "ComparisonAsk.experiment", // picked from the project's experiments
+  "ExperimentRunIn.pool", // picked from the project's runner pools
   "ExperimentRunIn.variant", // picked from the experiment's variants
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",
@@ -64,6 +65,7 @@ const NOT_TYPED = new Set([
   "RecordedMessageIn.author", // the worker's
   "RecordedMessageIn.stage_id",
   "RefusalResolve.dedupe_key", // the worker's
+  "ReportedNeeds.version", // a runner's, with the version it loaded
   "RouteHoldsRelease.build_id", // a runner's
   "RouteHoldsRelease.fact_version",
   "RunStart.restart_of", // fact's own restarts

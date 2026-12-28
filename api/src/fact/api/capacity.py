@@ -2,7 +2,7 @@
 Each runner pool's live capacity: the free slots its connected runners advertise (`fact.core.capacity`).
 
 A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, how it runs it (`type`), its
-slots and how many are free, the runs holding its slots, its fact version and how its harnesses sign in (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
+slots and how many are free, the runs holding its slots, its fact version, how its harnesses sign in and the secrets theirs need that it lacks (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
 run that left its machine, a runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills their projects (`start_ready`) without waiting for a sync pass. `start_next` starts a new task, and gives a run its slot back, only while
 `connected` runners have a free slot. Each start and each grant `take`s one, a person's start included (it waits for
@@ -44,6 +44,8 @@ class PoolSlots(BaseModel):
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
     # how each harness the machine runs signs in, never a value
     harness_sign_ins: dict[HarnessName, SignIn] = Field(default_factory=dict, max_length=MAX_HARNESSES)
+    # the secrets its project's harness values need that the machine lacks, by name, never a value
+    secrets_missing: list[SecretName] = Field(default_factory=list, max_length=MAX_SECRETS)
     shared: bool = False  # other pools use the runner's slots too
 
 
@@ -63,6 +65,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         version=row.version,
         runs=[str(r) for r in row.runs or []],
         harness_sign_ins=row.harness_sign_ins or {},
+        secrets_missing=[str(name) for name in row.secrets_missing or []],
         shared=bool(row.shared),
         stopped=row.stopped,
     )
@@ -113,6 +116,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold, row.type = now, slots.hold, slots.type
         row.version, row.runs, row.harness_sign_ins = slots.version, slots.runs, dict(slots.harness_sign_ins)
+        row.secrets_missing = list(slots.secrets_missing)
         row.shared, row.stopped, row.serving_state = slots.shared, False, slots.serving_state
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]

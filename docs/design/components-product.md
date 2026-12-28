@@ -280,7 +280,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### ModelPicker
 
-`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default, and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "CODEX_API_KEY is not set on the runner", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.
+`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default (the first a runner pool can run), and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "No runner pool has Codex", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.
 
 A harness's mark is `HarnessMark` (`components/icons`), by the icon name its harness value gives: Claude's in its own orange (`mark-claude`, both themes), OpenAI's in the text's colour, the `agent` icon for any other.
 
@@ -391,9 +391,9 @@ A comparison without a run is `clock`, and one stopped or ended early with no re
 
 ### Comparison
 
-A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its variants are muted tags, the default first.
+A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its setups are muted tags, the reference first. One that compares pools alone is called Runner pools; an experiment's name is in mono.
 
-Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per variant, the default first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
+Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per setup, the reference first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
 
 **Stop comparison** is `destructive` on the page and a small `secondary` in the list. It always asks first, with the stop icon on the dialog's button.
 
@@ -401,9 +401,9 @@ A benchmark task a comparison uses says "In a comparison" with the `compare` ico
 
 ### Change
 
-A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
+A change since the version before, of a variant against the default, or of a comparison's setup against its reference: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
-A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
+A variant's or a setup's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
 
 ### RunDots
 

@@ -69,7 +69,8 @@ Why the step calls it and not the workflow before the call: a run may change mac
 
 `has_secret` is an activity on the workspace's machine, so its answer is in the run's history and the workflow stays deterministic. It is refused while the run holds no workspace.
 
-`await run.can_use_harness(codex())` asks the same machine whether a harness can run there: its CLI installed (on `PATH` on `local`, in the run's image on `docker`) and one of its sign-ins present. Each harness value declares its own, so it holds for Claude Code, Codex, Pi or a custom harness alike. The standard workflow's chooser uses it.
+`await run.can_use_harness(codex())` asks the same machine whether a harness can run there: its CLI installed (on `PATH` on `local`, in the run's image on `docker`) and one of its sign-ins present. Each harness value declares its own, so it holds for Claude Code, Codex, Pi or a custom harness alike.
+**The first a machine can use.** The SDK ships the usual chooser: a list of harnesses in order, of which each session takes the first its machine can use. A workflow that should run on several accounts names it: Opus, else Astra. Because it is a list and not a function, fact can read it, so the run goes only to [a pool that has one of them](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses).
 
 The secret names `has_secret` tests are the project's choice, harnesses' or any other. fact never predicts which secrets a machine should hold.
 
@@ -85,20 +86,20 @@ plan = Interactive(
     choices={
         "Opus": opus,
         "Sonnet": sonnet,
-        "Sol": codex(model="gpt-6.2-sol"),
         "Astra": codex(model="gpt-6.3-astra"),
+        "Sol": codex(model="gpt-6.2-sol"),
     },
 )
 ```
 
-The first is the default and the one a new chat starts on. A step without `choices` runs on its harness, and its chat shows no picker.
+The default, which a new chat starts on, is the first one that a pool of the project has. So planning starts on Opus, or on Astra in a project with Codex alone. A chat goes to a pool that has its pick's harness, whatever the default. A step without `choices` runs on its harness, and its chat shows no picker.
 
 Why the code lists them, and not the harness: each choice carries its own endpoint, credentials and tools, so any provider works, and code stays the one place a harness or a model is named. The person only picks among what it offers.
 
 - **The pick belongs to the chat.** It is kept with the session, so it survives a pause and a resumed draft. A new chat starts on the default again: one expensive choice must not quietly become the norm.
 - **The model changes on any message, the harness never does.** A choice on the same harness as the session applies from the next turn. One on another harness is for a new chat only, because a harness cannot resume another's session.
-- **A choice whose secret the runner lacks is shown disabled**, naming the secret. No choice's secret is [required](#required-inputs) for the project's version to load.
-- **AI edit and a gate's chat offer none.** They are fact's [built-in workflows](project-config.md#built-in-workflows) and run on the project's default harness, with its runner's credentials.
+- **A choice no pool of the project can run is shown disabled**, naming what is missing. One that a single pool can run is offered, whatever the others lack. No choice's secret is [required](#required-inputs) for the project's version to load.
+- **AI edit and a gate's chat offer none.** They are fact's [built-in workflows](project-config.md#built-in-workflows) and run on Opus, else Astra, with the runner's credentials.
 
 A harness value says how it is shown: its label ("Claude Code") and its icon, which the harnesses fact ships set. A harness with no icon of its own gets a generic one. Nothing in the UI branches on which harness it is.
 

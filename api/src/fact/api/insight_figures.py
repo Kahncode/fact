@@ -2,7 +2,7 @@
 A workflow's headline numbers and its time day by day (`docs/spec/ui-insights.md`, Workflow dashboard).
 
 Total time is a run's `ended_at - started_at`, machine time its `machine_seconds`, waiting time its
-`human_wait_seconds`, cost its `cost_usd` when every agent step reported one (an unknown cost is never 0, only
+`human_wait_seconds`, cost its `cost_usd` when every step that ran a model reported one (an unknown cost is never 0, only
 counted). A stage's time and cost in a run are those of its finished steps, every attempt added
 (`fact.api.run_totals.step_machine_seconds`). Percentiles interpolate linearly between the two nearest values.
 """
@@ -16,6 +16,7 @@ from decimal import Decimal
 from fact.api.insight_schemas import Figures, Spread, StageDay, TimeDay
 from fact.api.insight_stages import SUCCEEDED, per
 from fact.api.run_totals import step_machine_seconds
+from fact.api.unknown_costs import has_unknown_cost
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Run, Step
 
@@ -87,7 +88,7 @@ def _by_end_day(runs: Sequence[Run]) -> dict[date, list[Run]]:
 
 
 def _known_cost(run: Run) -> float | None:
-    """Return a finished run's cost when every agent step reported one, else None (an unknown cost is never 0)."""
+    """Return a finished run's cost when every step that ran a model reported one, else None (an unknown cost is never 0)."""
     known = run.status == RunStatus.FINISHED and run.cost_unknown_steps == 0
     return float(run.cost_usd) if known else None
 
@@ -119,7 +120,7 @@ class _InRun:
     """A stage in one run: the machine time and the cost of its finished steps, every attempt added."""
 
     seconds: float = 0.0
-    cost: Decimal | None = Decimal(0)  # None once one of its agent steps reported no cost
+    cost: Decimal | None = Decimal(0)  # None once one of its steps has an unknown cost
 
 
 def _stage_runs(steps: Sequence[Step]) -> dict[tuple[str, str], _InRun]:
@@ -131,7 +132,7 @@ def _stage_runs(steps: Sequence[Step]) -> dict[tuple[str, str], _InRun]:
         pair.seconds += step_machine_seconds(step)
         if step.cost_usd is not None and pair.cost is not None:
             pair.cost += Decimal(step.cost_usd)
-        elif step.cost_usd is None and step.harness is not None:
+        elif has_unknown_cost(step):
             pair.cost = None
     return found
 

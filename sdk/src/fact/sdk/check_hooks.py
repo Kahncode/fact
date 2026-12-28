@@ -28,7 +28,8 @@ ROUTE_FILE = f"{HOOKS_DIR}/{ROUTE}.py"
 WORK_TYPES: tuple[TaskType, ...] = get_args(TaskType)
 
 
-def _package(name: str, path: Path) -> ModuleType:
+def new_package(name: str, path: Path) -> ModuleType:
+    """Make the package `name` for the folder `path`, so its modules import each other relatively."""
     package = ModuleType(name)
     package.__path__ = [str(path)]
     package.__package__ = name
@@ -43,13 +44,13 @@ def project_package(package: str, fact_dir: Path, workflow_modules: Mapping[str,
     Its `hooks` subpackage takes the hook modules (`import_hooks`); a module of either not imported yet (a
     `_`-prefixed helper) is found in its folder.
     """
-    root = _package(package, fact_dir)
-    workflows = _package(f"{package}.{WORKFLOWS}", fact_dir / WORKFLOWS)
+    root = new_package(package, fact_dir)
+    workflows = new_package(f"{package}.{WORKFLOWS}", fact_dir / WORKFLOWS)
     setattr(root, WORKFLOWS, workflows)
     for stem, module in workflow_modules.items():
         sys.modules[f"{workflows.__name__}.{stem}"] = module
         setattr(workflows, stem, module)
-    setattr(root, HOOKS_DIR, _package(f"{package}.{HOOKS_DIR}", fact_dir / HOOKS_DIR))
+    setattr(root, HOOKS_DIR, new_package(f"{package}.{HOOKS_DIR}", fact_dir / HOOKS_DIR))
 
 
 def import_hooks(

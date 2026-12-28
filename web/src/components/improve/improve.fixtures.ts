@@ -10,7 +10,12 @@ export const BENCH = "fact:demo/bench-1";
 
 type Point = Schemas["PointOut"];
 
-const spread = (median: number, low = median, high = median) => ({ median, low, high, count: 3 });
+export const spread = (median: number, low = median, high = median) => ({
+  median,
+  low,
+  high,
+  count: 3,
+});
 
 export function benchRun(
   id: string,
@@ -178,9 +183,15 @@ export const SCORERS: Schemas["ScorerOut"][] = [
   },
 ];
 
+/** A setup of `demo/default`, the project's one pool, named by its variant alone. */
+export function setup(variant: string, pool = "default"): Schemas["NamedSetup"] {
+  return { variant, pool: `${PROJECT}/${pool}`, name: variant };
+}
+
 const comparison = {
   experiment: "verify_tool",
-  variants: ["tool"],
+  setups: [setup("default"), setup("tool")],
+  reference: "default",
   tasks: [BENCH],
   runs_each: 3,
   started_at: "2026-12-10T10:00:00Z",
@@ -201,8 +212,19 @@ export const COMPARISONS: Schemas["ComparisonRow"][] = [
   { ...comparison, id: 1, experiment: "short_plan", state: "finished", runs: 6, runs_ended: 6 },
 ];
 
-/** The project and every Improve read, as seeded. */
-export function serveImprove() {
+const load = (pool: string, index: number): Schemas["PoolLoad"] => ({
+  project: PROJECT,
+  pool: `${PROJECT}/${pool}`,
+  pool_type: "docker",
+  priority: -index,
+  max_concurrent_runs: null,
+  active: 0,
+  slots: 2,
+  hold: "",
+});
+
+/** The project, with its `pools` by priority, and every Improve read, as seeded. */
+export function serveImprove(pools: readonly string[] = ["default"]) {
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) =>
       response(200).json({
@@ -220,6 +242,7 @@ export function serveImprove() {
         quiet: false,
         first_sync_requested: false,
         starved: false,
+        pools: pools.map(load),
       }),
     ),
     http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>
@@ -259,37 +282,4 @@ export function serveImprove() {
         : response.untyped(new Response(null, { status: 404 }));
     }),
   );
-}
-
-/** A scorer's weeks and two scored runs, whatever the score; returns each score and order its runs were asked in. */
-export function serveScorer({
-  note = "One helper repeated in two files.",
-}: { note?: string | null } = {}) {
-  const asked: string[] = [];
-  const run = (id: string, title: string, number: number): Schemas["ScoredRun"] => ({
-    run_id: id,
-    task_key: `gh:example/demo#${String(number)}`,
-    task_title: title,
-    value: 0.84,
-    note: null,
-    recorded_at: "2026-12-20T10:00:00Z",
-  });
-  server.use(
-    http.get("/api/v1/projects/{project}/scorers/{name}/weeks", ({ response }) =>
-      response(200).json([
-        { week: "2026-12-07", spread: spread(0.7, 0.6, 0.9) },
-        { week: "2026-12-14", spread: null },
-        { week: "2026-12-21", spread: spread(0.81, 0.7, 0.95) },
-      ]),
-    ),
-    http.get("/api/v1/projects/{project}/scorers/{name}/runs", ({ query, response }) => {
-      asked.push(`${query.get("score")} ${query.get("order") ?? ""}`);
-      const runs = [
-        { ...run("run-a", "Retry flaky checks once", 214), note },
-        run("run-b", "Tidy the header", 210),
-      ];
-      return response(200).json({ runs, total: runs.length });
-    }),
-  );
-  return asked;
 }

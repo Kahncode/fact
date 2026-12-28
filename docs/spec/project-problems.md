@@ -29,7 +29,8 @@ All of it is read from state and gone as soon as its cause is. One computation d
 | 9 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** | No |
 | 10 | **Project paused** | Info | **Resume** | No |
 | 11 | **Runner pool paused by a person** | Info | **Resume** | No |
-| 12 | **Default branch red** | Warning | **Plan**, for whoever may write; the line links the commit and its failed checks | Yes |
+| 12 | **A pool's machines sign in differently**: one lacks a harness another has | Warning | **Open Runners** | Yes |
+| 13 | **Default branch red** | Warning | **Plan**, for whoever may write; the line links the commit and its failed checks | Yes |
 
 What each case covers:
 
@@ -37,6 +38,8 @@ What each case covers:
 - **Held by a factory problem**: the project needs a newer fact, or names a harness or pool type the factory does not provide.
 - **Repository to confirm**: an `access` refusal for a repository no admin of it has confirmed ([project-isolation.md](project-isolation.md)).
 - **A runner's problem**: Docker not running, a secret its harnesses need missing, a fact version it cannot install.
+
+- **A pool's machines sign in differently**: the pool counts as having only what all its machines have ([runner pools](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses)). The line names the machine, the harness it lacks and `fact runner configure`. One problem per pool. A subscription on one machine and an API key on another is no difference.
 
 Not project problems: a failed run or a held task, which are the task's, and a factory problem that holds no project.
 

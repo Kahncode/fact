@@ -1,10 +1,11 @@
 """
-Comparisons (`docs/spec/benchmarks.md`, Comparisons): an experiment's variants beside the default, on benchmark tasks.
+Comparisons (`docs/spec/benchmarks.md`, Comparisons): setups compared with one of them, on benchmark tasks.
 
-A *comparison* (`Comparison`) runs each of its tasks (`ComparisonTask`) `runs_each` times with each of its variants
-forced, and as often with the default, whose runs are the task's ordinary benchmark runs. Which runs count for it is
-never stored: they are found through what they ran, the task, the variant and the version (`fact.api.comparison_runs`),
-so one run counts for every comparison it serves.
+A *setup* is a variant of the comparison's experiment, or the default, on one runner pool (`fact.core.setups`). A
+*comparison* (`Comparison`) runs each of its tasks (`ComparisonTask`) `runs_each` times in each of its setups; the
+default's runs are the task's ordinary benchmark runs. Which runs count for it is never stored: they are found through
+what they ran, the task, the variant, the version and the pool (`fact.api.comparison_runs`), so one run counts for every
+comparison it serves.
 
 It ends once, as `ComparisonEnding` says, and is never removed but with its project. Why it is going, waiting or done
 otherwise is worked out from its runs.
@@ -15,6 +16,7 @@ from enum import StrEnum
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
+from fact.core.setups import Setup
 from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,9 +34,14 @@ class Comparison(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
-    experiment: Mapped[str] = mapped_column(String(100))
-    variants: Mapped[list[str]] = mapped_column(JSON, default=list)  # those beside the default, as its runs take turns
-    runs_each: Mapped[int] = mapped_column(Integer)  # of each variant, and of the default, on each task
+    experiment: Mapped[str] = mapped_column(String(100))  # "" for none: its setups are all the default
+    # its setups, in the order its runs take turns: each one's variant (`default` for the default), and its pool's key
+    variants: Mapped[list[str]] = mapped_column(JSON, default=list)
+    pools: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    reference: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )  # which setup the others are read against
+    runs_each: Mapped[int] = mapped_column(Integer)  # of each setup, on each task
     scorers: Mapped[list[str]] = mapped_column(JSON, default=list)  # the project's `benchmarks.scorers` when asked
     # the version current when it started: an earlier run counts for it when it ran that one
     config_version: Mapped[str] = mapped_column(String(64))
@@ -45,6 +52,11 @@ class Comparison(Base):
     ending: Mapped[str | None] = mapped_column(String(20))  # `ComparisonEnding`, once it ended
     end_reason: Mapped[str | None] = mapped_column(Text)  # why it ended early
     stopped_by_user: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+    @property
+    def setups(self) -> tuple[Setup, ...]:
+        """Its setups, in order."""
+        return tuple(Setup(variant=v, pool=p) for v, p in zip(self.variants, self.pools, strict=True))
 
 
 class ComparisonTask(Base):

@@ -20,9 +20,11 @@ from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.subscription_usage import SubscriptionUsage
 from fact.worker.capacity import Advertiser
+from fact.worker.machine_slots import MachineSlots
 from fact.worker.runner_config import READ_AGAIN_S, HomeWatch, Wakes, keep_reading, read_again, set_credential
 from fact.worker.runner_pools import RunnerPools
 from fact.worker.secrets import runner_secrets
+from fact.worker.slots import Slots
 from fact.worker.usage_watch import UsageWatch
 from fact.worker.wake import Wake
 
@@ -199,7 +201,7 @@ async def test_a_token_replaced_in_the_env_file_is_sent_from_the_next_read(home:
         assert http.headers["Authorization"] == "Bearer tok-new"
 
 
-async def test_a_woken_advertiser_beats_at_once_not_at_its_next_heartbeat() -> None:
+async def test_a_woken_advertiser_beats_at_once_not_at_its_next_heartbeat(tmp_path: Path) -> None:
     beats = asyncio.Queue[None]()
 
     def answer(_request: httpx.Request) -> httpx.Response:
@@ -207,7 +209,8 @@ async def test_a_woken_advertiser_beats_at_once_not_at_its_next_heartbeat() -> N
         return httpx.Response(204)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
-        advertiser = Advertiser(http, API, "pc", {})
+        slots = Slots("acme/docker", MachineSlots(1), tmp_path / "slots.json")
+        advertiser = Advertiser(http, API, "pc", {"acme/docker": slots})
         task = asyncio.get_running_loop().create_task(advertiser.run())
         try:
             async with asyncio.timeout(5):

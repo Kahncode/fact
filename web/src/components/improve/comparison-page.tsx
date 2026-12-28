@@ -4,10 +4,12 @@ import { Fragment, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { comparisonQuery, useAnalyzeComparison, useStopComparison } from "@/api/comparison-queries";
+import { useProjectPools } from "@/api/pool-queries";
 import { DetailHeader } from "@/components/detail-header";
 import { Icon } from "@/components/icons";
 import { AnalyzeComparison } from "@/components/improve/analyze-comparison";
 import { ComparisonChip, RunsDone } from "@/components/improve/comparison-parts";
+import { ComparisonNotes } from "@/components/improve/comparison-notes";
 import { ComparisonReport } from "@/components/improve/comparison-report";
 import { ComparisonByTask, ComparisonResult } from "@/components/improve/comparison-result";
 import { ComparisonRuns } from "@/components/improve/comparison-runs";
@@ -20,10 +22,15 @@ import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { counted, isGoing, isHalted } from "@/lib/comparisons";
+import {
+  comparisonName,
+  counted,
+  isGoing,
+  isHalted,
+  setupNames,
+  sharedPool,
+} from "@/lib/comparisons";
 import { formatUsd } from "@/lib/format";
-import { DEFAULT_ARM } from "@/lib/improve";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // A comparison's page (docs/spec/benchmarks.md, The Comparisons view), `improve/comparisons/<id>`: how far it is and why
@@ -33,22 +40,25 @@ import { useNarrowFrame } from "@/lib/narrow";
 type Comparison = Schemas["ComparisonOut"];
 
 /** "sonnet and haiku against default". */
-function Title({ variants }: { variants: readonly string[] }) {
+function Title({ comparison }: { comparison: Comparison }) {
+  const [reference, ...others] = setupNames(comparison);
   return (
     <>
-      {variants.map((variant, index) => (
-        <Fragment key={variant}>
-          {index > 0 && (index === variants.length - 1 ? " and " : ", ")}
-          <span className="font-mono">{variant}</span>
+      {others.map((name, index) => (
+        <Fragment key={name}>
+          {index > 0 && (index === others.length - 1 ? " and " : ", ")}
+          <span className="font-mono">{name}</span>
         </Fragment>
       ))}{" "}
-      against <span className="font-mono">{DEFAULT_ARM}</span>
+      against <span className="font-mono">{reference}</span>
     </>
   );
 }
 
-function Facts({ comparison }: { comparison: Comparison }) {
+function Facts({ project, comparison }: { project: string; comparison: Comparison }) {
   const going = isGoing(comparison);
+  const pool = sharedPool(comparison);
+  const several = useProjectPools(project).length > 1;
   return (
     <>
       <ComparisonChip state={comparison.state} />
@@ -58,6 +68,11 @@ function Facts({ comparison }: { comparison: Comparison }) {
       <span className="text-sm text-ink-muted">
         {counted(comparison.tasks.length, "task")}, {counted(comparison.runs_each, "run")} each
       </span>
+      {pool && several && (
+        <span className="text-sm text-ink-muted">
+          On <span className="font-mono">{pool}</span>
+        </span>
+      )}
       {comparison.cost_usd > 0 && (
         <span className="text-sm text-ink-muted">
           <span className="font-mono">{formatUsd(comparison.cost_usd)}</span>
@@ -73,58 +88,10 @@ function Facts({ comparison }: { comparison: Comparison }) {
   );
 }
 
-/** How many ready tasks wait too; the API's count stops at the first few (`more_ready`). */
-function readyText({ ready_tasks: ready, more_ready: more }: Comparison): string {
-  if (more) return `${String(ready)} or more ready tasks wait`;
-  return `${counted(ready, "ready task")} ${ready === 1 ? "waits" : "wait"}`;
-}
-
-/** What a waiting comparison waits for. */
-function waitText(comparison: Comparison): string {
-  switch (comparison.waits_for) {
-    case "paused":
-      return "The project is paused: its runs start once it is resumed.";
-    case "ready_tasks":
-      return `${readyText(comparison)} too, and every 4th start goes to a background run.`;
-    case "background_runs":
-      return "Another background run goes, and its own come after it.";
-    default:
-      return "Its next run starts as soon as a slot is free.";
-  }
-}
-
-/** Why it waits, why it ended early, or that it can no longer be compared again. */
-function Note({ comparison }: { comparison: Comparison }) {
-  const { state, ahead } = comparison;
-  if (state === "waiting")
-    return (
-      <Callout icon="time" role="status">
-        <strong>Waiting for a turn.</strong> {waitText(comparison)}
-        {ahead > 0 &&
-          ` ${counted(ahead, "comparison")} ${ahead === 1 ? "is" : "are"} ahead of this one.`}
-      </Callout>
-    );
-  if (state === "ended_early")
-    return (
-      <Callout tone="attention" icon="info">
-        <strong>Ended early</strong>: {comparison.end_reason ?? "Its variants can no longer run."}{" "}
-        What ran is kept.
-      </Callout>
-    );
-  if (state !== "running" && !comparison.declared)
-    return (
-      <Callout>
-        The experiment has ended: the project no longer declares{" "}
-        <span className="font-mono">{comparison.experiment}</span> with these variants. This
-        comparison is kept with its runs.
-      </Callout>
-    );
-  return null;
-}
-
 /** Why it cannot be compared again; undefined when it can. */
 function whyNotAgain({ declared, task_results: tasks }: Comparison): string | undefined {
-  if (!declared) return "The project no longer declares its experiment or one of its variants.";
+  if (!declared)
+    return "The project no longer declares its experiment, one of its variants or one of its runner pools.";
   if (tasks.some((task) => task.deleted)) return "One of its benchmark tasks was deleted.";
   return undefined;
 }
@@ -168,18 +135,24 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
     <DetailHeader
       above={
         <span className="text-sm text-ink-muted">
-          Comparison of experiment{" "}
-          <Link
-            to="/projects/$project/improve/experiments/$name"
-            params={{ project, name: comparison.experiment }}
-            className="font-mono text-sage-ink hover:underline"
-          >
-            {comparison.experiment}
-          </Link>
+          {comparison.experiment === null ? (
+            "Comparison of runner pools"
+          ) : (
+            <>
+              Comparison of experiment{" "}
+              <Link
+                to="/projects/$project/improve/experiments/$name"
+                params={{ project, name: comparison.experiment }}
+                className="font-mono text-sage-ink hover:underline"
+              >
+                {comparison.experiment}
+              </Link>
+            </>
+          )}
         </span>
       }
-      title={<Title variants={comparison.variants} />}
-      facts={<Facts comparison={comparison} />}
+      title={<Title comparison={comparison} />}
+      facts={<Facts project={project} comparison={comparison} />}
       actions={
         isHalted(comparison) ? (
           <AnalyzeComparison project={project} comparison={comparison} analyze={analyze} />
@@ -205,7 +178,7 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
         <>
           <StopError stop={stop} />
           <ActionError error={analyze.error} what="start the analysis" />
-          <Note comparison={comparison} />
+          <ComparisonNotes project={project} comparison={comparison} />
           {asking && going && (
             <StopDialog
               comparison={comparison}
@@ -237,7 +210,7 @@ export function ComparisonView({ project, id }: { project: string; id: number })
       project={project}
       view="comparisons"
       sub={{
-        label: data?.experiment ?? "Comparison",
+        label: data ? comparisonName(data.experiment) : "Comparison",
         link: {
           to: "/projects/$project/improve/comparisons/$id",
           params: { project, id: String(id) },

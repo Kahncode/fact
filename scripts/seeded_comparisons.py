@@ -35,7 +35,9 @@ async def seed_comparisons(
     early = Comparison(
         **same,
         experiment="session_labels",
-        variants=["labeled"],
+        variants=["labeled", "default"],
+        pools=finished.pools,
+        reference=1,
         runs_each=2,
         started_at=later,
         ended_at=later + timedelta(hours=2),
@@ -46,6 +48,8 @@ async def seed_comparisons(
         **same,
         experiment=finished.experiment,
         variants=finished.variants,
+        pools=finished.pools,
+        reference=finished.reference,
         runs_each=3,
         started_at=later + timedelta(days=1),
         ended_at=later + timedelta(days=1, hours=3),
@@ -55,6 +59,8 @@ async def seed_comparisons(
         **same,
         experiment=finished.experiment,
         variants=finished.variants,
+        pools=finished.pools,
+        reference=finished.reference,
         runs_each=3,
         started_at=datetime.now(UTC) - WAITED,
     )

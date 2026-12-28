@@ -14,9 +14,14 @@ A `harness=` is a harness value or such a chooser (`HarnessChooser`), on the wor
 before each session, once the pool's hold was waited out and the workspace is on the machine that runs the session
 (`fact.sdk.agents`): a run may change machine at that hold. fact never predicts which secrets a machine should hold, so
 the workflow's code asks. Each answer is an activity's, so it is in the run's history.
+
+The usual chooser is `first_usable([OPUS, codex()])`: each session takes the first its machine can use. As it is a list,
+fact reads it without a run and gives the run only a runner pool that has one of them
+(`docs/spec/runner-pools.md`, A run goes to a pool that has its harnesses); what a function returns only its run knows.
 """
 
 import inspect
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Protocol, TypeIs
 
 from temporalio import workflow
@@ -38,9 +43,37 @@ class HarnessChooser(Protocol):
         ...
 
 
+class FirstUsable:
+    """The chooser `first_usable` returns: `harnesses`, of which each session takes the first its machine can use."""
+
+    def __init__(self, harnesses: tuple[Harness, ...]) -> None:
+        self.harnesses = harnesses
+
+    async def __call__(self, run: RunMachine) -> Harness:
+        """Return the first the machine can use; the first of all when it can use none, whose session then says why."""
+        for harness in self.harnesses:
+            if await run.can_use_harness(harness):
+                return harness
+        return self.harnesses[0]
+
+
+def first_usable(harnesses: Iterable[Harness]) -> HarnessChooser:
+    """
+    Return the chooser that takes, for each session, the first of `harnesses` its machine can use: Opus, else Codex.
+
+    A run of its workflow goes only to a runner pool that has one of them. On a machine that can use none, the session
+    starts on the first and ends with the runner configuration error that names what it lacks.
+    """
+    listed = tuple(harnesses) if isinstance(harnesses, Iterable) else ()
+    if not listed or not all(isinstance(each, Harness) for each in listed):
+        msg = f"first_usable: list harness values, such as [claude_code(model='opus'), codex()], not {harnesses!r}"
+        raise TypeError(msg)
+    return FirstUsable(listed)
+
+
 def is_chooser(value: object) -> TypeIs[HarnessChooser]:
-    """Whether `value` is a chooser: an async function (`claude_code` itself, uncalled, is not)."""
-    return inspect.iscoroutinefunction(value)
+    """Whether `value` is a chooser: `first_usable`'s or an async function (`claude_code` itself, uncalled, is not)."""
+    return isinstance(value, FirstUsable) or inspect.iscoroutinefunction(value)
 
 
 class RunMachine:

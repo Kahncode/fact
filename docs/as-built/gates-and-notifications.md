@@ -104,7 +104,7 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `step_notice` | info | a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
-| `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | by case | [project problems](project-problems.md), kept from state and in no Inbox |
+| `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `sign_ins_differ`, `default_branch_red` | by case | [project problems](project-problems.md), kept from state and in no Inbox |
 | `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
 
 The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.

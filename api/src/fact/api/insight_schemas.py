@@ -55,7 +55,7 @@ class DayCost(BaseModel):
 
     day: date
     cost_usd: Decimal = Decimal(0)  # known costs only
-    cost_unknown_steps: int = 0  # steps that ran an agent and reported no cost: unknown, never 0
+    cost_unknown_steps: int = 0  # steps that ran a model and reported no cost: unknown, never 0
     runs: int = 0  # distinct runs with a step counted above (a known or an unknown cost)
 
 
@@ -104,7 +104,7 @@ class StageInsight(BaseModel):
     attempts: int  # its step rows, every attempt
     retries: int  # attempts after the first
     cost_usd: Decimal  # known costs only
-    cost_unknown_steps: int  # agent steps that reported no cost
+    cost_unknown_steps: int  # steps that ran a model and reported no cost
     cost_per_run_usd: Decimal
     machine_seconds: float
     machine_seconds_per_run: float
@@ -150,7 +150,7 @@ class Figures(BaseModel):
     A workflow's headline numbers over a set of runs.
 
     Shares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs
-    that ended; machine time and cost count finished runs, and the average cost only those whose every agent step
+    that ended; machine time and cost count finished runs, and the average cost only those whose every step that ran a model
     reported a cost (an unknown cost is never 0).
     """
 
@@ -201,7 +201,7 @@ class TimeDay(BaseModel):
     total_seconds: Spread | None  # None on a day without a run
     machine_seconds: Spread | None
     waiting_seconds: Spread | None
-    cost_usd: Spread | None  # the finished runs whose every agent step reported a cost; None without one
+    cost_usd: Spread | None  # the finished runs whose every step that ran a model reported a cost; None without one
     cost_unknown_runs: int  # finished runs with a step that reported no cost: unknown, never 0
     cost_runs: int  # the finished runs of known cost `cost_usd` spreads (not `runs - cost_unknown_runs`)
 

@@ -38,10 +38,21 @@ _RESET = (
 TokenEnv = Callable[[], Awaitable[dict[str, str]]]
 
 
-async def run(
-    container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str], *, answers: Sequence[int] = ()
+async def run(  # noqa: PLR0913 - the command, where it runs, then how its failure reads
+    container: str,
+    argv: Sequence[str],
+    cwd: PurePosixPath,
+    env: Mapping[str, str],
+    *,
+    answers: Sequence[int] = (),
+    name: Sequence[str] | None = None,
 ) -> str:
-    """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0 or `answers` when it printed nothing."""
+    """
+    Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0.
+
+    `answers` are the other exit codes allowed when it printed nothing. The error names the words of `name`, else the
+    first two of `argv`.
+    """
     lines: list[str] = []
     code = -1
     async for item in docker_exec.exec_stream(container, argv, cwd, env, ExecOptions(TIMEOUT)):
@@ -51,7 +62,7 @@ async def run(
             code = item.exit_code
     out = "\n".join(lines)
     if code != 0 and (code not in answers or out.strip()):
-        msg = f"{' '.join(argv[:2])} failed ({code}) in {container}: {out}"
+        msg = f"{' '.join(argv[:2] if name is None else name)} failed ({code}) in {container}: {out}"
         raise RunnerError(msg)
     return out
 
@@ -69,7 +80,8 @@ class ContainerCache:
         helper = ["-c", "credential.helper=", "-c", f"credential.https://github.com.helper={CREDENTIAL_HELPER}"]
         env = {**_GIT_ENV, **(await self.token_env() if network else {})}
         argv = ["git", *(helper if network else []), *args]
-        return (await run(self.container, argv, PurePosixPath(cwd), env, answers=answers)).strip()
+        cwd, name = PurePosixPath(cwd), ["git", *args]
+        return (await run(self.container, argv, cwd, env, answers=answers, name=name)).strip()
 
     async def reset(self, cache: PurePath) -> None:
         await run(self.container, ["sh", "-c", _RESET, str(cache)], docker_cli.REPOS, {})

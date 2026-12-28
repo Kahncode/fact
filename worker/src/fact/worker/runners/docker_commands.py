@@ -46,7 +46,7 @@ class DockerCommands:
             return {}
         return {TOKEN_ENV: await self._github.token(run_id, full_names, "read")}
 
-    async def _run(
+    async def _run(  # noqa: PLR0913 - the command, where it runs, then how its failure reads
         self: DockerRunner,
         container: str,
         argv: Sequence[str],
@@ -54,12 +54,13 @@ class DockerCommands:
         env: Mapping[str, str],
         *,
         answers: Sequence[int] = (),
+        name: Sequence[str] | None = None,
     ) -> str:
         """
         Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0.
 
         `answers` are the other exit codes that answer a question (`repo_cache.Git`) when it printed nothing: neither a
-        warning nor an error.
+        warning nor an error. A failure is reported by the words of `name`, else the first two of `argv`.
         """
         lines: list[str] = []
         code = -1
@@ -70,10 +71,9 @@ class DockerCommands:
                 code = item.exit_code
         out = "\n".join(lines)
         if code != 0 and (code not in answers or out.strip()):
-            log.warning(
-                "container_command_failed", container=container, argv=list(argv[:2]), exit_code=code, output=out
-            )
-            msg = f"{' '.join(argv[:2])} failed ({code}) in {container}: {out}"
+            words = list(argv[:2] if name is None else name)
+            log.warning("container_command_failed", container=container, argv=words, exit_code=code, output=out)
+            msg = f"{' '.join(words)} failed ({code}) in {container}: {out}"
             raise RunnerError(msg)
         return out
 
@@ -87,4 +87,5 @@ class DockerCommands:
         answers: Sequence[int] = (),
     ) -> str:
         argv = FACT_GIT.argv(args)
-        return (await self._run(container, argv, cwd, {**_GIT_ENV, **(env or {})}, answers=answers)).strip()
+        env = {**_GIT_ENV, **(env or {})}
+        return (await self._run(container, argv, cwd, env, answers=answers, name=["git", *args])).strip()

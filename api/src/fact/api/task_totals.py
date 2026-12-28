@@ -2,7 +2,7 @@
 A task's totals over every run of it, for the Tasks page and a task's page: run count, machine time, human wait, cost.
 
 One grouped query over `runs` per call, never one per task. The cost is the sum of the runs' known costs
-(`runs.cost_usd`) with the agent steps whose cost is unknown counted apart (`runs.cost_unknown_steps`): an unknown
+(`runs.cost_usd`) with the steps whose cost is unknown counted apart (`runs.cost_unknown_steps`): an unknown
 cost is never read as 0.
 """
 
@@ -24,7 +24,7 @@ class TaskTotals(BaseModel):
     machine_seconds: float = 0.0
     human_wait_seconds: float = 0.0
     cost_usd: Decimal = Decimal(0)  # the known costs only
-    cost_unknown_steps: int = 0  # agent steps that reported no cost, over every run
+    cost_unknown_steps: int = 0  # steps that ran a model and reported no cost, over every run
 
 
 async def task_totals(session: AsyncSession, project: str, keys: Collection[str]) -> dict[str, TaskTotals]:

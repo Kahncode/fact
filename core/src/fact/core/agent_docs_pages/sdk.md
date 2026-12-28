@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.38.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.39.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -170,22 +170,18 @@ it, whatever the step's `on_green`.
 ## `ComparisonData`
 
 ```python
-class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: list[str], payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: str | None = None, description: <class 'str'> = '', declared: <class 'bool'> = True, setups: list[fact.core.setups.NamedSetup], reference: <class 'str'>, payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, machines: dict[str, str] = <factory>, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
 ```
 
 Everything a comparison's analysis reads.
 
-Members:
-
-- `arms`: `property -> list[str]`
-
 ## `ComparisonReport`
 
 ```python
-class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'], best_variant: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedVariant], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'] | None = None, best_setup: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedSetup], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
 ```
 
-An analysis run's `report` output on a comparison: the arms ranked, and one next step.
+An analysis run's `report` output on a comparison: the setups ranked, and one next step.
 
 ## `ExperimentData`
 
@@ -653,6 +649,17 @@ def comparison_context(data: ComparisonData) -> str
 
 Return what the analysis agent reads about the comparison, as markdown.
 
+## `first_usable`
+
+```python
+def first_usable(harnesses: Iterable[Harness]) -> HarnessChooser
+```
+
+Return the chooser that takes, for each session, the first of `harnesses` its machine can use: Opus, else Codex.
+
+A run of its workflow goes only to a runner pool that has one of them. On a machine that can use none, the session
+starts on the first and ends with the runner configuration error that names what it lacks.
+
 ## `harness`
 
 ```python
@@ -695,10 +702,10 @@ secret of the same name (`secret("OPENROUTER_API_KEY")`); any other provider's k
 ## `ranking_problem`
 
 ```python
-def ranking_problem(report: ComparisonReport, arms: Sequence[str]) -> str | None
+def ranking_problem(report: ComparisonReport, data: ComparisonData) -> str | None
 ```
 
-Return why the report's ranking does not fit the compared `arms`; None when it ranks each once, consistently.
+Return why the report does not fit what was compared; None when it ranks each setup once, consistently.
 
 ## `review_context`
 
@@ -958,6 +965,60 @@ What a `Script` step's command is given and may return: its input file and resul
     },
     "progress": {
       "type": "string"
+    },
+    "usage": {
+      "additionalProperties": false,
+      "description": "What one call of a model used, as the script that made it reports it (a `usage` event).\n\n`tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`. A call without a\n`cost_usd` has an unknown cost, never 0. A field it does not know is refused: a misspelled cost would be lost.",
+      "properties": {
+        "cache_read_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Cache Read Tokens",
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Cache Write Tokens",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "model": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "tokens_in": {
+          "minimum": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "tokens_in"
+      ],
+      "title": "ModelCall",
+      "type": "object"
     }
   },
   "exit_codes": {

@@ -19,16 +19,17 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli.runner_home import Home, HomeError, use_home
+from fact.cli.runner_home import use_home
 from fact.cli.runner_home_pools import remove_pool, revoke_all, tell_stopped
-from fact.cli.runner_home_status import pool_runs, runner_running, status_lines, wait_dropped, wait_stopped
+from fact.cli.runner_home_status import pool_runs, status_lines, wait_stopped
 from fact.cli.runner_run import run_runner
-from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
+from fact.cli.runner_service import Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
 from fact.cli.runner_stop import end_orphaned_supervisor, stop_launcher, stop_workers
 from fact.cli.runner_version import api_url, outdated
-from fact.core.runner_home import runner_home
+from fact.core.runner_home import SERVICE_LOG, runner_home
+from fact.core.runner_home_files import Home, HomeError
 
 
 def service_for(folder: Path, platform: str | None = None) -> Service:
@@ -91,13 +92,8 @@ def leave(
             raise typer.Exit(1)
         typer.echo(f"Leaving {pool} ends its {listed}.")
 
-    def wait() -> None:
-        if runner_running(home.folder):
-            typer.echo(f"Waiting for the runner to drop {pool}...")
-            wait_dropped(home.folder, pool)
-
     try:
-        revoked = remove_pool(home, pool, wait=wait)
+        revoked = remove_pool(home, pool)
     except HomeError as exc:
         raise _fail(exc) from None
     typer.echo(f"Left {pool}: its token is {'revoked' if revoked else 'no longer valid'}.")

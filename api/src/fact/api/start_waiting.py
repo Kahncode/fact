@@ -33,13 +33,14 @@ async def start_waiting(state: State, project: str) -> RunStarted | None:
                 RunStart(task_key=run.task_key, project=project, **WaitingStart(**run.waiting_start or {}).stored()),
                 run.started_by_user,
                 Forced.of(run.forced_experiment, run.forced_variant),
+                run.kept_pool,
             )
             for run in await waiting_runs(session, project)
         ]
-    for run_id, body, user, forced in waiting:
+    for run_id, body, user, forced, pool in waiting:
         async with state.sessions() as session:
             try:
-                return await start_task(state, body, session, user=user, forced=forced, waiting=run_id)
+                return await start_task(state, body, session, user=user, forced=forced, kept_pool=pool, waiting=run_id)
             except HTTPException as exc:
                 await session.rollback()
                 if isinstance(exc, NotServedError):  # nor would the others' `route` calls be taken

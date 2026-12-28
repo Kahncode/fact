@@ -55,7 +55,7 @@ test("a comparison starts from an experiment, its numbers the API's, and is stop
   await page.goto("/projects/demo/improve/experiments/verify_tool");
   await page.getByRole("button", { name: "Compare" }).click();
   const form = page.getByRole("form", { name: "New comparison" });
-  await expect(form.getByRole("checkbox", { name: "tool" })).toBeChecked();
+  await expect(form.getByRole("combobox", { name: "Variant of setup 2" })).toHaveValue("tool");
   await form.getByRole("checkbox", { name: "Rename the seeded runs" }).check();
   await expect(form.getByRole("button", { name: "Start 4 runs" })).toBeEnabled();
   await form.getByRole("textbox", { name: "Runs each" }).fill("3");

@@ -11,7 +11,12 @@ from fact.api.breaking_upgrade import carry_out
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
 from fact.api.invitations.inviter import inviter
-from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
+from fact.api.middleware import (
+    NoStoreMiddleware,
+    RequestIdMiddleware,
+    RevokedPoolsMiddleware,
+    unhandled_exception_handler,
+)
 from fact.api.projects import sync_projects
 from fact.api.push.web_push import WebPush
 from fact.api.quiet import QuietRepositories
@@ -170,6 +175,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     # No FastAPI /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(NoStoreMiddleware)
+    app.add_middleware(RevokedPoolsMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(Exception, unhandled_exception_handler)
     _mount_routers(app, settings)

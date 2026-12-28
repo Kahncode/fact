@@ -16,7 +16,7 @@ A project's admin reads its pools at `GET /pools/{project}`, a factory admin eve
 
 A pool takes a new task only while one of its connected runners has a free slot. The pool's cap applies as well, if it has one ([slots](scheduler.md#slots)). A pool without a free slot, or at its cap, is passed over for the next one.
 
-Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, and how each harness the machine runs signs in, never a value ([runners](runners.md)). It says nothing about usage.
+Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, how each harness the machine runs signs in, and which secrets its project's harness values name that it lacks, never a value ([runners](runners.md)). The last two say [which runs the pool can take](scheduler.md#which-harnesses-a-run-needs). It says nothing about usage.
 
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
@@ -32,9 +32,9 @@ The advertising generation counts the whole machine. The workspaces each other r
 
 A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect. So does a change of its `serving_state`.
 
-Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. The start of a chat [prepared](interactive-sessions.md#prepared-sessions) while its person typed takes none: the runner's next heartbeat after its workspace claims a slot counts it. Two of the scheduler's starts in a row therefore never go past what a runner offered.
+Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. The start of a chat [prepared](interactive-sessions.md#prepared-sessions) while its person typed takes none: the runner's next heartbeat after its workspace claims a slot counts it. It takes one when its pick's harness sends it to another pool than the prepared one. Two of the scheduler's starts in a row therefore never go past what a runner offered.
 
-A heartbeat fills the project's pools only when its pool's capacity comes back from none, or when it is the first after [a hold ended by itself](scheduler.md#triggers). One that offers a slot a granted run has not claimed yet would otherwise start another run.
+A heartbeat fills the project's pools only when its pool's capacity comes back from none, when what the machine signs in with changed, or when it is the first after [a hold ended by itself](scheduler.md#triggers). One that offers a slot a granted run has not claimed yet would otherwise start another run.
 
 A heartbeat between a start and the moment its workspace is prepared may offer that slot again. One run too many can then start; it waits in Temporal for the runner's slot.
 
@@ -54,11 +54,11 @@ A pause stops the scheduler from starting new tasks in one pool, and makes the r
 
 Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again, and goes on in the first pool that can take it. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
-`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool of its project is paused: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the pool's next heartbeat calls `start_next`, which grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
+`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool it may use is paused, all of its project's or the one it is kept to: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the pool's next heartbeat calls `start_next`, which grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 
-The pause holds every run in its pool but two:
+The pause holds every run in its pool but these two:
 
-- a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot;
+- a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot, unless it is [kept to the pool](scheduler.md#a-run-kept-to-a-pool), whose pause then holds it;
 - a run with a light workspace (planning, AI edit, a gate's chat, a chat on results), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
@@ -67,7 +67,7 @@ A step that is running is never interrupted. Waiting for CI or a review and merg
 
 The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
 
-The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it.
+The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it, or, for a run kept to a pool, while that pool is paused or has no runner.
 
 An older generation's worker cannot follow a grant to another pool: its run would prepare its workspace on the pool it started on. The grant and the answer to `POST /runs/{id}/slot` changed shape for it, so `API_COMPAT` moved to 10 and an upgrade across it is a [breaking one](upgrades.md).
 
@@ -75,7 +75,7 @@ An older generation's worker cannot follow a grant to another pool: its run woul
 
 A project that sets `budget_usd_per_day` is held by the same mechanism, on all its pools, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
 
-Its spend of the day is read from state on each read, never stored: the known costs of its runs' steps, an [estimated one](harness-adapters.md#codexs-cost) included, by the step's end, since 00:00 UTC. An agent step with an unknown cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
+Its spend of the day is read from state on each read, never stored: the known costs of its runs' steps, an [estimated one](harness-adapters.md#codexs-cost) included, by the step's end, since 00:00 UTC. A step that ran a model, an agent's or a script's, with an unknown cost (NULL) adds nothing and is counted as unknown; one that ran none has no cost and is not counted.
 
 The budget is reached at the end of the step whose cost crossed it (`reached_at`). From then until the next 00:00 UTC:
 

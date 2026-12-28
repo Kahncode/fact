@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from fact.api.analysis_requests import runs_left
 from fact.api.authors import author_name
 from fact.api.benchmark_config import config_now
+from fact.api.comparison_machines import different_machines
 from fact.api.comparison_reports import latest_report, report_lines
 from fact.api.comparison_results import MeasuredRun, results, too_few
 from fact.api.comparison_runs import (
@@ -34,7 +35,7 @@ from fact.api.comparison_schemas import (
     CountedTaskRun,
     NotCounted,
 )
-from fact.api.comparison_steps import undeclared
+from fact.api.comparison_steps import undeclared, wanted_runs
 from fact.api.comparison_waits import Waiting, waiting_of
 from fact.api.experiments import latest_scores
 from fact.api.run_start import active_run_id
@@ -87,8 +88,9 @@ def _row(
 ) -> ComparisonRow:
     return ComparisonRow(
         id=row.id,
-        experiment=row.experiment,
-        variants=row.variants,
+        experiment=row.experiment or None,
+        setups=list(scope.named),
+        reference=scope.reference_arm,
         tasks=[task.task_key for task in tasks],
         runs_each=row.runs_each,
         state=_state(row, progress),
@@ -111,10 +113,11 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
     listed = _row(row, tasks, scope, Progress(ended, len(counted) - ended), await _people(session, [row]))
     measured = await measured_runs(session, counted)
     names = _score_names(row, measured)
-    found = results(measured, scope.arms, scope.tasks, names)
-    waiting = (
-        await waiting_of(settings, session, project, row) if listed.state == ComparisonState.WAITING else Waiting()
-    )
+    found = results(measured, scope.arms, scope.reference_arm, scope.tasks, names)
+    waiting = Waiting()
+    if listed.state == ComparisonState.WAITING:
+        following = {each.setup.pool for each in wanted_runs({row.id: (scope, counted)}, set())}
+        waiting = await waiting_of(settings, session, project, row, following)
     report = await latest_report(session, project, row.id)
     config = await config_now(settings, session, project.name)
     by_task = await _task_results(session, tasks, scope, measured, names)
@@ -129,12 +132,14 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
             session, project.name, internal_key(project.name, analyze_comparison_name(row.id))
         ),
         waits_for=waiting.reason,
+        waits_for_pool=waiting.pool,
         ready_tasks=waiting.ready_tasks,
         more_ready=waiting.more_ready,
         ahead=waiting.ahead,
         declared=config is not None and undeclared(scope, config) is None,
         cost_usd=await _cost(session, counted),
         too_few_runs=too_few(found),
+        machines=await different_machines(session, scope, counted),
         score_names=names,
         results=found,
         task_results=by_task,
@@ -142,7 +147,7 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
 
 
 def _task_run(run: CountedRun) -> CountedTaskRun:
-    return CountedTaskRun(id=run.run_id, variant=run.arm, status=run.status, outcome=run.outcome)
+    return CountedTaskRun(id=run.run_id, setup=run.arm, status=run.status, outcome=run.outcome)
 
 
 async def _cost(session: AsyncSession, counted: Sequence[CountedRun]) -> float:
@@ -205,7 +210,9 @@ async def _task_results(
                 copied_from=copied_from,
                 deleted=deleted is not None,
                 left_out=task.left_out,
-                results=results(own, scope.arms, [task.task_key], names) if task.left_out is None else [],
+                results=results(own, scope.arms, scope.reference_arm, [task.task_key], names)
+                if task.left_out is None
+                else [],
             )
         )
     return found
@@ -220,11 +227,11 @@ async def comparison_runs(
     scope = scope_of(row, tasks, whole=True)
     listed = listed_ids(scope).subquery()
     total = await session.scalar(select(func.count()).select_from(listed)) or 0
+    setup = (listed.c.variant, listed.c.pool)
     query = (
         select(
             Run.id,
             Run.task_key,
-            listed.c.arm.label("variant"),
             Run.status,
             Run.outcome,
             Run.cost_usd,
@@ -234,6 +241,7 @@ async def comparison_runs(
             Run.config_version,
             Run.fact_version,
             (Run.created_at < scope.started_at).label("before"),
+            *setup,
         )
         .join(listed, listed.c.run_id == Run.id)
         .order_by(Run.created_at.desc(), Run.id.desc())
@@ -241,7 +249,11 @@ async def comparison_runs(
         .offset(offset)
     )
     found = [
-        ComparedRun(**run._asdict(), not_counted=_not_counted(run.outcome, run.task_key in left_out))
+        ComparedRun(
+            **run._asdict(),
+            setup=scope.names[run.variant, run.pool],
+            not_counted=_not_counted(run.outcome, run.task_key in left_out),
+        )
         for run in await session.execute(query)
     ]
     return found, total
@@ -263,5 +275,5 @@ async def using(session: AsyncSession, task_keys: Sequence[str]) -> dict[str, li
     )
     found: dict[str, list[ComparisonUse]] = {key: [] for key in task_keys}
     for key, comparison_id, experiment in await session.execute(query):
-        found[key].append(ComparisonUse(id=comparison_id, experiment=experiment))
+        found[key].append(ComparisonUse(id=comparison_id, experiment=experiment or None))
     return found

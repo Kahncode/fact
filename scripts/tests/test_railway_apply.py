@@ -62,6 +62,7 @@ class Factory:
         self.path = path
         self.log: list[str] = []
         self.plans: dict[str, dict] = {}  # by commit of `main`: the plan its PR showed
+        self.later_push: dict[str, bool] = {}  # by commit of `main`: its PR had a push after its plan, its run green
         self.live = OLD
         self.apply_code = 0
         self.git("init", "-q")
@@ -106,15 +107,22 @@ class Factory:
         return 0
 
     def github(self, path: str) -> object:
-        """GitHub's API: a PR's head is `head-<its merge commit>`, its plan's run and artifact are named after it."""
+        """GitHub's API: a PR, its commits, its plan's run and artifact are named after its merge commit."""
         if path.startswith("commits/"):
             commit = path.split("/")[1]
-            merged = {"merged_at": "2026-12-24", "merge_commit_sha": commit, "head": {"sha": f"head-{commit}"}}
-            return [merged]
+            head = {"sha": f"{'later' if commit in self.later_push else 'planned'}-{commit}", "ref": commit}
+            pull = {"merged_at": "2026-12-24", "merge_commit_sha": commit, "head": head}
+            return [pull | {"number": commit, "created_at": "2026-12-23"}]
+        if path.startswith("pulls/"):
+            commit = path.split("/")[1]
+            return [{"sha": f"planned-{commit}"}, {"sha": f"later-{commit}"}]
         if "/workflows/" in path:
-            commit = path.rsplit("head-", 1)[1]
-            return {"workflow_runs": [{"id": commit}] if commit in self.plans else []}
-        return {"artifacts": [{"id": path.split("/")[2], "name": "railway-plan", "expired": False}]}
+            commit = path.split("branch=")[1].split("&", maxsplit=1)[0]
+            later = [{"id": "skipped", "head_sha": f"later-{commit}"}] if self.later_push.get(commit) else []
+            planned = [{"id": commit, "head_sha": f"planned-{commit}"}] if commit in self.plans else []
+            return {"workflow_runs": [run | {"created_at": "2026-12-23"} for run in later + planned]}
+        run = path.split("/")[2]
+        return {"artifacts": [{"id": run, "name": "railway-plan", "expired": False}] if run in self.plans else []}
 
     def download(self, path: str) -> bytes:
         content = io.BytesIO()
@@ -146,6 +154,7 @@ def factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Factory:
     monkeypatch.setattr(railway_deploy.railway_config, "main", found.railway)
     monkeypatch.setattr(railway_deploy.railway_config, "deployed_sha", lambda _url: found.deployed)
     monkeypatch.setattr(railway_apply, "github", found.github)
+    monkeypatch.setattr(railway_apply.railway_plans, "github", found.github)
     monkeypatch.setattr(railway_apply, "download", found.download)
     monkeypatch.setattr(railway_deploy, "redeploy", redeploy)
     monkeypatch.setattr(railway_deploy.supabase_deploy, "send_emails", lambda _commit: 0)
@@ -173,6 +182,14 @@ def test_one_breaking_deploy_applies_every_waiting_change_before_the_code(factor
 def test_a_destructive_change_no_plan_showed_changes_nothing(factory: Factory, shown: dict | None) -> None:
     assert factory.deploy(factory.merge(without(OLD, "worker"), shown=shown)) == 1
     assert (factory.log, factory.live) == (["plan"], OLD)
+
+
+@pytest.mark.parametrize("skipped", [True, False])
+def test_an_earlier_plan_counts_only_when_the_last_push_skipped_its_own(factory: Factory, *, skipped: bool) -> None:
+    commit = factory.merge(KEPT, shown=plan(OLD, KEPT))
+    factory.later_push[commit] = skipped  # else merged while its new plan waited for the approval
+    assert factory.deploy(commit) == (0 if skipped else 1)
+    assert factory.live == (KEPT if skipped else OLD)
 
 
 def test_a_plan_that_showed_a_creation_does_not_confirm_the_deletion(factory: Factory) -> None:

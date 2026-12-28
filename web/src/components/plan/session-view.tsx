@@ -244,6 +244,7 @@ export function FirstMessage({
 }) {
   const copy = useSessionCopy();
   const before = "Nothing exists before your first message";
+  const blocked = picker?.choices?.blocked; // no runner pool can run it
   return (
     <PlanLayout
       header={
@@ -273,11 +274,19 @@ export function FirstMessage({
           max={max}
           onChange={onChange}
           onSend={onSend}
-          canSend
+          canSend={!blocked}
           sending={pending}
           sendPrimary
           placeholder={placeholder}
-          error={<ActionError error={error} what="start the session" />}
+          error={
+            blocked ? (
+              <p role="status" className="text-sm text-status-failed">
+                This chat cannot start: {blocked}.
+              </p>
+            ) : (
+              <ActionError error={error} what="start the session" />
+            )
+          }
           discard={discard && <DiscardButton project={project} taskKey="" disabled why={before} />}
           pause={<PauseButton disabled why={before} pending={false} onPause={() => undefined} />}
           model={picker}

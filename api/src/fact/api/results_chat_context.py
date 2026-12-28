@@ -35,8 +35,8 @@ NEEDS = {
     EndingName.SHIP: "the variant in `variants`. It becomes the project's code, and the experiment goes",
     EndingName.TRY_LIVE: "the variant in `variants`. A share of the live runs takes it, and its experiment page counts them",
     EndingName.RUN_MORE: (
-        "`runs_each`, the runs of each arm on each task in all, those done counted, and `tasks` to add or leave out"
-        " some: the arms stay the same"
+        "`runs_each`, the runs of each setup on each task in all, those done counted, and `tasks` to add or leave"
+        " out some: the setups stay the same"
     ),
     EndingName.DROP: "nothing. The experiment goes, and the project keeps what it does by default",
     EndingName.COMPARE: (
@@ -55,7 +55,10 @@ async def results_context(settings: Settings, session: AsyncSession, project: Pr
         about = await _experiment(session, project, chat.name, (experiments or {}).get(chat.name))
     else:
         about = await _benchmark(session, project, chat.name)
-    endings = [f"- `{name}`: {NEEDS[name]}." for name in ENDINGS_OF[chat.subject]]
+    allowed = ENDINGS_OF[chat.subject]
+    if chat.subject == ResultsSubject.COMPARISON and not (await comparison_of(session, project, chat.name)).experiment:
+        allowed = (EndingName.RUN_MORE,)  # it compares runner pools: no variant to act on
+    endings = [f"- `{name}`: {NEEDS[name]}." for name in allowed]
     names = await _names(session, project, experiments)
     return "\n".join([*about, "", "## The endings this chat may have", "", *endings, "", *names])
 
@@ -85,7 +88,7 @@ async def _comparison(settings: Settings, session: AsyncSession, project: Projec
     report = await latest_report(session, project, row.id)
     if report is None:
         return [*lines, "", "## Its report", "", "None is written yet."]
-    source = f"its latest report (run {report.run_id}), whose next step is {report.next_step}"
+    source = f"its latest report (run {report.run_id}), whose next step is {report.next_step or 'none'}"
     return [*lines, "", "## Its report", "", untrusted_block(source, f"{report.summary}\n\n{report.report}")]
 
 

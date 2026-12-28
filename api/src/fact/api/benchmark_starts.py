@@ -14,7 +14,8 @@ The comparisons' missing runs go first (`fact.api.comparison_steps.wanted_runs`)
 them back. Then the open fill's, in the fill's order, where what a person asked for (Run) comes before the timeline's
 points (`benchmark_fills.fill`): one whose points are all full ends, and a point no longer of the current key (a version
 made current since) is left as it is, never filled. A comparison's run is on the current key's point of its variant, the
-default's on the ordinary one, which the timeline shows too.
+default's on the ordinary one, which the timeline shows too. It is kept to its setup's pool, and waits while that one
+takes no run; a fill's goes to a pool by priority.
 """
 
 from collections.abc import Sequence
@@ -23,14 +24,13 @@ from dataclasses import dataclass
 from fact.api.background_waiting import first_free, live_tasks, missing_points
 from fact.api.benchmark_config import config_now
 from fact.api.benchmark_fills import Key, current_key, point_at
-from fact.api.comparison_steps import WantedRun, busy_tasks, end_undeclared, settle, wanted_runs
+from fact.api.comparison_steps import WantedRun, busy_tasks, end_undeclared, settle, startable, wanted_runs
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.scoring_starts import start_scoring
 from fact.api.start_task import RunStart, RunStarted, start_task
-from fact.core.benchmarks import BenchmarkFill, Forced
+from fact.core.benchmarks import BenchmarkFill
 from fact.core.comparisons import Comparison
-from fact.core.experiments import DEFAULT_VARIANT
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
@@ -48,6 +48,7 @@ class _Next:
     task_key: str
     dry: DryStart
     start: BenchmarkStart
+    kept_pool: str | None = None  # the pool of the setup it runs, a comparison's
 
 
 async def start_background(state: State, projects: Sequence[str]) -> RunStarted | None:
@@ -82,7 +83,7 @@ async def _start_compared(state: State, project: Project) -> RunStarted | None:
         if config is None:
             return None
         await end_undeclared(session, project.id, config)
-        wanted = await _wanted(session, project.id)
+        wanted = await startable(session, project.name, config, await _wanted(session, project.id))
     for each in wanted:
         async with state.sessions() as session:
             following = await _next_compared(session, project, key, each, config.benchmarks.repetitions)
@@ -107,12 +108,11 @@ async def _next_compared(
     base = (await live_tasks(session, project.id, wanted.task_key)).get(wanted.task_key)
     if row is None or row.ended_at is not None or base is None:
         return None
-    default = wanted.arm == DEFAULT_VARIANT
-    forced = None if default else Forced(experiment=wanted.experiment, variant=wanted.arm)
+    forced = wanted.forced
     point = await point_at(session, project.id, wanted.task_key, key, repetitions=repetitions, forced=forced)
     start = BenchmarkStart(point.id, forced, tuple(row.scorers), row.id)
     await session.commit()
-    return _Next(project.name, wanted.task_key, DryStart(base_sha=dict(base)), start)
+    return _Next(project.name, wanted.task_key, DryStart(base_sha=dict(base)), start, wanted.setup.pool)
 
 
 async def _next_filled(session: AsyncSession, project: Project) -> _Next | None:
@@ -140,7 +140,9 @@ async def _start(state: State, each: _Next) -> RunStarted | None:
     body = RunStart(task_key=each.task_key, project=each.project)
     try:
         async with state.sessions() as session:
-            started = await start_task(state, body, session, dry=each.dry, benchmark=each.start)
+            started = await start_task(
+                state, body, session, dry=each.dry, benchmark=each.start, kept_pool=each.kept_pool
+            )
     except HTTPException as exc:  # refused (its project refused, a repository without a base, Temporal down)
         log.warning("benchmark_start_refused", task_key=each.task_key, project=each.project, detail=exc.detail)
         return None

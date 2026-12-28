@@ -10,6 +10,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
   ["next", task({ position: 2 }), "Ready", { lineType: "position", position: 2 }],
   ["pool full", task({ position: 3, hold: "cap" }), "Ready", { lineType: "position", position: 3 }],
   ["pool full, held", held({ hold: "cap" }), "Ready", { lineType: "text", text: "pool full" }],
+  [
+    "no pool with its harness",
+    held({ hold: "harness", hold_detail: "No runner pool has Claude Code" }),
+    "Ready",
+    { lineType: "text", text: "No runner pool has Claude Code" },
+  ],
   ["no runner", held({ hold: "runners" }), "Ready", { lineType: "text", text: "no runner free" }],
   [
     "needs a person, no run",

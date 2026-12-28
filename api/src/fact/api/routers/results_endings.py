@@ -151,7 +151,7 @@ async def start_ending(
 
 
 def _arms(worked: Worked) -> list[str]:
-    return list(worked.asked.scope.variants) if worked.asked is not None else []
+    return list(worked.asked.scope.arms) if worked.asked is not None else []
 
 
 def _say(session: AsyncSession, run: Run, author: str, body: str) -> None:

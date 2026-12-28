@@ -44,6 +44,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]}),
         ("POST", "/api/v1/runner/notifications", REFUSAL),
         ("PUT", "/api/v1/runner/projects/fact/repositories", {"repositories": []}),
+        ("PUT", "/api/v1/runner/projects/fact/version-needs", {"version": "abc+def", "needs": []}),
         ("POST", "/api/v1/runner/refusals/resolve", {"project": "fact"}),
         ("POST", "/api/v1/runner/projects/fact/route-holds/release", {"build_id": "abc+def"}),
     ]

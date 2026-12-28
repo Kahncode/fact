@@ -10,7 +10,7 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    each re-read and start;
 2. grants nothing while the factory is halted or upgrading (`fact.api.upgrade_hold`); else grants a slot (the
    `slot_granted` signal, which names its pool) to the oldest run asking for one whose budget does not hold it and that
-   a pool takes (its pause, its cap, its runners' free slots: `pick_for`), as runs already going go before new work,
+   a pool takes (its harnesses, its pause, its cap, its runners' free slots: `pick_for`), as runs already going go before new work,
    even while the scheduler is off: once a hold ends, the runs it held go first;
    Before that it completes the starts that waited for a runner to serve the project (`fact.api.start_waiting`);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
@@ -24,7 +24,7 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    kept for one (`fact.api.kept_starts`), and goes to a candidate when none waits;
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
-   `scheduled: true`), which picks its pool and refuses (409) one closed, held or taken since: it goes on with the
+   `scheduled: true`), which picks a pool with the harnesses its workflow needs and refuses (409) one closed, held or taken since: it goes on with the
    next. A start (`start_task`) or a grant takes one of the free slots a runner advertised (`capacity.take`) until that runner's next
    heartbeat.
 
@@ -134,6 +134,8 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
             return NextStart(project=project, reason=f"no project {project}")
         pools = await pool_loads(session, member.pools)
         requests = [r for r in await slot_requests(session, [project]) if not _over_budget(member, r)]
+    # a run kept to a pool that takes none now competes with no other run: background runs go on beside it
+    asking = any(request.kept_pool is None for request in requests)
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, member, pools, requests, lease, skipped)) is not None:
         return granted
@@ -143,13 +145,13 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
     if picked.pool is None:
         return NextStart(project=project, skipped=skipped, reason=picked.detail, hold=picked.hold)
     async with state.sessions() as session:
-        found = await candidates(settings, session, member)
+        found = await candidates(settings, session, member, pools)
     if not found:  # nothing waits: a background run may take the slot, never while a run asks for one back
         held = member.incompatible or member.over_budget
-        if requests or held or (begun := await start_background(state, [project])) is None:
+        if asking or held or (begun := await start_background(state, [project])) is None:
             return NextStart(project=project, skipped=skipped, reason="nothing ready")
         started = NextStart(project=project, started=[begun], skipped=skipped)
-    elif (begun := await kept_start(state, member, found[0], lease, asking=bool(requests))) is not None:
+    elif (begun := await kept_start(state, member, found[0], lease, asking=asking)) is not None:
         started = NextStart(project=project, started=[begun])
     else:
         started = await _first_valid(state, member, found, lease)

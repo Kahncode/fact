@@ -15,7 +15,7 @@ An `onboarding` project (the list says its `status`) is skipped: it is a name an
 until its home's `.fact/project.yaml` reads and the API activates it; the round after that loads it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -40,12 +40,15 @@ def _ref(body: dict) -> ProjectRef:
 class ApiRegistry:
     """Read through the API; an unreachable API raises `httpx.HTTPError` (the client retries while it restarts)."""
 
-    def __init__(self, http: httpx.AsyncClient, api_url: str) -> None:
+    def __init__(self, http: httpx.AsyncClient, api_url: str, serving: Callable[[], bool] = lambda: True) -> None:
         self._http, self._base = http, api_path(api_url)
+        self._serving = serving  # whether the runner serves a pool now: with none, no project is its own
         self._path = "/runner/projects"
         self.pushes: dict[str, RecordedPushes] = {}  # by project, as last read; none while webhooks are off
 
     async def projects(self) -> list[ProjectRef]:
+        if not self._serving():
+            return []
         response = await self._http.get(self._base + self._path)
         response.raise_for_status()
         listed = [p for p in response.json() if p.get("status") != ONBOARDING]

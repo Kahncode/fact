@@ -2,10 +2,10 @@
 An `Interactive` step's choices (`docs/spec/harnesses.md`, A person picks among the choices a chat offers).
 
 `Interactive(choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})` offers the person several harnesses by name,
-the first the default. The pick goes with a message (`SessionAction.choice`, a queued one keeps its own) and applies
+the first a runner pool can run the default. The pick goes with a message (`SessionAction.choice`, a queued one keeps its own) and applies
 from that message's turn; the chat's first pick comes with the run (`RunInput.choice`), else the resumed draft's
 (`SavedSession.choice`), else the default. A pick on another harness than the session's is refused (a harness cannot
-resume another's session), as is one whose secret the runner lacks (`RunInput.choices_missing`) and an unknown one:
+resume another's session), as is one no runner pool can run (`RunInput.choices_off`) and an unknown one:
 `fact.core.chat_choices.choice_refusal`, the API's rule too.
 """
 
@@ -54,7 +54,7 @@ def pick_refusal(step: Interactive[Any], name: str, current: str | None, run: Ru
         return f"{step.id} offers no choice of model"
     choices = specs(step)
     started = next((c for c in choices if c.name == current), None)
-    return choice_refusal(choices, name, missing=run.choices_missing, started=started)
+    return choice_refusal(choices, name, off=run.choices_off, started=started)
 
 
 def opening_choice(step: Interactive[Any], run: RunInput) -> str | None:
@@ -73,6 +73,6 @@ def opening_choice(step: Interactive[Any], run: RunInput) -> str | None:
     if run.choice is not None and run.choice in step.choices:
         choices = specs(step)
         started = next((c for c in choices if c.name == current), None)
-        if choice_refusal(choices, run.choice, missing=run.choices_missing, started=started) is None:
+        if choice_refusal(choices, run.choice, off=run.choices_off, started=started) is None:
             return run.choice
     return current or default

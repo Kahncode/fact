@@ -29,6 +29,7 @@ class ProblemCase(StrEnum):
     BUDGET_REACHED = "budget_reached"
     PROJECT_PAUSED = "project_paused"
     POOL_PAUSED = "pool_paused"
+    SIGN_INS_DIFFER = "sign_ins_differ"
     DEFAULT_BRANCH_RED = "default_branch_red"  # a warning, so after `pool_reserve` among the warnings
 
 

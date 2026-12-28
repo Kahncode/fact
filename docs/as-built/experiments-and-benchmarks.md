@@ -181,7 +181,7 @@ An experiment that left the config keeps its history in its runs' exposures and 
 
 ### Run on a task
 
-**Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual.
+**Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual. A `pool` of the project may be given too, one it does not declare being 422: the run is then [kept to that pool](scheduler.md#a-run-kept-to-a-pool) for its whole life, and waits while the pool is paused or has no runner.
 
 It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. A held task and an idea start too, unlike Run now, and a hold's label stays. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
 
@@ -215,7 +215,7 @@ A point is a task's runs at one config version and one fact version. It is full 
 
 A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
 
-A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
+A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included, each with the pool it ran on last. The pool is not part of the key either, so a project's number of pools never changes how many runs a point gets.
 
 A scorer's main score, the one named as the scorer is, comes before its others (`score_names`).
 
@@ -239,34 +239,38 @@ A fill runs the timeline's runs alone. The runs a comparison makes with a varian
 
 ### Comparisons
 
-A comparison runs variants of one experiment beside the default, on at most 50 benchmark tasks a person chose, `runs_each` times each, the project's `repetitions` by default (tables `comparisons` and `comparison_tasks`, `fact.core.comparisons`).
+A comparison runs two or more setups on at most 50 benchmark tasks a person chose, `runs_each` times each, the project's `repetitions` by default (tables `comparisons` and `comparison_tasks`, `fact.core.comparisons`).
 
-Its runs are never listed on it. They are found through what they ran (`fact.api.comparison_runs`): the task's benchmark runs with that variant forced, or with none for the default, made while it went, or before it started at the version current then. The oldest `runs_each` of each task and variant count, those still going included. So a finished run is not paid for twice, and two comparisons of the same task and variant share theirs. A run that ended `stopped` counts nowhere, and another takes its place.
+A *setup* is a variant of the comparison's experiment, or the default, on one runner pool (`fact.core.setups`). One of them is the `reference` the others are compared with: the one the person picked, else the first default, else the first setup. The default need not be there. With no experiment every setup is the default, and the comparison is of the pools alone. A setup is named by its variant alone when all are on one pool, else `<variant> on <pool>`, and that name is its key in the results and the report.
+
+Its runs are never listed on it. They are found through what they ran (`fact.api.comparison_runs`): the task's benchmark runs on a setup's pool with its variant forced, or with none for the default, made while it went, or before it started at the version current then. The oldest `runs_each` of each task and setup count, those still going included. So a finished run is not paid for twice, and two comparisons of the same task and setup share theirs. A run with a step on another pool than its last, as one no setup kept may have after a long wait, is of no setup. A run that ended `stopped` counts nowhere, and another takes its place.
 
 A run still needs a point (`benchmark_runs.point_id`). The default's is the task's ordinary one at the current key, so the timeline shows it too. A variant's names the variant, and only holds its runs. `benchmark_runs.comparison_id` says which comparison started a run.
 
 `fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each background start and at each of the foreman's passes over the project:
 
-- **Next run.** On each task with no run going, the variant with the fewest runs is next, so they take turns. Comparisons go before the fill, the oldest first, each run at the version current when it starts.
-- **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, or when the benchmark task was deleted. The others go on.
-- **It ends** `finished` once every run ended, `stopped` by a person, or `ended_early` with the reason: a version made current, or the config read before a start, no longer declares its experiment or a variant, or every task was left out. It is never deleted but with its project.
+- **Next run.** On each task with no run going, the setup with the fewest runs is next, so they take turns. The run is [kept to the setup's pool](scheduler.md#a-run-kept-to-a-pool). While that pool takes no run, the task's other setups wait with it, so a version made current meanwhile falls on all alike; other tasks go on (`startable`). Comparisons go before the fill, the oldest first, each run at the version current when it starts.
+- **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, if the comparison has one, or when the benchmark task was deleted. The others go on.
+- **It ends** `finished` once every run ended, `stopped` by a person, or `ended_early` with the reason: a version made current, or the config read before a start, no longer declares its experiment, a variant or a pool, or every task was left out. It is never deleted but with its project.
 
 **Stop** ends it first, then cancels its runs in progress, a left-out task's included, but for those another comparison going counts, a fill started, or the open fill needs for a point (`fact.api.comparison_stop`). A run that was starting meanwhile is cancelled as soon as it started. Asked again, it asks again for the runs still going.
 
 | Route, under `/api/v1/projects/{project}` | What it does |
 | --- | --- |
-| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average, with how many ended on each task. Refused as a start is. |
-| `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant or a task that cannot be compared or none chosen, 409 with no version current yet. |
-| `GET comparisons`, `GET comparisons/{id}` | A page of them, or of one `experiment`'s, newest first, counted in SQL; one with its results, what its runs cost, whether the project still declares what it compares (`declared`), and why a waiting one waits (`fact.api.comparison_waits`): the project paused, how many ready tasks wait too (`more_ready` when that count stopped at the 10 the scheduler would try, so the page says "10 or more"), or background runs, with how many older comparisons go before it. |
+| `GET comparison-preview` | For what a start would take, each setup written `<variant>@<project>/<pool>`: how many runs, ended, going and left, and what those left would cost at each task's average, with how many ended on each task. Refused as a start is. |
+| `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant, a pool or a task that cannot be compared, the same setup twice, fewer than two setups or no task, 409 with no version current yet. |
+| `GET comparisons`, `GET comparisons/{id}` | A page of them, or of one `experiment`'s, newest first, counted in SQL; one with its results, what its runs cost, whether the project still declares what it compares (`declared`), and why a waiting one waits (`fact.api.comparison_waits`): the project paused, how many ready tasks wait too (`more_ready` when that count stopped at the 10 the scheduler would try, so the page says "10 or more"), background runs, with how many older comparisons go before it, or a setup's pool (`waits_for_pool`) that is paused or has no runner. |
 | `GET comparisons/{id}/runs` | A page of its runs, newest first, each saying when it was made before the comparison, or why it counts in no result. |
 | `POST comparisons/{id}/analyze` | Asks for the report of one that ended, written once its runs ended and were scored. 409 while it goes on, while a report is asked for or being written, or when none of its runs counts. |
 | `POST comparisons/{id}/stop` | Stops it. One that ended by itself keeps its own end. 502 when Temporal refuses to stop a run: the comparison is stopped, and asking again retries its runs. |
 
-The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. A change over every task is `clear` when at most 5% of the ways to deal each task's runs to the two arms (every way, or 200 at random when there are more) change as much on the same side, by means, as many ways share a median. Drawing again from each task's own runs would not do: a task with one run per arm always draws the same, so chance would read as clear.
+The results (`fact.api.comparison_results`) give each setup's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change from the reference is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. A change over every task is `clear` when at most 5% of the ways to deal each task's runs to the two arms (every way, or 200 at random when there are more) change as much on the same side, by means, as many ways share a median. Drawing again from each task's own runs would not do: a task with one run per arm always draws the same, so chance would read as clear.
 
-**The report** (`fact.core.comparison_data.ComparisonReport`) names a next step (`ship`, `try_live`, `run_more` or `drop`), the best variant, one line, the ranking with a reason per variant, and the whole text. The built-in `analyze` workflow writes it, on the comparison's own analysis task, `fact:<project>/analyze-comparison.<id>`. Its agent reads each arm's results over every task and per task, the tasks left out with why, each run's figures, how many runs each scorer left without a score, and the end of a transcript from up to three runs per arm.
+Two setups of one pool whose succeeded runs were mostly on different machines are named with them (`machines`, `fact.api.comparison_machines`): the difference may then be the machine's. A run is on the machine its steps spent the most time on, and a setup on the one that ran more than half of its runs.
 
-What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every variant and the default once, whose best variant is not the first ranked, or that says `ship` or `try_live` with the default as the best is asked for once more, then the run fails.
+**The report** (`fact.core.comparison_data.ComparisonReport`) names a next step (`ship`, `try_live`, `run_more` or `drop`), the best setup, one line, the ranking with a reason per setup, and the whole text. The built-in `analyze` workflow writes it, on the comparison's own analysis task, `fact:<project>/analyze-comparison.<id>`. Its agent reads each setup's results over every task and per task, the tasks left out with why, each run's figures, how many runs each scorer left without a score, and the end of a transcript from up to three runs per setup.
+
+What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every setup once, whose best setup is not the first ranked, or that says `ship` or `try_live` with a default as the best is asked for once more, then the run fails. A comparison of pools alone has no variant to act on: its report's next step is `run_more` or none.
 
 A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The foreman's pass over the project makes up for a run's end the API missed as it restarted. The report's run is a start of fact's own: in a paused project it waits.
 
@@ -274,7 +278,7 @@ One that was stopped or ended early asks for none, nor does one that finished be
 
 A comparison's read gives the latest `report`, `runs_left_to_score` while one waits (null otherwise) and `analysis_run_id` while one is being written. The list gives the latest report's next step and line alone (`verdict`).
 
-A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
+A comparison forces a setup's variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 
 ## Who reads and writes them
 

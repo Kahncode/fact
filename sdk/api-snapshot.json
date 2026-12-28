@@ -1926,7 +1926,6 @@
     "ComparisonData": {
       "entry_type": "class",
       "members": {
-        "arms": "property -> list[str]",
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
         "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
@@ -1956,7 +1955,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, project: <class 'str'>, comparison: <class 'int'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: list[str], payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None"
+      "signature": "(*, project: <class 'str'>, comparison: <class 'int'>, experiment: str | None = None, description: <class 'str'> = '', declared: <class 'bool'> = True, setups: list[fact.core.setups.NamedSetup], reference: <class 'str'>, payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, machines: dict[str, str] = <factory>, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None"
     },
     "ComparisonReport": {
       "entry_type": "class",
@@ -1990,7 +1989,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'], best_variant: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedVariant], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None"
+      "signature": "(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'] | None = None, best_setup: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedSetup], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None"
     },
     "ExperimentData": {
       "entry_type": "class",
@@ -2632,6 +2631,10 @@
       "entry_type": "function",
       "signature": "(data: ComparisonData) -> str"
     },
+    "first_usable": {
+      "entry_type": "function",
+      "signature": "(harnesses: Iterable[Harness]) -> HarnessChooser"
+    },
     "harness": {
       "entry_type": "function",
       "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, provider: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
@@ -2642,7 +2645,7 @@
     },
     "ranking_problem": {
       "entry_type": "function",
-      "signature": "(report: ComparisonReport, arms: Sequence[str]) -> str | None"
+      "signature": "(report: ComparisonReport, data: ComparisonData) -> str | None"
     },
     "review_context": {
       "entry_type": "function",
@@ -2836,6 +2839,52 @@
       },
       "progress": {
         "type": "string"
+      },
+      "usage": {
+        "additionalProperties": false,
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "model": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tokens_in": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokens_out": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "tokens_in"
+        ],
+        "type": "object"
       }
     },
     "exit_codes": {
@@ -2843,5 +2892,5 @@
       "passed": 0
     }
   },
-  "version": "0.38.0"
+  "version": "0.39.0"
 }

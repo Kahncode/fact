@@ -3,7 +3,7 @@ What `fact dev` asks before it starts anything (`docs/spec/connecting-a-runner.m
 
 At a terminal it asks only about what is missing, or with `--configure` about what is set too: the Temporal CLI (the
 `PATH`'s, else the pinned one of `~/.fact/tools`, `fact.core.temporal_cli`, which it offers to install), pnpm, and the
-GitHub App, saved to this checkout's `.env` and every pin's copy (`fact.cli.runner_dev_home`) once its key loads. The
+GitHub App, saved to this checkout's `.env` and every pin's copy (`fact.core.dev_home_files`) once its key loads. The
 App may be left for later: `<data_dir>/github-app-later` keeps that answer, and each start then says it in one line.
 Without a terminal nothing is asked: a missing tool stops `fact dev`, naming its fix.
 """
@@ -16,9 +16,9 @@ from pathlib import Path
 import typer
 from fact.cli import prompts as terminal
 from fact.cli.prompts import Option, Prompts, TerminalPrompts
-from fact.cli.runner_dev_home import DevHome
 from fact.cli.use import PNPM_MISSING
 from fact.core import temporal_cli
+from fact.core.dev_home_files import DevHome
 from fact.core.github.app import GitHubApp
 from fact.core.github.app_models import GitHubAppConfigError
 from fact.core.release_download import ReleaseDownloadError, tools_dir

@@ -23,11 +23,12 @@ from fact.api.results_chat_schemas import EndingOffer
 from fact.api.results_chats import comparison_of
 from fact.core.benchmarks import BenchmarkPoint
 from fact.core.comparisons import ComparisonTask
-from fact.core.experiments import ExperimentConfig
+from fact.core.experiments import DEFAULT_VARIANT, ExperimentConfig
 from fact.core.models import Project
-from fact.core.project_config import ProjectConfig
+from fact.core.project_config import ProjectConfig, project_pools
 from fact.core.results_endings import CHANGES, ENDINGS_OF, LABELS, EndingName, ProposedEnding
 from fact.core.settings import Settings
+from fact.core.setups import Setup
 from fact.core.tasks import ResultsChatKey, ResultsSubject, internal_key
 from fastapi import HTTPException, status
 from pydantic import ValidationError
@@ -99,6 +100,8 @@ async def _change(  # noqa: PLR0913, PLR0917 - the ending and where it is read
     name = chat.name
     if chat.subject == ResultsSubject.COMPARISON:
         name = (await comparison_of(session, project, chat.name)).experiment
+        if not name:
+            _refuse("This comparison is of runner pools: it has no variant to act on.")
     experiment = config.experiments.get(name)
     if experiment is None:
         _refuse(f"Experiment {name} is no longer declared in .fact/project.yaml.")
@@ -133,7 +136,7 @@ async def _runs(  # noqa: PLR0913, PLR0917 - the ending and where it is read
         left = await _task_runs_left(session, project, chat, config)
     else:
         try:
-            wanted = await asked(session, project, config, await _comparison(session, project, chat, ending))
+            wanted = await asked(session, project, config, await _comparison(session, project, chat, ending, config))
         except ValidationError:
             _refuse("The comparison the agent proposes is not one fact can run.")
         left = (await preview(session, wanted.scope)).runs_left
@@ -144,24 +147,28 @@ async def _runs(  # noqa: PLR0913, PLR0917 - the ending and where it is read
 
 
 async def _comparison(
-    session: AsyncSession, project: Project, chat: ResultsChatKey, ending: ProposedEnding
+    session: AsyncSession, project: Project, chat: ResultsChatKey, ending: ProposedEnding, config: ProjectConfig
 ) -> ComparisonAsk:
+    """Return the comparison the ending proposes: the chat's own again, or variants beside the default on one pool."""
     if ending.name == EndingName.RUN_MORE:
         row = await comparison_of(session, project, chat.name)
         query = select(ComparisonTask.task_key).where(
             ComparisonTask.comparison_id == row.id, ComparisonTask.left_out.is_(None)
         )
         return ComparisonAsk(
-            experiment=row.experiment,
-            variants=row.variants,
+            experiment=row.experiment or None,
+            setups=list(row.setups),
+            reference=row.reference,
             tasks=ending.tasks or list(await session.scalars(query.order_by(ComparisonTask.id))),
             runs_each=ending.runs_each or row.runs_each,
         )
     mine = chat.name if chat.subject == ResultsSubject.EXPERIMENT else ""
     its_task = [internal_key(project.name, chat.name)] if chat.subject == ResultsSubject.BENCHMARK else []
+    first = project_pools(project.name, config)[0].name
+    variants = dict.fromkeys([*ending.variants, DEFAULT_VARIANT])
     return ComparisonAsk(
-        experiment=mine or ending.experiment or "",
-        variants=ending.variants,
+        experiment=mine or ending.experiment or None,
+        setups=[Setup(variant=variant, pool=first) for variant in variants],
         tasks=ending.tasks or its_task,
         runs_each=ending.runs_each,
     )

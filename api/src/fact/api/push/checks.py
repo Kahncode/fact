@@ -38,6 +38,7 @@ WAITING_TYPES = ASKING_TYPES | {
     NotificationType.NO_RUNNER,
     NotificationType.RUNNER_PROBLEM,
     NotificationType.POOL_PAUSED,
+    NotificationType.SIGN_INS_DIFFER,
     NotificationType.DEFAULT_BRANCH_RED,
 }
 PENDING = "fact.push.pending"  # `Session.info` key: (project id, due at) of the checks the transaction asks for

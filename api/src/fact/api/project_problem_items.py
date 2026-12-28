@@ -9,6 +9,7 @@ and cause: `KEPT_PREFIXES`.
 
 from fact.api.project_problem_branches import DEFAULT_BRANCH_RED
 from fact.api.project_problem_model import ProblemCase, ProjectProblem
+from fact.api.project_problem_sign_ins import SIGN_INS_DIFFER
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.refusals import MACHINE_REFUSED, VERSION_REFUSED, RefusalClass
@@ -29,6 +30,7 @@ KEPT: dict[ProblemCase, NotificationType] = {
     ProblemCase.BUDGET_REACHED: NotificationType.BUDGET_REACHED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
     ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
+    ProblemCase.SIGN_INS_DIFFER: NotificationType.SIGN_INS_DIFFER,
     ProblemCase.DEFAULT_BRANCH_RED: NotificationType.DEFAULT_BRANCH_RED,
 }
 KEPT_PREFIXES = (
@@ -39,6 +41,7 @@ KEPT_PREFIXES = (
     f"{NotificationType.POOL_PAUSED}:",
     f"{NotificationType.BUDGET_REACHED}:",
     f"{NotificationType.PROJECT_PAUSED}:",
+    SIGN_INS_DIFFER,
     DEFAULT_BRANCH_RED,
 )
 PROBLEM_TYPES = frozenset(KEPT.values()) - {NotificationType.ERROR}  # the types only a problem has

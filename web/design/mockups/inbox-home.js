@@ -3,7 +3,7 @@
 // nothing last.
 (() => {
   const { ITEMS, row, rows, needsCard, gateCard } = INBOX;
-  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Errors: 3, Warnings: 3, Info: 1 };
+  const COUNTS = { All: 18, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Errors: 3, Warnings: 4, Info: 1 };
 
   Object.assign(INBOX.TASKS, {
     "#87": { title: "Reconcile the March statements", state: ["waiting", "Needs you"], priority: "high", labels: ["type:feature", "complexity:standard"], text: ["Match each bank line of March to a ledger entry and list what is left over."], runs: [["waiting", "run_01JF3T6L", "Implement", "15 min ago"]] },
@@ -35,6 +35,9 @@
   const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });
 
   const PROBLEM = "Runner not set up: `studio-mac`, pool `docker`";
+  /** ledger's, a warning: its one other problem is the factory's below. */
+  const DIFFER = "Machines of pool `docker` sign in differently: `studio-mac` lacks Codex. Run `fact runner configure` there: until then, no run that needs it goes to this pool.";
+  const DIFFER_STATE = "Machines sign in differently";
   /** The rows below Factory: atlas's and ledger's, by priority then newest. */
   const PROJECT_ROWS = (() => {
     const all = [QUESTION, ...ITEMS, REVIEW];
@@ -47,7 +50,7 @@
   function list(opened) {
     const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
     const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
-    return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others + INBOX.starvedRow("ledger"))}`;
+    return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project") + INBOX.problemRow("ledger", DIFFER, "1 more in the project", { look: "warning", state: DIFFER_STATE }))}<div class="stack" style="gap:4px">${factory}</div>${rows(others + INBOX.starvedRow("ledger"))}`;
   }
 
   const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
@@ -70,12 +73,13 @@
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
-    const problem = `<div class="it"${go("project-home", "Several problems")}>${INBOX.tile("error")}<span class="x"><b>${INBOX.code(PROBLEM)}</b><span class="cap" style="font-size:13px">2 more in the project</span><span class="sub">${tag("atlas", true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
+    const problemOf = (project, title, more, look, to) => `<div class="it"${go("project-home", to)}>${INBOX.tile(look)}<span class="x"><b>${INBOX.code(title)}</b><span class="cap" style="font-size:13px">${more} more in the project</span><span class="sub">${tag(project, true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
+    const problems = problemOf("atlas", PROBLEM, 2, "error", "Several problems") + problemOf("ledger", DIFFER, 1, "warning", DIFFER_STATE);
     const starved = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
     const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
     const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
-    return head + INBOX.viewButton("All", COUNTS.All) + `<div class="fx-list">${problem}</div>` + factory + INBOX.phoneRows(entries) + starved + sheetOpen;
+    return head + INBOX.viewButton("All", COUNTS.All) + `<div class="fx-list">${problems}</div>` + factory + INBOX.phoneRows(entries) + starved + sheetOpen;
   }
   const onList = (state) => state === "Every project" || state === "Views sheet" || LIST_STATES.includes(state);
 

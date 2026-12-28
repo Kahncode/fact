@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fact.cli import harness_setup, machine_size
 from fact.cli.harness_setup import CLAUDE, CODEX, PI, secret_problem
-from fact.cli.runner_home import Home
+from fact.core.runner_home_files import Home
 from runner_home_fakes import (
     FakeService,
     StandInApi,

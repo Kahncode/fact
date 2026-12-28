@@ -1,8 +1,8 @@
 // Improve: the Comparisons view (docs/spec/benchmarks.md, Comparisons): every comparison of the project, the ones that
-// ended included, and New comparison's form: the experiment, its variants, the tasks, the runs each.
+// ended included, and New comparison's form: the experiment, the setups (a variant on a pool), the tasks, the runs each.
 (() => {
   const I = IMPROVE;
-  const SUB = "An experiment's variants beside the default on the same benchmark tasks, run dry.";
+  const SUB = "The same benchmark tasks in several setups, run dry. A setup is a variant or the default, on a runner pool.";
   // experiment, variants beside the default, tasks, [status, state], runs, result in one line, started, the state it opens
   const COMPARISONS = [
     ["sonnet_review", ["sonnet", "haiku"], 3, ["running", "Running"], "7 of 27", null, "2 hours ago", "Running"],
@@ -21,7 +21,7 @@
     const stop = (c) => (ended(c) ? "" : I.act("Stop comparison", who, { size: "sm", icon: "stop" }));
     const line = (html) => `<span style="white-space:nowrap">${html}</span>`;
     const row = (c) => ({ cells: [`<div class="stack" style="gap:4px"><b style="font:500 14px var(--font-mono)">${c[0]}</b><span class="row" style="gap:4px;flex-wrap:nowrap">${["default", ...c[1]].map((v) => tag(v, true)).join("")}</span></div>`, chip(...c[3]), line(`${mono(c[4])}<br><span class="cap">${tasksOf(c)}</span>`), result(c), line(muted(c[6])), stop(c)], to: to(c) });
-    return table(["Experiment and variants", "State", ["Runs done", "num"], "Result", ["Started", "num"], ""], COMPARISONS.map(row));
+    return table(["Experiment and setups", "State", ["Runs done", "num"], "Result", ["Started", "num"], ""], COMPARISONS.map(row));
   }
   const listRows = () => list(COMPARISONS.map((c) => ({ title: mono(c[0]), facts: [chip(...c[3]), `${mono(c[4])} runs`, tasksOf(c), `default, ${c[1].join(", ")}`, ...(c[5] ? [c[5][0]] : []), c[6]], to: to(c) })));
   const action = (who) => I.act("New comparison", who, { icon: "compare", variant: "default", to: ["improve-comparisons-new"] });
@@ -42,11 +42,24 @@
   // The form. Each benchmark task: title, copied from, runs of these variants done already at the current version.
   const TASKS = [["Retry flaky checks once", "#214", 3], ["Tidy the header", "#210", 1], ["Paginate the run list", "#198", 0], ["Add a health check endpoint", null, 0]];
   const PAST = [["#187", "Show a run's cost by step"], ["#176", "Cost alerts per project"], ["#169", "Sort the runs by cost"]];
-  const STATES = ["Choosing", "From an experiment", "Searching past tasks", "A past task added", "Everything already done", "No experiment declared", "Refused"];
-  const NO_EXPERIMENT = "The project declares no experiment. Start one from the Experiments view; it can be compared once its PR has merged.";
+  const STATES = ["Choosing", "From an experiment", "Without the default", "Two pools", "One pool", "Searching past tasks", "A past task added", "Everything already done", "No experiment declared", "Refused"];
+  const NO_EXPERIMENT = "The project declares no experiment and has one runner pool, so there is nothing to compare. Start an experiment from the Experiments view; it can be compared once its PR has merged.";
   const label = (text) => `<span class="fx-label">${text}</span>`;
   const help = (text) => `<span class="fx-help">${text}</span>`;
-  const locked = (html) => html.replace('type="checkbox"', 'type="checkbox" disabled');
+  // each state's setups: [variant, pool], the first one the reference
+  const SETUPS = {
+    Choosing: [["default", "studio"], ["default", "cloud"]],
+    "Without the default": [["sonnet", "studio"], ["haiku", "studio"]],
+    "Two pools": [["default", "studio"], ["default", "cloud"]],
+  };
+  const THREE = [["default", "studio"], ["sonnet", "studio"], ["haiku", "studio"]];
+  /** The setups, a row each: its variant, its pool (none shown in a project with one), which is the reference, Remove. */
+  function setups(state) {
+    const rows = SETUPS[state] ?? THREE;
+    const one = state === "One pool";
+    const row = ([variant, pool], i) => `<div class="row" style="gap:8px 12px;min-height:40px">${select(variant, { size: "", width: 150 })}${one ? "" : `<span class="cap" style="font-size:14px">on</span>${select(pool, { size: "", width: 130 })}`}${radio("Reference", `reference-${state}`, i === 0)}${btn("", { icon: "close", variant: "ghost", size: "icon-xs", aria: `Remove setup ${i + 1}`, disabled: rows.length < 3 })}</div>`;
+    return `<div class="stack" style="gap:8px">${rows.map(row).join("")}<div>${btn("Add setup", { size: "sm", icon: "add" })}</div></div>${help("The others are compared with the reference.")}`;
+  }
 
   /** One task to tick: its title, what it copies and how many of its runs exist already. */
   const taskRow = ([title, key, done], checked) =>
@@ -59,25 +72,27 @@
   }
   /** What starting makes: [runs, done already, left, cost, the button]. */
   function total(state) {
-    if (state === "Choosing") return ["Choose an experiment, a variant and a task.", "Start"];
+    if (state === "Choosing") return ["Choose two setups or more, and a task.", "Start"];
     if (state === "Everything already done") return [`<b>27 runs</b>, all done already: the result shows at once.`, "Compare"];
     if (state === "A past task added") return [`<b>36 runs</b>: 4 done already, 32 to run. About ${mono("$68")}, from what these tasks have cost.`, "Start 32 runs"];
+    if (state === "Without the default") return [`<b>18 runs</b>: 1 done already, 17 to run. About ${mono("$19")}, from what these tasks have cost.`, "Start 17 runs"];
+    if (state === "Two pools") return [`<b>18 runs</b>: 3 done already, 15 to run. About ${mono("$32")}, from what these tasks have cost.`, "Start 15 runs"];
     return [`<b>27 runs</b>: 4 done already, 23 to run. About ${mono("$48")}, from what these tasks have cost.`, "Start 23 runs"];
   }
   function form(state) {
     const blank = state === "Choosing";
     const all = state === "Everything already done";
-    const variants = blank ? help("Shown once an experiment is chosen.") : `<div class="row" style="gap:8px 20px">${locked(checkbox(mono("default"), true))}${checkbox(mono("sonnet"), true)}${checkbox(mono("haiku"), true)}</div>`;
+    const pools = state === "Two pools";
     const tasks = [...TASKS, ...(state === "A past task added" ? [["Show a run's cost by step", "#187", 0]] : [])];
     const checked = (i) => !blank && i !== 3;
     const [sum, start] = total(state);
     const error = state === "Refused" ? actionError("Could not start the comparison: sonnet_review no longer declares the variant haiku.") : "";
     const part = (title, html) => `<div class="stack" style="gap:4px">${label(title)}${html}</div>`;
     return `<form class="fx-form" aria-label="New comparison" style="max-width:720px;gap:20px">
-      ${part("Experiment", `<div style="display:flex">${select(blank ? "Choose an experiment" : "sonnet_review", { size: "", width: 280 })}</div>` + (blank ? "" : help("Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.")))}
-      ${part("Variants", variants)}
+      ${part("Experiment", `<div style="display:flex">${select(blank || pools ? "None: compare pools" : "sonnet_review", { size: "", width: 280 })}</div>` + (blank || pools ? help("Choose one to compare its variants.") : help("Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.")))}
+      ${part("Setups", setups(state))}
       ${part("Benchmark tasks", `<div>${tasks.map((t, i) => taskRow(all && i < 3 ? [t[0], t[1], 9] : t, checked(i))).join("")}</div>${search(state)}`)}
-      <div style="max-width:200px">${field("", { label: "Runs each", value: "3", mono: true, help: "Per variant, on each task." })}</div>
+      <div style="max-width:200px">${field("", { label: "Runs each", value: "3", mono: true, help: "Per setup, on each task." })}</div>
       <p style="margin:0;padding-top:12px;border-top:1px solid var(--border)">${sum}</p>${error}
       <div class="row" style="gap:8px">${btn(start, { variant: "default", icon: all ? "compare" : "start", disabled: blank, to: ["improve-comparison", all ? "Finished" : "Waiting"] })}${btn("Cancel", { icon: "close", to: ["improve-comparisons"] })}</div></form>`;
   }
@@ -87,7 +102,7 @@
     area: "Improve",
     name: "Comparisons: New comparison",
     tab: "Improve",
-    note: "What to compare, on which tasks and how many times. Benchmark tasks come first; a search finds any other past task. It says how many runs are done already and how many it starts. Compare on an experiment's page opens it filled in.",
+    note: "What to compare, on which tasks and how many times. A setup is a variant or the default on a pool; all start on the same pool, and one is the reference. Benchmark tasks come first; a search finds any other past task. It says how many runs are done already and how many it starts. Compare on an experiment's page opens it filled in.",
     states: STATES,
     desktop: (state) => I.desktop({ view: "Comparisons", sub: "New comparison", subTo: ["improve-comparisons-new"], title: "New comparison", subtitle: SUB, actions: "", body: formBody(state), who: "admin" }),
     phone: (state) => I.phone({ view: "Comparisons", title: "New comparison", body: formBody(state), who: "admin", detail: true }),

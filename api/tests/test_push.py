@@ -36,7 +36,8 @@ from task_repo import PROJECT
 IN = {"gate_waiting", "prs_ready", "deployment_approval", "task_held", "error"}
 # a project's problems and what each is stored as: those with a row on Home first, then those without
 TO_FIX = {"no_runner:acme": "error", "pool_paused:acme:acme/docker:pool_misconfigured": "error"}
-TO_FIX |= {"default_branch_red:acme:acme/app": "warning", "runner_problem:acme:m1": "error"}
+TO_FIX |= {"sign_ins_differ:acme:acme/docker": "warning", "default_branch_red:acme:acme/app": "warning"}
+TO_FIX |= {"runner_problem:acme:m1": "error"}
 PAUSES = {"pool_paused:acme:acme/docker:pool_reserve": "warning", "pool_paused:acme:acme/docker:pool_paused": "info"}
 PAUSES |= {"budget_reached:acme": "warning", "project_paused:acme": "info"}
 

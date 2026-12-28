@@ -92,7 +92,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
     ],
     ("/api/v1/projects/{project}/chat-choices", "GET"): [
-        "test_chat_choices.test_a_new_chat_offers_every_choice_but_one_missing_a_secret_and_starts_on_its_pick",
+        "test_chat_choices.test_a_new_chat_starts_on_the_first_choice_a_pool_can_run_and_one_none_can_is_refused",
     ],
     ("/api/v1/runs/{run_id}/chat/choices", "GET"): [
         "test_chat_choices.test_a_draft_keeps_its_pick_and_refuses_another_harness_s",

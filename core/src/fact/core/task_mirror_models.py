@@ -129,6 +129,11 @@ class MirroredTask(Base):
     route_call_id: Mapped[str | None] = mapped_column(String(400))
     route_call_build: Mapped[str | None] = mapped_column(String(200))
     route_called_at: Mapped[datetime | None] = _ts()
+    # the workflow `route` last chose for it, the build id of the version that did, and when: what its next run needs is
+    # known before it is routed again (`fact.api.version_needs`). Stale once the task or the version changed
+    routed_workflow: Mapped[str | None] = mapped_column(String(200))
+    routed_build: Mapped[str | None] = mapped_column(String(200))
+    routed_at: Mapped[datetime | None] = _ts()
     # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
     # the task body inline; most of a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
     body: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)

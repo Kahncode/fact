@@ -18,6 +18,8 @@ BUILD_ARGS: dict[str, str] = {STOCK_ARG: "the tag of fact's stock image, for a D
 PROGRAMS: dict[str, str] = {"git": "command -v git", "git-lfs": "git lfs version"}
 # each harness fact ships, and its CLI
 HARNESS_CLIS: dict[str, str] = {"claude-code": "claude", "codex": "codex", "pi": "pi"}
+# and its name in what a person reads
+HARNESS_NAMES: dict[str, str] = {"claude-code": "Claude Code", "codex": "Codex", "pi": "Pi"}
 SANDBOX_USER = "fact"  # the user every run's container runs as
 SANDBOX_UID = 1000
 WORKSPACE = "/workspace"  # the folder the user must be able to write

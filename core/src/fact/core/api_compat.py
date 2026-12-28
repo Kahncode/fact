@@ -18,4 +18,6 @@ a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 # there and goes on preparing its workspaces on the pool it started on
 # 11: no factory project and no control worker: the older generation's control worker would register the factory project
 # again, and the fire and upgrade routes it calls take a runner's pool token now
-API_COMPAT = 11
+# 12: a comparison is of setups: its data for the analysis names them and their reference, no longer its variants, and an
+# older generation's analysis would record a report, ranked by variant, that this version cannot read
+API_COMPAT = 12

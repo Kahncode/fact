@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
-Thirteen cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Fourteen cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner, and Home has one row per project with a
 problem a person must fix (`has_row`):
@@ -30,6 +30,8 @@ problem a person must fix (`has_row`):
    lifted it for today: a warning.
 9. `project_paused`: the project is paused: info; it counts the runs and the chats still open.
 10. `pool_paused`: one of its pools is paused by a person: info.
+`sign_ins_differ`, after case 10: a connected machine of one of its pools lacks a harness another one signs in to; one
+   per pool, never of a quiet project: a warning.
 11. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
@@ -38,7 +40,7 @@ Each problem is stored as a notification no Inbox lists (`fact.api.project_probl
 here (`fact.api.project_problem_inbox`).
 
 The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`,
-case 10 in `fact.api.project_problem_branches`.
+`sign_ins_differ` in `fact.api.project_problem_sign_ins`, case 11 in `fact.api.project_problem_branches`.
 """
 
 from collections.abc import Iterable
@@ -58,6 +60,7 @@ from fact.api.project_problem_model import (
     refusal_of,
 )
 from fact.api.project_problem_runners import runner_problems
+from fact.api.project_problem_sign_ins import sign_in_problems
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.pool_pause import PoolPause, split_machine_reason
@@ -81,6 +84,7 @@ TO_FIX = frozenset(
         ProblemCase.REPOSITORY_TO_CONFIRM,
         ProblemCase.NO_RUNNER,
         ProblemCase.POOL_MISCONFIGURED,
+        ProblemCase.SIGN_INS_DIFFER,
         ProblemCase.DEFAULT_BRANCH_RED,
     }
 )
@@ -275,7 +279,7 @@ def problems_of(state: ProblemState) -> list[ProjectProblem]:
     refused = _access_refused(state)
     found = [*_config_refused(state), *_factory_held(state), *refused, *_pool_problems(state)]
     found += runner_problems(state, access_refused=bool(refused))
-    found += [*_budget_reached(state), *red_branch_problems(state)]
+    found += [*_budget_reached(state), *sign_in_problems(state), *red_branch_problems(state)]
     if state.paused:
         found.append(
             ProjectProblem(

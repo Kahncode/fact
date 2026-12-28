@@ -51,13 +51,29 @@ See [A project's runs use all its pools, by priority](../adr/2026-12-23-a-projec
 
 ### Strict priority
 
-A slot goes to the highest priority pool that can take the run: a long-lived runner connected, not paused, a free slot advertised, under its own `max_concurrent_runs` if it has one. A lower pool gets work only while every higher one cannot.
+A slot goes to the highest priority pool that can take the run: a long-lived runner connected, [the harnesses the run needs](#a-run-goes-to-a-pool-that-has-its-harnesses), not paused, a free slot advertised, under its own `max_concurrent_runs` if it has one. A lower pool gets work only while every higher one cannot.
 
 Why strict and not weighted: the point is to spend one party's capacity before another's, and a ratio would spend both.
 
 Pools of equal priority form one tier. Its next run goes to the pool with the fewest of the project's runs holding a slot, then to the one given a slot longest ago, the rule a machine's slots follow, so work spreads over both.
 
 Each pool keeps its own cap, or none. The project has no cap of its own.
+
+### A run goes to a pool that has its harnesses
+
+A run is only given a pool whose machines can run its sessions. A friend's machine may have Codex alone, and a run that needs Claude Code would stop there and pause the pool.
+
+**What a run needs** comes from its workflow's code. Each session's harness is a fixed one, or [the first the machine can use](harnesses.md#chosen-from-what-the-machine-has) of several. A pool fits when it has one harness for every session. The worker reports this for each workflow and scorer with the project's version, since the API never runs project code. A chooser the project wrote itself states nothing, so its run may go to any pool.
+
+**What a pool has** comes from its runners' [heartbeats](connecting-a-runner.md#the-heartbeat). A pool has a harness when every machine connected to it can sign in to it, by subscription or API key alike. A pool of [GitHub runners](github-runners.md) has no machine to ask before a job, so it takes any run.
+
+The rule holds at every grant, and for every run: scheduled, started by a person, a chat, a scorer, a benchmark. Among the pools that fit, priority decides as always.
+
+**When no pool fits**, the run waits and says which harness is missing, such as "No runner pool has Claude Code". A pool that fits but is paused, full or not connected gives its own reason instead. A chat cannot start, and its composer says the same.
+
+A harness that turns out to be missing during a run is still a [runner configuration error](#a-runner-configuration-error-pauses-its-pool): a harness named by a step's call, or a sign-in removed meanwhile.
+
+**The machines of one pool have the same sign-ins.** When they differ, the pool counts as having only what they all have, and the project shows a [problem](project-problems.md) that names the machine, what it lacks and `fact runner configure`. Why not choose by machine: a pool is the unit the factory schedules, and the machine is picked by its runners. Why a problem: otherwise work would silently stop going there. Machines with different accounts belong in different pools.
 
 ### The pool is chosen at every grant
 
@@ -77,7 +93,7 @@ Why: interrupting a step loses its turn and pays for it twice, as with a pause.
 
 ### Runs past the cap follow the same order
 
-A person's start, and a run a person waits on (planning, AI edit, a gate's chat), take the highest priority pool with a connected runner that is not paused. They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
+A person's start, and a run a person waits on (planning, AI edit, a gate's chat), take the highest priority pool with a connected runner that is not paused, among those that [have its harnesses](#a-run-goes-to-a-pool-that-has-its-harnesses). They still ignore its cap and its advertised slots. When every pool is paused, they take the highest with a connected runner, as a single paused pool does today.
 
 Why skip a paused pool here: with several, the paused one is the account near its limit, and another account can serve the person at once.
 
