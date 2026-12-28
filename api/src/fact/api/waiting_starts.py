@@ -37,7 +37,7 @@ log = get_logger(__name__)
 
 
 class WaitingStart(BaseModel):
-    """What the start asked, as `runs.waiting_start` keeps it; who started it and its variant are on the row."""
+    """What the start asked, as `runs.waiting_start` keeps it; who started it, its variant and its kept pool are on the row."""
 
     override_deps: bool = False
     handoff: bool = True
@@ -89,6 +89,8 @@ async def wait(  # noqa: PLR0913 - the start's facts
 async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, placed: Placement) -> Run:
     """
     Make the waiting run the one its start begins now, where it is `placed`, and commit; 409 when it no longer waits (stopped).
+
+    One `placed` to wait asks for a slot: no pool has its harnesses, or the one pool it keeps to takes none now.
 
     `created_at` becomes the start's: the sync leaves a run alone while it may not have reached Temporal yet
     (`fact.api.sync.closed_runs.GRACE`).

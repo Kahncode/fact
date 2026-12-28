@@ -48,6 +48,7 @@ const NOT_TYPED = new Set([
   "CommandsReport.harness", // the worker's
   "CommandsReport.repository",
   "ComparisonAsk.experiment", // picked from the project's experiments
+  "ExperimentRunIn.pool", // picked from the project's runner pools
   "ExperimentRunIn.variant", // picked from the experiment's variants
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",

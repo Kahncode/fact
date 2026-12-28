@@ -19,11 +19,11 @@ from fact.api.mirror.store import find
 from fact.api.projects import ref_of
 from fact.core.builtin_workflows import RESULTS_CHAT_WORKFLOW
 from fact.core.comparisons import Comparison
-from fact.core.experiments import DEFAULT_VARIANT
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.results_endings import ENDING_KEY, EndingName, ProposedEnding, ResultsAnswer, TakenEnding
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.settings import Settings
+from fact.core.setups import named
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     ResultsSubject,
@@ -48,13 +48,21 @@ async def comparison_of(session: AsyncSession, project: Project, name: str) -> C
     return row
 
 
+def _comparison_title(row: Comparison) -> str:
+    """Return its title, the one its page shows: `sonnet, haiku and opus against default`."""
+    names = [setup.name for setup in named(row.setups)]
+    reference = names.pop(row.reference)
+    *first, last = names
+    return f"{' and '.join([', '.join(first), last] if first else [last])} against {reference}"
+
+
 async def subject_title(
     settings: Settings, session: AsyncSession, project: Project, subject: ResultsSubject, name: str
 ) -> str:
     """Return the subject's title; 404 when the project has none such."""
     if subject == ResultsSubject.COMPARISON:
         row = await comparison_of(session, project, name)
-        return f"{' and '.join(row.variants)} against {DEFAULT_VARIANT}"
+        return _comparison_title(row)
     if subject == ResultsSubject.BENCHMARK:
         _, task = await benchmark_task(session, project, internal_key(project.name, name))
         return task.title or name

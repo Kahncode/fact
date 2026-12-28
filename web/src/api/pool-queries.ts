@@ -1,6 +1,7 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { projectQuery } from "@/api/queries";
 import { answered, done } from "@/api/refusal";
 import { RUNNER_POLL_MS } from "@/lib/refresh-times";
 
@@ -22,6 +23,17 @@ export function projectPoolsQuery(project: string) {
       ),
     refetchInterval: RUNNER_POLL_MS,
   });
+}
+
+const NO_POOLS: readonly string[] = [];
+
+/** The project's pools by key, the one its runs go to first at the top; for whoever can read the project. */
+export function useProjectPools(project: string): readonly string[] {
+  const { data } = useQuery({
+    ...projectQuery(project),
+    select: ({ pools }) => pools?.map(({ pool }) => pool),
+  });
+  return data ?? NO_POOLS;
 }
 
 /** `acme/default` as the path's two parts. */

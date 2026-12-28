@@ -17,6 +17,10 @@ import { http, server } from "@/test/server";
 // search joins the benchmarks, and Compare and Compare again open it filled in.
 
 const PAST = "gh:example/demo#5";
+const on = (variant: string, pool: string) => ({ variant, pool: `${PROJECT}/${pool}` });
+const values = (name: RegExp) =>
+  screen.queryAllByRole<HTMLSelectElement>("combobox", { name }).map((select) => select.value);
+const variants = () => values(/^Variant of setup/);
 
 test("the total and Start follow the choices, and Start opens the comparison", async () => {
   serveComparison();
@@ -34,8 +38,8 @@ test("the total and Start follow the choices, and Start opens the comparison", a
   expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
   expect(screen.queryByRole("option", { name: "session_labels" })).toBeNull(); // it has ended
   fireEvent.change(experiment, { target: { value: "verify_tool" } });
-  expect(screen.getByRole("checkbox", { name: "default" })).toBeDisabled();
-  expect(screen.getByRole("checkbox", { name: "tool" })).toBeChecked();
+  expect(variants()).toEqual(["default", "tool"]);
+  expect(screen.queryByRole("combobox", { name: /Runner pool/ })).toBeNull(); // the project has one
   fireEvent.click(screen.getByRole("checkbox", { name: "Retire the running label" }));
   expect(await screen.findByRole("button", { name: "Start 2 runs" })).toBeEnabled();
   expect(screen.getByRole("textbox", { name: /Runs each/ })).toHaveValue("3"); // the project's own
@@ -52,11 +56,41 @@ test("the total and Start follow the choices, and Start opens the comparison", a
   expect(started).toEqual([
     {
       experiment: "verify_tool",
-      variants: ["tool"],
+      setups: [on("default", "default"), on("tool", "default")],
+      reference: 0,
       tasks: [BENCH, "fact:demo/bench-2"],
       runs_each: 4,
     },
   ]);
+});
+
+test("with several pools and no experiment, the default runs on each pool, and the person picks the reference", async () => {
+  serveComparison(COMPARISON, ["studio", "cloud"]);
+  const asked = servePreview();
+  const started: Schemas["ComparisonAsk"][] = [];
+  server.use(
+    http.post("/api/v1/projects/{project}/comparisons", async ({ request, response }) => {
+      started.push(await request.json());
+      return response(201).json(COMPARISON);
+    }),
+  );
+  renderWithRouter(<NewComparisonView project={PROJECT} />);
+
+  expect(await screen.findByRole("combobox", { name: /Experiment/ })).toHaveValue("");
+  expect(variants()).toEqual(["default", "default"]);
+  expect(values(/^Runner pool/)).toEqual([`${PROJECT}/studio`, `${PROJECT}/cloud`]);
+  expect(screen.getByRole("button", { name: "Add setup" })).toBeDisabled(); // every setup is there
+  fireEvent.click(screen.getByRole("radio", { name: "Reference: setup 2" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Retire the running label" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Start 2 runs" }));
+
+  await expect.poll(() => started).toHaveLength(1);
+  expect(asked.at(-1)?.has("experiment")).toBe(false);
+  expect(started[0]).toMatchObject({
+    experiment: null,
+    setups: [on("default", "studio"), on("default", "cloud")],
+    reference: 1,
+  });
 });
 
 test("choosing a past task adds it to the benchmarks and to the comparison", async () => {
@@ -125,11 +159,14 @@ test("Compare again fills the form in as the comparison was", async () => {
 
   expect(await screen.findByRole("combobox", { name: /Experiment/ })).toHaveValue("verify_tool");
   await expect.poll(() => asked.at(-1)?.toString()).toContain("runs_each=6");
-  expect(asked.at(-1)?.getAll("variants")).toEqual(["tool"]);
+  expect(asked.at(-1)?.getAll("setups")).toEqual([
+    `default@${PROJECT}/default`,
+    `tool@${PROJECT}/default`,
+  ]);
   expect(asked.at(-1)?.getAll("tasks")).toEqual(COMPARISON.tasks);
 });
 
-test("with no experiment declared, the form gives way to a note", async () => {
+test("with no experiment declared and one pool, the form gives way to a note", async () => {
   serveComparison();
   server.use(
     http.get("/api/v1/projects/{project}/experiments", ({ response }) =>

@@ -70,8 +70,8 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-    # the key of the pool it starts on; None: a restart or a run no pool has the harnesses for, which wait for a slot,
-    # or one that waits for a runner
+    # the key of the pool it starts on; None: a restart, a run no pool has the harnesses for or one whose one pool takes
+    # none now, which wait for a slot, or one that waits for a runner
     pool: str | None = None
     # its project is quiet, or was: the run starts once a runner serves the project again, its workflow ("") known then
     # (for the routes that start it, not in their answer)
@@ -96,6 +96,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     choice: str | None = None,
     prepared: Prepared | None = None,
     forced: Forced | None = None,
+    kept_pool: str | None = None,
     waiting: str | None = None,
     run_now: bool = False,
 ) -> RunStarted:
@@ -115,6 +116,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         choice=choice,
         prepared=prepared,
         forced=forced,
+        kept_pool=kept_pool,
         waiting=waiting,
         run_now=run_now,
     )
@@ -141,7 +143,12 @@ async def _find(state: State, session: AsyncSession, options: StartOptions) -> F
         state.settings, session, body, plan=options.plan, workflow=options.workflow, run_now=options.run_now
     )
     found = await with_forced(
-        session, found, forced=options.forced, benchmark=options.benchmark, restart_of=body.restart_of
+        session,
+        found,
+        forced=options.forced,
+        benchmark=options.benchmark,
+        restart_of=body.restart_of,
+        kept_pool=options.kept_pool,
     )
     start_pools(found)
     return found

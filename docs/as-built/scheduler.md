@@ -57,6 +57,16 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap if it has one, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
 
+### A run kept to a pool
+
+A run may be kept to one pool for its whole life (`runs.kept_pool`): a [comparison](experiments-and-benchmarks.md#comparisons)'s run to its setup's, [Run on a task](experiments-and-benchmarks.md#run-on-a-task) to the one picked. Its start and every slot it asks back come from that pool alone (`fact.core.pool_choice.usable`), however long it waits and whatever the others have free.
+
+- That pool's pause holds it whoever started it: it has no other pool to go to, and going past the pause would spend what the pause keeps.
+- A person's start on a pool that is paused or has no runner is not refused. The run starts without a slot, as a restart does, and asks for one (`fact.api.start_pools.must_wait`), as when that pool lacks [its harnesses](#which-harnesses-a-run-needs), even if another has them. A pool only at its cap or without a free slot takes it [past the cap](#runs-past-the-cap).
+- Its `pool_hold` names its pool, held by `pool_pause`, or by `no_runner` when no runner is connected to it or the project no longer declares it.
+- fact's restart of it keeps the pool while the project declares it, else picks by priority.
+- While it waits for a slot, [background runs](#background-runs) and new tasks go on in the other pools.
+
 ### Background runs
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run, a comparison's before the open fill's, and in the fill what a person asked for first ([experiments and benchmarks](experiments-and-benchmarks.md)).
@@ -64,7 +74,7 @@ With no candidate and no run asking for a slot, a background run takes the slot:
 With candidates, every fourth start is kept for one (`fact.api.kept_starts`). `background_turn` reads the triggers of the project's latest 3 starts and whether a background run goes. The start is kept when all 3 were tasks (trigger `scheduler`), and `BackgroundTurn.kept_before` (`fact.core.scheduler`) refuses it while:
 
 - a background run goes, however it started;
-- a run asks for its slot back;
+- a run asks for its slot back, one [kept to a pool](#a-run-kept-to-a-pool) left out;
 - the first candidate is `urgent`;
 - a due scheduled task that nothing holds waits, whatever its priority (`due_waiting`).
 
@@ -83,7 +93,7 @@ A project's runs use all its pools. `core/src/fact/core/pool_choice.py` picks th
 - **Only a pool with the run's harnesses is considered**, at every grant ([which harnesses a run needs](#which-harnesses-a-run-needs)).
 - **Priority is strict.** The highest `priority` that can take the run gets it. A lower pool gets work only while no higher one can: each is paused, at its `max_concurrent_runs`, or without a free advertised slot.
 - **Equal priorities are one tier.** Within it, the pool with the fewest runs holding a slot comes first, then the one given a run the longest ago (`pool_grants`, one row per pool, written at each start and grant).
-- **The pool is chosen at every grant**: at a run's start, and each time it gets a slot back after a long wait. A run holding a workspace never changes pool, and nothing is stopped to free a better one.
+- **The pool is chosen at every grant**: at a run's start, and each time it gets a slot back after a long wait. A [run kept to a pool](#a-run-kept-to-a-pool) is offered that one alone. A run holding a workspace never changes pool, and nothing is stopped to free a better one.
 - **A built-in workflow's run never takes a `github` pool**, whose job loads the project's own version alone.
 
 When no pool has the harnesses, the hold is `harness` and its reason names what is missing: "No runner pool has Claude Code". It pauses no pool. When a pool has them and none takes the run, the reason lists each such pool's, in priority order. The hold is `cap` if any pool is at its cap, else `runners` if any lacks a free runner, else `pool_paused`. A pause is named only when every pool is paused, since otherwise the others' cap or runners are what a person can act on.
@@ -179,7 +189,7 @@ A project version built on an older fact ignores the field: its run goes on with
 
 ### Runs past the cap
 
-A person's start never waits for a cap, a pause or a free slot, only for a pool with [its harnesses](#which-harnesses-a-run-needs). Of those, it takes the highest priority one with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did. After a [runner configuration error](runner-pools.md#runner-configuration-errors) it asks for a slot as any run does, which a paused pool never gives it, unless it is a chat, which never waits for one.
+A person's start never waits for a cap, a pause or a free slot, only for a pool with [its harnesses](#which-harnesses-a-run-needs), or for the one it is [kept to](#a-run-kept-to-a-pool) while that is paused or has no runner. Of the pools with them, it takes the highest priority one with a runner connected that is not paused, else the highest with one connected, else the highest (`pick_past_cap`). A restart is not one. A run with a light workspace, such as planning and AI edit, has a person waiting on it: after a wait it gets a slot at once, on a pool picked the same way, as its start did. After a [runner configuration error](runner-pools.md#runner-configuration-errors) it asks for a slot as any run does, which a paused pool never gives it, unless it is a chat, which never waits for one.
 
 A chat prepared while its person typed keeps the pool its workspace is on, while that pool has its harness, is connected and is not paused.
 

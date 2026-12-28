@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fact.api.benchmark_config import config_now
 from fact.api.benchmark_fills import current_key, open_fill, still_fills
 from fact.api.benchmark_points import is_full, point_runs
-from fact.api.comparison_steps import busy_tasks, still_going, undeclared, wanted_runs
+from fact.api.comparison_steps import WantedRun, busy_tasks, startable, still_going, undeclared, wanted_runs
 from fact.api.failure_cap import held_runs
 from fact.api.mirror.store import find
 from fact.api.run_counts import run_histories
@@ -48,21 +48,23 @@ async def next_background(settings: Settings, session: AsyncSession, project: st
     if row is None:
         return None
     if (compared := await _next_compared(settings, session, row)) is not None:
-        return await _run(session, project, compared, RunTrigger.BENCHMARK)
+        return await _run(session, project, compared.task_key, RunTrigger.BENCHMARK, compared.setup.pool)
     missing = await missing_points(session, row)
     found = await first_free(session, project, missing.points) if missing is not None else None
     return await _run(session, project, found.task_key, RunTrigger.BENCHMARK) if found is not None else None
 
 
-async def _run(session: AsyncSession, project: str, key: str, trigger: RunTrigger) -> BackgroundRun:
-    """Return the task's background run, with the harnesses it needs once its workflow is known."""
+async def _run(
+    session: AsyncSession, project: str, key: str, trigger: RunTrigger, kept_pool: str | None = None
+) -> BackgroundRun:
+    """Return the task's background run, with the pool it keeps to and the harnesses it needs once its workflow is known."""
     row = await find(session, key)
     needs = await task_needs(session, project, [row]) if row is not None else {}
-    return BackgroundRun(task_key=key, trigger=trigger, needs=needs.get(key, ()))
+    return BackgroundRun(task_key=key, trigger=trigger, kept_pool=kept_pool, needs=needs.get(key, ()))
 
 
-async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> str | None:
-    """Return the task of the first run the project's comparisons miss, those it no longer declares left out."""
+async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> WantedRun | None:
+    """Return the first run the project's comparisons miss that can start, those it no longer declares left out."""
     if await current_key(session, project.id) is None:
         return None
     going = await still_going(session, project.id)
@@ -71,7 +73,7 @@ async def _next_compared(settings: Settings, session: AsyncSession, project: Pro
         return None
     going = {each: found for each, found in going.items() if undeclared(found[0], config) is None}
     busy = await busy_tasks(session, {key for scope, _ in going.values() for key in scope.tasks})
-    return next((wanted.task_key for wanted in wanted_runs(going, busy)), None)
+    return next(iter(await startable(session, project.name, config, wanted_runs(going, busy))), None)
 
 
 async def live_scorers(session: AsyncSession, projects: Sequence[str]) -> list[tuple[ScorerRow, str]]:

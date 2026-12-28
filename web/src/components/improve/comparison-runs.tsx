@@ -71,10 +71,10 @@ function columns(project: string, tasks: readonly Task[]): Column<Run>[] {
       item: 0,
     },
     {
-      id: "variant",
-      header: "Variant",
+      id: "setup",
+      header: "Setup",
       className: "font-mono",
-      cell: (run) => run.variant,
+      cell: (run) => run.setup,
       item: 1,
     },
     {

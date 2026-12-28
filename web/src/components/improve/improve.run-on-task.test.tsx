@@ -38,7 +38,7 @@ const FORCED: Schemas["ForcedRun"][] = [
 ];
 
 test("Run on a task shows a refusal in its form, then opens the run it started", async () => {
-  serveImprove();
+  serveImprove(["studio", "cloud"]);
   const asked: unknown[] = [];
   server.use(
     http.post(
@@ -79,12 +79,15 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   fireEvent.change(form.getByRole("combobox", { name: "Task" }), {
     target: { value: " gh:example/demo#4 " },
   });
+  fireEvent.change(form.getByRole("combobox", { name: "Runner pool" }), {
+    target: { value: "demo/cloud" },
+  });
   fireEvent.click(form.getByRole("button", { name: "Start" }));
 
   await expect.poll(() => router.state.location.pathname).toBe(`/projects/${PROJECT}/runs/r-new`);
   expect(asked).toEqual([
-    { task_key: "gh:example/demo#7", variant: "tool" },
-    { task_key: "gh:example/demo#4", variant: "tool" },
+    { task_key: "gh:example/demo#7", variant: "tool", pool: null },
+    { task_key: "gh:example/demo#4", variant: "tool", pool: "demo/cloud" },
   ]);
 });
 

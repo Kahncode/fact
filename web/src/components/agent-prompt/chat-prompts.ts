@@ -45,7 +45,7 @@ export type ChatSubject =
   /** Chat, or Run more, on a comparison, an experiment or a benchmark task. */
   | ({ chat: "results" } & ResultsSubject)
   | { chat: "analyze"; experiment: string; description: string; variants: string[] }
-  | { chat: "analyze_comparison"; id: number; experiment: string; variants: string[] };
+  | { chat: "analyze_comparison"; id: number; experiment: string | null; setups: string[] };
 
 function attached(found: Attached | undefined): string[] {
   return found ? [untrustedBlock(found.source, found.text)] : [];
@@ -203,20 +203,27 @@ function comparisonPrompt(
 ): string[] {
   const api = `${factoryUrl(facts)}/api/v1`;
   const comparison = `${api}/projects/${encodeURIComponent(facts.project.name)}/comparisons/${String(chat.id)}`;
+  const { experiment } = chat;
+  const about = experiment === null ? "its runner pools" : `its experiment \`${experiment}\``;
+  const branch =
+    experiment === null
+      ? ""
+      : ` The code that branches on the experiment is in \`.fact/\`, at \`self.experiment("${experiment}")\`.`;
+  const step =
+    experiment === null
+      ? "If too few runs tell them apart, recommend to **run more**; there is no other next step."
+      : "End with one next step, **ship**, **try on live runs**, **run more** or **drop**, and its main reason.";
   return [
-    opening(
-      facts,
-      `Your job is to report on comparison ${String(chat.id)} of its experiment \`${chat.experiment}\`.`,
-    ),
+    opening(facts, `Your job is to report on comparison ${String(chat.id)} of ${about}.`),
     docs(facts, [
       ["fact.md", "What fact is, and its terms"],
       ["config.md", "What an experiment is"],
       ["api.md", "The API and its tokens"],
     ]),
-    `The comparison ran ${chat.variants.map((each) => `\`${each}\``).join(", ")} beside the default on the same benchmark tasks, past tasks replayed without opening a pull request. It ended before its last run. The code that branches on the experiment is in \`.fact/\`, at \`self.experiment("${chat.experiment}")\`.`,
+    `The comparison ran these setups, each a variant or the default on a runner pool, on the same benchmark tasks: ${chat.setups.map((each) => `\`${each}\``).join(", ")}. The tasks are past ones, replayed without opening a pull request. It ended before its last run.${branch}`,
     `${calling(facts, "Read")}\n\n- The comparison, with its results over every task and per task: \`GET ${comparison}\`\n- Its runs: \`GET ${comparison}/runs\`\n- One run, with its steps and cost: \`GET ${api}/runs/<run_id>\``,
     "How to judge it:\n\n- How many runs succeeded comes first. Cost, time and scores are those of the runs that succeeded.\n- Each task is compared with itself. Check whether the tasks agree.\n- A task left out counts in nothing: name it, with why.\n- Read a few runs to explain a difference you see.\n- Say how sure you are, and what more runs would settle.",
-    "Rank every variant and the default, with a reason each. End with one next step, **ship**, **try on live runs**, **run more** or **drop**, and its main reason. Change nothing: I decide.",
+    `Rank every setup, with a reason each. ${step} Change nothing: I decide.`,
   ];
 }
 

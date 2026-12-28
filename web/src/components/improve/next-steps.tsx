@@ -12,7 +12,8 @@ import { DEFAULT_ARM, dropMessage, shipMessage, tryLiveMessage } from "@/lib/imp
 
 // A comparison's next steps, under its report (docs/spec/benchmarks.md, Results: The report): the one it recommends
 // first and primary. Each opens the comparison's chat with its request sent, so there is one way to do it. Those that
-// change `.fact/` are an admin's; none is offered once the experiment ended.
+// change `.fact/` are an admin's; none is offered once the experiment ended. A comparison of runner pools alone has no
+// variant to act on, so it offers Run more, when its report recommends it, and nothing else.
 
 type Comparison = Schemas["ComparisonOut"];
 type Report = Schemas["ComparisonReportOut"];
@@ -20,10 +21,17 @@ type Step = keyof typeof NEXT_STEPS;
 
 const STEPS: readonly Step[] = ["ship", "try_live", "run_more", "drop"];
 
+/** The steps offered, the recommended one first. */
+function offered({ experiment }: Comparison, first: Step): Step[] {
+  if (experiment === null) return first === "run_more" ? [first] : [];
+  return [first, ...STEPS.filter((step) => step !== first)];
+}
+
 /** What `step` asks: in fact, and of the person's own agent. */
-function asks(step: Step, { experiment }: Comparison, report: Report) {
-  const best = report.best_variant;
-  const variant = best && best !== DEFAULT_ARM ? best : undefined;
+function asks(step: Step, { experiment, setups }: Comparison, report: Report) {
+  if (step === "run_more" || experiment === null) return { message: RUN_MORE };
+  const best = setups.find(({ name }) => name === report.best_setup)?.variant;
+  const variant = best !== DEFAULT_ARM ? best : undefined;
   const edit = (message: string): ChatSubject => ({
     chat: "edit",
     message,
@@ -45,8 +53,6 @@ function asks(step: Step, { experiment }: Comparison, report: Report) {
       };
     case "drop":
       return { message: DROP_EXPERIMENT, prompt: edit(dropMessage(experiment)) };
-    case "run_more":
-      return { message: RUN_MORE };
   }
 }
 
@@ -60,7 +66,8 @@ export function NextSteps({
   report: Report;
 }) {
   const first = report.next_step;
-  return [first, ...STEPS.filter((step) => step !== first)].map((step) => (
+  if (!first) return null;
+  return offered(comparison, first).map((step) => (
     <ResultsChatButton
       key={step}
       project={project}

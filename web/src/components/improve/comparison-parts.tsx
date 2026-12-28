@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 
 import { StatusChip, Tag } from "@/components/ui/chip";
-import { isGoing, NEXT_STEPS, type ComparisonRow } from "@/lib/comparisons";
-import { DEFAULT_ARM } from "@/lib/improve";
+import {
+  comparisonName,
+  isGoing,
+  NEXT_STEPS,
+  setupNames,
+  type ComparisonRow,
+} from "@/lib/comparisons";
 import type { Status } from "@/lib/status";
 
 // What the Comparisons list, a comparison's page and an experiment's Comparisons section share (docs/spec/benchmarks.md,
-// The Comparisons view): where a comparison stands, its variants, and its result in one line.
+// The Comparisons view): where a comparison stands, its setups, and its result in one line.
 
 const STATES: Record<ComparisonRow["state"], { status: Status; label: string }> = {
   waiting: { status: "queued", label: "Waiting" },
@@ -31,13 +36,19 @@ export function ComparisonChip({
   );
 }
 
-/** What it compares, the default first. */
-export function VariantTags({ variants }: { variants: readonly string[] }) {
+/** What a comparison is called: its experiment in mono, as every name of the project's code. */
+export function ComparisonName({ experiment }: Pick<ComparisonRow, "experiment">) {
+  const name = comparisonName(experiment);
+  return experiment === null ? name : <span className="font-mono">{name}</span>;
+}
+
+/** What it compares, the reference first. */
+export function SetupTags({ comparison }: { comparison: ComparisonRow }) {
   return (
     <span className="flex flex-wrap gap-1">
-      {[DEFAULT_ARM, ...variants].map((variant) => (
-        <Tag key={variant} muted>
-          {variant}
+      {setupNames(comparison).map((name) => (
+        <Tag key={name} muted>
+          {name}
         </Tag>
       ))}
     </span>
@@ -57,7 +68,7 @@ export function RunsDone({
   );
 }
 
-/** Its report's next step and the line under it; what stands there without a report. */
+/** Its report's next step, if it has one, and the line under it; what stands there without a report. */
 export function ResultLine({ comparison }: { comparison: ComparisonRow }): ReactNode {
   const { verdict } = comparison;
   if (!verdict)
@@ -66,7 +77,7 @@ export function ResultLine({ comparison }: { comparison: ComparisonRow }): React
     );
   return (
     <span className="flex min-w-40 flex-col gap-0.5">
-      <span className="font-medium">{NEXT_STEPS[verdict.next_step]}</span>
+      {verdict.next_step && <span className="font-medium">{NEXT_STEPS[verdict.next_step]}</span>}
       <span className="text-xs text-muted-foreground">{verdict.summary}</span>
     </span>
   );

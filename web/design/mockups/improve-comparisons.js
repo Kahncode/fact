@@ -21,7 +21,7 @@
     const stop = (c) => (ended(c) ? "" : I.act("Stop comparison", who, { size: "sm", icon: "stop" }));
     const line = (html) => `<span style="white-space:nowrap">${html}</span>`;
     const row = (c) => ({ cells: [`<div class="stack" style="gap:4px"><b style="font:500 14px var(--font-mono)">${c[0]}</b><span class="row" style="gap:4px;flex-wrap:nowrap">${["default", ...c[1]].map((v) => tag(v, true)).join("")}</span></div>`, chip(...c[3]), line(`${mono(c[4])}<br><span class="cap">${tasksOf(c)}</span>`), result(c), line(muted(c[6])), stop(c)], to: to(c) });
-    return table(["Experiment and variants", "State", ["Runs done", "num"], "Result", ["Started", "num"], ""], COMPARISONS.map(row));
+    return table(["Experiment and setups", "State", ["Runs done", "num"], "Result", ["Started", "num"], ""], COMPARISONS.map(row));
   }
   const listRows = () => list(COMPARISONS.map((c) => ({ title: mono(c[0]), facts: [chip(...c[3]), `${mono(c[4])} runs`, tasksOf(c), `default, ${c[1].join(", ")}`, ...(c[5] ? [c[5][0]] : []), c[6]], to: to(c) })));
   const action = (who) => I.act("New comparison", who, { icon: "compare", variant: "default", to: ["improve-comparisons-new"] });
@@ -48,7 +48,7 @@
   const help = (text) => `<span class="fx-help">${text}</span>`;
   // each state's setups: [variant, pool], the first one the reference
   const SETUPS = {
-    Choosing: [["default", "studio"], ["Choose", "studio"]],
+    Choosing: [["default", "studio"], ["default", "cloud"]],
     "Without the default": [["sonnet", "studio"], ["haiku", "studio"]],
     "Two pools": [["default", "studio"], ["default", "cloud"]],
   };

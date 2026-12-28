@@ -79,8 +79,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
     `pool`: the key of the pool whose slot it takes; None for a run that holds none yet and asks for one, which
-    `start_next` grants in the pool that takes it: a restart, or a start no pool has the harnesses for. `choice`: the one
-    a chat runs on, among its step's.
+    `start_next` grants in the pool that takes it: a restart, a start no pool has the harnesses for, or one whose one
+    pool takes none now. `choice`: the one a chat runs on, among its step's.
 
     `restart`: fact's own start in place of a run it stopped or lost, so the factory's, as the scheduler's are.
 
@@ -115,6 +115,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             forced_experiment=found.forced.experiment if found.forced else None,
             forced_variant=found.forced.variant if found.forced else None,
+            kept_pool=found.kept_pool,
             task_id=task_id,
             built_in=found.built_in,
             dry=dry is not None,

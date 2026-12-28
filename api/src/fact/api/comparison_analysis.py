@@ -41,20 +41,22 @@ async def comparison_data(
     read = await comparison_out(settings, session, project, row)
     counted = [run for run in await counted_runs(session, [await scope_by_id(session, row.id)]) if run.ended]
     runs = [_arm_run(*each) for each in zip(counted, await measured_runs(session, counted), strict=True)]
-    config = (await declared(settings, ref_of(project)) or {}).get(row.experiment)
+    config = (await declared(settings, ref_of(project)) or {}).get(row.experiment) if row.experiment else None
     variants = config.variants if config is not None else {}
     return ComparisonData(
         project=project.name,
         comparison=row.id,
-        experiment=row.experiment,
+        experiment=row.experiment or None,
         description=config.description if config is not None else "",
-        declared=config is not None,
-        variants=row.variants,
-        payloads={name: variants[name].payload for name in row.variants if name in variants},
+        declared=not row.experiment or config is not None,
+        setups=read.setups,
+        reference=read.reference,
+        payloads={name: variants[name].payload for name in dict.fromkeys(row.variants) if name in variants},
         ending=row.ending or "",
         end_reason=row.end_reason,
         runs_each=row.runs_each,
         too_few_runs=read.too_few_runs,
+        machines={each.setup: each.machine for each in read.machines},
         scorers=row.scorers,
         unscored=await unscored_runs(session, row.scorers, [run.run_id for run in runs]),
         results=read.results,

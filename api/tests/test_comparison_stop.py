@@ -67,12 +67,12 @@ async def test_a_run_being_started_as_its_comparison_is_stopped_is_cancelled(
     comparison_id = await start_comparison(client, key)
     [first] = going_runs(temporal)
 
-    async def stopped_meanwhile(
-        state: State, body: RunStart, session: AsyncSession, *, dry: DryStart, benchmark: BenchmarkStart
+    async def stopped_meanwhile(  # noqa: PLR0913 - what `start_task` takes
+        state: State, body: RunStart, session: AsyncSession, *, dry: DryStart, benchmark: BenchmarkStart, kept_pool: str
     ) -> RunStarted:
         assert (await client.post(f"{COMPARISONS}/{comparison_id}/stop")).status_code == HTTPStatus.OK
         assert temporal.cancelled == []  # the run has no row yet
-        return await start_task(state, body, session, dry=dry, benchmark=benchmark)
+        return await start_task(state, body, session, dry=dry, benchmark=benchmark, kept_pool=kept_pool)
 
     monkeypatch.setattr(benchmark_starts, "start_task", stopped_meanwhile)
     await end_run(client, first, "cfg-1", reached=RARE)

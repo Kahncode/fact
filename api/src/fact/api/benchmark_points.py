@@ -36,6 +36,7 @@ RUN_COLUMNS = (  # what a point reads of its runs
     Run.fact_version,
     Run.cost_usd,
     Run.machine_seconds,
+    Run.pool,
     Run.created_at,
     Run.started_at,
     Run.ended_at,
@@ -71,6 +72,7 @@ class PointRun(BaseModel):
     created_at: datetime
     config_version: str | None = None  # what it ran on; None until its worker says
     fact_version: str | None = None
+    pool: str | None = None  # the key of the pool it ran on, its last; recorded, never what a point is keyed by
 
 
 class PointOut(BaseModel):
@@ -202,6 +204,7 @@ def _point_out(
                 created_at=run.created_at,
                 config_version=run.config_version,
                 fact_version=run.fact_version,
+                pool=run.pool,
             )
             for run in runs
         ],

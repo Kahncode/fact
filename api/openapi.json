@@ -439,18 +439,18 @@
             "title": "Scores",
             "type": "object"
           },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
           "succeeded": {
             "default": 0,
             "title": "Succeeded",
             "type": "integer"
-          },
-          "variant": {
-            "title": "Variant",
-            "type": "string"
           }
         },
         "required": [
-          "variant"
+          "setup"
         ],
         "title": "ArmResult",
         "type": "object"
@@ -729,6 +729,17 @@
       "BackgroundRun": {
         "description": "The background run a project would start next: a scoring run's or a benchmark run's task.",
         "properties": {
+          "kept_pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Pool"
+          },
           "needs": {
             "$ref": "#/components/schemas/Needs-Output",
             "default": []
@@ -1526,7 +1537,7 @@
         "type": "object"
       },
       "ComparedMeasure": {
-        "description": "A measure of an arm, and how it changed against the default on the same tasks.",
+        "description": "A measure of an arm, and how it changed against the reference on the same tasks.",
         "properties": {
           "change": {
             "anyOf": [
@@ -1638,22 +1649,22 @@
               }
             ]
           },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
             "type": "string"
-          },
-          "variant": {
-            "title": "Variant",
-            "type": "string"
           }
         },
         "required": [
           "id",
           "task_key",
-          "variant",
+          "setup",
           "status",
           "cost_usd",
           "machine_seconds",
@@ -1730,13 +1741,32 @@
         "type": "object"
       },
       "ComparisonAsk": {
-        "description": "What to compare: variants of an experiment, always beside the default, on benchmark tasks of the project.",
+        "description": "What to compare: setups, each a variant of the experiment or the default on a pool, on benchmark tasks.",
         "properties": {
           "experiment": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Experiment",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
           },
           "runs_each": {
             "anyOf": [
@@ -1751,6 +1781,14 @@
             ],
             "title": "Runs Each"
           },
+          "setups": {
+            "items": {
+              "$ref": "#/components/schemas/Setup"
+            },
+            "maxItems": 20,
+            "title": "Setups",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "type": "string"
@@ -1758,19 +1796,8 @@
             "maxItems": 50,
             "title": "Tasks",
             "type": "array"
-          },
-          "variants": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Variants",
-            "type": "array"
           }
         },
-        "required": [
-          "experiment"
-        ],
         "title": "ComparisonAsk",
         "type": "object"
       },
@@ -1820,8 +1847,22 @@
             "type": "string"
           },
           "experiment": {
-            "title": "Experiment",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
+          },
+          "machines": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Machines",
+            "type": "object"
           },
           "payloads": {
             "additionalProperties": {
@@ -1833,6 +1874,10 @@
           },
           "project": {
             "title": "Project",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
             "type": "string"
           },
           "results": {
@@ -1860,6 +1905,13 @@
             "title": "Scorers",
             "type": "array"
           },
+          "setups": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSetup"
+            },
+            "title": "Setups",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/TaskResults"
@@ -1885,20 +1937,13 @@
             },
             "title": "Unscored",
             "type": "object"
-          },
-          "variants": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Variants",
-            "type": "array"
           }
         },
         "required": [
           "project",
           "comparison",
-          "experiment",
-          "variants",
+          "setups",
+          "reference",
           "ending",
           "runs_each"
         ],
@@ -1906,7 +1951,7 @@
         "type": "object"
       },
       "ComparisonOut": {
-        "description": "One comparison with what it measured: each variant's line, then the default's, over every task and per task.",
+        "description": "One comparison with what it measured: each setup's line, over every task and per task.",
         "properties": {
           "ahead": {
             "default": 0,
@@ -1956,12 +2001,26 @@
             "title": "Ended At"
           },
           "experiment": {
-            "title": "Experiment",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
           },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/SetupMachine"
+            },
+            "title": "Machines",
+            "type": "array"
           },
           "more_ready": {
             "default": false,
@@ -1972,6 +2031,10 @@
             "default": 0,
             "title": "Ready Tasks",
             "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
           },
           "report": {
             "anyOf": [
@@ -2018,6 +2081,13 @@
               "type": "string"
             },
             "title": "Score Names",
+            "type": "array"
+          },
+          "setups": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSetup"
+            },
+            "title": "Setups",
             "type": "array"
           },
           "started_at": {
@@ -2068,13 +2138,6 @@
             "title": "Too Few Runs",
             "type": "boolean"
           },
-          "variants": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Variants",
-            "type": "array"
-          },
           "verdict": {
             "anyOf": [
               {
@@ -2094,12 +2157,24 @@
                 "type": "null"
               }
             ]
+          },
+          "waits_for_pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits For Pool"
           }
         },
         "required": [
           "id",
           "experiment",
-          "variants",
+          "setups",
+          "reference",
           "tasks",
           "runs_each",
           "state",
@@ -2177,23 +2252,30 @@
       "ComparisonReportOut": {
         "description": "A comparison's latest report, whole.",
         "properties": {
-          "best_variant": {
-            "title": "Best Variant",
+          "best_setup": {
+            "title": "Best Setup",
             "type": "string"
           },
           "next_step": {
-            "enum": [
-              "ship",
-              "try_live",
-              "run_more",
-              "drop"
+            "anyOf": [
+              {
+                "enum": [
+                  "ship",
+                  "try_live",
+                  "run_more",
+                  "drop"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Next Step",
-            "type": "string"
+            "title": "Next Step"
           },
           "ranking": {
             "items": {
-              "$ref": "#/components/schemas/RankedVariant"
+              "$ref": "#/components/schemas/RankedSetup"
             },
             "minItems": 1,
             "title": "Ranking",
@@ -2220,8 +2302,7 @@
           }
         },
         "required": [
-          "next_step",
-          "best_variant",
+          "best_setup",
           "summary",
           "ranking",
           "report",
@@ -2258,12 +2339,23 @@
             "title": "Ended At"
           },
           "experiment": {
-            "title": "Experiment",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
           },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
           },
           "runs": {
             "title": "Runs",
@@ -2276,6 +2368,13 @@
           "runs_ended": {
             "title": "Runs Ended",
             "type": "integer"
+          },
+          "setups": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSetup"
+            },
+            "title": "Setups",
+            "type": "array"
           },
           "started_at": {
             "format": "date-time",
@@ -2314,13 +2413,6 @@
             "title": "Tasks",
             "type": "array"
           },
-          "variants": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Variants",
-            "type": "array"
-          },
           "verdict": {
             "anyOf": [
               {
@@ -2335,7 +2427,8 @@
         "required": [
           "id",
           "experiment",
-          "variants",
+          "setups",
+          "reference",
           "tasks",
           "runs_each",
           "state",
@@ -2361,8 +2454,15 @@
         "description": "A comparison going now that uses a benchmark task.",
         "properties": {
           "experiment": {
-            "title": "Experiment",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
           },
           "id": {
             "title": "Id",
@@ -2380,14 +2480,21 @@
         "description": "What a comparison's latest report concludes, in the list.",
         "properties": {
           "next_step": {
-            "enum": [
-              "ship",
-              "try_live",
-              "run_more",
-              "drop"
+            "anyOf": [
+              {
+                "enum": [
+                  "ship",
+                  "try_live",
+                  "run_more",
+                  "drop"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Next Step",
-            "type": "string"
+            "title": "Next Step"
           },
           "summary": {
             "title": "Summary",
@@ -2395,7 +2502,6 @@
           }
         },
         "required": [
-          "next_step",
           "summary"
         ],
         "title": "ComparisonVerdict",
@@ -2406,7 +2512,9 @@
         "enum": [
           "paused",
           "ready_tasks",
-          "background_runs"
+          "background_runs",
+          "pool_paused",
+          "no_runner"
         ],
         "title": "ComparisonWait",
         "type": "string"
@@ -2539,17 +2647,17 @@
               }
             ]
           },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
-          },
-          "variant": {
-            "title": "Variant",
-            "type": "string"
           }
         },
         "required": [
           "id",
-          "variant",
+          "setup",
           "status"
         ],
         "title": "CountedTaskRun",
@@ -3481,6 +3589,18 @@
       },
       "ExperimentRunIn": {
         "properties": {
+          "pool": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
           "task_key": {
             "maxLength": 300,
             "minLength": 1,
@@ -5471,6 +5591,32 @@
         "title": "ModelUsage",
         "type": "object"
       },
+      "NamedSetup": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pool": {
+            "maxLength": 200,
+            "title": "Pool",
+            "type": "string"
+          },
+          "variant": {
+            "default": "default",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool",
+          "name"
+        ],
+        "title": "NamedSetup",
+        "type": "object"
+      },
       "Needs-Input": {
         "items": {
           "$ref": "#/components/schemas/SessionNeed"
@@ -6896,6 +7042,17 @@
                 "type": "null"
               }
             ]
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
           },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
@@ -8540,23 +8697,23 @@
         "title": "QueuedMessage",
         "type": "object"
       },
-      "RankedVariant": {
+      "RankedSetup": {
         "properties": {
           "reason": {
             "minLength": 1,
             "title": "Reason",
             "type": "string"
           },
-          "variant": {
-            "title": "Variant",
+          "setup": {
+            "title": "Setup",
             "type": "string"
           }
         },
         "required": [
-          "variant",
+          "setup",
           "reason"
         ],
-        "title": "RankedVariant",
+        "title": "RankedSetup",
         "type": "object"
       },
       "ReachableRepositories": {
@@ -10047,7 +10204,7 @@
         "type": "string"
       },
       "RunHold": {
-        "description": "What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why.",
+        "description": "What holds a run going on, until when (None: until resumed) and why.\n\nIts pool's pause, no runner on the pool it keeps to, or its project's budget.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -10086,6 +10243,7 @@
         "description": "What holds a run going on (`RunHold.held_by`).",
         "enum": [
           "pool_pause",
+          "no_runner",
           "daily_budget"
         ],
         "title": "RunHoldCause",
@@ -12784,6 +12942,28 @@
         "title": "SessionStatus",
         "type": "object"
       },
+      "Setup": {
+        "description": "A variant of the comparison's experiment, or the default, on one runner pool.",
+        "properties": {
+          "pool": {
+            "maxLength": 200,
+            "title": "Pool",
+            "type": "string"
+          },
+          "variant": {
+            "default": "default",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool"
+        ],
+        "title": "Setup",
+        "type": "object"
+      },
       "SetupCheck": {
         "properties": {
           "id": {
@@ -12827,6 +13007,24 @@
         ],
         "title": "SetupCheckId",
         "type": "string"
+      },
+      "SetupMachine": {
+        "properties": {
+          "machine": {
+            "title": "Machine",
+            "type": "string"
+          },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup",
+          "machine"
+        ],
+        "title": "SetupMachine",
+        "type": "object"
       },
       "SetupStatus": {
         "enum": [
@@ -12943,6 +13141,17 @@
               }
             ],
             "title": "Created At"
+          },
+          "kept_pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Pool"
           },
           "needs": {
             "$ref": "#/components/schemas/Needs-Output",
@@ -19486,24 +19695,31 @@
           {
             "in": "query",
             "name": "experiment",
-            "required": true,
+            "required": false,
             "schema": {
-              "maxLength": 100,
-              "minLength": 1,
-              "title": "Experiment",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Experiment"
             }
           },
           {
             "in": "query",
-            "name": "variants",
+            "name": "setups",
             "required": false,
             "schema": {
               "items": {
                 "type": "string"
               },
               "maxItems": 20,
-              "title": "Variants",
+              "title": "Setups",
               "type": "array"
             }
           },
@@ -19706,7 +19922,7 @@
     },
     "/api/v1/projects/{project}/comparisons/{comparison_id}": {
       "get": {
-        "description": "Return one comparison with what each variant measured against the default, over every task and per task.",
+        "description": "Return one comparison with what each setup measured against the reference, over every task and per task.",
         "operationId": "read_comparison_api_v1_projects__project__comparisons__comparison_id__get",
         "parameters": [
           {
