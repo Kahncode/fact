@@ -44,7 +44,7 @@ Why both: the declarations draw a new workflow's graph before its first run, wit
 
 **Only the workflow and the SDK decide how a step shows**: whether it is on the main path, off it, folded into another step or hidden until it started, and its name ([the declarations](workflow-sdk.md)); a project's step may declare each of them. The UI draws what the manifest declares and never knows a step by its id. Why: workflows are code, so a project's own step must be able to do all that a step of fact's can.
 
-The layout comes from that shape, not from the run being shown, so it does not move as the run goes. Three rare things make one row taller: a run asking a person, one that changed `.fact/`, and a step stopped at its limit.
+The layout comes from that shape, not from the run being shown, so it does not move as the run goes. Three rare things make one row taller: a run asking a person, a step hidden until it started, and a step stopped at its limit.
 
 **Moving in it.** The graph is a canvas to pan and zoom, with no scrollbars. It stays at a readable zoom and never zooms to fit, since graphs grow large. It follows the run by panning only, and never while a person pans or works in it.
 

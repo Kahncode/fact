@@ -133,7 +133,7 @@ A stage that asked a person has a chip of its own for it, by the id `needs_human
 
 The page reads the version's moves once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. On a run's page they only give a node, from the start, to a stage the manifest does not list, so the run reaching it moves no other.
 
-Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked, a stage `hidden_until_started` it ran) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
 
 A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`), nor a stage of Insights. Its step belongs to the last step begun before it that is not folded: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
 
