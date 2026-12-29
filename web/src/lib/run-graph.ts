@@ -202,13 +202,13 @@ function placesOf(
 /** Build the graph; `run` is undefined to draw the manifest alone. */
 export function buildGraph(
   manifest: readonly Stage[] | null | undefined,
-  run: { steps: Step[]; outcome: Schemas["RunDetail"]["outcome"]; finished: boolean } | undefined,
+  run: { steps: Step[]; end?: Schemas["RunDetail"]["end"]; finished: boolean } | undefined,
   now: Date,
   moves: readonly Move[] = [],
 ): Graph {
   const recorded = {
     steps: run?.steps ?? [],
-    outcome: run?.outcome ?? null,
+    end: run?.end ?? null,
     manifest: manifest ? [...manifest] : null,
   };
   const owners = foldedInto(recorded);

@@ -275,7 +275,7 @@ class ChangeSetFlow(ChangeSetCI):
         """Run the review's `review_reply` session and post its replies; end the run if it gave no usable answer."""
         reply = await self.run.reviews.review_reply(event, harness=self.harness)
         if reply.answer is None:
-            raise RunEnded(step_ended(REVIEW_REPLY_STAGE, reply.step))
+            raise RunEnded(step_ended(self.run, REVIEW_REPLY_STAGE, reply.step))
         return reply
 
     async def review_round(self, event: ReviewEvent) -> None:

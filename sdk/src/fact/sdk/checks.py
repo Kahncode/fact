@@ -122,9 +122,9 @@ async def fix_with_agent(
     try:
         fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False, harness=harness)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
-        raise RunEnded(step_ended(fix.id, session_failed(exc))) from exc
+        raise RunEnded(step_ended(run, fix.id, session_failed(exc))) from exc
     if fix.ask and need_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
-        raise RunEnded(step_ended(fix.id, fixed.step))
+        raise RunEnded(step_ended(run, fix.id, fixed.step))
     return fixed.passed  # an errored or over-budget session: another round would only spend more
 
 

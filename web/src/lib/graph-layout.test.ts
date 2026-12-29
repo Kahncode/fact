@@ -9,7 +9,7 @@ const SIZE = { width: 192, height: 64 };
 const NOW = new Date("2026-11-01T12:00:00Z");
 
 function lay(steps: Schemas["StepOut"][], width: number, finished = false): Placed {
-  const graph = buildGraph(STANDARD, { steps, outcome: null, finished }, NOW);
+  const graph = buildGraph(STANDARD, { steps, finished }, NOW);
   const taller = new Map(graph.nodes.filter((n) => n.limitNote).map((n) => [n.stage, 20]));
   return layoutGraph(graph, SIZE, width, taller);
 }

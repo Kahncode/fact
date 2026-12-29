@@ -5,12 +5,10 @@ import { STANDARD, stepsOf } from "@/test/run-graph";
 
 const NOW = new Date("2026-11-01T12:00:00Z");
 
-const graphOf = (stages: string[], finished = false) =>
-  buildGraph(
-    STANDARD,
-    { steps: stepsOf(...stages), outcome: finished ? "failed" : null, finished },
-    NOW,
-  );
+const graphOf = (stages: string[], endedBy?: string) => {
+  const end = endedBy ? { stage: endedBy, attempt: 1, cause: "not_passed" as const } : null;
+  return buildGraph(STANDARD, { steps: stepsOf(...stages), end, finished: end !== null }, NOW);
+};
 const statusOf = (graph: Graph, stage: string) =>
   graph.nodes.find((node) => node.stage === stage)?.status;
 const edges = (graph: Graph, route: string) =>
@@ -69,7 +67,7 @@ test("a folded step is no node, unless the run ended on it", () => {
   expect(ids(graph)).not.toContain("push");
   expect(taken(graph)).toEqual(["learn->open_pr"]);
 
-  expect(statusOf(graphOf(["learn", "push!"], true), "push")).toBe("failed");
+  expect(statusOf(graphOf(["learn", "push!"], "push"), "push")).toBe("failed");
 });
 
 test("a stage hidden until it started hangs under its stage, and only where it ran", () => {
@@ -78,7 +76,7 @@ test("a stage hidden until it started hangs under its stage, and only where it r
     stage.id === "fact_check" ? { ...stage, ...hidden } : stage,
   );
   const drawn = (ran: string[] | undefined, moves: { source: string; target: string }[] = []) => {
-    const run = ran && { steps: stepsOf(...ran), outcome: null, finished: false };
+    const run = ran && { steps: stepsOf(...ran), finished: false };
     return buildGraph(manifest, run, NOW, moves);
   };
 
@@ -96,12 +94,9 @@ test("stages the manifest does not list keep their places as the run reaches the
     { source: "implement", target: "alpha" },
   ];
   const stagesOf = (ran: string[]) =>
-    buildGraph(
-      STANDARD,
-      { steps: stepsOf(...ran), outcome: null, finished: false },
-      NOW,
-      moves,
-    ).nodes.map((node) => node.stage);
+    buildGraph(STANDARD, { steps: stepsOf(...ran), finished: false }, NOW, moves).nodes.map(
+      (node) => node.stage,
+    );
 
   expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
 });
@@ -119,7 +114,7 @@ test("a checkpoint is no node: its warning is on the step it follows, and the ru
   const steps = stepsOf("implement", "checkpoint", "lint", "implement", "checkpoint").map((step) =>
     step.id === "checkpoint-2" ? { ...step, outputs: { warning: "the push failed" } } : step,
   );
-  const graph = buildGraph(STANDARD, { steps, outcome: null, finished: false }, NOW);
+  const graph = buildGraph(STANDARD, { steps, finished: false }, NOW);
 
   expect(statusOf(graph, "checkpoint")).toBeUndefined();
   expect(graph.nodes.filter((node) => node.warnings.length > 0)).toEqual([
@@ -139,7 +134,8 @@ test.each([
   { ran: ["implement"], finished: true, address: "not_needed" },
   { ran: ["review", "address"], finished: true, address: "passed" },
 ])("after $ran (finished: $finished) an alternative path is $address", (row) => {
-  expect(statusOf(graphOf(row.ran, row.finished), "address")).toBe(row.address);
+  const graph = buildGraph(STANDARD, { steps: stepsOf(...row.ran), finished: row.finished }, NOW);
+  expect(statusOf(graph, "address")).toBe(row.address);
 });
 
 test("a main-path stage passed over is skipped", () => {

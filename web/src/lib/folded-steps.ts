@@ -7,7 +7,7 @@ import { attemptsOf, inOrder, stageLabels, stepLabel } from "@/lib/step-order";
 // it warned or did not pass. The one that ended the run by not passing is a step of its own, so a person sees where the
 // run stopped.
 
-type Run = Pick<Schemas["RunDetail"], "steps" | "manifest" | "outcome">;
+type Run = Pick<Schemas["RunDetail"], "steps" | "manifest" | "end">;
 type Step = Schemas["StepOut"];
 
 /** The ids of the stages no view shows. */
@@ -25,26 +25,18 @@ function warned(step: Step): boolean {
 }
 
 /**
- * The folded step that ended the run: its last step that did not pass, whatever still ran as it ended (filing the
- * follow-ups). One that only warned after a step that did not pass either, such as that step's checkpoint, is not: the
- * run ended on the step before it.
+ * Whether `step`, a folded one, ended the run by not passing: the run's `end` names it. A run ended any other way has
+ * none, however its folded steps went: it went on past them.
  */
-function endedOn(run: Run, folded: ReadonlySet<string>): Step | undefined {
-  if (run.outcome === null || run.outcome === "succeeded" || run.outcome === "nothing_to_do")
-    return undefined;
-  const steps = inOrder(run.steps);
-  const at = steps.findLastIndex(didNotPass);
-  const last = steps[at];
-  if (!last || !folded.has(last.stage_id)) return undefined;
-  const before = steps.slice(0, at).findLast((step) => !folded.has(step.stage_id));
-  return warned(last) && before && didNotPass(before) ? undefined : last;
+function endedRun({ end }: Run, step: Step): boolean {
+  if (!end || end.cause === "code_error") return false; // the workflow's code failed there, not the step
+  return step.stage_id === end.stage && step.attempt === end.attempt && didNotPass(step);
 }
 
 /** Says of a step of the run whether it is folded. */
 function foldedIn(run: Run): (step: Step) => boolean {
   const folded = foldedStages(run.manifest);
-  const ended = endedOn(run, folded);
-  return (step) => folded.has(step.stage_id) && step.id !== ended?.id;
+  return (step) => folded.has(step.stage_id) && !endedRun(run, step);
 }
 
 /** The run's steps a person is shown: all but the folded ones. */

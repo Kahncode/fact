@@ -91,7 +91,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 
 A `nothing_to_do` run takes the agent's reason as its summary: the `reason` of its answer, or the summary of a session resumed after a person did what it asked. Follow-ups filed by such a run do not make it `succeeded`.
 
-`RunResult.end` says which stage ended a `needs_human` run, at which attempt, under which limit, and why (`out_of_attempts`, `timed_out`, `not_passed`). A run its workflow's code ended has one too (`code_error`). The framework's loops fill it, the run row stores it, and the held task's card words its reason from it.
+`RunResult.end` says which stage ended a `needs_human` run, at which attempt, under which limit, and why (`out_of_attempts`, `timed_out`, `not_passed`). A run its workflow's code ended has one too (`code_error`). The framework's loops fill it, and so does a folded step that ended the run by not passing, a `failed` run's too (`fact.sdk.outcomes.folded_end`), which is how the UI knows to show that step. The run row stores it, and the held task's card words its reason from it.
 
 `RunResult` cuts its own summary to 2048 bytes, so a project never calls `limit_text`.
 

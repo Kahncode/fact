@@ -157,7 +157,7 @@ export function RunGraph({
   /** The counts each way's share is from (Insights). */
   counts?: EdgeCounts | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
-  run?: Pick<Run, "steps" | "status" | "outcome"> | undefined;
+  run?: Pick<Run, "steps" | "status" | "outcome" | "end"> | undefined;
   now: Date;
   /** The node of the selected step is outlined, a folded step's being the one it follows. */
   selected?: Step | undefined;
@@ -169,7 +169,7 @@ export function RunGraph({
 }) {
   const graph = buildGraph(
     manifest,
-    run && { steps: run.steps, outcome: run.outcome, finished: run.status === "finished" },
+    run && { steps: run.steps, end: run.end ?? null, finished: run.status === "finished" },
     now,
     moves,
   );
@@ -181,7 +181,7 @@ export function RunGraph({
     ownerOf(
       {
         steps: run?.steps ?? [],
-        outcome: run?.outcome ?? null,
+        end: run?.end ?? null,
         manifest: [...(manifest ?? [])],
       },
       selected,

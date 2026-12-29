@@ -56,7 +56,7 @@ with workflow.unsafe.imports_passed_through():
         text_output,
     )
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import needs_human
+    from fact.sdk.outcomes import folded_end, needs_human
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -143,7 +143,7 @@ class PullRequestSteps(Component):
             if isinstance(exc.cause, ApplicationError) and exc.cause.type == PUSH_SECRET_REFUSED:
                 run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.NEEDS_HUMAN)
                 msg = f"the push was refused: {exc.cause.message}"
-                raise needs_human(msg) from exc
+                raise needs_human(msg, end=folded_end(run, PUSH_STAGE)) from exc
             raise
         run.pushed_heads.add(head)
         run.pushed[pushed.repo] = head
@@ -178,6 +178,7 @@ class PullRequestSteps(Component):
                 run.human.note_outcome(stage_id, run.attempts(stage_id), StepOutcome.FAILED_ERROR)
                 error = limit_text(f"the PRs' text could not be updated: {exc.cause or exc}", SUMMARY_MAX_BYTES)
                 await self._record_update(described, {"error": error}, StepOutcome.FAILED_ERROR)
+                run.lifecycle.failed_end = folded_end(run, stage_id)
             raise
         found = {"prs": [pr.model_dump() for pr in run.prs]}
         if updated.warning is not None:

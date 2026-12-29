@@ -168,7 +168,7 @@ class Script[I: BaseModel, O: BaseModel | None = None](Step):
         """Run the script on `value` (the `input` model) and return its result as the `output` model, None without one."""
         result, step = await self.step(run, self._input(value))
         if step.outcome != StepOutcome.PASSED:
-            raise RunEnded(step_ended(self.id, step))
+            raise RunEnded(step_ended(run, self.id, step))
         return cast("O", result)  # a passed step's result is an `output`; without one, `O` is None
 
     async def step(self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]:

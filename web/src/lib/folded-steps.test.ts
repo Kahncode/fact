@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { foldedInto, panelStepLabel, panelSteps, shownSteps } from "@/lib/folded-steps";
 import { STANDARD, stepsOf } from "@/test/run-graph";
 
@@ -10,45 +11,47 @@ const MANIFEST = STANDARD.map((stage) =>
     : stage,
 );
 
-const runOf = (outcome: "failed" | "succeeded" | null, ...stages: string[]) => ({
-  steps: stepsOf(...stages).map((step) =>
-    // a checkpoint that failed while the run went on
-    step.stage_id === "checkpoint" && step.outcome !== "passed"
-      ? { ...step, outputs: { warning: "the push failed" } }
-      : step,
-  ),
+type End = NonNullable<Schemas["RunDetail"]["end"]>;
+const endOf = (stage: string, attempt = 1, cause: End["cause"] = "not_passed"): End => ({
+  stage,
+  attempt,
+  cause,
+});
+const runOf = (end: End | null, ...stages: string[]) => ({
+  steps: stepsOf(...stages),
   manifest: MANIFEST,
-  outcome,
+  end,
 });
 
 test.each([
-  ["passed", "succeeded", ["implement", "warm", "push", "open_pr"], ["implement", "open_pr"]],
-  ["the push that ended it", "failed", ["implement", "push!"], ["implement", "push"]],
-  ["a project's that ended it", "failed", ["implement", "warm!"], ["implement", "warm"]],
+  ["passed", null, ["implement", "warm", "push", "open_pr"], ["implement", "open_pr"]],
+  ["the push that ended it", endOf("push"), ["implement", "push!"], ["implement", "push"]],
+  ["a project's that ended it", endOf("warm"), ["implement", "warm!"], ["implement", "warm"]],
   [
     "follow-ups filed after",
-    "failed",
+    endOf("push"),
     ["learn", "push!", "follow_ups"],
     ["learn", "push", "follow_ups"],
   ],
-  ["the run going on", null, ["implement", "warm!"], ["implement"]],
   [
-    "the run went on",
-    "failed",
-    ["implement", "warm!", "lint", "review!"],
-    ["implement", "lint", "review"],
+    "the attempt that ended it alone",
+    endOf("checkpoint", 2),
+    ["implement", "checkpoint!", "lint", "checkpoint!"],
+    ["implement", "lint", "checkpoint"],
   ],
-  ["the run went on well", "succeeded", ["implement", "warm!", "lint"], ["implement", "lint"]],
-  ["a failed step's checkpoint", "failed", ["implement!", "checkpoint!"], ["implement"]],
+  // the run went on past the checkpoint, then ended with no step to blame: a stop, a branch taken over
+  ["a failed checkpoint", null, ["implement", "checkpoint!", "lint"], ["implement", "lint"]],
+  ["another step's end", endOf("lint"), ["implement", "warm!", "lint!"], ["implement", "lint"]],
+  ["an error of the code", endOf("warm", 1, "code_error"), ["implement", "warm!"], ["implement"]],
 ] as const)(
   "no view lists a folded step but the one that ended the run: %s",
-  (_, outcome, ran, shown) => {
-    expect(shownSteps(runOf(outcome, ...ran)).map((step) => step.stage_id)).toEqual(shown);
+  (_, end, ran, shown) => {
+    expect(shownSteps(runOf(end, ...ran)).map((step) => step.stage_id)).toEqual(shown);
   },
 );
 
 test("the folded step a run ended on has a panel of its own, its earlier ones staying with theirs", () => {
-  const run = runOf("failed", "learn", "push", "open_pr", "push!");
+  const run = runOf(endOf("push", 2), "learn", "push", "open_pr", "push!");
   const [learn, first, , last] = run.steps;
   if (!learn || !first || !last) throw new Error("no steps");
 

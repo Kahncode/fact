@@ -137,7 +137,7 @@ Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid
 
 A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`), nor a stage of Insights. Its step belongs to the last step begun before it that is not folded: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
 
-The folded step that ended the run is shown as a step of its own, on a row of the graph under the rest. No data names it, so the page finds it: the run ended without succeeding, and it is the run's last step that did not pass. Steps that passed after it do not count, since follow-ups are filed as a run ends. A checkpoint that only warned after a step that did not pass is not it: that step ended the run.
+The folded step that ended the run is shown as a step of its own, on a row of the graph under the rest. The run's `end` names it, by stage and attempt ([how a run ends](run-lifecycle.md)). The page never infers it from the steps: a checkpoint that failed only warns, and the run goes on past it.
 
 A stage `hidden_until_started` is a chip only where the run, or in Insights a run of the version, ran it.
 
