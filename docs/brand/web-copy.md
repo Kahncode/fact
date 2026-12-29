@@ -39,7 +39,7 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 | Loading | `Loading the <thing>…` | Loading the inbox… |
 | Load error | `Could not load the <thing>.` plus **Try again** | Could not load the runs. |
 | Action error | `Could not <verb> the <thing>: <reason>` | Could not delete the project: a run is open |
-| Empty | `No <thing> <state>.` or `Nothing <verb>.` | No open tasks |
+| Empty | `No <thing> <state>.` or `Nothing <verb>.` | No project matches. |
 | Needs you card | `Needs you.` then full sentences, then the actions | Needs you. The agent has a question. |
 | Confirmation | what goes, what stays, that it cannot be undone | |
 | Button | verb + object, no article | Run now, Mark ready, Add instruction |
