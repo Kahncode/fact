@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { BenchmarkTaskView } from "@/components/improve/benchmark-task";
 import { BenchmarksView } from "@/components/improve/benchmarks-view";
 import { ComparisonView } from "@/components/improve/comparison-page";
-import { serveComparison } from "@/components/improve/comparisons.fixtures";
+import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fixtures";
 import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
@@ -81,6 +81,19 @@ test.each(
   const menu = await openMore();
   for (const name of more) await expectReadOnly(menu.getByRole("button", { name }), hint);
 });
+
+test.each(READERS)(
+  "%s of a comparison no longer declared reads no single cause, as the pools are not theirs to read",
+  async (_, as) => {
+    serveComparison({ ...COMPARISON, declared: false }, []);
+    renderWithRouter(as(<ComparisonView project={PROJECT} id={1} />));
+
+    expect(
+      await screen.findByText(/one of its runner pools\. This comparison is kept/),
+    ).toBeVisible();
+    expect(screen.queryByText(/The experiment has ended/)).toBeNull();
+  },
+);
 
 test("a viewer sees New comparison's fields off, saying why", async () => {
   serveComparison();

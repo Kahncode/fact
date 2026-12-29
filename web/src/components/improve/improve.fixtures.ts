@@ -212,17 +212,6 @@ export const COMPARISONS: Schemas["ComparisonRow"][] = [
   { ...comparison, id: 1, experiment: "short_plan", state: "finished", runs: 6, runs_ended: 6 },
 ];
 
-const load = (pool: string, index: number): Schemas["PoolLoad"] => ({
-  project: PROJECT,
-  pool: `${PROJECT}/${pool}`,
-  pool_type: "docker",
-  priority: -index,
-  max_concurrent_runs: null,
-  active: 0,
-  slots: 2,
-  hold: "",
-});
-
 /** The project, with its `pools` by priority, and every Improve read, as seeded. */
 export function serveImprove(pools: readonly string[] = ["default"]) {
   server.use(
@@ -242,7 +231,7 @@ export function serveImprove(pools: readonly string[] = ["default"]) {
         quiet: false,
         first_sync_requested: false,
         starved: false,
-        pools: pools.map(load),
+        pools: pools.map((pool) => `${PROJECT}/${pool}`),
       }),
     ),
     http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>

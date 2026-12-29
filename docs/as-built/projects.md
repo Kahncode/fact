@@ -32,7 +32,15 @@ Each start also refreshes the repositories of the active projects that have a lo
 
 ## Settings and workflows
 
-`GET /api/v1/projects/{project}` returns the project with its `.fact/project.yaml` as JSON, and its pools' loads (`pools`), the highest priority first. When the file cannot be read, `settings_error` says why. For an onboarding project nothing is read.
+`GET /api/v1/projects/{project}` returns the project and, by the viewer's access to it, what their role needs:
+
+| Field | `read` | `write` | `admin` |
+| --- | --- | --- | --- |
+| `settings`, its `.fact/project.yaml` as JSON; `settings_error`, why it cannot be read | no | yes | yes |
+| `pools`, its pools' keys, the highest priority first | no | yes | yes |
+| `spend`, the day's spend against its [daily budget](runner-pools.md) | no | no | yes |
+
+A field the viewer does not get is empty. With `read`, or for an onboarding project, the file is not read, so a visitor never makes fact call GitHub. The pools' runners are on `GET /api/v1/pools/{project}`, an admin's.
 
 The projects list does not carry the settings, since reading them may call GitHub once per project.
 

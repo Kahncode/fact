@@ -96,7 +96,7 @@ function FormBody({ project, search }: { project: string; search: NewComparisonS
         onRetry={() => void settings.refetch()}
       />
     );
-  const pools = (settings.data.pools ?? []).map(({ pool }) => pool);
+  const pools = settings.data.pools ?? [];
   const declared = experiments.data.filter(
     (one) => one.declared && Object.keys(one.variants).length > 0,
   );

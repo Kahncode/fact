@@ -29,6 +29,7 @@ import {
   isHalted,
   setupNames,
   sharedPool,
+  UNDECLARED,
 } from "@/lib/comparisons";
 import { formatUsd } from "@/lib/format";
 import { useNarrowFrame } from "@/lib/narrow";
@@ -90,8 +91,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
 
 /** Why it cannot be compared again; undefined when it can. */
 function whyNotAgain({ declared, task_results: tasks }: Comparison): string | undefined {
-  if (!declared)
-    return "The project no longer declares its experiment, one of its variants or one of its runner pools.";
+  if (!declared) return UNDECLARED;
   if (tasks.some((task) => task.deleted)) return "One of its benchmark tasks was deleted.";
   return undefined;
 }
