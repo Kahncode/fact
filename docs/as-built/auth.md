@@ -127,6 +127,7 @@ Settings, the tracker, GitHub checks, onboarding, pools, the scheduler, artifact
 No anonymous read makes fact call GitHub per request, and none writes a row:
 
 - a task read by anyone who may not write the project comes from the mirror only, and is 404 when the mirror does not hold its body;
+- the project's own read leaves out its configuration, its pools and its spend, and does not read its `.fact/project.yaml` ([what each access gets](projects.md#settings-and-workflows));
 - the workflows answer read from GitHub is kept in the process for 180 seconds per project, and the config read for experiments and scorers for 30 seconds.
 
 A visitor reads step output as stored, through the run's own output route. The runner scrubbed it before uploading, and nothing is scrubbed on read ([secrets](secrets.md)).
