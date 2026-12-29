@@ -11,7 +11,7 @@
   /** The Status cell: the state's dot and word (a link to the run while one goes), over its detail line. */
   const status = (tone, label, detail, run) => {
     const words = run ? `<a class="w" href="#"${go("run")}>${dot(tone)}${label}</a>` : `<span class="w">${dot(tone)}${label}</span>`;
-    return `<div class="fx-tstat">${words}${detail ? `<span class="d">${detail}</span>` : ""}</div>`;
+    return `<div class="fx-tstat">${words}${detail ? `<span class="d${tone === "paused" ? " wraps" : ""}">${detail}</span>` : ""}</div>`;
   };
   const runs = (r) => (r ? `<span class="fx-truns"><span>${r[0]} run${r[0] === 1 ? "" : "s"}</span><span class="m">${r[1]}</span><span class="m">${r[2]}</span></span>` : muted("—"));
   const cell = (key, state) => `<div class="fx-tcell">${taskRef(key, ["task", state])}<span class="t">${title(key)}</span></div>`;
@@ -30,9 +30,11 @@
     "#239": ["passed", "Ready", wait("#235", "queued"), "medium", "feature · standard", null, false, "Blocked by another task"],
   };
   const PAUSED = { "#233": ["passed", "Ready", "project paused"], "#236": ["passed", "Ready", wait("#228", "waiting")] };
+  /** Runs that wait for capacity: their pool paused, their machine gone. */
+  const RUNS_PAUSED = { "#231": ["paused", "Paused", "until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve"], "#226": ["paused", "Paused", "runner build-01 is disconnected"] };
   /** An approved PR held for a deployment approval. */
   const DEPLOYING = { "#226": ["waiting", "Needs you", "waiting for a deployment approval"] };
-  const overrides = (paused) => (paused === "deploying" ? DEPLOYING : paused ? PAUSED : {});
+  const overrides = (paused) => (paused === "deploying" ? DEPLOYING : paused === "runs" ? RUNS_PAUSED : paused ? PAUSED : {});
   const rowOf = (key, paused) => {
     const r = ROWS[key];
     const [tone, label, detail] = overrides(paused)[key] || r;
@@ -53,7 +55,7 @@
     return group("queue", "Next up", 84, table(["#", ...COLUMNS], [last, past]) + more);
   }
   function nextUp(paused) {
-    if (paused) return group("queue", "Next up", 0, empty("ticked", "No tasks ready", "", "small"));
+    if (paused) return ""; // no task is ready: a group shows only with something in it
     const first = { cells: [`<span class="fx-tposn on">1</span>`, ...rowOf("#233")], to: ["task", "Ready"] };
     const joined = { cells: [`<span class="fx-tposn">2</span>`, ...rowOf("#236")], to: ["task", "Blocked by another task"] };
     const html = table(["#", ...COLUMNS], [first, joined]).replace('<tr class="row-link"' + go("task", "Blocked by another task"), '<tr class="row-link optimistic"' + go("task", "Blocked by another task"));
@@ -71,6 +73,9 @@
     group("gate", "Needs you", 1, plain(["#228"])) + group("runs", "Running", 2, plain(["#231", "#226"])) + nextUp(paused) + held(paused);
 
   const deploying = () => group("gate", "Needs you", 2, plain(["#228", "#226"], "deploying")) + group("runs", "Running", 1, plain(["#231"])) + nextUp(false) + held(false);
+
+  /** Paused runs in a group of their own, under Running and not in its count. Here nothing runs, so Running is left out. */
+  const runsPaused = () => group("gate", "Needs you", 1, plain(["#228"])) + group("held", "Paused", 2, plain(["#231", "#226"], "runs")) + nextUp(false) + held(false);
 
   const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
   const PUBLIC = `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
@@ -90,11 +95,13 @@
   const QUEUE_BODY = {
     Queue: () => queue(false),
     Paused: () => queue(true),
+    "Runs paused": runsPaused,
     "A deployment approval": deploying,
     "A long queue": () => group("runs", "Running", 2, plain(["#231", "#226"])) + longNextUp() + held(false),
     "Read viewer": () => queue(false),
     "Public visitor": () => queue(false),
-    "Reading from GitHub": () => READING + group("runs", "Running", 1, plain(["#231"])) + group("queue", "Next up", 0, empty("ticked", "No tasks ready", "", "small")),
+    "Reading from GitHub": () => READING + group("runs", "Running", 1, plain(["#231"])),
+    "Nothing queued": () => empty("ticked", "The queue is empty", "What's next?", "page"),
     "No open tasks": () => empty("ticked", "No open tasks", "What's next?", "page"),
     "Views sheet": () => queue(false),
     Loading: () => loading("Loading the tasks…"),
@@ -111,7 +118,8 @@
   const listRow = (key, paused) => {
     const r = ROWS[key];
     const [tone, label, detail] = overrides(paused)[key] || r;
-    const facts = [dot(tone), `${label} · ${detail}`, mono(key), r[3]];
+    const words = `${label} · ${detail}`;
+    const facts = [...(tone === "paused" ? [`<span>${dot(tone)} ${words}</span>`] : [dot(tone), words]), mono(key), r[3]];
     if (r[5]) facts.push(`${r[5][0]} run${r[5][0] === 1 ? "" : "s"}, ${r[5][1]}, ${r[5][2]}`);
     return { title: title(key), facts, end: "", to: ["task", r[7]] };
   };
@@ -123,12 +131,14 @@
     const head = banner(state) + phoneHead("Queue", state);
     if (state === "Loading") return head + loading("Loading the tasks…");
     if (state === "Error") return head + errorBox("Could not load the tasks: the API did not answer.");
+    if (state === "Nothing queued") return head + empty("ticked", "The queue is empty", "What's next?", "page");
     if (state === "No open tasks") return head + empty("ticked", "No open tasks", "What's next?", "page");
     const paused = state === "Paused";
     if (state === "Reading from GitHub") return head + READING + phoneGroup("Running", 1, ["#231"]);
     if (state === "A deployment approval") return head + phoneGroup("Needs you", 2, ["#228", "#226"], "deploying") + phoneGroup("Running", 1, ["#231"]);
+    if (state === "Runs paused") return head + phoneGroup("Needs you", 1, ["#228"]) + phoneGroup("Paused", 2, ["#231", "#226"], "runs") + phoneGroup("Next up", "1 +1", ["#233", "#236"]) + phoneGroup("Held", 4, ["#224", "#237", "#240", "#239"]);
     if (state === "A long queue") return head + phoneGroup("Running", 2, ["#231", "#226"]) + phoneGroup("Next up", 84, ["#233", "#235"]) + more;
-    const next = paused ? `<h3 style="font-size:16px">Next up <b style="font-family:var(--font-mono)">0</b></h3>${empty("ticked", "No tasks ready", "", "small")}` : phoneGroup("Next up", "1 +1", ["#233", "#236"]);
+    const next = paused ? "" : phoneGroup("Next up", "1 +1", ["#233", "#236"]);
     const heldKeys = paused ? ["#224", "#237", "#240", "#236", "#239", "#233"] : ["#224", "#237", "#240", "#239"];
     const note = paused ? `<p class="cap" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "";
     const body = note + phoneGroup("Needs you", 1, ["#228"]) + phoneGroup("Running", 2, ["#231", "#226"]) + next + phoneGroup("Held", heldKeys.length, heldKeys, paused);
@@ -140,8 +150,8 @@
     area: "Tasks",
     name: "Tasks: Queue",
     tab: "Tasks",
-    note: "What comes next, in the scheduler's order: what needs you, what runs, what starts next and what is held, grouped by what holds it. Rows have no actions: a run starts on the task's page.",
-    states: ["Queue", "Paused", "A long queue", "Reading from GitHub", "No open tasks", "Loading", "Error", "Read viewer", "Public visitor", "Views sheet"],
+    note: "What comes next, in the scheduler's order: what needs you, what runs, what is paused, what starts next and what is held, grouped by what holds it. Rows have no actions: a run starts on the task's page.",
+    states: ["Queue", "Paused", "Runs paused", "A long queue", "Reading from GitHub", "Nothing queued", "No open tasks", "Loading", "Error", "Read viewer", "Public visitor", "Views sheet"],
     desktop: (state) => layout("Queue", state, QUEUE_BODY[state]()),
     phone: queuePhone,
   });

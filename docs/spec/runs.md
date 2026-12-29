@@ -105,13 +105,30 @@ The pushed branch, the saved session and Temporal's state are all a run needs to
 
 A push or a session save that fails is retried with growing delays for an hour, and the run keeps its workspace meanwhile. Still failing, the run ends `failed` and says what was not saved. Why: a workspace cannot be kept for weeks, and work must not be lost silently.
 
-A run held by its pool's pause or its project's budget waits the same way ([runner pools](runner-pools.md)).
+A run held by its pool's pause or its project's budget waits the same way ([runner pools](runner-pools.md)), and is [paused](#a-paused-run).
 
 What the run waits on decides, and no setting does. Waiting for CI is not a long wait: it takes minutes, and a red CI needs the workspace at once.
 
 It stays one run and one Temporal workflow, which costs nothing while it waits. Only the hosted factory ends it early, when its version stopped being current a day ago or an upgrade is breaking, and starts its task again ([upgrades](upgrades.md)).
 
 An agent should rarely ask while it implements: a question there is a critical exit.
+
+## A paused run
+
+A run is **paused** when it stopped going on and only capacity coming back makes it go on, with nothing asked of a person about the run itself. It reads Paused everywhere, with what paused it and until when:
+
+- **It asks for a slot and no pool it may take can give one**, because each is paused or has no runner connected, or because its project spent its daily budget. A pool that has no runner, never joined ones included, does not hide another's pause: the pause is what the run says. With no pool paused, it says that no runner is connected.
+- **The machine holding its workspace is disconnected**: its runner was not seen for 2 minutes, as Settings counts it. It says "runner liquid is disconnected".
+
+A pause of its pool does not make a run paused at once. Its step goes on to its end and the run reads Running until then; it reads Paused once it stopped before its next step and gave its slot back.
+
+Not paused: a run waiting only for a free slot of a pool that is not paused, which reads as before, and a run waiting on a person, a review or CI, which reads as that wait. Once answered, such a run is paused if it cannot get its slot back.
+
+Paused is worked out from the run's slot request, the pauses, the budget and the runners' heartbeats, never set on the run. Why: the cause changes while the run waits (a pool resumed, another joined), and a stored word would go stale.
+
+Why a word of its own: while they were shown as running, nobody could tell whether a pause had taken effect, or that a run would not move for a day.
+
+**When a machine goes away during a step**, Temporal ends the attempt after 2 minutes without a heartbeat. The run stays on that machine, which has its workspace, however long it is away. When it is back, an agent session resumes where it was, at most once, and a check or a script starts again from its beginning. Only what is shown says Paused: nothing is stopped, moved or given back.
 
 ## Stopping a run
 

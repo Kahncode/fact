@@ -50,7 +50,7 @@
   });
   const projectItem = (p) => ({
     title: `${p.name} ${p.state === "Paused" ? '<span class="fx-paused">paused</span>' : ""}`,
-    facts: [p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running`, `${H.total(p)} merged this week`],
+    facts: [p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running`, ...(p.paused ? [`${p.paused} paused`] : []), `${H.total(p)} merged this week`],
     to: ["project-home"],
   });
   const phoneHead = (title, count, to) => `<h3 style="font-size:18px;line-height:28px"${go(to)}>${title}${count === null ? "" : ` <b style="font-family:var(--font-mono);font-size:16px">${count}</b>`} ${icon("more")}</h3>`;

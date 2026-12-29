@@ -26,7 +26,7 @@ Why the projects first: with many projects running, their cards are the best pla
 
 - the project's name, and that it is paused when it is;
 - how many of its tasks need you;
-- its runs going and next up;
+- its runs going, its paused ones counted apart, and next up;
 - the change sets merged in the last 7 days, with a 7-day line and when it last merged.
 
 The heading is a link to `/projects`, like the other Home sections' headings.
@@ -58,18 +58,19 @@ The API decides it (`starved` on each project, from indexed reads: an open run, 
 
 A project's home is about that project. From top to bottom:
 
-1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any.
+1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any and the viewer may write the project.
 2. Its **Inbox** beside its **Queue**. The Inbox shows what asks something of you.
 3. Its **last 7 days**, with cost and human actions per day as on its [Insights](ui-insights.md) overview.
 4. **Recently finished**.
 
-**Queue** is one card with three parts:
+**Queue** is one card with up to four parts, each shown only when it has something in it. With none, the section says "The queue is empty":
 
 - **Running**: one row per task with what its run does, those waiting on you included.
+- **Paused**: one row per task whose run is [paused](runs.md#a-paused-run), with its cause and its end. Not counted in Running.
 - **Next up**: numbered in the scheduler's start order. A task that waits only on tasks running or next up joins after them, each of those a link.
 - **Held**: a chip per reason with its count, each linking to the Tasks page.
 
-Runner pools, caps and slots are not shown. A run asking for its slot back is running, and a task waiting for a slot is simply next.
+Runner pools, caps and slots are not shown. A run asking for its slot back is running unless it is paused, and a task waiting for a slot is simply next.
 
 Each list shows its first 5 rows and says how many more there are. Its heading, with its count, opens the page that lists them all:
 
@@ -78,10 +79,11 @@ Each list shows its first 5 rows and says how many more there are. Its heading, 
 | Inbox | The Inbox tab |
 | Queue | The Tasks page's Queue |
 | Running | The Runs page |
+| Paused | The Runs page, on paused runs |
 | Recently finished | The Tasks page's Finished view |
 | Last 7 days | The Insights tab over the same 7 days |
 
-An Inbox row opens that item in the Inbox, where its Needs you card holds the action. A Running, Next up or Finished row opens the task's page.
+An Inbox row opens that item in the Inbox, where its Needs you card holds the action. A Running, Paused, Next up or Finished row opens the task's page.
 
 Rows carry no action buttons.
 

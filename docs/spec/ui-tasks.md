@@ -16,7 +16,7 @@ The tab's sidebar has four views, each with its count where it has one:
 
 | View | Shows |
 | --- | --- |
-| **Queue** (default) | What comes next: running now, next up in the scheduler's start order, then held |
+| **Queue** (default) | What comes next: running now, paused, next up in the scheduler's start order, then held |
 | **Scheduled** | The project's scheduled tasks |
 | **All tasks** | Every task of the mirror, open and closed |
 | **Finished** | Every closed task, newest closed first |
@@ -44,6 +44,12 @@ What holds the whole project (it is paused, its fact version is out of range) is
 ### Queue
 
 The Queue has no filters: it is the whole queue, held tasks grouped under a heading per reason, such as Needs you, Waiting on other tasks, Parent not ready, and Parents with open sub-issues.
+
+A group shows only when it has a task: Needs you, Running, Paused, Next up and each held one. With none of them, the view says "The queue is empty", or "No open tasks" when the project has none.
+
+Why: an empty group says nothing the others do not, and it pushed what is there down the page.
+
+**Paused**, under Running, lists the tasks whose run is [paused](runs.md#a-paused-run). They are not in Running nor in its count, and not in Held: a held task has not started, while a paused run goes on by itself once capacity is back.
 
 **Next up** numbers the first 50 tasks in start order (#1 to #50), as the scheduler's [preview](scheduling.md#seeing-what-the-scheduler-will-do) does. A ready task past them reads Ready, In queue, with no number, and the rest of Next up loads as you scroll. Each held group shows its count and loads its tasks as you scroll.
 
@@ -92,6 +98,7 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
 | `Running` | A run is going |
+| `Paused` | Its run is [paused](runs.md#a-paused-run). It takes the place of `Running` alone: a run waiting on a person or a review keeps `Needs you` or `In review` |
 | `Needs you` | Held for a person (`fact:needs-human`, or the failure cap), or its approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) |
 | `In review` | Its PR waits for a review |
 | `Done` | Closed as completed |
@@ -111,7 +118,7 @@ What holds a `Ready` task is its detail line, never a state of its own:
 - the project paused, its pool full or without a runner;
 - an incompatible fact version, or a factory problem.
 
-While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for a deployment approval, Waiting for review or for CI with the PR. `Needs you` says why: how the run ended, failed n times in a row, a task for a person, a deployment to approve. `Done` shows its merged PR.
+While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for a deployment approval, Waiting for review or for CI with the PR, or what paused it and until when. `Needs you` says why: how the run ended, failed n times in a row, a task for a person, a deployment to approve. `Done` shows its merged PR.
 
 A parent whose only open dependencies are its own sub-issues is being worked, not waiting: its line says "n open sub-issues".
 
@@ -127,7 +134,7 @@ The Tasks tab has one Status filter, on these states.
 | `Planning` | **Open chat**, with **Open the run** beside it |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
-| `Running` | Open the run |
+| `Running`, `Paused` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
 Mark ready on an idea makes it a ready task: it is an idea no more. A human task is never marked ready, and has no Run now either.

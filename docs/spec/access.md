@@ -208,7 +208,7 @@ The Inbox shows how fact works with people, and holds nothing that the issues, c
 
 Agents echo whatever they read or run, so a secret may reach a log. The confirmation says so, and that making the project private again cannot recall what was already seen. Scrubbing is a safety net, not a guarantee: [secrets](secrets.md).
 
-Never public: Settings, onboarding, usage, the runners' machines, and any raw artifact, such as a download, a session file, a handoff note or a raw diff.
+Never public: Settings, onboarding, usage, the runners' machines, the project's [problems](project-problems.md), and any raw artifact, such as a download, a session file, a handoff note or a raw diff.
 
 A person is shown by their GitHub login, never by an email. A factory admin who signed in by email is shown as "factory admin".
 
@@ -232,7 +232,7 @@ Responses for a public project are never cached, so making it private takes effe
 
 Every page of a public project carries a banner for a visitor: "Public view, read only. Sign in to interact."
 
-Every action stays visible but disabled, with a tooltip saying why. Settings, onboarding and the project switcher are absent.
+Every action stays visible but disabled, with a tooltip saying why. Settings, onboarding, the project switcher and the banner of the project's problems are absent.
 
 A signed-in person never sees less than a visitor does.
 

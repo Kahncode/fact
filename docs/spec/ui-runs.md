@@ -14,7 +14,22 @@ The Runs tab lists every run of the project, those in progress first, one row pe
 
 One Status column says where the run stands: the status's dot, then its stage while it goes, or its outcome once it ended. Who started a run is on its page only.
 
-A run's status reads the same everywhere: queued, running or waiting while it goes, else its outcome.
+A run's status reads the same everywhere: queued, running, waiting or [paused](runs.md#a-paused-run) while it goes, else its outcome. The status filter has Paused.
+
+A paused run says why, under or beside its status:
+
+| What paused it | It says |
+| --- | --- |
+| Its pool, by a runner's usage reserve or a limit reached | Until Dec 30, 2026, 4:01 AM: pool linux reached its usage reserve |
+| Its pool, by a person | Until a person resumes pool linux |
+| Its pool, by fact: a machine not set up, or an error of a workflow's code | Until pool linux is fixed and resumed |
+| Its project's daily budget | Until Dec 31, 2026, 1:00 AM: the daily budget is spent |
+| No runner connected | No runner is connected |
+| Its machine is gone | Runner build-01 is disconnected |
+
+With several pools paused it names the one that ends first. Everything else that shows a paused run (its task, the Queue, Home) uses these words.
+
+Paused is grey, with the pause icon. Why not amber: amber says something waits on a person, and a paused run goes on by itself.
 
 ## Run graph
 
@@ -26,7 +41,7 @@ The run page shows the workflow's stages as a left-to-right node graph, like a G
 - **A step hidden until it started**, as its workflow declares it, is a chip under the main-path stage before it, only once it ran. The framework's check of a changed `.fact/` is one, under the last of the workflow's checks.
 - **Asking a person** can happen from any agent step, so it shows only once a run asked: a chip under the stage that asked.
 - **A folded step**, fact's or a project's, is not a stage, here or in any other view: the steps table and Insights leave it out. It belongs to the step it follows, and shows only when it warned, on that step's node and in its panel. One that ended the run by not passing shows as a step of its own, so a person sees where the run stopped. The framework folds its pushes: the one after a writing step (its checkpoint) and the one before the PR opens.
-- Each node shows its status (queued, running, passed, failed, skipped, waiting on you) and its duration. **Skipped** is a main-path stage the run passed over. An alternative step the run did not need is **Not needed**. Why another word: skipped says the run passed over a stage it would normally run, not needed that nothing called for it.
+- Each node shows its status (queued, running, passed, failed, skipped, waiting on you, or paused when its machine is disconnected) and its duration. **Skipped** is a main-path stage the run passed over. An alternative step the run did not need is **Not needed**. Why another word: skipped says the run passed over a stage it would normally run, not needed that nothing called for it.
 - **What a step does**, in the workflow's own words, shows when its node or chip is hovered or focused, in Insights too. A step whose workflow gives no description shows nothing in its place.
 - **The route the run took** is in the accent colour, and only what happened is: an arrow of the main path when the run went straight from one stage to the next, one line over the stages it skipped when it jumped ahead, and a thin arrow for each way back it took, however many times. A chip whose step went back to the stage above it has its arrow up to it. A way back it did not take has no line. Pointing at a chip or a "Failed" label, or selecting it, brings out its arrow and the stages that ran again because of it. The exact order of every attempt is the steps table's.
 - The run page shows no shares: those are Insights' ([ui-insights](ui-insights.md#stages)).

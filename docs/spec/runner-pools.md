@@ -171,7 +171,7 @@ A restart is held. It is the run an upgrade, or the recovery of a lost run, star
 
 Why: a person's start passes a pause because a person weighed it. A restart carries no such choice, and starting it through a pause spends the account's reserve the pause protects.
 
-The run's page and the runs list say what holds it and until when. There is no notification per run: the project's banner says the pool is paused.
+Once it has stopped, the run reads [Paused](runs.md#a-paused-run) everywhere, with what holds it and until when. There is no notification per run: the project's banner says the pool is paused.
 
 When a pause ends, at its time or because a person cleared it, fact [starts new tasks and grants the slots held](scheduling.md#a-hold-that-ends-by-itself), without waiting for a sync pass.
 

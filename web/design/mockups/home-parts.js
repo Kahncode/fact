@@ -5,7 +5,7 @@ const HOME_PARTS = (() => {
   /** The projects as their cards show them: 7 days of merges, the last one; `harbor` is paused. */
   const PROJECTS = [
     { name: "atlas", repo: "acme/atlas", state: "Active", needsYou: 4, running: 2, next: 2, merged: [1, 0, 2, 1, 0, 2, 1], last: "2 h ago", cost: "$38.40" },
-    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", cost: "$12.10" },
+    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 0, paused: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", cost: "$12.10" },
     { name: "harbor", repo: "acme/harbor", state: "Paused", needsYou: 0, running: 0, next: 3, merged: [1, 0, 0, 0, 0, 0, 0], last: "6 days ago", cost: "$2.75" },
     { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], cost: "$0.00" },
   ];
@@ -48,7 +48,7 @@ const HOME_PARTS = (() => {
   const total = (p) => p.merged.reduce((a, b) => a + b, 0);
   const paused = (p) => (p.state === "Paused" ? '<span class="fx-paused">paused</span>' : "");
   const load = (p) =>
-    `<p class="fx-load"><b class="${p.needsYou ? "on" : ""}">${p.needsYou}</b> <span class="${p.needsYou ? "on" : ""}">need you</span> · ${p.running} running · ${p.next} next</p>`;
+    `<p class="fx-load"><b class="${p.needsYou ? "on" : ""}">${p.needsYou}</b> <span class="${p.needsYou ? "on" : ""}">need you</span> · ${p.running} running${p.paused ? ` · ${p.paused} paused` : ""} · ${p.next} next</p>`;
   const merged = (p) => `<p class="fx-merged-l">${mline(p.merged)}<span>${total(p)} merged this week${p.last ? ` · last ${p.last}` : ""}</span></p>`;
 
   /** Home's card of a project: the whole card is its link. */

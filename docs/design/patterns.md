@@ -52,7 +52,8 @@ The line is a few words in the [voice](../brand/voice.md), never an explanation:
 Before you add or change an empty state, check each of these:
 
 - **Size.** If nothing else is left on the page but its title, its actions and its sidebar, pass `size="page"`. A tab's view beside a `SideNav` (Improve's lists) is a page, not a section.
-- **Component.** Use `Empty`, never a centred block, a sketch placed by hand or a grey line of text in place of a list or table. A plain line stays only where there is no list to fill a section: a missing value ("No description."), a menu or popover, a chart's tooltip, a log, or one part of a card (Home's Queue).
+- **Component.** Use `Empty`, never a centred block, a sketch placed by hand or a grey line of text in place of a list or table. A plain line stays only where there is no list to fill a section: a missing value ("No description."), a menu or popover, a chart's tooltip, or a log.
+- **A part among several.** A group of a list or a part of a card with nothing in it is left out, heading included (the Queue's groups, on Tasks and on Home). Only when all are empty does one `Empty` take their place.
 - **Title.** The title of an empty list is plural, without a full stop: "No runs yet", "No experiments yet".
 - **Sketch.** Reuse the one whose [meaning](pencil-images.md#sketches) fits, and add the new use to that table.
 - **Neighbours.** Open the same state on another list page (Runs, Tasks) and compare: they must look alike.

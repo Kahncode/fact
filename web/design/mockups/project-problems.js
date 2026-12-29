@@ -50,6 +50,11 @@
       title: "Daily budget of $40.00 reached ($41.12 spent today): no new task starts and runs in progress hold at their next runner step until 00:00 UTC.",
       actions: () => small("Lift for today", "start"),
     },
+    reserve: {
+      tone: "attention", icon: "held",
+      title: "Runner pool <code>linux</code> paused by its usage reserve until Dec 24, 2026, 4:01 AM: Claude five_hour 91% (reserve 10%)",
+      actions: () => resume,
+    },
     paused: {
       tone: "neutral", icon: "held",
       title: `<b>${DATA.project} is paused</b>: fact starts nothing by itself. <a href="#"${go("runs")}>1 run</a> still open.`,
@@ -88,6 +93,7 @@
     "Machines sign in differently": { html: H.BANNERS.signInsDiffer, q: "busy" },
     "Default branch red": { html: H.BANNERS.redBranch, q: "busy" },
     "Daily budget reached": { html: H.BANNERS.budget, q: "busy" },
+    "Runner pool and runs paused": { html: H.BANNERS.reserve, q: "runsPaused" },
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },
     "Workflow code error, whole": { html: H.problems(["codeError"], { whole: true }), q: "paused" },
     "Newest .fact/ refused": { html: H.BANNERS.refused, q: "busy" },
