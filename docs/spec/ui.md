@@ -155,7 +155,7 @@ Anyone opens `/projects/<project>/...` of a public project without signing in. `
 
 - A banner on top of every page says "Public view, read only. Sign in to interact."
 - Every call to action stays visible but disabled, its tooltip saying this is a public view that cannot be modified.
-- Settings, onboarding, the project switcher and notifications are absent.
+- Settings, onboarding, the project switcher, notifications and the banner of the project's [problems](project-problems.md#the-banner) are absent.
 - The Inbox is readable, its answers disabled.
 - Chats are readable: the list, a conversation and its panel. No chat is unread, and opening one marks nothing as read. The composer and every chat action are disabled.
 - Improve's views and pages are readable, every action disabled.
@@ -166,7 +166,7 @@ A signed-in person sees what their role on the project allows, decided in the sa
 | Role | Sees |
 | --- | --- |
 | `viewer` | What a visitor does, plus the project switcher and notifications |
-| `member` | Every call to action and the Inbox |
+| `member` | Every call to action, the Inbox and the project's problems |
 | `admin` | Also Settings with its Danger zone, and the admin actions (Resume, Abandon) |
 
 A viewer's banner offers no sign-in: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." A disabled action's tooltip says: "You can view this project, not change it: that needs write access to its repository on GitHub."

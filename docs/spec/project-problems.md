@@ -6,9 +6,11 @@ What stops a project from running, or weakens it, how fact shows it, and how a r
 
 A problem of a whole project is one of a short list of cases, all shown the same way:
 
-- **In the project, a [banner](#the-banner)** on every page but its setup's, for every member. The project's Inbox never lists a problem or counts it.
+- **In the project, a [banner](#the-banner)** on every page but its setup's. The project's Inbox never lists a problem or counts it.
 - **On Home, one row per project**, for the problems a person must fix (the table's last column): the most severe one, and how many more the project has. It opens the project, whose banner holds the action. It is in Needs you and in [Home's Inbox](ui-home.md#homes-inbox).
 - **On a [device](notifications.md#on-a-device)**, what has a row on Home.
+
+Only whoever may write the project sees its problems, in all three places. A visitor of a public project and a signed-in `viewer` see none, and the API refuses them the read. Why: every fix is a member's or an admin's, a red line on every page says nothing useful to a reader, and a problem's text can name a machine or hold a raw error.
 
 Why not in the project's Inbox: the banner is on every page already, so an item there says the same thing twice, and a count that a pause raises sends a person to look at what they did themselves. Why a row on Home: no banner of a project shows there, so nothing else would say that another project is stuck.
 
@@ -54,7 +56,7 @@ The banner is **one line**, closed by default: the most severe problem, its acti
 - The line says what is wrong first, then the error as it was sent. The file, the commit and the checks it names are links.
 - A line that does not fit is cut with an ellipsis, at every width. Pressing the line shows all of it in place, and pressing it again cuts it back.
 - On a phone a line shows its first action alone; the second one shows with the whole line.
-- An action is for an admin, except Plan. Everyone else reads the same lines.
+- An action is for an admin, except Plan. A member reads the same lines.
 
 Why no dialog and no details page: the error is one press away where it is read, and the banner takes no room from the page until somebody asks.
 

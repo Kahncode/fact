@@ -58,7 +58,7 @@ The API decides it (`starved` on each project, from indexed reads: an open run, 
 
 A project's home is about that project. From top to bottom:
 
-1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any.
+1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any and the viewer may write the project.
 2. Its **Inbox** beside its **Queue**. The Inbox shows what asks something of you.
 3. Its **last 7 days**, with cost and human actions per day as on its [Insights](ui-insights.md) overview.
 4. **Recently finished**.
