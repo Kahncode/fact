@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
+import { openRunsPoll, SAFETY_NET_MS } from "@/lib/refresh-times";
 
 // Home's reads (docs/spec/ui-home.md, Home) beside the ones it shares with other pages. The keys start
 // with the sort of row they show, so the stream's hints refetch them (`@/lib/live-updates`). The finished
@@ -28,5 +29,6 @@ export function activeRunsQuery(project: string | undefined) {
       );
       return data.filter((run) => run.status !== "finished");
     },
+    refetchInterval: ({ state }) => openRunsPoll(state.data ?? [], SAFETY_NET_MS),
   });
 }

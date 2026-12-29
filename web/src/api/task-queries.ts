@@ -10,6 +10,7 @@ import {
 import { api, type Schemas } from "@/api/client";
 import { answered, Refusal } from "@/api/refusal";
 import { tasksByKeyQuery } from "@/api/task-list-queries";
+import { openRunsPoll } from "@/lib/refresh-times";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
 import { isHumanTask, isMarkedReady } from "@/lib/task-labels";
 import { isScheduleOff, taskStatus } from "@/lib/task-status";
@@ -49,6 +50,7 @@ export function taskQuery(project: string, key: string) {
       ),
     // a refusal (an unknown or malformed key, no access) answers the same again: shown at once, not after the backoff
     retry: (failures, error) => !isRefused(error) && failures < 3,
+    refetchInterval: ({ state }) => openRunsPoll(state.data?.runs ?? [], false),
   });
 }
 

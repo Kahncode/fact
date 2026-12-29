@@ -14,7 +14,7 @@ Deleting a project lands here with a notice.
 
 A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out.
 
-The queue names no pool, cap or slot: a run asking for its slot back is shown running, and a task waiting for a slot is simply next.
+The queue names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
 
 ## Inbox
 
@@ -67,7 +67,7 @@ The card of a refusal says whose problem it is, by the refusal's class. A `proje
 
 The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](task-mirror.md)), so it shows at once and does not wait for GitHub.
 
-**Queue** shows what runs, what is next in the scheduler's own order, and what is held, by reason. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
+**Queue** shows what runs, what is paused, what is next in the scheduler's own order, and what is held, by reason. A group with no task is not drawn, here and on a project's Home; with none, the queue is empty and says so. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
 
 Every group of the Queue, **All tasks** and **Finished** load 30 rows at a time as you scroll, searched, filtered, ordered and counted by the API ([task lists](task-lists.md)), so their tables do not sort by a header. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
 
@@ -75,7 +75,7 @@ Rows have no actions, so a run starts only where the task is in view.
 
 Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
 
-A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate or for a deployment approval, and a task held for a person, the failure cap included, show as Needs you; a run waiting for its PR's review shows as In review.
 
@@ -96,6 +96,8 @@ The Runs tab lists a project's runs, 50 a page, in progress first. It asks for o
 Below 1024 px each run is an item: its task's title, then its status and stage, its task's key, its time and its cost. The Filters sheet also orders every run by cost or time, with the address's `sort`, which Insights links set too: alone it shows as the order, never as a From Insights chip.
 
 Its own date filter is in local days on the run's creation. A link from Insights counts UTC days, as Insights does, on the time that number is about: the creation, the merge, the run's end, or the days its steps cost something. What the link set shows as removable chips.
+
+A [paused](runner-pools.md#a-paused-run) run reads Paused in place of its stage, with what paused it and until when. `pauseText` (`lib/run-wait.ts`) writes those words from the pause's cause, for every place that shows them: the list, the run's page, a task's row and page, and Home. No hint tells that a machine went silent, so what shows an open run is read again every 30 seconds.
 
 ## A run's page
 
@@ -141,13 +143,13 @@ The folded step that ended the run is shown as a step of its own, on a row of th
 
 A stage `hidden_until_started` is a chip only where the run, or in Insights a run of the version, ran it.
 
-A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
+A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt. A stage going on a machine that is gone is paused, in the graph and in the steps.
 
 A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
-The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
+The canvas pans and zooms. It opens on the stage running, waiting or paused and follows the run until you move it by hand.
 
 In Insights the same graph carries numbers and no status.
 

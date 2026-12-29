@@ -67,7 +67,21 @@ A step that is running is never interrupted. Waiting for CI or a review and merg
 
 The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
 
-The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it, or, for a run kept to a pool, while that pool is paused or has no runner.
+The run's status says `held:` with the pause's detail.
+
+### A paused run
+
+`paused_runs` (`api/src/fact/api/run_holds.py`) is the one place that decides which runs show as paused, and with what cause and end (`RunPause`). It is worked out at each read and never stored: a pause that ends, or a machine that comes back, needs no write to undo it. The runs list, the run's page, a task's shown state and the project counts all read it, and their filters, counts and pages take its run ids into SQL. It reads only the open runs that ask for a slot or hold one.
+
+A run asking for a slot is paused when no pool it may take can give it one, even once a slot is free:
+
+1. a pool's pause holds it: the pause that ends first, whether or not another pool has no runner;
+2. else its project's [daily budget](#daily-budget) is spent;
+3. else no runner is connected.
+
+A run holding its slot is paused when the machine of its latest step has no connected runner on its pool. Its step reads paused too, as it was going when the machine went. A `github` pool's machine is its run's own job and sends no heartbeat, so such a run is never read as disconnected.
+
+A run that waits for a person, a review or CI shows that wait, and one that only waits for a free slot shows as before. What `GET /runs/{id}/pool-hold` answers a run is a different question, whether to stop before its next step, and depends on none of this.
 
 An older generation's worker cannot follow a grant to another pool: its run would prepare its workspace on the pool it started on. The grant and the answer to `POST /runs/{id}/slot` changed shape for it, so `API_COMPAT` moved to 10 and an upgrade across it is a [breaking one](upgrades.md).
 

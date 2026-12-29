@@ -49,7 +49,7 @@
   const failed = RUNS.filter((r) => r.status === "failed");
   const BODY = {
     Runs: () => filters() + showing(1, RUNS.length, RUNS.length) + runsTable(RUNS),
-    "Filtered: paused": () => filters({ status: "Paused" }) + showing(1, 2, 2) + runsTable(paused),
+    "Filtered: paused": () => filters({ status: "paused" }) + showing(1, 2, 2) + runsTable(paused),
     Filtered: () => filters({ status: "finished", outcome: "failed" }) + showing(1, 1, 1) + runsTable(failed),
     "From Insights": () => filters({ workflow: "standard" }) + fromInsights() + showing(1, 1, 3) + runsTable(failed),
     "Workflow filter open": () => filters({ workflow: "2 workflows" }) + showing(1, RUNS.length, RUNS.length) + runsTable(RUNS) + workflowMenu(),
@@ -69,7 +69,7 @@
     sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${choice("Status")}${choice("Outcome")}${choice("Started by")}<span class="fx-label">Workflow</span>${["plan", "report", "standard"].map((w) => checkbox(w, w !== "report")).join("")}${labeled("From", field("dd/mm/yyyy", { size: "sm" }))}${labeled("To", field("dd/mm/yyyy", { size: "sm" }))}${choice("Order", "In progress first")}${btn("Clear filters", { variant: "link", size: "sm" })}${btn("Show results", { variant: "default", icon: "filters" })}</div>` }], "Filters");
   const PHONE = {
     Runs: () => list(RUNS.map(listRow)),
-    "Filtered: paused": () => `<span class="row">${chipOn("Status", "Paused")}</span>` + list(paused.map(listRow)),
+    "Filtered: paused": () => `<span class="row">${chipOn("Status", "paused")}</span>` + list(paused.map(listRow)),
     Filtered: () => `<span class="row">${chipOn("Status", "finished")}${chipOn("Outcome", "failed")}</span>` + list(failed.map(listRow)),
     "From Insights": () => fromInsights() + list(failed.map(listRow)),
     "Workflow filter open": () => list(RUNS.map(listRow)) + filterSheet(),

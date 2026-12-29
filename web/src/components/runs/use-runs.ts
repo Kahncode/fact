@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { projectWorkflowsQuery } from "@/api/queries";
+import { openRunsPoll, SAFETY_NET_MS } from "@/lib/refresh-times";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
 
 /**
@@ -29,6 +30,7 @@ export function useRuns(search: RunsSearch, project: string) {
     queryKey: ["runs", "list", { ...search, project }],
     queryFn: () => fetchPage(search, project),
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => openRunsPoll(state.data?.rows ?? [], SAFETY_NET_MS),
   });
 }
 
