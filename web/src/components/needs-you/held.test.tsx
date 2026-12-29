@@ -75,6 +75,7 @@ const MANIFEST = [
     executor: "github" as const,
     loops_to: null,
     place: "main_path" as const,
+    hidden_until_started: false,
   },
 ];
 const CI_STEPS = [1, 2, 3].map((attempt) =>

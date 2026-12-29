@@ -16,8 +16,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.sandboxes import STOCK_SANDBOX
     from fact.core.types import WorkspaceHandle, WorkspaceSpec
+    from fact.sdk.check_steps import shell_step
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
-    from fact.sdk.checks import shell_step
     from fact.sdk.interactive_session import Interactive
     from fact.sdk.outcomes import needs_human
     from fact.sdk.stages import declarations

@@ -110,3 +110,24 @@ async def test_an_open_pr_gets_the_new_title_and_body_and_keeps_its_labels(
 
     assert (fake.title, fake.labels) == ("feat: widget", {"fact:needs-review"})
     assert fake.body.startswith("Adds the widget.\n\n## Review\n\n")
+
+
+async def test_a_secret_scrubbed_from_the_new_text_warns_the_step_it_is_part_of(private_key: str) -> None:
+    fake, sent = FakeGitHub(set()), []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(201, json={})
+
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    change_set = _spec("human_review").change_set.model_copy(update={"body": f"Uses {TOKEN}."})
+    spec = UpdateChangeSetInput(run_id="r1", change_set=change_set, prs=[PR], step_id="s1")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as http:
+        activities = ChangeSetActivities(github, StepReporter("http://test", http), "http://test", http)
+        result = await ActivityEnvironment().run(activities.update_change_set, spec)
+
+    assert TOKEN not in fake.body
+    assert "a secret was scrubbed" in result.warning
+    ((path, notification),) = sent  # and no step of its own
+    assert path.endswith("/notifications")
+    assert (notification["step_id"], notification["dedupe_key"]) == ("s1", "r1:secret_scrubbed:s1")

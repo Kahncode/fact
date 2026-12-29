@@ -31,7 +31,8 @@ class ManifestStage(BaseModel):
 
     `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
     `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`
-    says in one sentence what the step does; None when the workflow gives none.
+    says in one sentence what the step does; None when the workflow gives none. A stage `hidden_until_started` is an
+    alternative path that shows only once it ran, going back only where its `returns_to` says.
     """
 
     id: str
@@ -42,6 +43,7 @@ class ManifestStage(BaseModel):
     leaves_from: str | None = None
     returns_to: str | None = None
     description: str | None = None
+    hidden_until_started: bool = False
 
 
 class RunCreate(BaseModel):

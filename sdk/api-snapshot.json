@@ -1632,7 +1632,7 @@
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None, description: str | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "AgentResult": {
       "entry_type": "class",
@@ -1819,7 +1819,7 @@
         "run_on": "async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True, descriptions: Mapping[str, str] | None = None) -> None"
+      "signature": "(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True, descriptions: Mapping[str, str] | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "ClassifierAnswer": {
       "entry_type": "class",
@@ -2128,7 +2128,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "MissingSecretError": {
       "entry_type": "class",
@@ -2478,7 +2478,7 @@
         "shares_stages": "attribute: bool",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
-      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None, description: str | None = None) -> None"
+      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "Secret": {
       "entry_type": "class",
@@ -2527,7 +2527,7 @@
         "place": "attribute: StagePlace",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None, description: str | None = None) -> None"
+      "signature": "(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "StageGroup": {
       "entry_type": "class",
@@ -2892,5 +2892,5 @@
       "passed": 0
     }
   },
-  "version": "0.39.3"
+  "version": "0.39.4"
 }

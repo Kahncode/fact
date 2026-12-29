@@ -73,8 +73,16 @@ class Interactive[O: BaseModel](Step):
         choices: Mapping[str, Harness] | None = None,
         discusses_first: bool = False,
         description: str | None = None,
+        folded: bool = False,
+        hidden_until_started: bool = False,
     ) -> None:
-        super().__init__(label, StepExecutor.AGENT, description=description)
+        super().__init__(
+            label,
+            StepExecutor.AGENT,
+            description=description,
+            folded=folded,
+            hidden_until_started=hidden_until_started,
+        )
         self.choices = checked_choices(label, choices, harness)  # by name, the default first; empty: none
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Interactive {label!r}: `paths` is a list of glob patterns, such as ['.fact/**']"

@@ -26,7 +26,7 @@ function Row({
 }: {
   step: Step;
   label: string;
-  /** What its checkpoint warned of. */
+  /** What the steps folded into it warned of. */
   warnings: readonly string[];
   now: Date;
   onSelect: (step: Step) => void;
@@ -62,7 +62,7 @@ function Row({
               <span className="font-mono">{formatUsd(step.cost_usd)}</span>
             )}
             {step.attempt > 1 && <span>attempt {step.attempt}</span>}
-            {warnings.length > 0 && <span className="text-foreground">Its checkpoint warned</span>}
+            {warnings.length > 0 && <span className="text-foreground">A step after it warned</span>}
             {failed && <span className="text-status-failed">{failed}</span>}
           </span>
         </span>
@@ -77,7 +77,7 @@ export function StepsList({
   now,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest">;
+  run: Pick<Run, "steps" | "manifest" | "outcome">;
   now: Date;
   onSelect: (step: Step) => void;
 }) {

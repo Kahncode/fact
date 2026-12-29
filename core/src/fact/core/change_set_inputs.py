@@ -66,8 +66,15 @@ class UpdateChangeSetInput(_Input):
     """Give each PR the change set's title and description, with no push: its text changed, not its commits."""
 
     run_id: str
-    change_set: OpenChangeSetInput  # its `attempt` is this step's, of stage `open_pr`
+    change_set: OpenChangeSetInput
     prs: list[PRRef]
+    step_id: str | None = None  # the step that described the change, which the update is part of; None: it has no row
+
+
+class UpdateChangeSetResult(_Input):
+    """What the update did besides: `warning` says a secret was scrubbed from the text, for the step it is part of."""
+
+    warning: str | None = None
 
 
 class LabelChangeSetInput(_Input):

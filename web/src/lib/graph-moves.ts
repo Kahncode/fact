@@ -74,8 +74,8 @@ function countMoves(ran: readonly string[]): (Move & { count: number })[] {
 
 /** The moves a workflow declares back along its main path. */
 function declaredBack(shape: GraphShape): Move[] {
-  const returns = shape.alternatives.flatMap(({ stage, returnsTo }) =>
-    returnsTo ? [{ source: stage, target: returnsTo }] : [],
+  const returns = shape.alternatives.flatMap(({ stage, returnsTo, hiddenUntilStarted }) =>
+    returnsTo && !hiddenUntilStarted ? [{ source: stage, target: returnsTo }] : [],
   );
   return [...shape.loops, ...returns];
 }

@@ -137,8 +137,17 @@ class Agent[A: BaseModel](Step):
         needs_change: bool = False,
         harness: Harness | HarnessChooser | None = None,
         description: str | None = None,
+        folded: bool = False,
+        hidden_until_started: bool = False,
     ) -> None:
-        super().__init__(label, StepExecutor.AGENT, loops_to=then, description=description)
+        super().__init__(
+            label,
+            StepExecutor.AGENT,
+            loops_to=then,
+            description=description,
+            folded=folded,
+            hidden_until_started=hidden_until_started,
+        )
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Agent {label!r}: `paths` is a list of glob patterns, such as ['docs/**', '**/*.md']"
             raise TypeError(msg)
@@ -158,9 +167,9 @@ class Agent[A: BaseModel](Step):
         self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
 
     def entries(self) -> list[ManifestStage]:
-        """Return its stage: with `then`, an alternative path returning there."""
+        """Return its stage: with `then`, an alternative path returning there, unless it is folded."""
         (own,) = super().entries()
-        if self.then is None:
+        if self.then is None or own.place == StagePlace.FOLDED:
             return [own]
         return [replace(own, place=StagePlace.ALTERNATIVE_PATH, returns_to=own.loops_to)]
 

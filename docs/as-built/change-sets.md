@@ -71,7 +71,9 @@ With no title from a session, it is `<type>: <task title>`, without a scope: wor
 
 `ChangeSet(redescribe=Agent(..., answer=ChangeDescription, writes=False, ask=False))` runs a session on the final diff (`fact.sdk.redescribe`). Inline, its stage is `describe_change`. An agent that may write or ask a person is refused when the workflow is imported.
 
-Its context is what the PR says so far. Its answer replaces the run's title, summary, assumptions and criteria, and the review's verdicts classify reads. The `describe` slot then fills the description again, and `update_change_set` gives the open PRs that title and body by their numbers, with no push. It is another attempt of the stage `open_pr`. A PR merged or closed meanwhile is never opened again, as reusing the branch's open PR could.
+Its context is what the PR says so far. Its answer replaces the run's title, summary, assumptions and criteria, and the review's verdicts classify reads. The `describe` slot then fills the description again, and `update_change_set` gives the open PRs that title and body by their numbers, with no push. A PR merged or closed meanwhile is never opened again, as reusing the branch's open PR could.
+
+The update is part of the step that described the change, not a step or an attempt of `open_pr`, which has one per push: no push happened, and the graph would draw a move back to Open PR. The workflow adds the PRs (`prs`) to that step's outputs, and a warning when a secret was scrubbed from the text. An update that fails makes that step `failed_error`, its `error` saying why, and ends the run. When the session's own activity failed, its step is failed already and has no more to say.
 
 It runs when CI is green and the code changed since it last ran: the first time, then after a CI fix that moved the head, conflicts a session resolved, or a rework. A clean base merge does not count, since the change is the same.
 

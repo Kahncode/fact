@@ -135,9 +135,11 @@ The page reads the version's moves once per load, before it draws the graph (`li
 
 Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
 
-A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`). A checkpoint belongs to the last step begun before it: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
+A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`), nor a stage of Insights. Its step belongs to the last step begun before it that is not folded: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
 
-Three stage ids are still written in `web/`, against the rule that the manifest alone says how a step shows ([ui-runs](../spec/ui-runs.md#run-graph)), because no manifest can say it yet: `push` and `open_pr` in `lib/folded-steps.ts` (the push before the PR is folded into Open PR unless it failed) and `fact_check` in `lib/graph-shape.ts` (a chip, only once it ran). They go once the SDK declares both.
+The folded step that ended the run is shown as a step of its own, on a row of the graph under the rest. No data names it, so the page finds it: the run ended without succeeding, and it is the run's last step that did not pass. Steps that passed after it do not count, since follow-ups are filed as a run ends. A checkpoint that only warned after a step that did not pass is not it: that step ended the run.
+
+A stage `hidden_until_started` is a chip only where the run, or in Insights a run of the version, ran it.
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
 

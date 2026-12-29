@@ -55,11 +55,15 @@ Each stage also has a place in the graph (`place`, `StagePlace`):
 | Place | Which stages |
 | --- | --- |
 | `main_path` | every stage not below, in the manifest's order |
-| `alternative_path` | an `Agent` with `then`, and the change set's `fix_ci`, `rerun_ci`, `review_reply`, `sync_base` and `resolve_conflicts` |
+| `alternative_path` | an `Agent` with `then`, and the change set's `fix_ci`, `rerun_ci`, `review_reply`, `sync_base` and `resolve_conflicts`; and a stage `hidden_until_started` |
 | `any_agent_step` | `needs_human` and `answer` |
-| `folded` | `checkpoint`, which belongs to the step it follows |
+| `folded` | a stage declared `folded=True`, which belongs to the step it follows: `checkpoint`, the change set's `push`, and any of a project's |
 
 An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. `sync_base` and `resolve_conflicts` leave from `merge` and return to `wait_for_ci`; a base taken for a conflict seen while CI is awaited, or by a fresh workspace, runs the same stages. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
+
+`folded` and `hidden_until_started` are arguments of `Stage`, `Agent`, `Script`, `Interactive` and `Checks` (there, of every check), never both. An `Agent` with `then` that is folded is folded. `ChangeSet` takes neither, since its stages have places of their own, but the `Agent` or `Script` filling one of its slots may.
+
+A stage `hidden_until_started` is an alternative path that shows only once it ran. It leaves from the last main-path stage declared before it, else from the framework's stage before it (`prepare`, `setup`); with none at all it is on the main path, always shown. It has a way back only when `returns_to` says so (an `Agent` with `then`): its `loops_to` is a failure loop. `fact_check` is one, under the last check (`check_stages.py`).
 
 A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places and descriptions never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
 

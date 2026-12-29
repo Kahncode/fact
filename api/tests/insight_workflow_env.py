@@ -17,7 +17,13 @@ HOUR = 3600.0
 
 
 def _stage(stage_id: str, label: str, executor: str, loops_to: str | None = None) -> dict[str, Any]:
-    graph = {"place": "main_path", "leaves_from": None, "returns_to": None, "description": f"Does {stage_id}."}
+    graph = {
+        "place": "main_path",
+        "leaves_from": None,
+        "returns_to": None,
+        "description": f"Does {stage_id}.",
+        "hidden_until_started": False,
+    }
     return {"id": stage_id, "label": label, "executor": executor, "loops_to": loops_to} | graph
 
 

@@ -48,7 +48,7 @@ export interface EdgeCounts {
 
 interface Options {
   counts: EdgeCounts | undefined;
-  run: Pick<Run, "steps" | "status"> | undefined;
+  run: Pick<Run, "steps" | "status" | "outcome"> | undefined;
   /** The node of the step whose panel is open. */
   selected: string | undefined;
   onSelect: ((step: Step) => void) | undefined;
@@ -157,7 +157,7 @@ export function RunGraph({
   /** The counts each way's share is from (Insights). */
   counts?: EdgeCounts | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
-  run?: Pick<Run, "steps" | "status"> | undefined;
+  run?: Pick<Run, "steps" | "status" | "outcome"> | undefined;
   now: Date;
   /** The node of the selected step is outlined, a folded step's being the one it follows. */
   selected?: Step | undefined;
@@ -169,7 +169,7 @@ export function RunGraph({
 }) {
   const graph = buildGraph(
     manifest,
-    run && { steps: run.steps, finished: run.status === "finished" },
+    run && { steps: run.steps, outcome: run.outcome, finished: run.status === "finished" },
     now,
     moves,
   );
@@ -177,7 +177,15 @@ export function RunGraph({
     return <Empty title="No stages recorded" sketch="boat" size="small" />;
   }
   const owner =
-    selected && ownerOf({ steps: run?.steps ?? [], manifest: [...(manifest ?? [])] }, selected);
+    selected &&
+    ownerOf(
+      {
+        steps: run?.steps ?? [],
+        outcome: run?.outcome ?? null,
+        manifest: [...(manifest ?? [])],
+      },
+      selected,
+    );
   const open = graph.nodes.find((node) => node.attempts.some((step) => step.id === owner?.id));
   return (
     <Canvas

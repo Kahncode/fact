@@ -120,7 +120,7 @@ test.each([StepPanel, StepPage])(
     const props = { run, now: NOW, onSelect: vi.fn(), onClose: () => undefined };
 
     const { unmount } = renderWithQuery(<View {...props} step={implement} />);
-    expect(screen.getByRole("region", { name: "Checkpoint warnings" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "Warnings after it" })).toHaveTextContent(
       "the push failed",
     );
     if (View === StepPage) fireEvent.click(screen.getByRole("button", { name: "Attempt 1 of 1" }));

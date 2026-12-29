@@ -6,7 +6,11 @@ import { STANDARD, stepsOf } from "@/test/run-graph";
 const NOW = new Date("2026-11-01T12:00:00Z");
 
 const graphOf = (stages: string[], finished = false) =>
-  buildGraph(STANDARD, { steps: stepsOf(...stages), finished }, NOW);
+  buildGraph(
+    STANDARD,
+    { steps: stepsOf(...stages), outcome: finished ? "failed" : null, finished },
+    NOW,
+  );
 const statusOf = (graph: Graph, stage: string) =>
   graph.nodes.find((node) => node.stage === stage)?.status;
 const edges = (graph: Graph, route: string) =>
@@ -60,7 +64,7 @@ test("a version's graph has the moves its runs made, and the steps they reached"
   expect(ids(graph)).not.toContain("fix_ci");
 });
 
-test("the push is part of Open PR, unless the run ended on it", () => {
+test("a folded step is no node, unless the run ended on it", () => {
   const graph = graphOf(["learn", "push", "open_pr"]);
   expect(ids(graph)).not.toContain("push");
   expect(taken(graph)).toEqual(["learn->open_pr"]);
@@ -68,12 +72,22 @@ test("the push is part of Open PR, unless the run ended on it", () => {
   expect(statusOf(graphOf(["learn", "push!"], true), "push")).toBe("failed");
 });
 
-test("the check of .fact/ hangs under the check before it, and only where it ran", () => {
-  expect(ids(graphOf(["test", "review"]))).not.toContain("fact_check");
-  expect(edges(graphOf(["test", "review"]), "next")).toContain("test->review");
+test("a stage hidden until it started hangs under its stage, and only where it ran", () => {
+  const hidden = { hidden_until_started: true, leaves_from: "test", returns_to: "implement" };
+  const manifest = STANDARD.map((stage) =>
+    stage.id === "fact_check" ? { ...stage, ...hidden } : stage,
+  );
+  const drawn = (ran: string[] | undefined, moves: { source: string; target: string }[] = []) => {
+    const run = ran && { steps: stepsOf(...ran), outcome: null, finished: false };
+    return buildGraph(manifest, run, NOW, moves);
+  };
 
-  const graph = graphOf(["test", "fact_check", "review"]);
-  expect(edges(graph, "stem")).toContain("test->fact_check");
+  expect(ids(drawn(undefined))).not.toContain("fact_check");
+  expect(edges(drawn(undefined), "back")).not.toContain("fact_check->implement"); // no edge to a node not drawn
+  expect(ids(drawn(["test", "review"]))).not.toContain("fact_check");
+  expect(edges(drawn(["test", "fact_check", "review"]), "stem")).toContain("test->fact_check");
+  const moves = [{ source: "test", target: "fact_check" }];
+  expect(ids(drawn(undefined, moves))).toContain("fact_check");
 });
 
 test("stages the manifest does not list keep their places as the run reaches them", () => {
@@ -82,9 +96,12 @@ test("stages the manifest does not list keep their places as the run reaches the
     { source: "implement", target: "alpha" },
   ];
   const stagesOf = (ran: string[]) =>
-    buildGraph(STANDARD, { steps: stepsOf(...ran), finished: false }, NOW, moves).nodes.map(
-      (node) => node.stage,
-    );
+    buildGraph(
+      STANDARD,
+      { steps: stepsOf(...ran), outcome: null, finished: false },
+      NOW,
+      moves,
+    ).nodes.map((node) => node.stage);
 
   expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
 });
@@ -102,7 +119,7 @@ test("a checkpoint is no node: its warning is on the step it follows, and the ru
   const steps = stepsOf("implement", "checkpoint", "lint", "implement", "checkpoint").map((step) =>
     step.id === "checkpoint-2" ? { ...step, outputs: { warning: "the push failed" } } : step,
   );
-  const graph = buildGraph(STANDARD, { steps, finished: false }, NOW);
+  const graph = buildGraph(STANDARD, { steps, outcome: null, finished: false }, NOW);
 
   expect(statusOf(graph, "checkpoint")).toBeUndefined();
   expect(graph.nodes.filter((node) => node.warnings.length > 0)).toEqual([

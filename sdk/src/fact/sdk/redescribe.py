@@ -19,6 +19,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_inputs import CriterionResult
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import cut_text
+    from fact.core.types import StepResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES
     from fact.sdk.read_only import read_only_session
     from fact.sdk.review import Review
@@ -77,19 +78,24 @@ def _described(run: Run) -> str:
 
 async def describe_again(
     run: Run, agent: Agent[Any], harness: Harness | HarnessChooser | None = None
-) -> ChangeDescription | str:
-    """Run the session; return its answer, or why there is none usable. `harness` is the `ChangeSet` call's."""
+) -> tuple[ChangeDescription | str, StepResult | None]:
+    """
+    Run the session; return its answer, or why there is none usable, and its step (None when its activity failed).
+
+    `harness` is the `ChangeSet` call's.
+    """
     prompt = run.stage(agent.id).prompt or agent.prompt
     assumptions = list(run.assumptions)
     try:
         step = await read_only_session(run, agent.id, prompt, _described(run), harness or agent.harness)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
-        return f"the PR may not describe the final change, its session failed: {exc.cause or exc}"
+        return f"the PR may not describe the final change, its session failed: {exc.cause or exc}", None
     result = agent.parse(step)
     if result.answer is None:
         run.assumptions = assumptions  # a session refused after it passed had added its own
-        return f"the PR may not describe the final change, its session ended {result.outcome}: {result.summary}"
-    return result.answer
+        why = f"the PR may not describe the final change, its session ended {result.outcome}: {result.summary}"
+        return why, step
+    return result.answer, step
 
 
 def keep(run: Run, answer: ChangeDescription, review: Review | None) -> Review:

@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
-import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
+import { FoldedWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { CloseButton } from "@/components/ui/close-button";
 import { ContentTabs } from "@/components/ui/content-tabs";
@@ -60,7 +60,7 @@ function Attempt({
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
-      <CheckpointWarnings run={run} step={step} />
+      <FoldedWarnings run={run} step={step} />
       <Details step={step} now={now} open={!output} />
       {output && (
         <StepOutput

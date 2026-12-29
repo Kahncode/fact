@@ -24,6 +24,8 @@ class Standard(Workflow):
 | --- | --- |
 | `run` | The command, a list of arguments (no shell) |
 | `description` | What the step does, in one sentence: the run graph and the step's panel show it |
+| `folded` | True: the step is in no view, and its warnings show on the step it follows |
+| `hidden_until_started` | True: the step shows only once it ran, off the graph's main path |
 | `input`, `output` | Optional Pydantic models of what goes in and what comes out |
 | `max_duration` | The step's limit: a `timedelta`, or a number with `s`, `m`, `h` or `d`, such as `"90s"` or `"2h"` |
 | `workspace=False` | Run without a checkout, in the step's own folder |

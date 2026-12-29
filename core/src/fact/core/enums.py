@@ -135,7 +135,7 @@ class StagePlace(StrEnum):
     MAIN_PATH = "main_path"  # a run goes through it when every step passes the first time
     ALTERNATIVE_PATH = "alternative_path"  # taken only on a failure or a condition, off a stage of the main path
     ANY_AGENT_STEP = "any_agent_step"  # reached from any agent step: asking a person
-    FOLDED = "folded"  # no node of its own: it belongs to the step it follows (the checkpoint)
+    FOLDED = "folded"  # no node of its own: it belongs to the step it follows (the checkpoint, a `folded` step)
 
 
 class StepStatus(StrEnum):

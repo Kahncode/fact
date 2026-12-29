@@ -5975,12 +5975,18 @@ export interface components {
          *
          *     `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
          *     `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`
-         *     says in one sentence what the step does; None when the workflow gives none.
+         *     says in one sentence what the step does; None when the workflow gives none. A stage `hidden_until_started` is an
+         *     alternative path that shows only once it ran, going back only where its `returns_to` says.
          */
         ManifestStage: {
             /** Description */
             description?: string | null;
             executor: components["schemas"]["StepExecutor"];
+            /**
+             * Hidden Until Started
+             * @default false
+             */
+            hidden_until_started: boolean;
             /** Id */
             id: string;
             /** Label */

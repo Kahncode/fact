@@ -160,14 +160,15 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
 
 @asynccontextmanager
 async def notify_scrubbed(
-    http: httpx.AsyncClient | None, api_url: str | None, run_id: str, source: str
+    http: httpx.AsyncClient | None, api_url: str | None, run_id: str, source: str, step_id: str | None = None
 ) -> AsyncGenerator[list[ScrubbedField]]:
     """
     Collect what the posts of the block scrubbed; then send the run's one `secret_scrubbed` for `source`.
 
     For an activity that posts for no step (`source` names it, and what it posted when it runs more than once in a
     run): the dedupe key is `<run id>:secret_scrubbed:<source>`, so a retried attempt sends no second one. Sent even
-    when the block raises, as what was posted before stays posted; best effort, and logged when there is no API.
+    when the block raises, as what was posted before stays posted; best effort, and logged when there is no API. With
+    `step_id`, the row of the step the posts are part of, it opens that step; the caller puts the warning there.
     """
     with scrubbed_posts() as fields:
         try:
@@ -177,4 +178,5 @@ async def notify_scrubbed(
                 if http is None or api_url is None:
                     log.warning("secret_scrubbed_not_reported", reason="no API", source=source)
                 else:
-                    await send_notification(http, api_url, scrubbed_notification(run_id, source, fields))
+                    sent = scrubbed_notification(run_id, source, fields).model_copy(update={"step_id": step_id})
+                    await send_notification(http, api_url, sent)

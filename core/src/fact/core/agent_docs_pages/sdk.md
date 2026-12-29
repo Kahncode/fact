@@ -1,13 +1,13 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.39.3: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.39.4: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
 ## `Agent`
 
 ```python
-class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None, description: str | None = None) -> None
+class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 An agent session on `.fact/prompts/<prompt>.md`.
@@ -18,7 +18,7 @@ Members:
 
 - `asks`: `attribute: bool`
 - `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
-- `entries`: `def (self) -> list[ManifestStage]`. Return its stage: with `then`, an alternative path returning there.
+- `entries`: `def (self) -> list[ManifestStage]`. Return its stage: with `then`, an alternative path returning there, unless it is folded.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
@@ -115,7 +115,7 @@ What a PR description is written from: the run's data and what its agents answer
 ## `Checks`
 
 ```python
-class Checks(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True, descriptions: Mapping[str, str] | None = None) -> None
+class Checks(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True, descriptions: Mapping[str, str] | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 Lint, test or any other `.fact/repo.yaml` check, each its own stage, looped with fix sessions at the `fix` stage.
@@ -240,7 +240,7 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
@@ -482,7 +482,7 @@ dict(**kwargs) -> new dictionary initialized with the name=value pairs
 ## `Script`
 
 ```python
-class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None, description: str | None = None) -> None
+class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 A command of the project's repository, run in the run's runner by the step protocol.
@@ -517,7 +517,7 @@ A secret by its name: the runner fills it from its pool's environment (`.env`, t
 ## `Stage`
 
 ```python
-class Stage(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None, description: str | None = None) -> None
+class Stage(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 A stage declaration: a label, its executor and the stage it loops back to; its id is the attribute it is assigned to.
@@ -526,6 +526,10 @@ A stage declaration: a label, its executor and the stage it loops back to; its i
 first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
 prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`. `description`:
 one sentence saying what the step does.
+
+`folded`: it is in no view, its steps belong to the step they follow; that step shows its warnings, and one that
+ended the run by not passing shows as a step of its own. `hidden_until_started`: it shows only once it ran, as an
+alternative path off the stage declared before it (with none before it at all, it is an ordinary stage).
 
 Members:
 

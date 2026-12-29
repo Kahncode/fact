@@ -50,6 +50,7 @@ These hold for fact's own workflows and for every project's.
 - Declare each stage once, as a class attribute. Its id is the attribute's name; never write it a second time.
 - Give each stage a `description`: one sentence, in the present, saying what the step does and, when it does not always run, when it does. `Checks` and `ChangeSet` describe their own stages; `descriptions={"<stage id>": "..."}` replaces a text. A stage the framework gains needs one too.
 - Declare the stages in the order a run goes through them: that order is the run graph's main path. An `Agent` with `then=` is an alternative path off the stage declared before it, and a library step declares its own inner shape (`entries()`). A project writes no graph.
+- How a stage shows is declared, never known by its id: `folded=True` for a step in no view, `hidden_until_started=True` for one that shows only once it ran. A stage the framework gains declares it the same way.
 - Never catch `FailureError` or `ActivityError`, never pass a workspace, never call `limit_text`: the framework does all three. Stop needs no handling either.
 - Set a harness or a model in code only (`claude_code(model=...)`), never in a workflow file or `project.yaml`.
 - A session stopped at its step's time or turn limit is committed and resumed by the framework, at most `max_continuations` times (`step_defaults.agent`, 3) and only while it changes the workspace. It ends `stopped_by_monitor` past that, as a shell step does at its limit. Never write a loop for it.

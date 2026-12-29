@@ -5141,7 +5141,7 @@
         "type": "object"
       },
       "ManifestStage": {
-        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.\n\n`place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and\n`returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`\nsays in one sentence what the step does; None when the workflow gives none.",
+        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.\n\n`place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and\n`returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`\nsays in one sentence what the step does; None when the workflow gives none. A stage `hidden_until_started` is an\nalternative path that shows only once it ran, going back only where its `returns_to` says.",
         "properties": {
           "description": {
             "anyOf": [
@@ -5156,6 +5156,11 @@
           },
           "executor": {
             "$ref": "#/components/schemas/StepExecutor"
+          },
+          "hidden_until_started": {
+            "default": false,
+            "title": "Hidden Until Started",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",

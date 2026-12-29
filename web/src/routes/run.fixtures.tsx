@@ -74,8 +74,21 @@ export const RUN: Schemas["RunDetail"] = {
   handoff_ref: null,
   can_benchmark: false,
   manifest: [
-    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
-    { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
+    {
+      id: "implement",
+      label: "Implement",
+      executor: "agent",
+      place: "main_path",
+      hidden_until_started: false,
+    },
+    {
+      id: "checks",
+      label: "Checks",
+      executor: "shell",
+      place: "main_path",
+      hidden_until_started: false,
+      loops_to: "implement",
+    },
   ],
   steps: [
     step({ id: "s1" }),

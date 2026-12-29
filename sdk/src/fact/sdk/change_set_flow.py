@@ -100,7 +100,8 @@ class ChangeSetFlow(ChangeSetCI):
         if step.redescribe is None or not self.undescribed:
             return
         self.undescribed = False
-        before, answer = self.concerns, await describe_again(run, step.redescribe, self.harness)
+        before = self.concerns
+        answer, described = await describe_again(run, step.redescribe, self.harness)
         if isinstance(answer, str):
             workflow.logger.warning("%s", answer)
             self.concerns, self.unmet = [answer], False
@@ -113,7 +114,7 @@ class ChangeSetFlow(ChangeSetCI):
             reasons = [*self.concerns, *(r for r in rated.reasons if r not in before)]
             rated = rated.model_copy(update={"reasons": reasons})
             run.change_set = run.change_set.model_copy(update={"classification": rated})
-        await run.pull_requests.update(await step.describe_slot(step, run))
+        await run.pull_requests.update(await step.describe_slot(step, run), step.redescribe.id, described)
 
     async def classify(self) -> Classification:
         """Classify the PRs at their heads, by the step's rules and beside its classifier."""

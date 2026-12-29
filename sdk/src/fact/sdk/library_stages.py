@@ -21,7 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.follow_ups import FOLLOW_UPS_STAGE
     from fact.sdk.plan_land import LAND_STAGE, MERGE_PLAN_STAGE, PLAN_PR_STAGE
     from fact.sdk.run_workspace import SETUP_STAGE
-    from fact.sdk.stages import AnyAgentStepStage, FoldedStage, Stage
+    from fact.sdk.stages import AnyAgentStepStage, Stage
 
 PREPARE_STAGE = "prepare"  # recorded by the `prepare_workspace` activity itself
 
@@ -41,11 +41,12 @@ WORKSPACE_STAGES = (
         description="Runs each repository's setup command, so the steps after it find what they need installed.",
     ),
     # recorded by the `checkpoint` activity, when it pushes
-    FoldedStage(
+    Stage(
         "Checkpoint",
         StepExecutor.SHELL,
         id=CHECKPOINT_STAGE,
         description="Pushes the work of the step before it to the run's branch, so none is lost.",
+        folded=True,
     ),
 )
 PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs opened, checked and merged
