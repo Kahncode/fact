@@ -4,7 +4,7 @@ What stops or weakens a whole project, how each problem reaches the banner, Home
 
 ## Read from state
 
-`GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read. It is a project read, open to visitors of a public project. A project still onboarding has none.
+`GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read. Only whoever may write the project reads it: a `viewer` gets 403, and an anonymous visitor is refused, on a public project too. A project still onboarding has none.
 
 The list orders errors, then warnings, then info, and within a severity the order of the table below. The UI shows the first as the one banner on the project's pages, and the others under it once "+2 more" is pressed ([the banner](#the-banner)).
 
@@ -84,7 +84,7 @@ The same pass sends the daily budget's warning: once a project's spend of the da
 
 ## Home's row
 
-`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity: `config_refused`, `access_refused`, `no_runner`, `pool_misconfigured`, `sign_ins_differ`, `default_branch_red`, and a `runner_problem` while it is an error. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
+`GET /api/v1/problems-to-fix` returns one row for each project with a problem to fix that the person's pages list and they may write (`access.acts_in`), the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity: `config_refused`, `access_refused`, `no_runner`, `pool_misconfigured`, `sign_ins_differ`, `default_branch_red`, and a `runner_problem` while it is an error. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
 
 It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** and its severity's filter, and count each as one. The row links to the project.
 

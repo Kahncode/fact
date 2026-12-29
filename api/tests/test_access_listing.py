@@ -14,10 +14,14 @@ from pathlib import Path
 
 import pytest
 from fact.api.events import ChangeEvent, ChangeType
+from fact.core.access_models import ProjectAccess, User
+from fact.core.enums import AccessRole
 from fact.core.github import app as github_app
+from fact.core.models import Notification, Project
 from fact.core.settings import Settings
 from route_matrix_client import HOST, Outcome, Who, headers_of, send
 from route_matrix_seed import GATE, INTERNAL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+from sqlalchemy import select, update
 from sse_stream import open_stream
 
 LISTS = [
@@ -117,6 +121,23 @@ async def test_home_s_stream_carries_only_the_person_s_own_projects(
         while (hint := json.loads((await stream.next()).data))["id"] != "mark":
             heard.add(hint["project"])
     assert heard == hears
+
+
+async def test_home_has_the_problems_of_the_projects_a_person_may_write_and_not_of_those_they_view(
+    seeded: Seeded,
+) -> None:
+    async with seeded.app.state.sessions() as session, session.begin():
+        ids = {name: key for key, name in await session.execute(select(Project.id, Project.name))}
+        for name in (PUBLIC, PRIVATE):
+            problem = {"notification_type": "no_runner", "severity": "error", "title": "No runner"}
+            session.add(Notification(project_id=ids[name], dedupe_key=f"no_runner:{name}", **problem))
+        member = select(User.id).where(User.supabase_id == "matrix-member").scalar_subquery()
+        of_public = (ProjectAccess.user_id == member, ProjectAccess.project_id == ids[PUBLIC])
+        await session.execute(update(ProjectAccess).where(*of_public).values(role=AccessRole.VIEWER))
+
+    rows = await send(seeded, Who.MEMBER, "GET", "/api/v1/problems-to-fix")
+
+    assert [row["project"] for row in json.loads(rows.body)] == [PRIVATE]
 
 
 async def test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing(seeded: Seeded) -> None:

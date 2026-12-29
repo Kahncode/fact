@@ -11,10 +11,10 @@ import { useAllowed, type Allowed } from "@/lib/access";
 import { EDIT_CHAT } from "@/lib/chats";
 import { isOnboardingPath } from "@/lib/onboarding";
 
-// A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem and of a
-// public view top each of them. Until the project is live, every page of it opens its setup, whose last step, Connect a
-// runner, stays there once it is. A page the viewer is not allowed (`@/lib/access`: a viewer's onboarding, a member's Settings
-// and AI edit) opens its Home; the Inbox is every reader's, read only for a viewer.
+// A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem (for
+// whoever may write it) and of a public view top each of them. Until the project is live, every page of it opens
+// its setup, whose last step, Connect a runner, stays there once it is. A page the viewer is not allowed
+// (`@/lib/access`: a viewer's onboarding, a member's Settings and AI edit) opens its Home; the Inbox is every reader's, read only for a viewer.
 
 /** The pages not every viewer has, with what the viewer must be allowed to open each. */
 const GUARDED = new Map<string, keyof Pick<Allowed, "admin" | "onboarding">>([
@@ -78,7 +78,7 @@ export function ProjectLayout() {
       {data && allowed.banner === "public" && <PublicViewBanner />}
       {data && allowed.banner === "reader" && <ViewerBanner />}
       {/* the setup's page has none: its last step is Connect a runner, the banner's own action */}
-      {data?.status === "active" && !isOnboardingPath(pathname) && (
+      {data?.status === "active" && allowed.write && !isOnboardingPath(pathname) && (
         <ProblemBanner project={project} />
       )}
       <Outlet />

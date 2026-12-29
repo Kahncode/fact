@@ -624,7 +624,9 @@ export interface paths {
          * Problems To Fix
          * @description Home's row of each project with a problem a person must fix: the most severe, and how many more the project has.
          *
-         *     Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is left out.
+         *     Only of the projects the person may write (`acts_in`), as their devices are told; the service gets every one.
+         *     Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is
+         *     left out.
          */
         get: operations["problems_to_fix_api_v1_problems_to_fix_get"];
         put?: never;
