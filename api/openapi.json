@@ -7787,7 +7787,7 @@
         "type": "object"
       },
       "ProjectDetail": {
-        "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.",
+        "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.\n\nEach field is empty for a viewer whose access does not give it: `settings`, `settings_error` and `pools` need\n`write`, `spend` needs `admin`.",
         "properties": {
           "access": {
             "default": "read",
@@ -7856,7 +7856,7 @@
           },
           "pools": {
             "items": {
-              "$ref": "#/components/schemas/PoolLoad"
+              "type": "string"
             },
             "title": "Pools",
             "type": "array"

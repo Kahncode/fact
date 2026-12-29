@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { useProjectPools } from "@/api/pool-queries";
 import { Callout } from "@/components/ui/callout";
-import { counted } from "@/lib/comparisons";
+import { useReadOnly } from "@/lib/access";
+import { counted, UNDECLARED } from "@/lib/comparisons";
 import { poolName } from "@/lib/runners";
 
 // The note under a comparison's header (docs/spec/benchmarks.md, The Comparisons view): what it waits for, why it ended
@@ -36,11 +37,17 @@ function waitText(comparison: Comparison): ReactNode {
   }
 }
 
-/** What the project no longer declares of it: one of its pools, else its experiment. */
+/**
+ * What the project no longer declares of it: one of its pools, else its experiment. A reader is not given the pools, so
+ * their note names no single cause.
+ */
 function Undeclared({ project, comparison }: { project: string; comparison: Comparison }) {
   const pools = useProjectPools(project);
+  const readOnly = useReadOnly();
   const gone = pools.length > 0 && comparison.setups.find(({ pool }) => !pools.includes(pool));
-  const what = gone ? (
+  const what = readOnly ? (
+    UNDECLARED
+  ) : gone ? (
     <>
       The project no longer declares the runner pool{" "}
       <span className="font-mono">{poolName(gone.pool)}</span>.

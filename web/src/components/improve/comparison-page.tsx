@@ -22,6 +22,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { useReadOnly } from "@/lib/access";
 import {
   comparisonName,
   counted,
@@ -29,6 +30,7 @@ import {
   isHalted,
   setupNames,
   sharedPool,
+  UNDECLARED,
 } from "@/lib/comparisons";
 import { formatUsd } from "@/lib/format";
 import { useNarrowFrame } from "@/lib/narrow";
@@ -59,6 +61,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
   const going = isGoing(comparison);
   const pool = sharedPool(comparison);
   const several = useProjectPools(project).length > 1;
+  const readOnly = useReadOnly(); // a reader is not given the project's pools: theirs is always named
   return (
     <>
       <ComparisonChip state={comparison.state} />
@@ -68,7 +71,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
       <span className="text-sm text-ink-muted">
         {counted(comparison.tasks.length, "task")}, {counted(comparison.runs_each, "run")} each
       </span>
-      {pool && several && (
+      {pool && (several || readOnly) && (
         <span className="text-sm text-ink-muted">
           On <span className="font-mono">{pool}</span>
         </span>
@@ -90,8 +93,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
 
 /** Why it cannot be compared again; undefined when it can. */
 function whyNotAgain({ declared, task_results: tasks }: Comparison): string | undefined {
-  if (!declared)
-    return "The project no longer declares its experiment, one of its variants or one of its runner pools.";
+  if (!declared) return UNDECLARED;
   if (tasks.some((task) => task.deleted)) return "One of its benchmark tasks was deleted.";
   return undefined;
 }

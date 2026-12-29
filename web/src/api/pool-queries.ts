@@ -27,11 +27,11 @@ export function projectPoolsQuery(project: string) {
 
 const NO_POOLS: readonly string[] = [];
 
-/** The project's pools by key, the one its runs go to first at the top; for whoever can read the project. */
+/** The project's pools by key, the one its runs go to first at the top; none for a viewer who only reads it. */
 export function useProjectPools(project: string): readonly string[] {
   const { data } = useQuery({
     ...projectQuery(project),
-    select: ({ pools }) => pools?.map(({ pool }) => pool),
+    select: ({ pools }) => pools,
   });
   return data ?? NO_POOLS;
 }

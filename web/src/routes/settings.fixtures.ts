@@ -50,18 +50,7 @@ function project(
     held: [],
     settings: SETTINGS,
     settings_error: null,
-    pools: [
-      {
-        pool: "acme/docker",
-        project: "acme",
-        pool_type: "docker",
-        priority: 0,
-        max_concurrent_runs: 3,
-        slots: 1,
-        active: 2,
-        hold: "",
-      },
-    ],
+    pools: ["acme/docker"],
   };
 }
 

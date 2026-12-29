@@ -5,10 +5,11 @@
   const I = IMPROVE;
   const NAME = "sonnet_review";
   const UNSURE = "no clear change", FEW = "too few runs";
-  const STATES = ["Waiting", "Running", "Finished", "Report open", "Scoring before the report", "Too few runs", "Two pools", "Different machines", "A variant that never succeeds", "A task left out", "Stop asks first", "Stopped", "Ended early", "Experiment ended", "More actions sheet", "Member", "Public visitor", "Loading", "Error"];
+  const GONE = "Public visitor, no longer declared";
+  const STATES = ["Waiting", "Running", "Finished", "Report open", "Scoring before the report", "Too few runs", "Two pools", "Different machines", "A variant that never succeeds", "A task left out", "Stop asks first", "Stopped", "Ended early", "Experiment ended", GONE, "More actions sheet", "Member", "Public visitor", "Loading", "Error"];
   const GOING = ["Waiting", "Running", "Stop asks first", "More actions sheet"];
   const NEVER = "A variant that never succeeds", LEFT_OUT = "A task left out", SCORING = "Scoring before the report";
-  const who = (state) => ({ Member: "member", "Public visitor": "public" })[state] ?? "admin";
+  const who = (state) => ({ Member: "member", "Public visitor": "public", [GONE]: "public" })[state] ?? "admin";
   const halted = (state) => state === "Stopped" || state === "Ended early";
   const going = (state) => GOING.includes(state);
 
@@ -57,7 +58,7 @@
   const OPENS = { "Run more": "Comparison's chat: Run more proposed", "Try on live runs": "Comparison's chat: Try on live runs proposed" };
   /** The next steps: the recommended one first and primary, each opening the chat with its request sent. */
   function steps(state, pick) {
-    const off = state === "Experiment ended";
+    const off = state === "Experiment ended" || state === GONE;
     const one = (s) => I.chatAct(s, who(state), { size: "sm", variant: s === pick ? "default" : "secondary", admin: s !== "Run more", disabled: off, to: ["chat", OPENS[s] ?? "Comparison's chat: starting"] });
     if (!pick) return "";
     return [pick, ...STEPS.filter((s) => s !== pick)].filter(Boolean).map(one).join("");
@@ -136,7 +137,7 @@
     const cost = { "0 of 27": "", "7 of 27": "$11.65", "9 of 9": "$12.93", "19 of 19": "$22.40", "18 of 18": "$34.65", "27 of 27": "$39.86" }[count];
     const quiet = (html) => `<span class="cap" style="font-size:14px">${html}</span>`;
     const each = state === "Too few runs" ? "1 run each" : "3 runs each";
-    const again = I.act("Compare again", w, { icon: "compare", disabled: state === "Experiment ended" || state === "Ended early", to: ["improve-comparisons-new", "From an experiment"] });
+    const again = I.act("Compare again", w, { icon: "compare", disabled: state === "Experiment ended" || state === GONE || state === "Ended early", to: ["improve-comparisons-new", "From an experiment"] });
     const stop = I.act("Stop comparison", w, { icon: "stop", variant: "destructive", to: ["improve-comparison", "Stop asks first"] });
     const chat = I.chatAct("Chat", w, { to: ["chat", "Comparison's chat: starting"] });
     const analyze = I.chatAct("Analyze", w, { variant: "default" });
@@ -144,6 +145,7 @@
       Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 10 or more ready tasks wait too, and every 4th start goes to a background run. 1 comparison is ahead of this one."),
       "Ended early": callout("attention", "info", `<b>Ended early</b>: The project no longer declares the experiment ${NAME}. What ran is kept.`),
       "Experiment ended": callout("neutral", "info", `The experiment has ended: the project no longer declares ${mono(NAME)} with these variants. This comparison is kept with its runs.`),
+      [GONE]: callout("neutral", "info", "The project no longer declares its experiment, one of its variants or one of its runner pools. This comparison is kept with its runs."),
     }[state] ?? "";
     const pools = state === "Two pools";
     return I.head({
