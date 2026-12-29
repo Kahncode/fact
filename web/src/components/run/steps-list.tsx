@@ -18,12 +18,14 @@ type Step = Schemas["StepOut"];
 // opens the step.
 
 function Row({
+  run,
   step,
   label,
   warnings,
   now,
   onSelect,
 }: {
+  run: Pick<Run, "paused">;
   step: Step;
   label: string;
   /** What the steps folded into it warned of. */
@@ -33,7 +35,7 @@ function Row({
 }) {
   const seconds = elapsedSeconds(step.started_at, step.ended_at, now);
   const failed = failedPart(step);
-  const status = stepStatus(step);
+  const status = stepStatus(step, run);
   return (
     <li>
       <button
@@ -55,7 +57,7 @@ function Row({
               )}
             >
               <StatusDot status={status} />
-              {stepState(step)}
+              {stepState(step, run)}
             </span>
             {seconds !== null && <span className="font-mono">{formatDuration(seconds)}</span>}
             {step.cost_usd !== null && (
@@ -77,7 +79,7 @@ export function StepsList({
   now,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest" | "outcome">;
+  run: Pick<Run, "steps" | "manifest" | "outcome" | "paused">;
   now: Date;
   onSelect: (step: Step) => void;
 }) {
@@ -89,6 +91,7 @@ export function StepsList({
       {inOrder(steps).map((step) => (
         <Row
           key={step.id}
+          run={run}
           step={step}
           label={stepLabel(step, labels)}
           warnings={foldedWarnings(run, step)}

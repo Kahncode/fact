@@ -36,7 +36,14 @@ function Projects() {
   return <ProjectsPage search={search} onSearchChange={setSearch} />;
 }
 
-const IDLE = { running: 0, next_up: 0, failed_runs: 0, cost_usd: "0", cost_unknown_steps: 0 };
+const IDLE = {
+  running: 0,
+  paused: 0,
+  next_up: 0,
+  failed_runs: 0,
+  cost_usd: "0",
+  cost_unknown_steps: 0,
+};
 
 function seed() {
   const days = ["27", "28", "29"].map((day) => ({ day: `2026-11-${day}`, prs: 0 }));
@@ -56,6 +63,7 @@ function seed() {
         {
           project: "shop",
           running: 2,
+          paused: 1,
           next_up: 3,
           merged_days: [{ day: "2026-11-29", prs: 4 }],
           failed_runs: 1,
@@ -86,8 +94,8 @@ test("every project with its 7 days, found by search and filtered by state", asy
     "/new/project",
   );
   const shop = (await screen.findByRole("link", { name: "shop" })).closest("tr");
-  await within(shop as HTMLElement).findByText("2 · 3");
-  expect(shop).toHaveTextContent(/Active.*2 · 3.*4.*\$12\.50 \+\?/);
+  await within(shop as HTMLElement).findByText("2 · 1 paused · 3");
+  expect(shop).toHaveTextContent(/Active.*2 · 1 paused · 3.*4.*\$12\.50 \+\?/);
 
   fireEvent.change(screen.getByRole("searchbox", { name: "Search projects" }), {
     target: { value: "example/we" },

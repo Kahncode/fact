@@ -24,7 +24,7 @@ import { useReadingTasksContext } from "@/lib/reading-tasks";
 // The Tasks tab's Queue view (docs/spec/ui-tasks.md, Queue: Tasks): the whole queue, what
 // comes next, without filters (All tasks searches and filters). The API counts its groups and gives each one's tasks a
 // page at a time as you scroll, from fact's copy of the project's open tasks (the task mirror) and the scheduler's own
-// preview: running, next up in start order (then the tasks that would join it, optimistically, then the ready tasks
+// preview: running, paused, next up in start order (then the tasks that would join it, optimistically, then the ready tasks
 // past the ones the preview reads, unnumbered) and held (`tasks-held.tsx`). An idea (`fact:idea`), a planned task not
 // marked ready and a scheduled task between fires are in no group: All tasks lists them.
 // A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact, a factory problem) is
@@ -93,6 +93,7 @@ function ProjectHoldNote({ hold }: { hold: Schemas["Hold"] }) {
   );
 }
 
+/** What starts next, in the scheduler's order; nothing when no task is ready. */
 function NextUp({
   project,
   count,
@@ -102,11 +103,11 @@ function NextUp({
   count: number;
   optimistic: number;
 }) {
-  const any = count + optimistic > 0;
   const pages = useInfiniteQuery({
     ...taskPagesQuery(project, { queue_group: "next" }),
-    enabled: any,
+    enabled: count + optimistic > 0,
   });
+  if (count + optimistic === 0) return null;
   const extra = optimistic > 0 && (
     <>
       <span className="font-mono text-sm text-muted-foreground">+{optimistic}</span>
@@ -119,16 +120,12 @@ function NextUp({
   );
   return (
     <Group title="Next up" icon="queue" count={count} extra={extra}>
-      {any ? (
-        <GroupTasks label="Next up" project={project} pages={pages} position />
-      ) : (
-        <Empty title="No tasks ready" sketch="ticked" size="small" />
-      )}
+      <GroupTasks label="Next up" project={project} pages={pages} position />
     </Group>
   );
 }
 
-/** What runs, or waits at a gate for a person; nothing when no task does. */
+/** What runs, waits at a gate for a person or is paused; nothing when no task does. */
 function Going({
   project,
   title,
@@ -163,8 +160,14 @@ function Queue({ project, queue }: { project: string; queue: Schemas["QueueSumma
       {/* a run waiting at a gate asks something of a person: it is not running */}
       <Going project={project} title="Needs you" icon="gate" group="asking" count={of("asking")} />
       <Going project={project} title="Running" icon="runs" group="running" count={of("running")} />
+      <Going project={project} title="Paused" icon="held" group="paused" count={of("paused")} />
       <NextUp project={project} count={of("next")} optimistic={queue.optimistic} />
       <TasksHeld project={project} counts={counts} />
+      {queue.groups.every(({ count }) => count === 0) && queue.optimistic === 0 && (
+        <Empty title="The queue is empty" sketch="ticked" size="page">
+          What&apos;s next?
+        </Empty>
+      )}
     </>
   );
 }

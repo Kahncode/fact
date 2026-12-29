@@ -12,12 +12,18 @@ import { RANGES, rangeStart, type Range } from "@/lib/insights";
 // day with `cost_day` (the runs with a step in that day's cost); with either, the range counts that time too. Their
 // legend entries link the whole range with `range_time`, which says the time it counts: `?range=30d&range_time=ended`.
 
+type RunsQuery = NonNullable<
+  paths["/api/v1/projects/{project}/runs"]["get"]["parameters"]["query"]
+>;
+
+/** `paused` takes the runs it counts out of the other statuses, as the list shows them. */
 export const RUN_STATUSES = [
   "queued",
   "running",
   "waiting",
+  "paused",
   "finished",
-] as const satisfies readonly Schemas["RunStatus"][];
+] as const satisfies readonly NonNullable<RunsQuery["status"]>[];
 export const RUN_OUTCOMES = [
   "succeeded",
   "nothing_to_do",
@@ -199,10 +205,6 @@ function localMidnight(value: string, addDays: number): number {
   const [year, month, date] = value.split("-").map(Number);
   return new Date(year ?? NaN, (month ?? NaN) - 1, (date ?? NaN) + addDays).getTime();
 }
-
-type RunsQuery = NonNullable<
-  paths["/api/v1/projects/{project}/runs"]["get"]["parameters"]["query"]
->;
 
 /** The later of two moments, as ISO strings. */
 function later(a: string | null | undefined, b: string): string {

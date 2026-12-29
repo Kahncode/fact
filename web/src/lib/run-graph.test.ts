@@ -112,6 +112,21 @@ test("a question hangs under the stage that asked, and the run goes on from ther
   expect(taken(graph)).toEqual(["review->learn"]);
 });
 
+test.each([
+  { cause: "runner_disconnected", status: "paused" },
+  { cause: "usage_reserve", status: "running" }, // that one stops between steps: the step still goes
+] as const)("a step going when its run is paused by $cause is $status", ({ cause, status }) => {
+  const steps = stepsOf("implement").map((step) => ({
+    ...step,
+    status: "running" as const,
+    outcome: null,
+  }));
+  const paused = { cause, until: null, pool: null, machine_id: "build-01" };
+  const graph = buildGraph(STANDARD, { steps, paused, finished: false }, NOW);
+  expect(statusOf(graph, "implement")).toBe(status);
+  expect(graph.cursor).toBe("implement");
+});
+
 test("a checkpoint is no node: its warning is on the step it follows, and the run is not at it", () => {
   const steps = stepsOf("implement", "checkpoint", "lint", "implement", "checkpoint").map((step) =>
     step.id === "checkpoint-2" ? { ...step, outputs: { warning: "the push failed" } } : step,

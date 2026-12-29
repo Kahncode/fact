@@ -23,12 +23,22 @@ type Step = Schemas["StepOut"];
 // shows the step on a page of its own instead (`StepPage`).
 
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
-function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) {
+function Details({
+  run,
+  step,
+  now,
+  open,
+}: {
+  run: Pick<Run, "paused">;
+  step: Step;
+  now: Date;
+  open: boolean;
+}) {
   return (
     <details open={open} className={cn(CARD, "group shrink-0 text-sm")}>
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
-        <StatusDot status={stepStatus(step)} />
-        <span>{stepState(step)}</span>
+        <StatusDot status={stepStatus(step, run)} />
+        <span>{stepState(step, run)}</span>
         <span className="font-mono text-muted-foreground">{stepDuration(step, now)}</span>
         {stepCost(step) !== "—" && (
           <span className="font-mono text-muted-foreground">{`cost ${stepCost(step)}`}</span>
@@ -36,7 +46,7 @@ function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) 
         <span className="ml-auto text-xs text-muted-foreground group-open:hidden">Details</span>
       </summary>
       <div className="border-t px-3 py-2">
-        <StepDetails step={step} now={now} />
+        <StepDetails run={run} step={step} now={now} />
       </div>
     </details>
   );
@@ -61,7 +71,7 @@ function Attempt({
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
       <FoldedWarnings run={run} step={step} />
-      <Details step={step} now={now} open={!output} />
+      <Details run={run} step={step} now={now} open={!output} />
       {output && (
         <StepOutput
           key={step.id}

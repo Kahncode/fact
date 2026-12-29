@@ -10,6 +10,7 @@ test("each state has its word and tone: Idea queued, Planning running", () => {
     "Planned",
     "Ready",
     "Running",
+    "Paused",
     "Needs you",
     "In review",
     "Done",

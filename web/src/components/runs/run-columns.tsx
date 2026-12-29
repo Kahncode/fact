@@ -4,10 +4,10 @@ import { RelativeTime } from "@/components/relative-time";
 import {
   RunCost,
   RunDot,
-  RunHeld,
   RunItemStatus,
   RunItemTitle,
   RunLink,
+  RunPauseLine,
 } from "@/components/runs/run-bits";
 import { stageOrOutcome } from "@/lib/run-status";
 import { apiDate, elapsedSeconds, formatDuration } from "@/lib/format";
@@ -16,7 +16,7 @@ import type { Column } from "@/lib/table";
 type Run = Schemas["RunRow"];
 
 // The columns of a table of runs (`DataTable`): the Runs page. The whole row opens the run's
-// page; its status (the dot, then the stage it is at, or how it ended) is the row link, with what holds it under it;
+// page; its status (the dot, then the stage it is at, or how it ended) is the row link, with what paused it under it;
 // the task column is the task's own link, its PRs theirs.
 
 export interface RunColumnsOptions {
@@ -63,7 +63,7 @@ export function runColumns(options: RunColumnsOptions): Column<Run>[] {
             <RunDot run={run} />
             <RunLink run={run} project={project} />
           </span>
-          <RunHeld run={run} />
+          <RunPauseLine run={run} />
         </div>
       ),
       sort: (run) => `${run.status}:${stageOrOutcome(run)}`,

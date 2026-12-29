@@ -79,7 +79,14 @@ const NEXT = [
   }),
 ];
 
-const ACTIVITY = { running: 0, next_up: 0, failed_runs: 0, cost_usd: "0", cost_unknown_steps: 0 };
+const ACTIVITY = {
+  running: 0,
+  paused: 0,
+  next_up: 0,
+  failed_runs: 0,
+  cost_usd: "0",
+  cost_unknown_steps: 0,
+};
 
 function activity(name: string, fields: Partial<Schemas["ProjectActivity"]>) {
   const days = ["23", "24", "25", "26", "27", "28", "29"].map((day) => ({
@@ -110,7 +117,12 @@ export function seed(): { finished: string[]; inbox: (string | null)[] } {
   server.use(
     http.get("/api/v1/project-activity", ({ response }) =>
       response(200).json([
-        activity("acme", { running: 2, next_up: 1, merged_days: [{ day: "2026-11-29", prs: 3 }] }),
+        activity("acme", {
+          running: 2,
+          paused: 1,
+          next_up: 1,
+          merged_days: [{ day: "2026-11-29", prs: 3 }],
+        }),
         activity("shop", {}),
       ]),
     ),

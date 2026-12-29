@@ -80,7 +80,9 @@ test("Pause takes a reason and no end; Resume clears it", async () => {
   fireEvent.click(within(card).getByRole("button", { name: "Pause" }));
 
   expect(await within(card).findByText(/Paused by a person · samuel/)).toBeInTheDocument();
-  expect(card).toHaveTextContent("Paused: “Holding nightly runs” Runs already going carry on");
+  expect(card).toHaveTextContent(
+    "Paused: “Holding nightly runs” Runs already going stop at their next step",
+  );
   fireEvent.click(within(card).getByRole("button", { name: "Resume" }));
 
   await expect

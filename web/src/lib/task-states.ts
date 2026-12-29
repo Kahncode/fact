@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
 
-// The ten task states (docs/spec/ui-tasks.md, Task state): their order, words and tones, and the state
+// The eleven task states (docs/spec/ui-tasks.md, Task state): their order, words and tones, and the state
 // an API task state alone reads as. `task-status.ts` tells which one a task is in.
 
 /** The task states, in the order a task goes through them. */
@@ -11,6 +11,7 @@ export const TASK_STATUSES = [
   "planned",
   "ready",
   "running",
+  "paused",
   "needs_you",
   "in_review",
   "done",
@@ -36,6 +37,7 @@ export const STATUS_LABELS: Record<TaskStatusName, string> = {
   planned: "Planned",
   ready: "Ready",
   running: "Running",
+  paused: "Paused",
   needs_you: "Needs you",
   in_review: "In review",
   done: "Done",
@@ -50,6 +52,7 @@ export const STATUS_TONES: Record<TaskStatusName, Status> = {
   planned: "queued",
   ready: "passed",
   running: "running",
+  paused: "paused",
   needs_you: "waiting",
   in_review: "waiting",
   done: "passed",

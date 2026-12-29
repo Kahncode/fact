@@ -15,7 +15,7 @@
     const state = chip(STATUS[p.state], p.state);
     const to = p.state === "Onboarding" ? ["onboarding"] : ["project-home", p.state === "Paused" ? "Paused" : undefined];
     if (p.state === "Onboarding") return { cells: [nameCell(p), state, "", "", `<span class="cap">Setting up: its setup PR waits to be merged</span>`, ""], to };
-    return { cells: [nameCell(p), state, n(p.needsYou, p.needsYou > 0), n(`${p.running} · ${p.next}`), merged(p), n(p.cost)], to };
+    return { cells: [nameCell(p), state, n(p.needsYou, p.needsYou > 0), n(`${p.running} · ${p.paused ? `${p.paused} paused · ` : ""}${p.next}`), merged(p), n(p.cost)], to };
   }
   const COLUMNS = ["Project", "State", ["Needs you", "num"], ["Running · next", "num"], "Merged, 7 days", ["Cost, 7 days", "num"]];
   const count = (state) => ALL.filter((p) => p.state === state).length;
@@ -38,7 +38,7 @@
     facts:
       p.state === "Onboarding"
         ? [dot("running"), "Onboarding", mono(p.repo)]
-        : [dot(STATUS[p.state]), p.state, p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running, ${p.next} next`, `${H.total(p)} merged`, mono(p.cost)],
+        : [dot(STATUS[p.state]), p.state, p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running, ${p.paused ? `${p.paused} paused, ` : ""}${p.next} next`, `${H.total(p)} merged`, mono(p.cost)],
     end: "",
     to: p.state === "Onboarding" ? ["onboarding"] : ["project-home"],
   });

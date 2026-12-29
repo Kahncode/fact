@@ -243,26 +243,23 @@ test("without an Insights filter there is no chip row, the workflow alone includ
   expect(screen.queryByRole("group", { name: "From Insights" })).not.toBeInTheDocument();
 });
 
-test("a run its pool's pause holds says so, and until when", async () => {
-  const hold = {
-    pool: "demo/local",
-    paused_until: null,
-    detail: "pool demo/local is paused by person ada",
-    held_by: "pool_pause" as const,
-  };
+test("a paused run reads Paused in place of its stage, with why under it", async () => {
+  const paused = { cause: "person", until: null, pool: "demo/local", machine_id: null } as const;
+  const stage = { id: "implement", label: "Implement", status: "running" } as const;
   server.use(
     http.get("/api/v1/projects/{project}/runs", ({ response }) =>
       response(200).json([
-        runRow({ id: "held", status: "waiting", task_key: "task:held", pool_hold: hold }),
-        runRow({ id: "free", task_key: "task:free" }),
+        runRow({ id: "held", task_key: "task:held", current_stage: stage, paused }),
+        runRow({ id: "free", task_key: "task:free", current_stage: stage }),
       ]),
     ),
   );
 
   renderWithRouter(<Harness />);
 
-  expect(
-    await screen.findByText("Held until a person resumes its pool: pool demo/local is paused"),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText(/^Held /)).toHaveLength(1);
+  const rows = (await screen.findAllByRole("row")).slice(1);
+  expect(rows.map((row) => within(row).getAllByRole("cell")[0]?.textContent)).toEqual([
+    "PausedUntil a person resumes pool local",
+    "Implement",
+  ]);
 });

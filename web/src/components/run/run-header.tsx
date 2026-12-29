@@ -52,7 +52,12 @@ function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
     <div className="flex flex-wrap items-center gap-2">
       <StatusChip status={runStatus(run)}>{runState(run)}</StatusChip>
       {reason && (
-        <Callout tone="attention" role="status" className="py-1">
+        <Callout
+          tone={run.paused ? "neutral" : "attention"}
+          {...(run.paused && { icon: "held" })}
+          role="status"
+          className="py-1"
+        >
           <LinkifiedText text={reason} />
         </Callout>
       )}
