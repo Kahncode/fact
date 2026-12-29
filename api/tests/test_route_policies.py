@@ -26,6 +26,8 @@ TASK = "gh:acme/app#7"  # mirrored in `fact`
 FILE = "sessions/s-1.jsonl"  # stored, but outside any run
 # Named by its project, but a factory admin's alone: clearing a pool's pause (`fact.api.routers.pool_pauses`)
 FACTORY_ADMINS = {("DELETE", "/api/v1/pools/{project}/{pool}/pause")}
+# Read by whoever may write alone: every fix is theirs, and a problem's text can name a machine
+WRITERS_READS = {"/api/v1/projects/{project}/problems"}
 
 
 @dataclass(frozen=True)
@@ -56,12 +58,13 @@ def _scoped(settings: Settings) -> list[Route]:
 
 
 def test_each_user_route_naming_a_project_resource_never_writes_on_a_get(settings: Settings) -> None:
-    """A GET reads, or reads what only an admin may see (repository setup); any other method writes."""
+    """A GET reads, or reads what only an admin may see (repository setup) or a writer (`WRITERS_READS`); any other method writes."""
     routes = _scoped(settings)
     assert routes, "no project-scoped route found"
     for route in routes:
         policies = [p for p in route_policies(route.dependant) if p.policy_type is PolicyType.PROJECT]
-        expected = {Action.READ, Action.ADMIN} if route.method == "GET" else {Action.WRITE, Action.ADMIN}
+        reads = route.method == "GET" and route.path not in WRITERS_READS
+        expected = {Action.READ if reads else Action.WRITE, Action.ADMIN}
         assert len(policies) == 1, f"{route.method} {route.path}"
         assert policies[0].action in expected, f"{route.method} {route.path}"
 
