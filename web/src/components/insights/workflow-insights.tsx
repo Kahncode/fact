@@ -46,6 +46,7 @@ function manifestOf(insights: WorkflowInsights): Stage[] {
     label: stage.label,
     executor: "agent",
     place: "main_path",
+    hidden_until_started: false,
   }));
 }
 

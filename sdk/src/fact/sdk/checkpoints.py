@@ -69,7 +69,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.activities import call_activity
-    from fact.sdk.outcomes import RunEnded, needs_human
+    from fact.sdk.outcomes import RunEnded, folded_end, needs_human
     from fact.sdk.path_limits import PathLimitSteps
 
 if TYPE_CHECKING:
@@ -261,7 +261,7 @@ class CheckpointSteps(PathLimitSteps):
         for problem in (result.warning, result.refused, result.conflict):
             if problem is not None:
                 workflow.logger.warning("run %s: %s", spec.run_id, problem)
-        _raise_if_ended(result)
+        _raise_if_ended(run, result)
         return self.problem is None
 
     def _note(self, spec: CheckpointInput, result: CheckpointResult) -> None:
@@ -285,11 +285,11 @@ class CheckpointSteps(PathLimitSteps):
         self._note_wip(result, unfinished=not spec.wip.endswith(PASSED_WIP))
 
 
-def _raise_if_ended(result: CheckpointResult) -> None:
+def _raise_if_ended(run: Run, result: CheckpointResult) -> None:
     """End the run `needs_human` after a foreign push, or a push refused for a secret the runner holds."""
     if result.foreign is not None:
         msg = f"a checkpoint found a push this run did not make: {result.foreign}"
-        raise needs_human(msg)
+        raise needs_human(msg, end=folded_end(run, CHECKPOINT_STAGE))
     if result.secret is not None:
         msg = f"a checkpoint refused to push a secret: {result.secret}"
-        raise needs_human(msg)
+        raise needs_human(msg, end=folded_end(run, CHECKPOINT_STAGE))

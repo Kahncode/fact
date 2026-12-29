@@ -130,12 +130,19 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
   })),
   versions: VERSIONS,
   manifest: [
-    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+    {
+      id: "implement",
+      label: "Implement",
+      executor: "agent",
+      place: "main_path",
+      hidden_until_started: false,
+    },
     {
       id: "checks",
       label: "Checks",
       executor: "shell",
       place: "main_path",
+      hidden_until_started: false,
       loops_to: "implement",
       description: "Runs the tests on the change.",
     },

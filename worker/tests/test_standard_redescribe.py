@@ -8,8 +8,10 @@ from fact.core.activity_contract import (
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
     NOTIFY,
+    OPEN_CHANGE_SET,
     POST_COMMENT,
     PUSH_BRANCH,
+    RECORD_STEP_OUTCOME,
     UPDATE_CHANGE_SET,
     WAIT_FOR_CI,
 )
@@ -20,6 +22,7 @@ from standard_fakes import FakeActivities
 from standard_harness import agent_sessions, run_standard
 from standard_inputs import DESCRIBED, MET, REPLY, REPO, UNMET
 from standard_variants import Reviewed
+from temporalio.client import WorkflowFailureError
 
 FIXED = {**UNMET, "met": True, "evidence": "README names the widget"}
 
@@ -62,6 +65,34 @@ async def test_the_pr_describes_the_final_diff_once_review_and_ci_fixes_changed_
     assert f"- met: {UNMET['text']}" in classify
     assert "NOT met" not in classify
     assert "Blue." not in classify
+
+
+async def test_the_update_of_the_prs_text_is_part_of_the_step_that_described_the_change() -> None:
+    described = _described(MET, assumptions=[]).model_copy(update={"step_id": "step-describe"})
+    fakes = FakeActivities(ci_failures=1, redescribe_script=[described], update_warning="a secret was scrubbed")
+    await run_standard(fakes, "run-redescribe-step")
+
+    assert [spec.attempt for spec in fakes.of(OPEN_CHANGE_SET)] == [1, 2]  # one per push, none for the update
+    assert len(fakes.of(PUSH_BRANCH)) == 2  # noqa: PLR2004
+    (updated,) = fakes.of(UPDATE_CHANGE_SET)
+    assert updated.step_id == "step-describe"
+    (recorded,) = fakes.of(RECORD_STEP_OUTCOME)
+    assert (recorded.step_id, recorded.outcome) == ("step-describe", None)
+    assert [pr["number"] for pr in recorded.outputs["prs"]] == [pr.number for pr in updated.prs]
+    assert recorded.outputs["warning"] == "a secret was scrubbed"
+    assert recorded.outputs["title"] == DESCRIBED["title"]  # beside what the session answered
+
+
+async def test_a_failed_update_of_the_prs_text_fails_the_step_that_described_the_change() -> None:
+    described = _described(MET).model_copy(update={"step_id": "step-describe"})
+    fakes = FakeActivities(redescribe_script=[described], broken=UPDATE_CHANGE_SET)
+    with pytest.raises(WorkflowFailureError):
+        await run_standard(fakes, "run-redescribe-broken")
+
+    (recorded,) = fakes.of(RECORD_STEP_OUTCOME)
+    assert (recorded.step_id, recorded.outcome) == ("step-describe", StepOutcome.FAILED_ERROR)
+    assert "update_change_set is broken" in recorded.outputs["error"]
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
 
 async def test_an_unmet_criterion_waits_for_a_person_under_merge_all_and_names_it() -> None:

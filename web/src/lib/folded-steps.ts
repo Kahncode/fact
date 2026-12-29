@@ -1,58 +1,62 @@
 import type { Schemas } from "@/api/client";
-import { attemptsOf, inOrder } from "@/lib/step-order";
+import { attemptsOf, inOrder, stageLabels, stepLabel } from "@/lib/step-order";
 
-// The steps of a folded stage (docs/spec/ui-runs.md, Run graph): the framework's push after a writing step, its
-// checkpoint, is no stage of any view: not of the graph, the steps table or Insights. It belongs to the step it follows,
-// the last one begun before it: its warnings show on that step, and in that step's panel it has a tab only when it warned
-// or did not pass.
+// The steps of a folded stage (docs/spec/ui-runs.md, Run graph): a stage its workflow declares folded, as the framework
+// does its pushes, is no stage of any view: not of the graph, the steps table or Insights. Its step belongs to the one it
+// follows, the last one begun before it: its warnings show on that step, and in that step's panel it has a tab only when
+// it warned or did not pass. The one that ended the run by not passing is a step of its own, so a person sees where the
+// run stopped.
 
-type Run = Pick<Schemas["RunDetail"], "steps" | "manifest">;
+type Run = Pick<Schemas["RunDetail"], "steps" | "manifest" | "end">;
 type Step = Schemas["StepOut"];
 
-/** The framework's push just before Open PR, which no manifest lists: part of opening the PR. */
-const PUSH = "push";
-const OPEN_PR = "open_pr";
-
-/** The ids of the stages no view shows: a manifest's folded ones, and the push before Open PR. */
+/** The ids of the stages no view shows. */
 export function foldedStages(manifest: Run["manifest"] | undefined): ReadonlySet<string> {
   const folded = (manifest ?? []).filter((stage) => stage.place === "folded");
-  return new Set([...folded.map((stage) => stage.id), PUSH]);
+  return new Set(folded.map((stage) => stage.id));
 }
 
-/** Whether a step is folded: a push that did not pass is not, since it is where its run ended. */
-function isFolded(step: Step, folded: ReadonlySet<string>): boolean {
-  if (step.stage_id === PUSH && step.outcome !== null && step.outcome !== "passed") return false;
-  return folded.has(step.stage_id);
+function didNotPass(step: Step): boolean {
+  return step.outcome !== null && step.outcome !== "passed";
+}
+
+function warned(step: Step): boolean {
+  return typeof step.outputs?.warning === "string";
+}
+
+/**
+ * Whether `step`, a folded one, ended the run by not passing: the run's `end` names it. A run ended any other way has
+ * none, however its folded steps went: it went on past them.
+ */
+function endedRun({ end }: Run, step: Step): boolean {
+  if (!end || end.cause === "code_error") return false; // the workflow's code failed there, not the step
+  return step.stage_id === end.stage && step.attempt === end.attempt && didNotPass(step);
+}
+
+/** Says of a step of the run whether it is folded. */
+function foldedIn(run: Run): (step: Step) => boolean {
+  const folded = foldedStages(run.manifest);
+  return (step) => folded.has(step.stage_id) && !endedRun(run, step);
 }
 
 /** The run's steps a person is shown: all but the folded ones. */
 export function shownSteps(run: Run): Step[] {
-  const folded = foldedStages(run.manifest);
-  return run.steps.filter((step) => !isFolded(step, folded));
-}
-
-/** The moves between the stages a person is shown: one to the push goes to Open PR, which always follows it. */
-export function shownMoves<Move extends { source: string; target: string }>(
-  moves: readonly Move[],
-): Move[] {
-  return moves
-    .filter((move) => move.source !== PUSH)
-    .map((move) => (move.target === PUSH ? { ...move, target: OPEN_PR } : move));
+  const isFolded = foldedIn(run);
+  return run.steps.filter((step) => !isFolded(step));
 }
 
 /** Whether a folded step has something to say. */
 function hasTrouble(step: Step): boolean {
-  const ended = step.outcome !== null && step.outcome !== "passed";
-  return ended || typeof step.outputs?.warning === "string";
+  return didNotPass(step) || warned(step);
 }
 
 /** Each folded step's id, with the step it follows; one that follows none is left out. */
 export function foldedInto(run: Run): ReadonlyMap<string, Step> {
-  const folded = foldedStages(run.manifest);
+  const isFolded = foldedIn(run);
   const owners = new Map<string, Step>();
   let owner: Step | undefined;
   for (const step of inOrder(run.steps)) {
-    if (!isFolded(step, folded)) owner = step;
+    if (!isFolded(step)) owner = step;
     else if (owner) owners.set(step.id, owner);
   }
   return owners;
@@ -70,10 +74,12 @@ export function panelSteps(run: Run, step: Step): Step[] {
   const folded = inOrder(run.steps).filter(
     (other) => owners.has(other.id) && (hasTrouble(other) || other.id === step.id),
   );
-  return attemptsOf(run, owner).flatMap((attempt) => [
-    attempt,
-    ...folded.filter((other) => owners.get(other.id)?.id === attempt.id),
-  ]);
+  return attemptsOf(run, owner)
+    .filter((attempt) => !owners.has(attempt.id)) // a folded stage's earlier ones are other steps'
+    .flatMap((attempt) => [
+      attempt,
+      ...folded.filter((other) => owners.get(other.id)?.id === attempt.id),
+    ]);
 }
 
 /** What the steps folded into `step` warned of (`outputs.warning`: a push that failed while the run went on). */
@@ -87,8 +93,6 @@ export function foldedWarnings(run: Run, step: Step, owners = foldedInto(run)): 
 
 /** What a panel calls one of its steps: "Attempt 2", or a folded step's own stage and attempt, "Checkpoint 3". */
 export function panelStepLabel(run: Run, step: Step): string {
-  const { label } = (run.manifest ?? []).find(
-    (stage) => stage.id === step.stage_id && stage.place === "folded",
-  ) ?? { label: "Attempt" };
-  return `${label} ${String(step.attempt)}`;
+  const folded = ownerOf(run, step) !== step;
+  return `${folded ? stepLabel(step, stageLabels(run)) : "Attempt"} ${String(step.attempt)}`;
 }

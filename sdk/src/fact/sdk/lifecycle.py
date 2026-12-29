@@ -56,11 +56,12 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.notification_titles import run_end_title
     from fact.core.plan_subjects import PLAN_STOPS
+    from fact.core.run_end import RunEnd
     from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import failure_summary, filed_tasks
+    from fact.sdk.outcomes import failure_summary, filed_tasks, raised_end
     from fact.sdk.run_workspace import is_chat
     from fact.sdk.workflow_errors import run_steps
 
@@ -83,6 +84,8 @@ CHANGE_SET_EVENTS: dict[str, TaskEvent] = {
 
 
 class LifecycleSteps(Component):
+    failed_end: RunEnd | None = None  # the end a step gave the failure it raises, over `raised_end`'s
+
     async def run_lifecycle(self, run_input: RunInput) -> RunResult:
         """
         Run the lifecycle steps around `steps()` (module docstring) and return how the run ended.
@@ -108,8 +111,10 @@ class LifecycleSteps(Component):
             if run.stop_requested():
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
+                end = self.failed_end or raised_end(run)  # before the follow-ups, a step of their own
                 await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
-                await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=failure_summary(exc))))
+                failed = RunResult(outcome=RunOutcome.FAILED, summary=failure_summary(exc), end=end)
+                await self.end_run(self._result(failed))
             raise
         result = self._result(ended)
         if run.stop_requested() and not self._done(result):

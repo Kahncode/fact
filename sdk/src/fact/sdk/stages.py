@@ -14,7 +14,8 @@ written twice. A `StageGroup` declares a library's stages, whose ids are the lib
 
 Each stage has a place in the graph (`StagePlace`). The order of the declarations is the main path; a library step
 declares which of its own stages are alternative paths, and an `Agent` with `then=` is one off the stage declared
-before it. A project writes no graph.
+before it. Any declaration may be `folded`, in no view: its steps belong to the step they follow. One
+`hidden_until_started` is an alternative path that shows only once it ran. A project writes no graph.
 
 A stage's `description` says in one sentence what the step does, for a person reading the graph or the step's panel. The
 framework's stages have theirs; a library step takes a project's own text for its stages by id (`described`).
@@ -36,7 +37,8 @@ class ManifestStage:
     One node of a workflow's expected graph; `loops_to` is the stage a failure here loops back to.
 
     A stage on an alternative path leaves from a stage of the main path (`leaves_from`) and returns to one
-    (`returns_to`); without `returns_to` it goes further back, to its `loops_to`, or returns nowhere. A workflow's version
+    (`returns_to`); without `returns_to` it goes further back, to its `loops_to`, or returns nowhere. One
+    `hidden_until_started` shows only once it ran, and names a way back only in `returns_to`. A workflow's version
     is its stages' ids, executors and `loops_to` alone (`fact.api.insight_versions`): the rest makes no new one.
     `description` is None when the declaration gives none.
     """
@@ -49,6 +51,7 @@ class ManifestStage:
     leaves_from: str | None = None
     returns_to: str | None = None
     description: str | None = None
+    hidden_until_started: bool = False
 
 
 class Stage:
@@ -59,6 +62,10 @@ class Stage:
     first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
     prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`. `description`:
     one sentence saying what the step does.
+
+    `folded`: it is in no view, its steps belong to the step they follow; that step shows its warnings, and one that
+    ended the run by not passing shows as a step of its own. `hidden_until_started`: it shows only once it ran, as an
+    alternative path off the stage declared before it (with none before it at all, it is an ordinary stage).
     """
 
     needs_workspace = False
@@ -67,7 +74,7 @@ class Stage:
     shares_stages = False  # its stages may be another such declaration's too (two `Checks` running `test`): listed once
     place = StagePlace.MAIN_PATH
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the stage's options, each a keyword
         self,
         label: str,
         executor: StepExecutor,
@@ -75,7 +82,18 @@ class Stage:
         loops_to: Stage | str | None = None,
         id: str | None = None,  # noqa: A002
         description: str | None = None,
+        folded: bool = False,
+        hidden_until_started: bool = False,
     ) -> None:
+        if folded and hidden_until_started:
+            msg = f"stage {label!r} is `folded`, so in no view: it cannot be `hidden_until_started` too"
+            raise TypeError(msg)
+        if folded:
+            self.place = StagePlace.FOLDED
+        elif hidden_until_started:
+            self.place = StagePlace.ALTERNATIVE_PATH
+        self.folded = folded
+        self.hidden_until_started = hidden_until_started
         self.label = label
         self.executor = executor
         self.loops_to = loops_to
@@ -111,17 +129,21 @@ class Stage:
     def entries(self) -> list[ManifestStage]:
         """Return the manifest entries this declaration adds."""
         target = self.loops_to.entry_id if isinstance(self.loops_to, Stage) else self.loops_to
-        return [ManifestStage(self.id, self.label, self.executor, target, self.place, description=self.description)]
+        return [
+            ManifestStage(
+                self.id,
+                self.label,
+                self.executor,
+                target,
+                self.place,
+                description=self.description,
+                hidden_until_started=self.hidden_until_started,
+            )
+        ]
 
     def __repr__(self) -> str:
         """Show the stage's id, or its label before it has one."""
         return f"{type(self).__name__}({self._id or self.label!r})"
-
-
-class FoldedStage(Stage):
-    """A stage drawn inside the step it follows, never as a node of its own."""
-
-    place = StagePlace.FOLDED
 
 
 class AnyAgentStepStage(Stage):
@@ -201,7 +223,8 @@ def derive_manifest(
             entries += [e for s in workspace for e in s.entries()]
             prepared = True
         asks = asks or declaration.asks
-        added, main = _leaving(declaration.entries(), main)
+        ready = next((e.id for e in reversed(entries) if e.place == StagePlace.MAIN_PATH), None)
+        added, main = _leaving(declaration.entries(), main, ready)
         if declaration.shares_stages:
             added = [e for e in added if e.id not in shared]
             shared.update(e.id for e in added)
@@ -214,21 +237,25 @@ def derive_manifest(
     return tuple(entries)
 
 
-def _leaving(entries: Iterable[ManifestStage], main: str | None) -> tuple[list[ManifestStage], str | None]:
+def _leaving(
+    entries: Iterable[ManifestStage], main: str | None, ready: str | None
+) -> tuple[list[ManifestStage], str | None]:
     """
     Give each alternative path that names no stage to leave from the main path's last one before it.
 
     `main` is that stage before `entries`; the one after them is returned with them. With none before it, the stage is
-    where the workflow starts, so it is on the main path.
+    where the workflow starts, so it is on the main path; one `hidden_until_started` leaves from `ready` then, the
+    framework's stage before it, if there is one.
     """
     placed: list[ManifestStage] = []
     for entry in entries:
         stage = entry
         if stage.place == StagePlace.ALTERNATIVE_PATH and stage.leaves_from is None:
-            if main is None:
-                stage = replace(stage, place=StagePlace.MAIN_PATH, returns_to=None)
+            before = main or (ready if stage.hidden_until_started else None)
+            if before is None:
+                stage = replace(stage, place=StagePlace.MAIN_PATH, returns_to=None, hidden_until_started=False)
             else:
-                stage = replace(stage, leaves_from=main)
+                stage = replace(stage, leaves_from=before)
         if stage.place == StagePlace.MAIN_PATH:
             main = stage.id
         placed.append(stage)

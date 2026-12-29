@@ -19,6 +19,7 @@ WRITTEN_OUT = [
     ("review", "Review", AGENT, None),
     ("address", "Address review", AGENT, "lint"),
     ("learn", "Learn", AGENT, None),
+    ("push", "Push", SHELL, None),
     ("open_pr", "Open PR", GITHUB, None),
     ("wait_for_ci", "Wait for CI", GITHUB, "fix_ci"),
     ("fix_ci", "Fix CI", AGENT, "open_pr"),
@@ -48,6 +49,7 @@ def test_standards_manifest_is_derived_from_its_stage_attributes() -> None:
 def test_standards_manifest_says_how_its_stages_connect() -> None:
     manifest = load_standard().Standard.manifest()
     assert {s["id"]: (s["leaves_from"], s["returns_to"]) for s in manifest if s["place"] == "alternative_path"} == {
+        "fact_check": ("test", None),
         "address": ("review", "lint"),
         "fix_ci": ("wait_for_ci", "open_pr"),
         "rerun_ci": ("wait_for_ci", "wait_for_ci"),
@@ -56,7 +58,8 @@ def test_standards_manifest_says_how_its_stages_connect() -> None:
         "resolve_conflicts": ("merge", "wait_for_ci"),
     }
     assert [s["id"] for s in manifest if s["place"] == "any_agent_step"] == ["needs_human", "answer"]
-    assert [s["id"] for s in manifest if s["place"] == "folded"] == ["checkpoint"]
+    assert [s["id"] for s in manifest if s["place"] == "folded"] == ["checkpoint", "push"]
+    assert [s["id"] for s in manifest if s["hidden_until_started"]] == ["fact_check"]
     # every other stage is on the main path, and only an alternative path leaves or returns
     assert not any(s["leaves_from"] or s["returns_to"] for s in manifest if s["place"] != "alternative_path")
 

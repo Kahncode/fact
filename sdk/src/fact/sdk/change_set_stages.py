@@ -8,7 +8,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.ci_reruns import RERUN_STAGE
     from fact.sdk.classifier import CLASSIFIER_STAGE
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
-    from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, MERGE_STAGE, OPEN_PR_STAGE
+    from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, MERGE_STAGE, OPEN_PR_STAGE, PUSH_STAGE
     from fact.sdk.redescribe import REDESCRIBE_STAGE
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
     from fact.sdk.stages import ManifestStage
@@ -17,6 +17,7 @@ DESCRIBE_STAGE = "describe"  # the stage of a `Script` filling the `describe` sl
 # what each stage does, for the ones whose declaration does not say (an inline agent or script of a slot included)
 DESCRIPTIONS = {
     DESCRIBE_STAGE: "Writes the PR's title and description.",
+    PUSH_STAGE: "Pushes the change to the run's branch, just before its PR opens or is updated.",
     OPEN_PR_STAGE: "Pushes the change and opens the PR, or updates the one already open.",
     CI_STAGE: "Waits for the PR's CI to finish on GitHub.",
     FIX_CI_STAGE: "Fixes the change when CI fails.",

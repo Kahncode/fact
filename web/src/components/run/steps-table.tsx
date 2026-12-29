@@ -68,7 +68,7 @@ function columns(
               <Icon
                 name="error"
                 className="size-3.5 text-status-waiting"
-                aria-label="Its checkpoint warned"
+                aria-label="A step after it warned"
               />
             </span>
           )}
@@ -140,7 +140,7 @@ export function StepsTable({
   selected,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest">;
+  run: Pick<Run, "steps" | "manifest" | "outcome">;
   now: Date;
   selected: string | undefined;
   onSelect: (step: Step) => void;

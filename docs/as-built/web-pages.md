@@ -133,11 +133,13 @@ A stage that asked a person has a chip of its own for it, by the id `needs_human
 
 The page reads the version's moves once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. On a run's page they only give a node, from the start, to a stage the manifest does not list, so the run reaching it moves no other.
 
-Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked, a stage `hidden_until_started` it ran) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
 
-A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`). A checkpoint belongs to the last step begun before it: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
+A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`), nor a stage of Insights. Its step belongs to the last step begun before it that is not folded: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
 
-Three stage ids are still written in `web/`, against the rule that the manifest alone says how a step shows ([ui-runs](../spec/ui-runs.md#run-graph)), because no manifest can say it yet: `push` and `open_pr` in `lib/folded-steps.ts` (the push before the PR is folded into Open PR unless it failed) and `fact_check` in `lib/graph-shape.ts` (a chip, only once it ran). They go once the SDK declares both.
+The folded step that ended the run is shown as a step of its own, on a row of the graph under the rest. The run's `end` names it, by stage and attempt ([how a run ends](run-lifecycle.md)). The page never infers it from the steps: a checkpoint that failed only warns, and the run goes on past it.
+
+A stage `hidden_until_started` is a chip only where the run, or in Insights a run of the version, ran it.
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
 

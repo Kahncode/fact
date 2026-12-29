@@ -167,15 +167,15 @@ export function Warnings({ step }: { step: Step }) {
   );
 }
 
-/** What the checkpoints of the attempt warned of: a push that failed while the run went on. */
-export function CheckpointWarnings({ run, step }: { run: Run; step: Step }) {
+/** What the steps folded into the attempt warned of, such as its checkpoint: a push that failed while the run went on. */
+export function FoldedWarnings({ run, step }: { run: Run; step: Step }) {
   const warnings = foldedWarnings(run, step);
   if (warnings.length === 0) return null;
   return (
-    <section aria-label="Checkpoint warnings" className="shrink-0">
+    <section aria-label="Warnings after it" className="shrink-0">
       <Callout tone="attention">
         <Heading level="label" className="text-ink">
-          Its checkpoint warned
+          A step after it warned
         </Heading>
         <ul className="list-disc pl-6">
           {warnings.map((warning) => (

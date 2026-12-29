@@ -137,7 +137,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
 - `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
-- `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
+- `end`: which stage ended the run and why: the stage, the attempt, the limit and the cause. The framework sets it when one of its loops, a folded step that did not pass or an error of the workflow's code ended the run ([how a run ends](run-lifecycle.md)).
 - `pool`: the pool of the slot it holds, or held last; NULL until the first grant of a run that started without a slot: a restart, or a person's start [no pool has the harnesses for](scheduler.md#which-harnesses-a-run-needs) or [kept to a pool](scheduler.md#a-run-kept-to-a-pool) that takes none.
 - `kept_pool`: the one pool it may run on, for its whole life; null for any of its project's ([a run kept to a pool](scheduler.md#a-run-kept-to-a-pool)).
 - `choice`: the choice a chat's run started on, whose harness its pool must have; NULL when its step offers none.

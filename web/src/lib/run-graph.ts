@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { foldedInto, foldedWarnings, shownMoves, shownSteps } from "@/lib/folded-steps";
+import { foldedInto, foldedWarnings, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds } from "@/lib/format";
 import { edgesOf, hostsOf, type GraphEdge } from "@/lib/graph-moves";
 import { shapeOf, type GraphShape } from "@/lib/graph-shape";
@@ -71,7 +71,7 @@ export interface GraphNode {
   seconds: number | null; // every attempt's duration added up; null before the first starts
   /** What a limit did to the stage: "reached its 60 min limit, resumed (2 of 4)", or why it ended there. */
   limitNote?: string;
-  /** What the checkpoints of its latest attempt warned of. */
+  /** What the steps folded into its latest attempt warned of. */
   warnings: string[];
 }
 
@@ -184,8 +184,10 @@ function placesOf(
   return [
     ...shape.main.map(own),
     ...shape.alternatives
-      .filter(({ stage, onceRan }) =>
-        onceRan ? ran.has(stage) || reached.has(stage) : reached.size === 0 || reached.has(stage),
+      .filter(({ stage, hiddenUntilStarted }) =>
+        hiddenUntilStarted
+          ? ran.has(stage) || reached.has(stage)
+          : reached.size === 0 || reached.has(stage),
       )
       .map(({ stage, leavesFrom, returnsTo }) => ({
         ...own(stage),
@@ -200,12 +202,15 @@ function placesOf(
 /** Build the graph; `run` is undefined to draw the manifest alone. */
 export function buildGraph(
   manifest: readonly Stage[] | null | undefined,
-  run: { steps: Step[]; finished: boolean } | undefined,
+  run: { steps: Step[]; end?: Schemas["RunDetail"]["end"]; finished: boolean } | undefined,
   now: Date,
-  versionMoves: readonly Move[] = [],
+  moves: readonly Move[] = [],
 ): Graph {
-  const moves = shownMoves(versionMoves);
-  const recorded = { steps: run?.steps ?? [], manifest: manifest ? [...manifest] : null };
+  const recorded = {
+    steps: run?.steps ?? [],
+    end: run?.end ?? null,
+    manifest: manifest ? [...manifest] : null,
+  };
   const owners = foldedInto(recorded);
   const steps = inOrder(shownSteps(recorded));
   const ran = steps.map((step) => step.stage_id);

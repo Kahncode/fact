@@ -52,16 +52,16 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import RunOutcome, StagePlace, StepExecutor, StepOutcome
+    from fact.core.enums import StagePlace, StepExecutor, StepOutcome
     from fact.core.git_inputs import StepChangesInput
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import limit_text
-    from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult
     from fact.sdk.agent_results import AgentResult, session_failed
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.needs import is_superseded
-    from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.outcomes import RunEnded, step_ended, step_failed
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import RunnerConfigurationError
     from fact.sdk.sessions import HandBack
@@ -107,7 +107,7 @@ class Step(Stage):
                 return await self.run_on(run, *args, **kwargs)
             except RunnerConfigurationError as exc:
                 if not await run.pool_holds.wait_until_configured(exc, self.id):
-                    raise RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=str(exc))) from exc
+                    raise step_failed(run, self.id, str(exc)) from exc
 
     async def run_on(self, run: Run, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         raise NotImplementedError
@@ -137,8 +137,17 @@ class Agent[A: BaseModel](Step):
         needs_change: bool = False,
         harness: Harness | HarnessChooser | None = None,
         description: str | None = None,
+        folded: bool = False,
+        hidden_until_started: bool = False,
     ) -> None:
-        super().__init__(label, StepExecutor.AGENT, loops_to=then, description=description)
+        super().__init__(
+            label,
+            StepExecutor.AGENT,
+            loops_to=then,
+            description=description,
+            folded=folded,
+            hidden_until_started=hidden_until_started,
+        )
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Agent {label!r}: `paths` is a list of glob patterns, such as ['docs/**', '**/*.md']"
             raise TypeError(msg)
@@ -158,9 +167,9 @@ class Agent[A: BaseModel](Step):
         self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
 
     def entries(self) -> list[ManifestStage]:
-        """Return its stage: with `then`, an alternative path returning there."""
+        """Return its stage: with `then`, an alternative path returning there, unless it is folded."""
         (own,) = super().entries()
-        if self.then is None:
+        if self.then is None or own.place == StagePlace.FOLDED:
             return [own]
         return [replace(own, place=StagePlace.ALTERNATIVE_PATH, returns_to=own.loops_to)]
 
@@ -198,7 +207,7 @@ class Agent[A: BaseModel](Step):
         result = await self.session(run, context, required=required, harness=harness)
         if not result.passed:
             if required:
-                raise RunEnded(step_ended(self.id, result.step))
+                raise RunEnded(step_ended(run, self.id, result.step))
             workflow.logger.warning("%s ended %s: %s; the run goes on", self.id, result.outcome, result.summary)
             return result
         if self.then is not None:

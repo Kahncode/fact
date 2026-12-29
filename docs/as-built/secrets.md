@@ -78,7 +78,7 @@ The GitHub client scrubs every string of a write's JSON body before it sends it,
 
 Reads are sent as they are. A GraphQL request counts as a write only when it is a mutation, and then only its variables are scanned: the query is fact's own text, and scanning it would cost a scan on every read of the task sync.
 
-What was scrubbed is collected from the context of the running step, so no activity has to return it. The step gets a warning on its outputs and the project one `secret_scrubbed` notification, saying where, what matched, and to rotate a real one.
+What was scrubbed is collected from the context of the running step, so an activity that records a step has nothing to return. `update_change_set` records none, since it is part of the step that described the change: it returns the warning, and the workflow puts it on that step ([change sets](change-sets.md#described-again-once-ci-is-green)). The step gets a warning on its outputs and the project one `secret_scrubbed` notification, saying where, what matched, and to rotate a real one.
 
 The notification quotes the lines a secret was replaced on, taken from the scrubbed text alone, so a person can tell an example from a real secret after a later step rewrote the post. It records the step (`notifications.step_id`), which its run link opens.
 

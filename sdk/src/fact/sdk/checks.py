@@ -33,7 +33,8 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
 
 A run without a change (`fact.sdk.changes`) runs none of them: the step is skipped and records nothing. A step that
 checks what the workspace holds whatever changed (onboarding's check of a home's existing `.fact/`) declares
-`needs_change=False`. `descriptions` replaces the framework's text saying what a check does, by its name.
+`needs_change=False`. `descriptions` replaces the framework's text saying what a check does, by its name. `folded` and
+`hidden_until_started` (`fact.sdk.stages`) are every check's; a `Script` in the `run` slot may declare them itself.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -43,68 +44,35 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
     from fact.core.activity_inputs import CheckResult
     from fact.core.enums import HumanNeed, RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gate_details import GateDetails
     from fact.core.gates import GateDecision
-    from fact.core.git_inputs import FactDirChangedInput, StepChangesInput
     from fact.core.harness_spec import Harness
-    from fact.core.step_inputs import Check, ShellStepInput
-    from fact.core.types import StepResult, WorkspaceHandle
+    from fact.core.step_inputs import Check
+    from fact.core.types import StepResult
     from fact.sdk.agent_results import session_failed
     from fact.sdk.asking import QUESTION_STAGE
     from fact.sdk.changes import skips_without_change
     from fact.sdk.check_stages import check_stages
+    from fact.sdk.check_steps import fact_dir_changed, shell_step
     from fact.sdk.failures import failure_context
     from fact.sdk.needs import need_of
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage
-    from fact.sdk.step_defaults import activity_duration, resolve, timeout_s
     from fact.sdk.step_harnesses import call_harness
     from fact.sdk.steps import Agent, Step
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
-FIXES: dict[Check, str] = {"lint": "style: lint fixes"}  # the checks that may change files -> their commit's message
 Failure = tuple[CheckResult, StepResult]
 RunSlot = Callable[["Checks", "Run"], Awaitable[list[Failure]]]
 FixSlot = Callable[["Checks", "Run", str], Awaitable[bool]]
 ExhaustedSlot = Callable[["Checks", "Run", list[Failure], int], Awaitable[str | None]]
-
-
-async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str, check: Check) -> StepResult:
-    """Run one check (or `setup`) in one repository of the workspace, as a step of `stage_id`."""
-    limits = resolve(run.input.step_defaults).shell
-    spec = ShellStepInput(
-        run_id=run.input.run_id,
-        stage_id=stage_id,
-        attempt=run.next_attempt(stage_id),
-        handle=handle,
-        repo=repo,
-        check=check,
-        timeout_s=timeout_s(limits),
-        commit_message=FIXES.get(check, ""),
-    )
-    result = await run.activity(SHELL_STEP, spec, StepResult, max_duration=activity_duration(limits))
-    run.human.note_outcome(stage_id, spec.attempt, result.outcome)
-    fixed_from = result.outputs.get("fixed_from")
-    if isinstance(fixed_from, str):  # it committed its fixes: push them, and record them as the step's changes
-        changes = StepChangesInput(stage_id=stage_id, attempt=spec.attempt, since={repo: fixed_from})
-        await run.checkpoints.checkpoint(changes=changes)
-        result = await run.checkpoints.record_changes(result)
-    return result
-
-
-async def fact_dir_changed(run: Run, handle: WorkspaceHandle, repo: str) -> bool:
-    """Whether the run's change in `repo` touches `.fact/`, so its workflows are checked among the checks."""
-    branch = next((r.default_branch for r in run.input.repos if r.full_name == repo), "main")
-    spec = FactDirChangedInput(handle=handle, repo=repo, default_branch=branch)
-    return await run.activity(FACT_DIR_CHANGED, spec, bool)
 
 
 async def run_checks(checks: Checks, run: Run) -> list[Failure]:
@@ -154,9 +122,9 @@ async def fix_with_agent(
     try:
         fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False, harness=harness)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
-        raise RunEnded(step_ended(fix.id, session_failed(exc))) from exc
+        raise RunEnded(step_ended(run, fix.id, session_failed(exc))) from exc
     if fix.ask and need_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
-        raise RunEnded(step_ended(fix.id, fixed.step))
+        raise RunEnded(step_ended(run, fix.id, fixed.step))
     return fixed.passed  # an errored or over-budget session: another round would only spend more
 
 
@@ -198,10 +166,18 @@ class Checks(Step):
         script: Script[Any, Any] | None = None,
         needs_change: bool = True,
         descriptions: Mapping[str, str] | None = None,
+        folded: bool = False,
+        hidden_until_started: bool = False,
     ) -> None:
         label, description = (script.label, script.description) if script is not None else ("Checks", None)
-        loops_to = fix if isinstance(fix, Agent) else None
-        super().__init__(label, StepExecutor.SHELL, loops_to=loops_to, description=description)
+        super().__init__(
+            label,
+            StepExecutor.SHELL,
+            loops_to=fix if isinstance(fix, Agent) else None,
+            description=description,
+            folded=folded or (script is not None and script.folded),
+            hidden_until_started=hidden_until_started or (script is not None and script.hidden_until_started),
+        )
         self.checks = tuple(checks)
         self.descriptions = dict(descriptions or {})  # by stage id, over the framework's
         self.fix = fix

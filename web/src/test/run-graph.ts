@@ -10,6 +10,7 @@ const main = (id: string, label: string, more: Partial<Stage> = {}): Stage => ({
   label,
   executor: "agent",
   place: "main_path",
+  hidden_until_started: false,
   ...more,
 });
 const off = (id: string, label: string, leaves: string, more: Partial<Stage> = {}): Stage =>
@@ -22,10 +23,11 @@ export const STANDARD: Stage[] = [
   main("implement", "Implement"),
   main("lint", "Lint", { loops_to: "implement" }),
   main("test", "Test", { loops_to: "implement" }),
-  main("fact_check", "Check .fact/", { loops_to: "implement" }),
+  off("fact_check", "Check .fact/", "test", { loops_to: "implement", hidden_until_started: true }),
   main("review", "Review"),
   off("address", "Address review", "review", { loops_to: "lint", returns_to: "lint" }),
   main("learn", "Learn"),
+  main("push", "Push", { place: "folded" }),
   main("open_pr", "Open PR"),
   main("wait_for_ci", "Wait for CI", { loops_to: "fix_ci" }),
   off("fix_ci", "Fix CI", "wait_for_ci", { loops_to: "open_pr", returns_to: "open_pr" }),

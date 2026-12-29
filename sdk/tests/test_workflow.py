@@ -3,7 +3,7 @@ from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.payload_text import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.types import PRRef, StepResult
-from fact.sdk import Agent, Checks, Interactive, Proposal, Stage, StageGroup, claude_code, workflow
+from fact.sdk import Agent, Checks, Interactive, Proposal, Script, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
 from fact.sdk.step_defaults import HARNESS
@@ -50,10 +50,47 @@ def test_an_agent_with_then_is_an_alternative_path_off_the_stage_declared_before
         return {s["id"]: (s["place"], s["leaves_from"], s["returns_to"]) for s in workflow_class.manifest()}
 
     paths = graph(Paths)
-    assert paths["tidy"] == ("alternative_path", "fact_check", "test")
-    assert paths["polish"] == ("alternative_path", "fact_check", "build")
+    assert paths["tidy"] == ("alternative_path", "test", "test")  # the last check: `fact_check` is off the path too
+    assert paths["polish"] == ("alternative_path", "test", "build")
     assert paths["ship"] == ("main_path", None, None)
     assert graph(StartsWithThen)["build"] == ("main_path", None, None)
+
+
+def test_a_project_declares_a_folded_step_and_one_hidden_until_it_started() -> None:
+    build = Agent("Build")
+    checks = Checks(["lint"], fix=build)
+
+    class Placed(FactWorkflow):
+        fetch = Script("Fetch", run=["fetch"], hidden_until_started=True)  # nothing declared before it
+        make = build
+        warm = Script("Warm the cache", run=["warm"], folded=True)
+        tidy = Agent("Tidy", then=build, folded=True)
+        note = Interactive("Note", folded=True)
+        ask = Stage("Ask", StepExecutor.GATE, folded=True)
+        quiet = Checks(["test"], fix=build, folded=True)
+        smoke = Checks(fix=build, script=Script("Smoke", run=["smoke"], folded=True))
+        publish = Script("Publish", run=["publish"], hidden_until_started=True)
+        check = checks
+        retouch = Agent("Retouch", then=checks, hidden_until_started=True)
+
+    class StartsHidden(FactWorkflow):
+        ask = Stage("Ask", StepExecutor.GATE, hidden_until_started=True)  # nothing at all before it
+
+    stages = {s["id"]: s for s in Placed.manifest()}
+    folded = {i for i, s in stages.items() if s["place"] == "folded"}
+    assert folded == {"checkpoint", "warm", "tidy", "note", "ask", "test", "fact_check", "smoke"}
+    hidden = {
+        i: (s["place"], s["leaves_from"], s["returns_to"]) for i, s in stages.items() if s["hidden_until_started"]
+    }
+    assert hidden == {
+        "fetch": ("alternative_path", "setup", None),
+        "publish": ("alternative_path", "make", None),
+        "retouch": ("alternative_path", "lint", "lint"),
+    }
+    (ask, *_) = StartsHidden.manifest()
+    assert (ask["place"], ask["hidden_until_started"]) == ("main_path", False)
+    with pytest.raises(TypeError, match="folded"):
+        Stage("Both", StepExecutor.GATE, folded=True, hidden_until_started=True)
 
 
 def test_a_planning_commits_stages_follow_the_declared_ones() -> None:

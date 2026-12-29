@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
-import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
+import { FoldedWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -128,7 +128,7 @@ function Above({ run, step, project }: { run: Run; step: Step; project: string |
     <>
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
-      <CheckpointWarnings run={run} step={step} />
+      <FoldedWarnings run={run} step={step} />
     </>
   );
 }

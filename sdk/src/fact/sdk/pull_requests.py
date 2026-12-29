@@ -15,7 +15,7 @@ outputs), which hold the change set for a person (`fact.sdk.change_set_flow`) an
 import itertools
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         OPEN_CHANGE_SET,
         PUSH_BRANCH,
         PUSH_SECRET_REFUSED,
+        RECORD_STEP_OUTCOME,
         UPDATE_CHANGE_SET,
         WAIT_FOR_CI,
     )
@@ -35,14 +36,17 @@ with workflow.unsafe.imports_passed_through():
         MergeResult,
         PRDescription,
         UpdateChangeSetInput,
+        UpdateChangeSetResult,
         WaitForCIInput,
     )
     from fact.core.ci_outputs import ApprovalWait, CIOutputs
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
+    from fact.core.payload_text import limit_text
     from fact.core.review_inputs import AwaitedApproval
     from fact.core.run_output_keys import change_set_output
-    from fact.core.types import MergeMethod, PRRef, StepResult
+    from fact.core.step_inputs import StepOutcomeInput
+    from fact.core.types import SUMMARY_MAX_BYTES, MergeMethod, PRRef, StepResult
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,
@@ -52,7 +56,7 @@ with workflow.unsafe.imports_passed_through():
         text_output,
     )
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import needs_human
+    from fact.sdk.outcomes import folded_end, needs_human
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -139,7 +143,7 @@ class PullRequestSteps(Component):
             if isinstance(exc.cause, ApplicationError) and exc.cause.type == PUSH_SECRET_REFUSED:
                 run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.NEEDS_HUMAN)
                 msg = f"the push was refused: {exc.cause.message}"
-                raise needs_human(msg) from exc
+                raise needs_human(msg, end=folded_end(run, PUSH_STAGE)) from exc
             raise
         run.pushed_heads.add(head)
         run.pushed[pushed.repo] = head
@@ -150,18 +154,51 @@ class PullRequestSteps(Component):
         await self.record_change_set(ChangeSetState.OPEN)
         return run.prs
 
-    async def update(self, description: PRDescription) -> None:
-        """Give the open PRs a new title and body with no push, as the next attempt of `open_pr`; their heads stay."""
+    async def update(self, description: PRDescription, stage_id: str, described: StepResult | None) -> None:
+        """
+        Give the open PRs a new title and body with no push; their heads stay.
+
+        It is part of the step that described the change, `described` (None: its activity failed, so nothing more is
+        recorded) of stage `stage_id`: that step's outputs name the PRs updated (`prs`), and an update that fails makes
+        it `failed_error`, saying why, before the failure ends the run.
+        """
         run = self.run
         if run.change_set is None:
             msg = "no change set: call `push` first"
             raise RuntimeError(msg)
-        attempt = run.next_attempt(OPEN_PR_STAGE)
-        text = {"title": description.title, "body": description.body, "attempt": attempt}
-        run.change_set = run.change_set.model_copy(update=text)
-        spec = UpdateChangeSetInput(run_id=run.input.run_id, change_set=run.change_set, prs=list(run.prs))
-        await run.activity(UPDATE_CHANGE_SET, spec, type(None))
-        run.human.note_outcome(OPEN_PR_STAGE, attempt, StepOutcome.PASSED)
+        run.change_set = run.change_set.model_copy(update={"title": description.title, "body": description.body})
+        step_id = described.step_id if described is not None else None
+        spec = UpdateChangeSetInput(
+            run_id=run.input.run_id, change_set=run.change_set, prs=list(run.prs), step_id=step_id
+        )
+        try:
+            updated = await run.activity(UPDATE_CHANGE_SET, spec, UpdateChangeSetResult)
+        except ActivityError as exc:
+            if not run.stop_requested():  # a stop is no failure of the update
+                run.human.note_outcome(stage_id, run.attempts(stage_id), StepOutcome.FAILED_ERROR)
+                error = limit_text(f"the PRs' text could not be updated: {exc.cause or exc}", SUMMARY_MAX_BYTES)
+                await self._record_update(described, {"error": error}, StepOutcome.FAILED_ERROR)
+                run.lifecycle.failed_end = folded_end(run, stage_id)
+            raise
+        found = {"prs": [pr.model_dump() for pr in run.prs]}
+        if updated.warning is not None:
+            earlier = described.outputs.get("warning") if described is not None else None
+            found["warning"] = f"{earlier}\n{updated.warning}" if earlier else updated.warning
+        await self._record_update(described, found)
+
+    async def _record_update(
+        self, described: StepResult | None, outputs: dict[str, Any], outcome: StepOutcome | None = None
+    ) -> None:
+        """Add `outputs` to those of the step that described the change, and give it `outcome` when there is one."""
+        if described is None or described.step_id is None:
+            return
+        spec = StepOutcomeInput(
+            run_id=self.run.input.run_id,
+            step_id=described.step_id,
+            outcome=outcome,
+            outputs={**described.outputs, **outputs},
+        )
+        await self.run.record(RECORD_STEP_OUTCOME, spec)
 
     async def record_change_set(self, state: ChangeSetState) -> None:
         """

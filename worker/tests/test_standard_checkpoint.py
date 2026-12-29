@@ -10,14 +10,16 @@ from fact.core.activity_contract import (
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
 )
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
 from fact.core.git_inputs import CheckpointResult
+from fact.core.run_end import RunEnd
 from fact.core.types import RunResult
 from lifecycle_workflows import WritesOnly
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import run_standard, workers
 from standard_inputs import REPO, run_input
+from standard_results import finished_end
 from temporal_env import time_skipping_env
 
 PUSHED = CheckpointResult(pushed={REPO: "ck1"}, recorded=True)
@@ -96,6 +98,7 @@ async def test_a_foreign_push_or_a_secret_ends_the_run_and_any_other_failure_doe
     assert result.outcome == outcome
     if outcome == RunOutcome.NEEDS_HUMAN:
         assert "theirs" in result.summary
+        assert finished_end(fakes) == RunEnd(stage="checkpoint", attempt=1, cause=RunEndCause.NOT_PASSED)
         assert fakes.of(OPEN_CHANGE_SET) == []
 
 
@@ -105,6 +108,7 @@ async def test_a_pr_push_refused_for_a_secret_ends_the_run_needing_a_person() ->
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert "a.py, line 2: GitHub token (read)" in result.summary
+    assert finished_end(fakes) == RunEnd(stage="push", attempt=1, cause=RunEndCause.NOT_PASSED)  # so the UI shows it
     assert len(fakes.of(PUSH_BRANCH)) == 1  # never retried
     assert fakes.of(OPEN_CHANGE_SET) == []
 

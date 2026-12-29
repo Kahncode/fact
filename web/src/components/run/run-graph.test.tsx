@@ -7,9 +7,28 @@ import { NODE_STYLES } from "@/lib/run-graph";
 import { step } from "@/test/fixtures";
 
 const MANIFEST: Schemas["ManifestStage"][] = [
-  { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
-  { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
-  { id: "wait_for_review", label: "Wait for review", executor: "github", place: "main_path" },
+  {
+    id: "implement",
+    label: "Implement",
+    executor: "agent",
+    place: "main_path",
+    hidden_until_started: false,
+  },
+  {
+    id: "checks",
+    label: "Checks",
+    executor: "shell",
+    place: "main_path",
+    hidden_until_started: false,
+    loops_to: "implement",
+  },
+  {
+    id: "wait_for_review",
+    label: "Wait for review",
+    executor: "github",
+    place: "main_path",
+    hidden_until_started: false,
+  },
 ];
 
 // implement and checks ran twice (the first checks failed); the second checks is running
@@ -33,7 +52,7 @@ test("a loop draws a back-arrow and an attempt badge on each stage that ran agai
   const { container } = render(
     <RunGraph
       manifest={MANIFEST}
-      run={{ status: "running", steps: STEPS }}
+      run={{ status: "running", outcome: null, steps: STEPS }}
       now={NOW}
       onSelect={vi.fn()}
     />,
@@ -56,7 +75,11 @@ test("a loop draws a back-arrow and an attempt badge on each stage that ran agai
 test("the edges the run took are drawn apart from the ones it did not take", () => {
   // implement -> checks -> implement -> checks; wait_for_review never ran
   const { container } = render(
-    <RunGraph manifest={MANIFEST} run={{ status: "running", steps: STEPS }} now={NOW} />,
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "running", outcome: null, steps: STEPS }}
+      now={NOW}
+    />,
   );
 
   const taken = [...container.querySelectorAll(".react-flow__edge.taken")].map((edge) =>
@@ -71,15 +94,24 @@ test("each status takes its style", () => {
     step({ id: "a", stage_id: "a", outcome: "passed" }),
     step({ id: "b", stage_id: "b", outcome: "failed_error" }),
     step({ id: "c", stage_id: "c", status: "waiting", outcome: null, ended_at: null }),
-    step({ id: "d", stage_id: "d", status: "running", outcome: null, ended_at: null }),
+    step({
+      id: "d",
+      stage_id: "d",
+      status: "running",
+      outcome: null,
+      ended_at: null,
+    }),
   ];
   const stages = ["a", "b", "skipped", "c", "d", "e"].map((id) => ({
     id,
     label: id,
     executor: "agent" as const,
     place: "main_path" as const,
+    hidden_until_started: false,
   }));
-  render(<RunGraph manifest={stages} run={{ status: "running", steps }} now={NOW} />);
+  render(
+    <RunGraph manifest={stages} run={{ status: "running", outcome: null, steps }} now={NOW} />,
+  );
 
   const expected = {
     a: "passed",
@@ -101,7 +133,7 @@ test("clicking a stage selects its latest attempt", () => {
   render(
     <RunGraph
       manifest={MANIFEST}
-      run={{ status: "running", steps: STEPS }}
+      run={{ status: "running", outcome: null, steps: STEPS }}
       now={NOW}
       onSelect={onSelect}
     />,
@@ -127,7 +159,11 @@ test("without a run the stages show no status and are not clickable", () => {
 
 test("one button follows the run, pressed while it does; without a run it only recenters", () => {
   const { unmount } = render(
-    <RunGraph manifest={MANIFEST} run={{ status: "running", steps: STEPS }} now={NOW} />,
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "running", outcome: null, steps: STEPS }}
+      now={NOW}
+    />,
   );
 
   const follow = screen.getByRole("button", { name: "Follow the run" });
@@ -164,7 +200,7 @@ test("a stage says its session was resumed past a limit while the next stretch r
   const { rerender } = render(
     <RunGraph
       manifest={MANIFEST}
-      run={{ status: "running", steps }}
+      run={{ status: "running", outcome: null, steps }}
       now={NOW}
       onSelect={vi.fn()}
     />,
@@ -183,7 +219,7 @@ test("a stage says its session was resumed past a limit while the next stretch r
   rerender(
     <RunGraph
       manifest={MANIFEST}
-      run={{ status: "finished", steps: [...steps.slice(0, 1), ended] }}
+      run={{ status: "finished", outcome: "succeeded", steps: [...steps.slice(0, 1), ended] }}
       now={NOW}
       onSelect={vi.fn()}
     />,
@@ -195,12 +231,19 @@ test("a stage says its session was resumed past a limit while the next stretch r
 
 test("a node and a chip say what their step does when focused, and one without a description says nothing", async () => {
   const manifest: typeof MANIFEST = [
-    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+    {
+      id: "implement",
+      label: "Implement",
+      executor: "agent",
+      place: "main_path",
+      hidden_until_started: false,
+    },
     {
       id: "checks",
       label: "Checks",
       executor: "shell",
       place: "main_path",
+      hidden_until_started: false,
       description: "Runs the tests on the change.",
     },
     {
@@ -208,6 +251,7 @@ test("a node and a chip say what their step does when focused, and one without a
       label: "Fix checks",
       executor: "agent",
       place: "alternative_path",
+      hidden_until_started: false,
       leaves_from: "checks",
       returns_to: "implement",
       description: "Fixes what the tests found.",
@@ -217,7 +261,7 @@ test("a node and a chip say what their step does when focused, and one without a
   render(
     <RunGraph
       manifest={manifest}
-      run={{ status: "running", steps }}
+      run={{ status: "running", outcome: null, steps }}
       now={NOW}
       onSelect={vi.fn()}
     />,

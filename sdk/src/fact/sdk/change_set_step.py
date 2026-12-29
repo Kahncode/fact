@@ -88,7 +88,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.ci_reruns import RERUN_STAGE
     from fact.sdk.classifier import CLASSIFIER_STAGE, checked_classifier
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
-    from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
+    from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE, PUSH_STAGE
     from fact.sdk.redescribe import REDESCRIBE_STAGE, checked_redescribe
     from fact.sdk.review import Review
     from fact.sdk.run_machine import HarnessChooser
@@ -223,13 +223,22 @@ class ChangeSet(Step):
         own_script = script is not None and script.name_if_unnamed(DESCRIBE_STAGE)  # an inline one: `describe`
         entries = [*script.entries()] if own_script and script is not None else []
         entries += [
+            ManifestStage(PUSH_STAGE, "Push", StepExecutor.SHELL, place=StagePlace.FOLDED),
             ManifestStage(OPEN_PR_STAGE, "Open PR", github),
             ManifestStage(CI_STAGE, "Wait for CI", github, fix.id if fix is not None else None),
         ]
         if own_fix and fix is not None:
             entries.append(
                 ManifestStage(
-                    fix.id, fix.label, agent, OPEN_PR_STAGE, alternative, CI_STAGE, OPEN_PR_STAGE, fix.description
+                    fix.id,
+                    fix.label,
+                    agent,
+                    OPEN_PR_STAGE,
+                    StagePlace.FOLDED if fix.folded else alternative,
+                    CI_STAGE,
+                    OPEN_PR_STAGE,
+                    fix.description,
+                    fix.hidden_until_started,
                 )
             )
         # a fix's temporary cause re-runs the jobs
@@ -239,9 +248,7 @@ class ChangeSet(Step):
             )
         )
         if self.redescribe is not None and self.redescribe.name_if_unnamed(REDESCRIBE_STAGE):
-            entries.append(
-                ManifestStage(self.redescribe.id, self.redescribe.label, agent, description=self.redescribe.description)
-            )
+            entries += self.redescribe.entries()
         if self.on_green != "wait":
             if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
                 entries += self.classifier.entries()

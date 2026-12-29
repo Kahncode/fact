@@ -125,7 +125,7 @@
   const GATE_CARD = { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] };
 
   // what stands above the output: the gate's card, or what the checkpoint warned of (step-details.tsx)
-  const above = (state) => ({ "A gate waiting": () => K.needsCard(GATE_CARD), "Its checkpoint": () => callout("attention", "error", "<b>Its checkpoint warned</b><br>warning: the checkpoint of acme/atlas failed, the run goes on: the remote closed the connection") })[state]?.() ?? "";
+  const above = (state) => ({ "A gate waiting": () => K.needsCard(GATE_CARD), "Its checkpoint": () => callout("attention", "error", "<b>A step after it warned</b><br>warning: the checkpoint of acme/atlas failed, the run goes on: the remote closed the connection") })[state]?.() ?? "";
 
   function desktop(state) {
     const s = STEPS[state];

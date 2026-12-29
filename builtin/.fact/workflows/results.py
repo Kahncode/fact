@@ -71,6 +71,7 @@ class Results(Workflow):
         "Push the work branch",
         StepExecutor.SHELL,
         description="Pushes the chat's work branch when a person presses Open PR.",
+        folded=True,
     )
     open_pr = Stage(  # recorded by `open_change_set`, at Open PR
         "Open the PR",

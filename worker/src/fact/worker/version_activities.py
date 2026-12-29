@@ -103,7 +103,7 @@ def _record_activities(c: _Control) -> ControlActivities:
 def _control_activities(c: _Control) -> list[Activity]:
     """Return every control activity of a project's version but the `github` pool's dispatch."""
     settings, http, github, reporter = c.settings, c.http, c.github, c.reporter
-    change_set, control = ChangeSetActivities(github, reporter), _record_activities(c)
+    change_set, control = ChangeSetActivities(github, reporter, settings.api_url, http), _record_activities(c)
     follow_ups = FollowUpActivities(reporter, settings, http, c.registry, c.checkouts, github=github)
     gates, conversation = GateActivities(settings.api_url, http), ConversationActivities(github, settings.api_url, http)
     plan_pr = PlanPRActivities(for_merge(github), reporter)

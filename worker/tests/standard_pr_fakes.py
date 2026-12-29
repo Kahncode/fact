@@ -35,6 +35,7 @@ from fact.core.change_set_inputs import (
     OpenChangeSetInput,
     PRDescription,
     UpdateChangeSetInput,
+    UpdateChangeSetResult,
     WaitForCIInput,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
@@ -94,6 +95,7 @@ class FakePRSteps:
     # the PR's files on GitHub: `classify_signals` also raises the path signals the input's globs match
     changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
+    update_warning: str | None = None  # what `update_change_set` says it scrubbed
     push_refused: str | None = None  # `push_branch` refuses its commits for a secret the runner holds, saying this
     # what the first read-only checkpoints (`converse` and `redescribe` sessions', {}: nothing) find changed, refusing it; then nothing changed
     changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
@@ -275,8 +277,9 @@ class FakePRSteps:
         return [*self.signals, *found]
 
     @activity.defn(name=UPDATE_CHANGE_SET)
-    async def update_change_set(self, spec: UpdateChangeSetInput) -> None:
+    async def update_change_set(self, spec: UpdateChangeSetInput) -> UpdateChangeSetResult:
         self._call(UPDATE_CHANGE_SET, spec)
+        return UpdateChangeSetResult(warning=self.update_warning)
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

@@ -3,6 +3,8 @@
 
 A run `failed` by an error of its workflow's code has one too (`RunEndCause.CODE_ERROR`, `fact.sdk.workflow_errors`).
 
+So has one, `failed` or not, that a folded step ended by not passing (`fact.sdk.outcomes.folded_end`): the UI shows it.
+
 The framework's loops fill it when they run out (`fact.sdk.outcomes.needs_human`); the run row stores it and the
 held card on Needs you writes its reason from it. A project that ends its run its own way may leave it out.
 """

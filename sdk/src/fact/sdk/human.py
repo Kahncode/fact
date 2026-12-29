@@ -224,6 +224,10 @@ class HumanSteps(SteeringSteps):
     def note_outcome(self, stage_id: str, attempt: int, outcome: StepOutcome) -> None:
         self._outcomes.append(StageOutcome(stage_id=stage_id, attempt=attempt, outcome=outcome))
 
+    def settled(self, stage_id: str, attempt: int) -> bool:
+        """Whether the outcome of this attempt is known."""
+        return any((o.stage_id, o.attempt) == (stage_id, attempt) for o in self._outcomes)
+
     def _not_open(self, gate_id: str) -> str:
         if gate_id in self._answers:
             return f"the gate is already closed: answered {self._answers[gate_id].decision}"
