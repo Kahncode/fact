@@ -63,7 +63,7 @@ const VERSIONS: Schemas["VersionInsight"][] = [
     removed: [{ id: "review", label: "Review" }],
     runs: 4,
     success_rate: 0.75,
-    median_total_seconds: 3600,
+    median_machine_seconds: 900,
     attempts_per_stage: 1.5,
   },
   {
@@ -75,7 +75,7 @@ const VERSIONS: Schemas["VersionInsight"][] = [
     removed: [],
     runs: 1,
     success_rate: null,
-    median_total_seconds: null,
+    median_machine_seconds: null,
     attempts_per_stage: 1,
   },
 ];
@@ -86,7 +86,6 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
   project: "acme",
   workflow_type: "standard",
   runs: 5,
-  version_runs: 0,
   edges: [],
   moves: [],
   days: DAYS.map((day) => ({

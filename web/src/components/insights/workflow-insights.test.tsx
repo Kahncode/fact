@@ -73,7 +73,11 @@ test("the run time chart switches between its three views and marks where v2 fir
     within(views)
       .getAllByRole("button")
       .map((button) => button.textContent),
-  ).toEqual(["Total time", "Machine time", "Waiting for you"]);
+  ).toEqual(["Machine time", "Total time", "Waiting for you"]);
+  expect(within(views).getByRole("button", { name: "Machine time" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   fireEvent.click(within(views).getByRole("button", { name: "Waiting for you" }));
   expect(within(views).getByRole("button", { name: "Waiting for you" })).toHaveAttribute(
     "aria-pressed",
@@ -182,7 +186,7 @@ test("a picked version asks for its numbers, fills the bar and goes back to ever
     name: /^v2/,
   });
   expect(v2).toHaveAttribute("aria-selected", "true");
-  expect(v2).toHaveTextContent("Added ChecksRemoved Review475%1h 00m1.5");
+  expect(v2).toHaveTextContent("Added ChecksRemoved Review475%15m 00s1.5");
 
   const scroll = vi.spyOn(window, "scrollTo");
   fireEvent.click(within(bar).getByRole("button", { name: "Show every version" }));

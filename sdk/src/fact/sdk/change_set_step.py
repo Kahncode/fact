@@ -253,7 +253,7 @@ class ChangeSet(Step):
             if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
                 entries += self.classifier.entries()
             entries += [
-                ManifestStage(CLASSIFY_STAGE, "Classify", agent),
+                ManifestStage(CLASSIFY_STAGE, "Classify (LLM)" if self.classifier else "Classify", agent),
                 ManifestStage(LABEL_STAGE, "Label PRs", github),
             ]
         rework = self.rework.entry_id if self.rework is not None else None

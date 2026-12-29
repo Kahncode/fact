@@ -2,18 +2,19 @@ import type { Schemas } from "@/api/client";
 import type { GraphShape } from "@/lib/graph-shape";
 import type { GraphNode } from "@/lib/run-graph";
 
-// The run graph's edges (docs/spec/ui-runs.md, Run graph). The main path is always drawn, taken as far as the run went,
-// through the stages it passed over. A node off the main path has a stem to the stage it hangs under. A move back is an
-// edge only when the run made it, however often; without a run (Insights), when a run of the version did, or as the
-// workflow declares it before any run.
+// The run graph's edges (docs/spec/ui-runs.md, Run graph). The main path is always drawn, taken only where the run went
+// from one stage straight to the next. A node off the main path has a stem to the stage it hangs under. A move over
+// stages of the main path, or back, is an edge only when the run made it, however often; without a run (Insights), a
+// move back when a run of the version did, or as the workflow declares it before any run.
 
 type Move = Schemas["StageMove"];
 
 /**
- * `next` along the main path, `stem` from a stage to a node hanging under it, `loop` a failed stage's way back, `back`
- * any other move to an earlier stage, or to or from one the manifest does not list.
+ * `next` along the main path, `stem` from a stage to a node hanging under it, `jump` a move ahead over
+ * stages of the main path, `loop` a failed stage's way back, `back` any other move to an earlier stage, or to or from one
+ * the manifest does not list.
  */
-export type EdgeRoute = "next" | "stem" | "loop" | "back";
+export type EdgeRoute = "next" | "stem" | "jump" | "loop" | "back";
 
 export interface GraphEdge {
   /** `source->target`. */
@@ -26,6 +27,8 @@ export interface GraphEdge {
   count: number;
   /** A move back: the nodes that ran again because of it. */
   again: string[];
+  /** A stem: the run came back up it, to the stage the node hangs under. */
+  returned?: boolean;
 }
 
 /** The main-path stage each alternative path hangs under. */
@@ -33,22 +36,26 @@ export function hostsOf(shape: GraphShape): ReadonlyMap<string, string> {
   return new Map(shape.alternatives.map((path) => [path.stage, path.leavesFrom]));
 }
 
-/** Where a stage is along the main path, one under a stage of it as that stage; undefined for any other. */
-function placeAlong(shape: GraphShape): (stage: string) => number | undefined {
-  const hosts = hostsOf(shape);
-  return (stage) => {
-    const at = shape.main.indexOf(hosts.get(stage) ?? stage);
+type Along = (id: string) => number | undefined;
+
+/** Where a node is along the main path, one under a stage of it as that stage; undefined for any other. */
+function placeAlong(shape: GraphShape, nodes: readonly GraphNode[]): Along {
+  const hosts = new Map([
+    ...hostsOf(shape),
+    ...nodes.flatMap(({ id, under }) => (under === undefined ? [] : [[id, under] as const])),
+  ]);
+  return (id) => {
+    const at = shape.main.indexOf(hosts.get(id) ?? id);
     return at < 0 ? undefined : at;
   };
 }
 
-/** The stages that ran after each move `source->target`, until the run was back where it left from or went back again. */
-function ranAgain(move: Move, shape: GraphShape, ran: readonly string[]): string[] {
-  const along = placeAlong(shape);
+/** The nodes that ran after each move `source->target`, until the run was back where it left from or went back again. */
+function ranAgain(move: Move, along: Along, ran: readonly string[]): string[] {
   const left = along(move.source);
   const again = new Set<string>();
-  ran.forEach((stage, at) => {
-    if (stage !== move.source || ran[at + 1] !== move.target) return;
+  ran.forEach((node, at) => {
+    if (node !== move.source || ran[at + 1] !== move.target) return;
     let before = -1;
     for (const later of ran.slice(at + 1)) {
       const place = along(later);
@@ -60,7 +67,7 @@ function ranAgain(move: Move, shape: GraphShape, ran: readonly string[]): string
   return [...again];
 }
 
-/** Every move between two stages, in the order first made, with how many times. */
+/** Every move between two nodes, in the order first made, with how many times. */
 function countMoves(ran: readonly string[]): (Move & { count: number })[] {
   const counted = new Map<string, Move & { count: number }>();
   ran.slice(1).forEach((target, at) => {
@@ -72,62 +79,85 @@ function countMoves(ran: readonly string[]): (Move & { count: number })[] {
   return [...counted.values()];
 }
 
-/** The moves a workflow declares back along its main path. */
-function declaredBack(shape: GraphShape): Move[] {
+/** The moves back the version's runs made, and those the workflow declares: all before any run, then of unreached steps. */
+function versionBack(shape: GraphShape, moves: readonly Move[], along: Along): Move[] {
+  const reached = new Set(moves.map((move) => move.target));
   const returns = shape.alternatives.flatMap(({ stage, returnsTo, hiddenUntilStarted }) =>
-    returnsTo && !hiddenUntilStarted ? [{ source: stage, target: returnsTo }] : [],
+    returnsTo && !hiddenUntilStarted && !reached.has(stage)
+      ? [{ source: stage, target: returnsTo }]
+      : [],
   );
-  return [...shape.loops, ...returns];
+  const made = moves.length > 0 ? moves : shape.loops;
+  return [...made, ...returns].filter(({ source, target }) => {
+    const [start, end] = [along(source), along(target)];
+    return start === undefined || end === undefined || end < start;
+  });
+}
+
+/** The main path's edges, and the stem of each node hanging under a stage of it. */
+function fixedEdges(shape: GraphShape, nodes: readonly GraphNode[]) {
+  const edge = (source: string, target: string, route: EdgeRoute, count: number): GraphEdge => ({
+    id: `${source}->${target}`,
+    source,
+    target,
+    route,
+    count,
+    again: [],
+  });
+  const next = shape.main
+    .slice(1)
+    .map((target, at) => edge(shape.main[at] ?? "", target, "next", 0));
+  const stems = nodes.flatMap(({ id, under, attempts }) =>
+    under === undefined ? [] : [edge(under, id, "stem", attempts.length)],
+  );
+  return { next, stems };
 }
 
 export function edgesOf(
   shape: GraphShape,
   nodes: readonly GraphNode[],
-  /** A run's stages in the order its steps began, or the moves the version's runs made. */
+  /** A run's nodes in the order its steps began, or the moves the version's runs made. */
   from: { ran: readonly string[] } | { moves: readonly Move[] },
 ): GraphEdge[] {
   const boxed = new Set(shape.anyAgentStep);
-  const along = placeAlong(shape);
-  // a run that asked goes on from the stage that asked
-  const ran = "ran" in from ? from.ran.filter((stage) => !boxed.has(stage)) : [];
-  const known = "ran" in from ? [] : from.moves.length > 0 ? from.moves : declaredBack(shape);
-  const made = "ran" in from ? countMoves(ran) : known.map((move) => ({ ...move, count: 0 }));
-  const next = shape.main.slice(1).map((target, at): GraphEdge => {
-    const source = shape.main[at] ?? "";
-    return { id: `${source}->${target}`, source, target, route: "next", count: 0, again: [] };
-  });
-  const back: GraphEdge[] = [];
+  const along = placeAlong(shape, nodes);
+  const { next, stems } = fixedEdges(shape, nodes);
   const loops = new Set(shape.loops.map((loop) => `${loop.source}->${loop.target}`));
-  for (const { source, target, count } of made) {
-    if (boxed.has(source) || boxed.has(target)) continue;
-    const start = along(source);
-    const end = along(target);
-    if (start !== undefined && end !== undefined && end >= start) {
-      for (const edge of next.slice(start, end)) edge.count += count;
+  const backRoute = (id: string) => (loops.has(id) ? "loop" : "back");
+  if ("moves" in from) {
+    const back = versionBack(shape, from.moves, along)
+      .filter(({ source, target }) => !boxed.has(source) && !boxed.has(target))
+      .map(({ source, target }): GraphEdge => {
+        const id = `${source}->${target}`;
+        const [start, end] = [along(source), along(target)];
+        const again =
+          start === undefined || end === undefined ? [] : shape.main.slice(end, start + 1);
+        return { id, source, target, route: backRoute(id), count: 0, again };
+      });
+    return [...next, ...stems, ...back];
+  }
+  // a run that asked goes on from the stage that asked
+  const asking = new Set(nodes.filter((node) => boxed.has(node.stage)).map((node) => node.id));
+  const ran = from.ran.filter((id) => !asking.has(id));
+  const stemOf = new Map(stems.map((stem) => [stem.target, stem]));
+  const others: GraphEdge[] = [];
+  for (const { source, target, count } of countMoves(ran)) {
+    if (stemOf.has(target)) continue; // its stem is the way to it
+    const stem = stemOf.get(source);
+    if (stem?.source === target) {
+      stem.returned = true;
       continue;
     }
     const id = `${source}->${target}`;
-    const again =
-      "ran" in from
-        ? ranAgain({ source, target }, shape, ran)
-        : end !== undefined && start !== undefined
-          ? shape.main.slice(end, start + 1)
-          : [];
-    back.push({ id, source, target, route: loops.has(id) ? "loop" : "back", count, again });
+    const [start, end] = [along(source), along(target)];
+    const ahead = start !== undefined && end !== undefined && end > start;
+    const straight = ahead && end === start + 1 ? next[start] : undefined;
+    if (straight) straight.count += count;
+    else if (ahead) others.push({ id, source, target, route: "jump", count, again: [] });
+    else {
+      const again = ranAgain({ source, target }, along, ran);
+      others.push({ id, source, target, route: backRoute(id), count, again });
+    }
   }
-  const stems = nodes.flatMap(({ id, under, attempts }): GraphEdge[] =>
-    under === undefined
-      ? []
-      : [
-          {
-            id: `${under}->${id}`,
-            source: under,
-            target: id,
-            route: "stem",
-            count: attempts.length,
-            again: [],
-          },
-        ],
-  );
-  return [...next, ...stems, ...back];
+  return [...next, ...stems, ...others];
 }

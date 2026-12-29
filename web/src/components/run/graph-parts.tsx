@@ -11,12 +11,13 @@ import {
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { nodeLook } from "@/components/run/node-look";
 import { formatDuration } from "@/lib/format";
 import { hoverProps } from "@/lib/hover-props";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tooltip } from "@/components/ui/tooltip";
-import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
+import { NODE_DOTS, NODE_STATUS_LABELS, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
 // The run graph's main-path nodes, its edges, and what its chips (`graph-chips`) share with them. Lines stay clean (Look
@@ -129,6 +130,7 @@ export function NodeButton({
   children: ReactNode;
 }) {
   const { node, lines, clickable, selected, linked, onHover } = data;
+  const chosen = selected || linked === "selected";
   const name = describe(node, also ? [...lines, also] : lines);
   if (!clickable)
     return (
@@ -151,14 +153,10 @@ export function NodeButton({
       <button
         type="button"
         aria-label={name}
-        aria-pressed={selected || linked === "selected"}
+        aria-pressed={chosen}
         data-status={node.status}
         {...(onHover && hoverProps(onHover))}
-        className={cn(
-          className,
-          "nodrag cursor-pointer",
-          linked !== "selected" && "hover:bg-accent",
-        )}
+        className={cn(className, "nodrag cursor-pointer", !chosen && "hover:bg-accent")}
       >
         {children}
       </button>
@@ -167,15 +165,11 @@ export function NodeButton({
 }
 
 export function StageNodeView({ data }: NodeProps<StageNode>) {
-  const { node, lines, selected, cursor, linked, again } = data;
+  const { node, lines, cursor } = data;
   const box = cn(
-    "flex h-full w-full flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 text-left shadow-sm",
-    node.status ? NODE_STYLES[node.status] : "border-border",
+    nodeLook(data, true),
+    "gap-1 px-2.5 shadow-sm",
     cursor && node.status && "shadow-popover",
-    again && "bg-sage-soft ring-2 ring-sage/60",
-    selected && "ring-2 ring-ink",
-    linked === "highlighted" && "ring-2 ring-sage/60",
-    linked === "selected" && "bg-sage-soft ring-2 ring-sage",
   );
   return (
     <>
@@ -189,7 +183,14 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
 }
 
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
-export function PathEdge({ data, markerEnd, style }: EdgeProps) {
+export function PathEdge({ data, markerStart, markerEnd, style }: EdgeProps) {
   const { path = "" } = (data as { path?: string } | undefined) ?? {};
-  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
+  return (
+    <BaseEdge
+      path={path}
+      {...(markerStart && { markerStart })}
+      {...(markerEnd && { markerEnd })}
+      {...(style && { style })}
+    />
+  );
 }

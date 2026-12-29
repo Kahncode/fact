@@ -53,8 +53,8 @@ test("a workflow's dashboard shows its numbers, run times, stages and versions, 
   const chart = page.getByRole("region", { name: "How long a run takes" });
   await expect(chart.getByRole("button", { name: "Pick v1" })).toBeAttached();
   await expect(chart.getByRole("button", { name: "Pick v2" })).toBeAttached();
-  await chart.getByRole("button", { name: "Machine time" }).click();
-  await expect(chart.getByRole("button", { name: "Machine time" })).toHaveAttribute(
+  await chart.getByRole("button", { name: "Total time" }).click();
+  await expect(chart.getByRole("button", { name: "Total time" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );

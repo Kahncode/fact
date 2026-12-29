@@ -108,7 +108,6 @@ def _manifest(history: History, version: int | None) -> list[ManifestStage] | No
 
 @dataclass(frozen=True)
 class _Graph:
-    version_runs: int
     edges: list[EdgeRuns]
     moves: list[StageMove]
 
@@ -117,12 +116,12 @@ async def _graph(scope: _Scope, seen: Seen, history: History, version: int | Non
     """Count the drawn version's runs in the window along its edges, and read its moves."""
     number = history.latest if version is None else version
     if number is None:
-        return _Graph(0, [], [])
+        return _Graph([], [])
     manifest = history.versions[number - 1].manifest
     drawn = _of_version(seen, history, number)
     ids = [run.id for run in drawn.runs]
     moves = await version_moves(scope.session, scope.project_id, scope.workflow_type, manifest)
-    return _Graph(len(ids), edge_runs(ids, drawn.steps, manifest), moves)
+    return _Graph(edge_runs(ids, drawn.steps, manifest), moves)
 
 
 async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version` a keyword
@@ -152,7 +151,6 @@ async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version
         time_days=time_days(days, ended.runs),
         versions=version_insights(history, seen.runs, seen.steps),
         manifest=_manifest(history, version),
-        version_runs=graph.version_runs,
         edges=graph.edges,
         moves=graph.moves,
     )

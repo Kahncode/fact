@@ -7,15 +7,15 @@ import type { DrillScope } from "@/lib/drill";
 import type { VersionLine } from "@/lib/workflow-versions";
 
 // How long a run takes (docs/spec/ui-insights.md, Workflow dashboard): one chart, three views of it
-// (never two y-axes): Total time (start to end, every wait included), Machine time (while its steps run) and Waiting
+// (never two y-axes): Machine time (while its steps run), Total time (start to end, every wait included) and Waiting
 // for you (while a question, gate or review waits on a person), each day the runs that ended that day. A day's column
 // opens that day's runs, the slowest first, and the Median legend entry the window's.
 
 type TimeDay = Schemas["TimeDay"];
 
 const VIEWS = [
-  { id: "total", label: "Total time", field: "total_seconds" },
   { id: "machine", label: "Machine time", field: "machine_seconds" },
+  { id: "total", label: "Total time", field: "total_seconds" },
   { id: "waiting", label: "Waiting for you", field: "waiting_seconds" },
 ] as const;
 
@@ -37,7 +37,7 @@ export function RunTimeChart({
   /** The workflow, version and range its links carry. */
   scope: DrillScope;
 }) {
-  const [view, setView] = useState<View>("total");
+  const [view, setView] = useState<View>("machine");
   const field = (VIEWS.find((candidate) => candidate.id === view) ?? VIEWS[0]).field;
   return (
     <SpreadChart

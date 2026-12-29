@@ -144,7 +144,9 @@ class Standard(Workflow):
             writes=False,
         ),
         classifier=Script(
-            "Ask the classifier",
+            "Classify (Jev)",
+            description="Asks Jev, a decision model, whether the change needs a person's review, to compare its answer"
+            " with the LLM's. It decides nothing.",
             run=["python3", "-I", "-c", ASK_CLASSIFIER, json.dumps(CLASSIFIER)],
             input=ClassifierInput,
             output=ClassifierAnswer,

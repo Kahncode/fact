@@ -40,14 +40,8 @@ const LIMIT_LINES = 20; // how much a node grows down for what a limit did to it
 const NODE_TYPES = { stage: StageNodeView, chip: ChipNodeView, failure: FailureNodeView };
 const EDGE_TYPES = { routed: PathEdge, loop: PathEdge }; // one drawing; `loop` names the failure loops
 
-/** How many runs of the drawn version the window holds, and how many went along each edge. */
-export interface EdgeCounts {
-  runs: number;
-  edges: readonly EdgeRuns[];
-}
-
 interface Options {
-  counts: EdgeCounts | undefined;
+  counts: readonly EdgeRuns[] | undefined;
   run: Pick<Run, "steps" | "status" | "outcome"> | undefined;
   /** The node of the step whose panel is open. */
   selected: string | undefined;
@@ -78,7 +72,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
     selectable: Boolean(options.onSelect),
     annotations,
     link,
-    shares: counts && edgeShares(counts.edges, counts.runs),
+    shares: counts && edgeShares(counts),
     hot: hovered ?? pressed ?? linkedNode ?? selected,
     pressed,
     onHover: setHovered,
@@ -154,8 +148,8 @@ export function RunGraph({
   manifest: readonly Stage[] | null | undefined;
   /** The moves the version's runs made, which the declarations may not have. */
   moves?: readonly Schemas["StageMove"][] | undefined;
-  /** The counts each way's share is from (Insights). */
-  counts?: EdgeCounts | undefined;
+  /** How many runs went along each edge, which each way's share is from (Insights). */
+  counts?: readonly EdgeRuns[] | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
   run?: Pick<Run, "steps" | "status" | "outcome" | "end"> | undefined;
   now: Date;

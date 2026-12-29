@@ -199,7 +199,7 @@ export function WorkflowInsightsView({
       <RunGraph
         manifest={manifest}
         moves={moves}
-        counts={{ runs: insights.version_runs, edges: insights.edges }}
+        counts={insights.edges}
         now={now}
         annotations={annotations}
         link={link}

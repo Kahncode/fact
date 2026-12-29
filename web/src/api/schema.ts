@@ -10022,8 +10022,8 @@ export interface components {
              * Format: date-time
              */
             last_run_at: string;
-            /** Median Total Seconds */
-            median_total_seconds: number | null;
+            /** Median Machine Seconds */
+            median_machine_seconds: number | null;
             /** Number */
             number: number;
             /** Removed */
@@ -10192,8 +10192,6 @@ export interface components {
              */
             to: string;
             tokens: components["schemas"]["TokenTotals"];
-            /** Version Runs */
-            version_runs: number;
             /** Versions */
             versions: components["schemas"]["VersionInsight"][];
             /** Workflow Type */

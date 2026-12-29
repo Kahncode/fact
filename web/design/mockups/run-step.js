@@ -33,7 +33,7 @@
     "Files deleted": { ...IMPLEMENT, run: { ...MERGED, ago: "Nov 20" }, tabs: ["Inputs", "Instructions", "Transcript", "Answer"], tab: "Transcript", gone: true },
     "A model on a provider": { ...IMPLEMENT, details: { ...IMPLEMENT.details, provider: true, open: true }, tab: "Answer" },
     "Several models answered": { ...IMPLEMENT, details: { ...IMPLEMENT.details, models: true, open: true }, tab: "Answer" },
-    "A script that called a model": { run: MERGED, title: "Ask the classifier", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "passed", state: "Passed", time: "3s", executor: "shell", script: true, cost: "&lt;$0.01", open: true }, tabs: ["Inputs", "Log"], tab: "Log" },
+    "A script that called a model": { run: MERGED, title: "Classify (Jev)", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "passed", state: "Passed", time: "3s", executor: "shell", script: true, cost: "&lt;$0.01", open: true }, tabs: ["Inputs", "Log"], tab: "Log" },
     "A gate waiting": { run: GATE, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "waiting", state: "Waiting", time: "12m 40s", executor: "gate", harness: false, wait: "12m 40s", ended: "—", open: true } },
   };
 

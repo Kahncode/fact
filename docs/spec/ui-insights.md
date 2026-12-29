@@ -50,16 +50,16 @@ A load reads only the columns its numbers use, never a step's inputs, outputs or
 
 A workflow's dashboard says how its runs behave and what each version changed. It uses plain words, for readers whose first language is not English:
 
-- **Total time**: a run's start to its end, every wait included.
 - **Machine time**: only while its steps run.
+- **Total time**: a run's start to its end, every wait included.
 - **Waiting for you**: while a question, a gate or a review waits on a person.
 
 The UI never says "wall time" or "human wait".
 
 From top to bottom:
 
-1. **Headline numbers**, one row: runs, the share that succeeded, median total time, median machine time, average cost per run, and attempts per stage (averaged over each stage a run reached). Each shows its change against the previous window of the same length, or against the previous version when one is picked.
-2. **How long a run takes**: one chart with a switch between Total time, Machine time and Waiting for you, never two axes.
+1. **Headline numbers**, one row: runs, the share that succeeded, median machine time, median total time, average cost per run, and attempts per stage (averaged over each stage a run reached). Each shows its change against the previous window of the same length, or against the previous version when one is picked.
+2. **How long a run takes**: one chart with a switch between Machine time, Total time and Waiting for you, never two axes. It opens on Machine time, the one to compare runs and versions by: how long a person took to answer says nothing of the workflow.
 3. **What a run costs**, drawn the same way.
 4. **Runs per day** and **change sets merged per day**.
 5. **Stages**: the stage graph and its table.
@@ -72,7 +72,7 @@ From top to bottom:
 
 ### Stages
 
-The stage graph is the run graph's shape and layout ([ui-runs](ui-runs.md#run-graph)), with no run's status. It shows, on each node, the stage's average time per run and attempts per run, and on each way off the main path (an alternative step, a failed check, asking a person) the share of the window's runs (7, 30 or 90 days, as the page's filter says) that reached the stage and went that way. It shows only the ways the version's runs took, or every declared one before any run. A share is left out before the version has about 10 runs in the window. The arrow back shows when a person points at the way or selects it: across many runs nearly every one happened once. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
+The stage graph is the run graph's shape and layout ([ui-runs](ui-runs.md#run-graph)), with no run's status and no route in the accent colour, which marks only what a person points at or selects. It shows, on each node, the stage's average time per run and attempts per run, and on each way off the main path (an alternative step, a failed check, asking a person) the share of the window's runs (7, 30 or 90 days, as the page's filter says) that reached the stage and went that way. It shows every alternative step the workflow declares, whether or not a run took it yet, so a new version's graph is whole from its first run. A failed check shows once a run of the version failed there (every declared one before any run), and asking a person, which can follow any agent step, under each stage whose runs asked. A share shows from the first run; the page says how many runs there are. A failed check always has its arrow back beside its label. An alternative step's arrow back shows when a person points at the step or selects it, since its chip already names where it goes back to. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
 
 The table's columns:
 
@@ -98,7 +98,7 @@ Picking a stage, by its node or its row, opens a panel as the run page's step pa
 
 ### Versions
 
-A workflow version is the shape of its stage graph ([workflow-versions.md](workflow-versions.md)). The table has one row per version that ran in the window, newest first, the current one marked: its number, when it first ran, what changed from the version before (stages added and removed), runs, the share that succeeded, median total time and attempts per stage.
+A workflow version is the shape of its stage graph ([workflow-versions.md](workflow-versions.md)). The table has one row per version that ran in the window, newest first, the current one marked: its number, when it first ran, what changed from the version before (stages added and removed), runs, the share that succeeded, median machine time and attempts per stage.
 
 A version is picked from its row, its line on a chart, or the version bar. Picking one filters every number on the page to its runs: the headline numbers, the stages and the stage panel. The charts keep the whole window, the version's days in full colour and the rest faded.
 

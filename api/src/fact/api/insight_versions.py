@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from fact.api.insight_figures import attempts_per_stage, median_total, success_rate
+from fact.api.insight_figures import attempts_per_stage, median_machine, success_rate
 from fact.api.insight_schemas import VersionInsight, VersionStage
 from fact.core.models import Run, Step
 from fact.core.stage_manifest_models import Manifest, Shape, shape
@@ -111,7 +111,7 @@ def version_insights(history: History, runs: Sequence[Run], steps: Sequence[Step
                 removed=removed,
                 runs=len(group),
                 success_rate=success_rate(group),
-                median_total_seconds=median_total(group),
+                median_machine_seconds=median_machine(group),
                 attempts_per_stage=attempts_per_stage([s for r in group for s in by_run[r.id]]),
             )
         )

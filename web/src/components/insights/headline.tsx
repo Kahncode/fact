@@ -9,8 +9,8 @@ import { formatDecimal, formatShare } from "@/lib/insights";
 import { formatChange, type ChangeFormat } from "@/lib/workflow-versions";
 
 // A workflow's headline numbers (docs/spec/ui-insights.md, Workflow dashboard), in plain words: runs, the
-// share that succeeded, median total time (start to end, every wait included), median machine time (while its steps
-// run), average cost per run (marked when some runs reported no cost) and attempts per stage, each with its change
+// share that succeeded, median machine time (while its steps run), median total time (start to end, every wait
+// included), average cost per run (marked when some runs reported no cost) and attempts per stage, each with its change
 // against the previous window of the same length, or against the previous version when a version is picked.
 
 type Headline = Schemas["Headline"];
@@ -39,15 +39,15 @@ const FIGURES: Figure[] = [
     format: "share",
   },
   {
-    label: "Median total time",
-    value: (f) => seconds(f.median_total_seconds),
-    number: (f) => f.median_total_seconds,
-    format: "relative",
-  },
-  {
     label: "Median machine time",
     value: (f) => seconds(f.median_machine_seconds),
     number: (f) => f.median_machine_seconds,
+    format: "relative",
+  },
+  {
+    label: "Median total time",
+    value: (f) => seconds(f.median_total_seconds),
+    number: (f) => f.median_total_seconds,
     format: "relative",
   },
   {

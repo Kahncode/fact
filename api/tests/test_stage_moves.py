@@ -58,7 +58,6 @@ async def test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_v
 
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert body["version_runs"] == len({"looped", "published", "asked"})
     assert _pairs(body["edges"]) == [
         ("checks", "implement", 1),
         ("checks", "publish", 1),
