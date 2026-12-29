@@ -4,7 +4,8 @@ Each project's activity, in one read rather than one per project.
 For its card on the user home and its row on the Projects page (`docs/spec/ui-home.md`, Home, and Projects and
 New project).
 
-- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler_preview`): its active runs, and the ready
+- `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler_preview`): its active runs but the paused
+  ones, which `paused` counts (`fact.api.run_holds.paused_runs`), and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
 - `merged_days` counts the PRs merged on each of the last 7 UTC days (today included), by the day their change set
   merged, the change sets Insights' change sets merged per day finds (`fact.api.insight_merges`), counting each PR;
@@ -23,6 +24,7 @@ from decimal import Decimal
 from fact.api.candidates import project_hold
 from fact.api.mirror.reads import offered_counts
 from fact.api.pools import Member, members
+from fact.api.run_holds import paused_runs
 from fact.api.run_predicates import FAILED
 from fact.api.scheduler_preview import WAITING_TURN, SchedulerPreview, preview
 from fact.api.task_facts import run_held
@@ -49,7 +51,8 @@ class DayMerged(BaseModel):
 
 class ProjectActivity(BaseModel):
     project: str
-    running: int = 0  # runs queued, running or waiting
+    running: int = 0  # runs queued, running or waiting, but the paused ones
+    paused: int = 0  # runs that stopped until capacity comes back
     next_up: int = 0  # ready tasks the scheduler would start, in its order
     merged_days: list[DayMerged]  # the last 7 UTC days, oldest first
     last_merged_at: datetime | None = None
@@ -139,6 +142,16 @@ async def _scheduler(settings: Settings, session: AsyncSession) -> tuple[dict[st
     return running, next_up
 
 
+async def _paused(settings: Settings, session: AsyncSession, project_ids: Collection[int] | None) -> dict[int, int]:
+    """Count the paused runs of each project of `project_ids` (None: every one) that has some."""
+    where = [] if project_ids is None else [Run.project_id.in_(project_ids)]
+    paused = await paused_runs(settings, session, *where)
+    if not paused:
+        return {}
+    query = select(Run.project_id, func.count(Run.id)).where(Run.id.in_(paused)).group_by(Run.project_id)
+    return {row[0]: int(row[1]) for row in (await session.execute(query)).all()}
+
+
 async def project_activity(
     state: State, session: AsyncSession, now: datetime, project_ids: Collection[int] | None = None
 ) -> list[ProjectActivity]:
@@ -151,6 +164,7 @@ async def project_activity(
     projects = (await session.execute(query)).all()
     merged, last, runs = await _merged(session, start), await _last_merged(session), await _runs(session, start)
     running, next_up = await _scheduler(state.settings, session)
+    paused = await _paused(state.settings, session, project_ids)
     found = []
     for project_id, name in projects:
         failed, cost, unknown = runs.get(project_id, (0, Decimal(0), 0))
@@ -158,7 +172,8 @@ async def project_activity(
         found.append(
             ProjectActivity(
                 project=name,
-                running=running.get(name, 0),
+                running=max(0, running.get(name, 0) - paused.get(project_id, 0)),
+                paused=paused.get(project_id, 0),
                 next_up=next_up.get(name, 0),
                 merged_days=[DayMerged(day=day, prs=per_day.get(day, 0)) for day in days],
                 last_merged_at=last.get(project_id),

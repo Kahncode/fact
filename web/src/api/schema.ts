@@ -2744,7 +2744,8 @@ export interface paths {
          *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
          *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
          *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-         *     Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+         *     Each row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`
+         *     or `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of
          *     the viewer's own projects
          *     (`listed`).
          */
@@ -6442,6 +6443,12 @@ export interface components {
         };
         /** @enum {string} */
         PartState: "ok" | "down";
+        /**
+         * PauseCause
+         * @description What paused a run (`RunPause.cause`): each has its words in the UI (`ui-runs.md`, Runs).
+         * @enum {string}
+         */
+        PauseCause: "usage_reserve" | "person" | "misconfigured" | "daily_budget" | "no_runner" | "runner_disconnected";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -6885,6 +6892,11 @@ export interface components {
              * @default 0
              */
             next_up: number;
+            /**
+             * Paused
+             * @default 0
+             */
+            paused: number;
             /** Project */
             project: string;
             /**
@@ -7263,7 +7275,7 @@ export interface components {
          * @description A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.
          * @enum {string}
          */
-        QueueGroup: "asking" | "running" | "next" | "needs_you" | "waiting" | "open_sub_issues" | "parent_not_ready" | "chat_open" | "budget" | "incompatible" | "factory" | "not_started";
+        QueueGroup: "asking" | "running" | "paused" | "next" | "needs_you" | "waiting" | "open_sub_issues" | "parent_not_ready" | "chat_open" | "budget" | "incompatible" | "factory" | "not_started";
         /** QueueGroupCount */
         QueueGroupCount: {
             /** Count */
@@ -7797,7 +7809,7 @@ export interface components {
             outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
-            pool_hold?: components["schemas"]["RunHold"] | null;
+            paused?: components["schemas"]["RunPause"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -7854,7 +7866,7 @@ export interface components {
          * RunHold
          * @description What holds a run going on, until when (None: until resumed) and why.
          *
-         *     Its pool's pause, no runner on the pool it keeps to, or its project's budget.
+         *     Its pool's pause, or its project's budget.
          */
         RunHold: {
             /** Detail */
@@ -7871,7 +7883,7 @@ export interface components {
          * @description What holds a run going on (`RunHold.held_by`).
          * @enum {string}
          */
-        RunHoldCause: "pool_pause" | "no_runner" | "daily_budget";
+        RunHoldCause: "pool_pause" | "daily_budget";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -7910,6 +7922,7 @@ export interface components {
             outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
+            paused?: components["schemas"]["RunPause"] | null;
             /** Project Id */
             project_id: number;
             /** Started At */
@@ -7949,6 +7962,21 @@ export interface components {
             state: components["schemas"]["ChangeSetState"] | null;
             /** Url */
             url: string;
+        };
+        /**
+         * RunPause
+         * @description What paused a run, and until when: it stopped, and only capacity coming back makes it go on.
+         *
+         *     Worked out at each read (`fact.api.run_holds.paused_runs`), never stored.
+         */
+        RunPause: {
+            cause: components["schemas"]["PauseCause"];
+            /** Machine Id */
+            machine_id?: string | null;
+            /** Pool */
+            pool?: string | null;
+            /** Until */
+            until?: string | null;
         };
         /**
          * RunRow
@@ -7992,7 +8020,7 @@ export interface components {
             outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
-            pool_hold?: components["schemas"]["RunHold"] | null;
+            paused?: components["schemas"]["RunPause"] | null;
             /** Project Id */
             project_id: number;
             /** Prs */
@@ -8860,7 +8888,7 @@ export interface components {
          * @description A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.
          * @enum {string}
          */
-        ShownState: "idea" | "planning" | "planned" | "ready" | "running" | "needs_you" | "in_review" | "done" | "dropped" | "closed";
+        ShownState: "idea" | "planning" | "planned" | "ready" | "running" | "paused" | "needs_you" | "in_review" | "done" | "dropped" | "closed";
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -9735,6 +9763,7 @@ export interface components {
             /** Id */
             id: string;
             outcome: components["schemas"]["RunOutcome"] | null;
+            paused?: components["schemas"]["RunPause"] | null;
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
             stage?: components["schemas"]["CurrentStage"] | null;

@@ -3,6 +3,8 @@ What a project's lists read once of its runs and pools, for the conditions no co
 
 - `planning`, `gate` and `review`: the tasks whose newest run going is a chat's, waits at a gate, or waits for a review
   (`fact.api.task_run_waits`), read from the project's runs going.
+- `pauses`: what paused each paused run of the project (`fact.api.run_holds.paused_runs`), and `paused` the tasks whose
+  newest run going is one, but a chat's, which reads Planning.
 - `capped` and `chats`: the ready tasks their runs hold, at the failure cap or by an open chat, decided by the rules the
   scheduler uses (`fact.core.run_history`, `fact.api.failure_cap`, `fact.api.open_chats`) over the few tasks whose
   newest run failed or is an uncommitted chat's.
@@ -12,7 +14,7 @@ Each is a set of lower-cased task keys that `fact.api.task_groups` puts in its S
 """
 
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fact.api.candidates import project_hold
 from fact.api.counted_runs import counts_as_run
@@ -23,11 +25,13 @@ from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
 from fact.api.run_counts import run_histories
+from fact.api.run_holds import paused_runs
 from fact.api.task_run_waits import RunWait, run_waits
 from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.pool_choice import pick
+from fact.core.pool_pause import RunPause
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.scheduler import Hold
 from fact.core.settings import Settings
@@ -47,6 +51,8 @@ class ProjectFacts:
     planning: Keys = frozenset()
     gate: Keys = frozenset()
     review: Keys = frozenset()
+    paused: Keys = frozenset()
+    pauses: dict[str, RunPause] = field(default_factory=dict)  # by run id
     capped: Keys = frozenset()
     chats: Keys = frozenset()
 
@@ -87,8 +93,18 @@ async def run_held(session: AsyncSession, max_failed: int, projects: Collection[
     )
 
 
-async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]:
-    """Return the project's tasks whose newest run going is a chat's, waits at a gate or a deployment approval, waits for a review."""
+@dataclass(frozen=True)
+class _Going:
+    """The project's tasks with a run going, by what the newest one is or waits for."""
+
+    planning: Keys  # a chat's
+    gate: Keys  # it waits at a gate, or for a deployment approval
+    review: Keys
+    paused: Keys
+
+
+async def _going(session: AsyncSession, project: str, pauses: Collection[str]) -> _Going:
+    """Say where the newest run going of each of the project's tasks is; `pauses`: the ids of its paused runs."""
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)
@@ -102,16 +118,31 @@ async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]
         return frozenset(key for key, run in newest.items() if waits[run.id].waiting_for == wait)
 
     planning = frozenset(key for key, run in newest.items() if run.trigger == RunTrigger.PLAN)
-    return planning, waiting(RunWait.gate) | waiting(RunWait.deployment), waiting(RunWait.review)
+    paused = frozenset(key for key, run in newest.items() if run.id in pauses) - planning
+    gate = waiting(RunWait.gate) | waiting(RunWait.deployment)
+    return _Going(planning=planning, gate=gate, review=waiting(RunWait.review), paused=paused)
 
 
 async def project_facts(settings: Settings, session: AsyncSession, project: str) -> ProjectFacts:
     member = await project_member(settings, session, project)
-    planning, gate, review = await _going(session, project)
+    of_project = Run.project_id.in_(select(Project.id).where(Project.name == project))
+    pauses = await paused_runs(settings, session, of_project)
+    going = await _going(session, project, pauses)
     capped, chats = await run_held(session, settings.concurrency.max_failed_runs, [project])
     hold, detail = project_hold(member) if member else None, ""
     if member is not None and hold is None:
         picked = pick(await pool_loads(session, member.pools))
         if picked.hold == Hold.POOL_PAUSED:
             hold, detail = picked.hold, picked.detail
-    return ProjectFacts(member, hold, detail, planning, gate, review, capped, chats)
+    return ProjectFacts(
+        member,
+        hold,
+        detail,
+        planning=going.planning,
+        gate=going.gate,
+        review=going.review,
+        paused=going.paused,
+        pauses=pauses,
+        capped=capped,
+        chats=chats,
+    )

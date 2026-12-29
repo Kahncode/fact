@@ -6,7 +6,7 @@ of the tasks they wait on. A page with a ready task also reads the scheduler's p
 places it in the queue (`fact.api.task_queue`). So a list costs the same however many tasks the project has.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from fact.api.projects import registered_ref
 from fact.api.run_counts import running_tasks
@@ -20,6 +20,7 @@ from fact.api.task_relations import related
 from fact.api.task_schedules import schedules_of
 from fact.api.task_schemas import QueueGroupCount, QueueSummary, TaskOut, TaskPage
 from fact.api.task_totals import TaskTotals, task_totals
+from fact.core.pool_pause import RunPause
 from fact.core.scheduler import Hold
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -28,9 +29,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 
-async def _with_runs(session: AsyncSession, project: str, tasks: list[TaskOut]) -> list[TaskOut]:
+async def _with_runs(
+    session: AsyncSession, project: str, tasks: list[TaskOut], pauses: Mapping[str, RunPause]
+) -> list[TaskOut]:
     keys = [task.key for task in tasks]
-    last, work = await last_runs(session, project, keys)
+    last, work = await last_runs(session, project, keys, pauses)
     totals = await task_totals(session, project, keys)
     return [
         task.model_copy(
@@ -74,7 +77,7 @@ async def task_page(state: State, session: AsyncSession, project: str, filters: 
     )
     blocking = [view.key for view in views if view.state == "planned"]  # the one state whose row says what waits on it
     tasks = await related(session, project, views, facts, blocking=blocking)
-    tasks = await _scheduled(state, session, project, rows, await _with_runs(session, project, tasks))
+    tasks = await _scheduled(state, session, project, rows, await _with_runs(session, project, tasks, facts.pauses))
     total = {"open": opened, "closed": closed, "all": opened + closed}[filters.scope]
     return TaskPage(tasks=tasks, total=total, open=opened, closed=closed)
 

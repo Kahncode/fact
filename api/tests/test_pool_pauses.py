@@ -121,7 +121,7 @@ async def test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run
     await client.post(f"/api/v1/runs/{held.run_id}/slot", json={"ask": True})  # and asks for one: not granted
     assert (await start_next(app.state, PROJECT)).hold == Hold.POOL_PAUSED
     row = next(r for r in (await client.get("/api/v1/runs")).json() if r["id"] == held.run_id)
-    assert datetime.fromisoformat(row["pool_hold"]["paused_until"]) == clock.now + timedelta(minutes=10)
+    assert datetime.fromisoformat(row["paused"]["until"]) == clock.now + timedelta(minutes=10)
 
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # a person's start: never held
     assert mine.status_code in {HTTPStatus.OK, HTTPStatus.CREATED}, mine.text

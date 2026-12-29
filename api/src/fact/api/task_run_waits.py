@@ -68,6 +68,13 @@ async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     return {run_id: row for run_id, (_, row) in latest.items()}
 
 
+async def waiting_runs(session: AsyncSession, run_ids: Sequence[str]) -> set[str]:
+    """Return those of the open runs `run_ids` that wait on a person, a review or CI."""
+    if not run_ids:
+        return set()
+    return {run_id for run_id, step in (await _latest(session, list(run_ids))).items() if _wait(step) is not None}
+
+
 async def _held(session: AsyncSession, steps: Sequence[Any]) -> set[str]:
     """Return the runs whose review wait holds an approval for a deployment, reading their waits' outputs alone."""
     ids = [s.id for s in steps if s.stage_id == WAIT_FOR_REVIEW and s.status != StepStatus.FINISHED]

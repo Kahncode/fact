@@ -53,6 +53,7 @@ def queue_group(facts: ProjectFacts, joined: Collection[str] = ()) -> ColumnElem
     return case(
         (MirroredTask.state != "open", null()),
         (and_(running(), among(facts.gate)), QueueGroup.asking.value),
+        (and_(running(), among(facts.paused)), QueueGroup.paused.value),
         (running(), QueueGroup.running.value),
         (not_(marked_ready()), null()),
         (among(joined), QueueGroup.next.value),
@@ -99,6 +100,7 @@ def shown_state(facts: ProjectFacts) -> ColumnElement[str]:
         (and_(running(), planning, not_(held)), ShownState.planning.value),  # a chat never releases a hold
         (and_(running(), not_(planning), among(facts.gate)), ShownState.needs_you.value),
         (and_(running(), not_(planning), among(facts.review)), ShownState.in_review.value),
+        (and_(running(), not_(planning), among(facts.paused)), ShownState.paused.value),
         (and_(running(), not_(planning)), ShownState.running.value),
         (held, ShownState.needs_you.value),
         (idea(), ShownState.idea.value),

@@ -142,16 +142,19 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
 
     row = await _run(client, RESTART)
     assert (row["started_by"], row["trigger"]) == ("scheduler", "restart")
-    assert row["pool_hold"]["held_by"] == "pool_pause"
+    assert row["paused"]["cause"] == "usage_reserve"
     hold = (await client.get(f"/api/v1/runs/{row['id']}/pool-hold")).json()["hold"]
-    assert hold == row["pool_hold"]  # its first runner step waits too, created during the pause as it was
+    assert (hold["held_by"], hold["paused_until"]) == (
+        "pool_pause",
+        row["paused"]["until"],
+    )  # its first runner step waits too, created during the pause as it was
     spec, first = temporal.inputs[RESTART][1], temporal.inputs[FIRST][1]
     assert isinstance(spec, RunInput)
     assert isinstance(first, RunInput)
     assert (spec.started_by, spec.starts_without_slot) == ("scheduler", True)  # its end notifies as the scheduler's
     assert (spec.repos, spec.handoff_ref) == (first.repos, handoff_key(stopped))  # its branch, so its PR
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
-    assert (await _run(client, mine.json()["workflow_id"]))["pool_hold"] is None
+    assert (await _run(client, mine.json()["workflow_id"]))["paused"] is None
     assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False
     assert temporal.signals == []
 
@@ -159,7 +162,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     await start_ready(app.state, PROJECT)
 
     assert temporal.signals == [(RESTART, GRANTED)]
-    assert (await _run(client, RESTART))["pool_hold"] is None
+    assert (await _run(client, RESTART))["paused"] is None
 
 
 async def test_a_restart_lifts_the_hold_its_runs_stop_added(
@@ -185,7 +188,7 @@ async def test_a_restart_waits_for_the_next_day_once_its_project_spent_its_budge
 
     await _restart(app)
 
-    assert (await _run(client, RESTART))["pool_hold"]["held_by"] == "daily_budget"
+    assert (await _run(client, RESTART))["paused"]["cause"] == "daily_budget"
     assert temporal.signals == []
     clock.now = datetime(2026, 12, 18, tzinfo=UTC)
     await start_ready(app.state, PROJECT)
@@ -214,7 +217,7 @@ async def test_a_restart_waits_for_a_slot_under_the_cap_and_for_a_free_runner_be
     mine = [(await client.post("/api/v1/runs", json={"task_key": f"gh:acme/app#{n}"})).json()["run_id"] for n in (5, 6)]
     await _served(app)
     assert temporal.signals == []  # the two runs a person started fill the cap
-    assert (await _run(client, RESTART))["pool_hold"] is None  # it waits for a slot, on no hold
+    assert (await _run(client, RESTART))["paused"] is None  # it waits for a slot, on no hold
 
     await connect_runner(app.state, free=0)
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
