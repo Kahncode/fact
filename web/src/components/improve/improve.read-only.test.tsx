@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { expect, test } from "vitest";
 
@@ -9,7 +9,13 @@ import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fi
 import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
-import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
+import {
+  BENCH,
+  benchRun,
+  point,
+  PROJECT,
+  serveImprove,
+} from "@/components/improve/improve.fixtures";
 import { NewComparisonView } from "@/components/improve/new-comparison";
 import { ScorerView } from "@/components/improve/scorer-page";
 import { serveScorer } from "@/components/improve/scorer.fixtures";
@@ -19,6 +25,7 @@ import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
 import { openMore } from "@/test/more-actions";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
 
 // A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip; a member sees the ones that open AI edit
 // (an admin's, as AI edit is) disabled with AI edit's.
@@ -94,6 +101,36 @@ test.each(READERS)(
     expect(screen.queryByText(/The experiment has ended/)).toBeNull();
   },
 );
+
+test.each(READERS)("%s sees the pool a comparison's setups share", async (_, as) => {
+  serveComparison(COMPARISON, []);
+  renderWithRouter(as(<ComparisonView project={PROJECT} id={1} />));
+
+  expect(
+    await screen.findByText((_text, node) => node?.textContent === "On default"),
+  ).toBeVisible();
+});
+
+test.each([
+  ["on several pools sees each one's", ["studio", "cloud"], ["studio", "cloud"]],
+  ["all on one pool sees no pool", ["studio", "studio"], []],
+])("a reader of a benchmark task's runs %s", async (_, pools, shown) => {
+  serveImprove([]);
+  const runs = pools.map((pool, index) =>
+    benchRun(`r${String(index)}`, 1, { pool: `${PROJECT}/${pool}` }),
+  );
+  server.use(
+    http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", ({ response }) =>
+      response(200).json([point(1, { run_list: runs })]),
+    ),
+  );
+  renderWithRouter(asReader(<BenchmarkTaskView project={PROJECT} taskKey={BENCH} />));
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Runs 2" }));
+  const table = within(screen.getByRole("table", { name: "Runs" }));
+  expect(table.queryAllByRole("columnheader", { name: "Pool" })).toHaveLength(shown.length ? 1 : 0);
+  expect(table.queryAllByText(/^(studio|cloud)$/).map((cell) => cell.textContent)).toEqual(shown);
+});
 
 test("a viewer sees New comparison's fields off, saying why", async () => {
   serveComparison();

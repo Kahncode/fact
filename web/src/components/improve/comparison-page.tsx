@@ -22,6 +22,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { useReadOnly } from "@/lib/access";
 import {
   comparisonName,
   counted,
@@ -60,6 +61,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
   const going = isGoing(comparison);
   const pool = sharedPool(comparison);
   const several = useProjectPools(project).length > 1;
+  const readOnly = useReadOnly(); // a reader is not given the project's pools: theirs is always named
   return (
     <>
       <ComparisonChip state={comparison.state} />
@@ -69,7 +71,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
       <span className="text-sm text-ink-muted">
         {counted(comparison.tasks.length, "task")}, {counted(comparison.runs_each, "run")} each
       </span>
-      {pool && several && (
+      {pool && (several || readOnly) && (
         <span className="text-sm text-ink-muted">
           On <span className="font-mono">{pool}</span>
         </span>
