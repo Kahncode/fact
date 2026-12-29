@@ -51,7 +51,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Sanity report**: a scheduled task of fact's own project that checks a hosted provider's usage and costs (Supabase, Railway), a script first and an agent only on a finding, and files one idea per cause: [telemetry](telemetry.md#sanity-reports).
 - **Scheduler**: what picks the next ready task of a pool ([scheduling](scheduling.md)).
 - **Status**: where a task stands in the tracker's workflow, for people. fact moves it and never reads it to decide anything.
-- **State**: the one chain the UI shows: idea, planned, ready, running, needs you, in review, then done or dropped ([ui-tasks](ui-tasks.md)).
+- **State**: the one chain the UI shows: idea, planned, ready, running, paused, needs you, in review, then done or dropped ([ui-tasks](ui-tasks.md)).
 - **Idea**: a task that needs a planning session before it can be ready.
 - **Priority**: `urgent`, `high`, `medium` or `low`; a task without one is `medium`.
 - **Parent issue**: an issue with sub-issues, which are its dependencies.
@@ -97,6 +97,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Checkpoint**: a push of a run's task branch at the end of a step that writes.
 - **Handoff note**: what a run leaves for the task's next run.
 - **Stopped**: said of a run a person ended where it was. It is never restarted, and a new run of the task resumes from its note.
+- **Paused (run)**: said of a run that stopped going on until capacity comes back: its pools paused or without a runner, its project's daily budget spent, or its machine disconnected ([runs](runs.md#a-paused-run)). A run finishing its step in a paused pool is still running.
 - **Slot (of a pool)**: a run's permission to use compute. A run in a long wait holds none.
 - **Slots (of a runner)**: how many runs its machine takes at once, shared by every pool it serves.
 - **Concurrent**: said of a run that is queued or running. A run waiting on a person is not.
@@ -149,7 +150,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
 - **Paused project**: a project fact starts nothing in by itself. Runs going finish, and a person can still start work ([pausing a project](scheduling.md#pausing-a-project)).
 - **Quiet project**: a paused project with no run or chat open. fact does no background work for it.
-- **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
+- **Paused (pool)**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A project error that pauses the pool until a person resumes it ([runner pools](runner-pools.md#a-runner-configuration-error-pauses-its-pool)).
 - **Workflow code error**: an error a workflow's code raises. A configuration error of the project that ends the run and pauses its pool until a person resumes it ([project problems](project-problems.md#workflow-code-errors)).

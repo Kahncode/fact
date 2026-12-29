@@ -27,6 +27,8 @@
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
     "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], asked: [1, "waiting", "not_started", 420], nodes: K.nodesOf([P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1)]) },
     "Waiting for a deployment approval": { ...CI, status: "waiting", state: "Waiting", prs: [CI.prs[0]], reason: `Waiting for a deployment approval: production on <a href="#">https://github.com/acme/atlas/actions/runs/812</a>`, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("passed", 640), P("waiting", 760)) },
+    "Paused: usage reserve reached": { ...RUNNING, status: "paused", state: "Paused", reason: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", time: "19m 20s", ago: "2 h ago", nodes: done(P("passed", 1160, 1, "$0.42")) },
+    "Paused: runner disconnected": { ...RUNNING, status: "paused", state: "Paused", reason: "Runner build-01 is disconnected", nodes: done(P("paused", 362, 1, "$0.42")) },
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,
     "Stop open": RUNNING,
@@ -169,7 +171,7 @@
     const others = active || run.key?.startsWith("#") ? btn("", { size: "icon", icon: "actions", aria: "More actions" }) : ""; // Add to benchmarks, Stop
     const acts = others ? `<div class="row" style="gap:8px">${active ? btn("Add instruction", { icon: "instruct", disabled: Boolean(off) }) : ""}${others}</div>` : "";
     const facts = `<div class="row" style="gap:6px 16px">${chip(run.status, run.state)}${K.fig("time", "Duration", run.time)}${K.fig("cost", "Total cost", run.cost)}</div>`;
-    return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${acts}${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${below(state)}`;
+    return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${acts}${facts}${run.reason ? callout(run.status === "paused" ? "neutral" : "attention", run.status === "paused" ? "held" : "info", run.reason) : ""}${K.prList(run)}${below(state)}`;
   }
   function phone(state) {
     if (state === "Loading") return loading("Loading the run…");

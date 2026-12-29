@@ -57,6 +57,7 @@ A task's one state uses these tones (`web/src/lib/task-status.ts`, words and ton
 | States | Tone |
 | --- | --- |
 | Idea, Planned, Dropped, Closed | `queued` |
+| Paused | `queued`, with the `held` icon in place of the dot |
 | Planning, Running | `running` |
 | Ready, Done | `passed` |
 | Needs you, In review | `waiting` |

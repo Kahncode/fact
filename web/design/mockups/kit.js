@@ -41,7 +41,7 @@ function moreBtn({ rows = [], open = false, sm = false, start = false, top = fal
 }
 
 /** A status: queued, waiting, running, passed, failed (web/src/lib/status.ts's tones). */
-const dot = (status, cls = "") => `<i class="fx-dot ${status} ${cls}"></i>`;
+const dot = (status, cls = "") => `<i class="fx-dot ${status} ${cls}">${status === "paused" ? icon("held") : ""}</i>`;
 /** A `StatusChip`: `chip("running", "Implement")`, small with `{ sm: true }`. */
 const chip = (status, label, { sm = true } = {}) => `<span class="fx-chip ${sm ? "sm" : ""}">${dot(status)}${label}</span>`;
 /** A tracker label or a small mark: `tag("type:feature")`, quiet with `tag("plan", true)`. */

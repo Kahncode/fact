@@ -50,6 +50,11 @@
       body: desc("The settings form is drawn but saves nothing. Connect it to the API and show what was refused beside its field."),
       figures: ["6m", "$0.42"], runs: [["running", "Running", "standard", "6 min ago", "6m", "$0.42", ""]], place: "Running", ready: true, priority: "medium", type: "feature", complexity: "standard",
     },
+    paused: {
+      key: "gh:acme/atlas#231", title: "Wire the settings form to the API", tone: "paused", state: "Paused", main: OPEN_RUN,
+      body: desc("The settings form is drawn but saves nothing. Connect it to the API and show what was refused beside its field."),
+      figures: ["19m", "$0.42"], runs: [["paused", "Paused", "standard", "2 h ago", "19m", "$0.42", ""]], place: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", ready: true, priority: "medium", type: "feature", complexity: "standard",
+    },
     gate: {
       key: "gh:acme/atlas#228", title: "Retry failed webhook deliveries with backoff", tone: "waiting", state: "Needs you", main: OPEN_RUN, needs: "gate",
       body: desc("A webhook delivery that fails is lost. Retry it with an exponential backoff, and show the deliveries that gave up in the project's Inbox."),
@@ -116,6 +121,7 @@
     Idea: ["idea"],
     Planning: ["planning"],
     Running: ["running"],
+    Paused: ["paused"],
     "Waiting at a gate": ["gate"],
     "Held with no run": ["heldNoRun"],
     "Held by a run's end": ["heldRun"],

@@ -5,7 +5,8 @@
   const head = (title, count, to) =>
     `<h3 style="font-size:18px;line-height:28px"${to ? go(...to) : ""}>${title}${count === null ? "" : ` <b style="font-family:var(--font-mono);font-size:16px">${count}</b>`} ${to ? icon("more") : ""}</h3>`;
   const sub = (title, n) => `<h4 style="font-size:14px;line-height:20px;color:var(--muted-foreground)">${title} ${mono(n)}</h4>`;
-  const quiet = (text) => `<p class="cap" style="font-size:14px">${text}</p>`;
+  /** A part of the Queue, shown only with something in it. */
+  const part = (title, rows) => (rows.length ? sub(title, rows.length) + list(rows) : "");
 
   const inboxItem = (r) => ({ lead: `<span class="fx-ntile ${r.tile}">${icon(r.icon)}</span>`, title: r.title, facts: [r.need, mono(r.key), r.age], to: ["inbox"] });
   function inbox(rows) {
@@ -14,10 +15,12 @@
   }
   function queue(q) {
     const { byKey } = H.projectHome;
-    const running = q.running.map(([k, status, doing, time]) => ({ title: byKey(k).title, facts: [dot(status), doing, mono(k), mono(time)], to: ["task"] }));
+    const row = ([k, status, doing, time]) => ({ title: byKey(k).title, facts: [...(status === "paused" ? [`<span>${dot(status)} ${doing}</span>`] : [dot(status), doing]), mono(k), mono(time)], to: ["task"] });
+    const running = q.running.map(row), paused = (q.paused ?? []).map(row);
     const next = q.next.map(([k, after], i) => ({ lead: `<b style="font-family:var(--font-mono);width:16px">${i + 1}</b>`, title: byKey(k).title, facts: [mono(k), after ? `after ${mono(after)}` : byKey(k).priority], to: ["task"] }));
     const held = q.held.length ? `<p class="fx-held" style="border:0;padding:0"><span>Held:</span>${q.held.map(([s, n, l]) => `<a href="#"${go("tasks")}>${dot(s)}${n} ${l}</a>`).join("")}</p>` : "";
-    return `${head("Queue", running.length + next.length, ["tasks"])}${sub("Running", running.length)}${running.length ? list(running) : quiet("Nothing is running.")}${sub("Next up", next.length)}${next.length ? list(next) : quiet("No task is ready.")}${held}`;
+    const parts = part("Running", running) + part("Paused", paused) + part("Next up", next) + held;
+    return head("Queue", running.length + paused.length + next.length, ["tasks"]) + (parts || empty("ticked", "The queue is empty", "", "small"));
   }
   function week(w) {
     const names = ["Runs", "Tasks done", "Total cost", "Needed a human"];

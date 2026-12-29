@@ -47,7 +47,7 @@ Experiments are on the [Improve tab](experiments.md#the-improve-tab), not here.
 
 The Runners section has one card per pool the project declares. Only the project's admins see it; a public view never does. What a pool and a runner are is in [runner-pools.md](runner-pools.md).
 
-**A card's top** says the pool's priority and cap when they are set, how many slots are free of the total, or that no runner is connected, and, when the pool is paused, why and who set it.
+**A card's top** says the pool's priority and cap when they are set, how many slots are free of the total, or that no runner is connected, and, when the pool is paused, why and who set it, and that runs already going stop at their next step.
 
 **A row per runner** (one connection and its token) shows:
 

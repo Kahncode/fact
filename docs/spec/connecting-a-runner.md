@@ -74,7 +74,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
 | `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses, shared sign-ins and usage reserves) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, the machine's slots, the [usage reserve](runner-pools.md#the-usage-reserve) of each harness signed in with a subscription, how Docker runs and how each harness signs in, with the command that fixes a missing one, each said once, and for each pool whether it is connected, or that the API refuses the runner's calls, its runs, the secrets its project's scripts name and the machine lacks, and a harness's sign-in where it differs from the other pools' |
+| `fact runner status` | The service, the machine's slots, the [usage reserve](runner-pools.md#the-usage-reserve) of each harness signed in with a subscription, how Docker runs and how each harness signs in, with the command that fixes a missing one, each said once, and for each pool whether it is connected, or that the API refuses the runner's calls, its pause and until when, [its runs and the state of each](#the-state-of-each-run), the secrets its project's scripts name and the machine lacks, and a harness's sign-in where it differs from the other pools' |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |
@@ -99,6 +99,22 @@ These commands operate one machine. Everything else is the UI.
 When a runner already runs, `join` waits until it is connected for the pool, up to 15 s, asking or not (`--yes`, no terminal), then shows the status. Past that it says the pool is not connected yet and names the runner's log. A script then sees the same as a person: the pool connected, or why not.
 
 `leave` and `configure` do not wait: the runner applies the change within seconds.
+
+### The state of each run
+
+`fact runner status` lists under each pool the runs on this machine and those paused in that pool, one line each: its task, its id and its state.
+
+The state is the one the UI shows, in the same words ([a run's status](ui-runs.md#runs)): the API works it out once for both, and the command never judges it from what the machine sees. A run waiting on a person or a review is on no machine, so only the UI lists it.
+
+```
+jess/default: connected, docker, paused until 2026-12-30 04:01
+  jess#359  60dde984  paused
+  jess#336  9e030db4  running: Wait for CI
+```
+
+Why paused runs too, though they have left the machine: a pool's pause says nothing of its runs, since each first finishes its step. A person who paused the pools to restart the machine reads here when every run has reached its pause. The command states what is, and gives no advice on what to do.
+
+The pause and the runs' states come from the API with the answer to the heartbeat. While the API does not answer, status says so and shows the last ones with their time.
 
 ### What `join` asks
 

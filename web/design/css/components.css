@@ -118,6 +118,8 @@ a { color: var(--sage-ink); }
 .fx-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-weight: 500; white-space: nowrap; }
 .fx-chip.sm { gap: 6px; padding: 2px 8px; font-size: 12px; line-height: 16px; }
 .fx-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--status-queued); }
+/* a paused run or task: the pause icon in the dot's place, grey, as nobody has to act */
+.fx-dot.paused.paused { display: inline-block; width: 12px; height: 12px; background: none; color: var(--muted-foreground); vertical-align: -1px; } .fx-dot.paused .fx-icon { display: block; width: 100%; height: 100%; color: inherit; fill: currentColor; }
 .sm > .fx-dot { width: 8px; height: 8px; } .fx-dot.s10 { width: 10px; height: 10px; }
 .queued { background: var(--status-queued); } .waiting { background: var(--status-waiting); } .running { background: var(--status-running); } .passed { background: var(--status-passed); } .failed { background: var(--status-failed); }
 .fx-tag { display: inline-block; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/20px var(--font-mono); }

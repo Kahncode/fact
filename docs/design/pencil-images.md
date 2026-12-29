@@ -67,7 +67,7 @@ An empty state's sketch is a `Sketch` (`web/src/components/sketches.tsx`): a `Pe
 | --- | --- | --- |
 | `coffee` | A steaming cup of coffee | Nothing needs you (an empty inbox); an experiment or a comparison not analysed. |
 | `seedling` | A seedling in its pot | No project yet; no experiment; no proposal yet; no finished task yet. |
-| `ticked` | A list, every line ticked | No open task; no task ready. |
+| `ticked` | A list, every line ticked | No open task; an empty queue. |
 | `clock` | An alarm clock, asleep | No scheduled task; a benchmark task or a comparison that never ran; no live run scored in 90 days; no usage yet. |
 | `folder` | An empty folder | No file, or a run's files deleted; no scorer, or no run scored yet; no change yet in a session's panel. |
 | `boat` | A paper boat on calm water | No run yet; no benchmark; no stage, step or version ran. |

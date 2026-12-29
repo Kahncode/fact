@@ -13,8 +13,8 @@ const RUN_GRAPH = (() => {
     if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
     return m ? `${m}m ${String(x).padStart(2, "0")}s` : `${x}s`;
   };
-  const DOT = { not_started: "queued", running: "running", passed: "passed", failed: "failed", skipped: "queued", not_needed: "queued", waiting: "waiting" };
-  const WORD = { not_started: "Not started", running: "Running", passed: "Passed", failed: "Failed", skipped: "Skipped", not_needed: "Not needed", waiting: "Waiting for you" };
+  const DOT = { not_started: "queued", running: "running", passed: "passed", failed: "failed", skipped: "queued", not_needed: "queued", waiting: "waiting", paused: "paused" };
+  const WORD = { not_started: "Not started", running: "Running", passed: "Passed", failed: "Failed", skipped: "Skipped", not_needed: "Not needed", waiting: "Waiting for you", paused: "Paused" };
   const EXEC = { agent: "agent", checks: "checks", gate: "gate", github: "pr", script: "script" };
   const ran = (status) => status !== "not_started" && status !== "skipped" && status !== "not_needed";
   const passedBy = (status) => status === "skipped" || status === "not_needed";
