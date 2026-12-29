@@ -9,7 +9,7 @@ import { formatDuration, formatUsd } from "@/lib/format";
 import { poolName } from "@/lib/runners";
 import type { Column } from "@/lib/table";
 
-// A benchmark task's runs, newest first, each with what it ran on, its pool when the project has several: the Runs tab of its page, and all it has to show
+// A benchmark task's runs, newest first, each with what it ran on, its pool when the project or these runs have several: the Runs tab of its page, and all it has to show
 // while its first runs go.
 
 const POOL: Column<Row> = {
@@ -68,7 +68,9 @@ function columns(project: string, pools: boolean): Column<Row>[] {
 }
 
 export function BenchmarkRuns({ project, rows }: { project: string; rows: readonly Row[] }) {
-  const several = useProjectPools(project).length > 1;
+  // a reader is not given the project's pools, so the runs' own count too
+  const ranOn = new Set(rows.flatMap(({ run }) => run.pool ?? []));
+  const several = useProjectPools(project).length > 1 || ranOn.size > 1;
   return (
     <DataTable
       label="Runs"

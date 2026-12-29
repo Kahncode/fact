@@ -4,7 +4,6 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fact.core.budget import DaySpend
-from fact.core.scheduler import PoolLoad
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -70,10 +69,15 @@ class ProjectOut(BaseModel):
 
 
 class ProjectDetail(ProjectOut):
-    """A project with its project-wide settings, as its `.fact/project.yaml` has them now."""
+    """
+    A project with its project-wide settings, as its `.fact/project.yaml` has them now.
 
-    settings: dict[str, Any] | None = None  # None when they cannot be read: `settings_error` says why
+    Each field is empty for a viewer whose access does not give it: `settings`, `settings_error` and `pools` need
+    `write`, `spend` needs `admin`.
+    """
+
+    settings: dict[str, Any] | None = None  # None too when they cannot be read: `settings_error` says why
     settings_error: str | None = None
-    # its own pools, keyed `<project>/<pool>`, the highest priority first: the order its runs are offered to them
-    pools: list[PoolLoad] = Field(default_factory=list)
+    # its own pools' keys (`<project>/<pool>`), the highest priority first: the order its runs are offered to them
+    pools: list[str] = Field(default_factory=list)
     spend: DaySpend | None = None  # its spend since 00:00 UTC against its `budget_usd_per_day` (`fact.api.budgets`)

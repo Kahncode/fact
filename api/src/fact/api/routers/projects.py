@@ -1,5 +1,9 @@
 """
-The project registry over HTTP: list, read (with the project-wide settings of its `.fact/project.yaml` and the load of its runner pool), delete, pause.
+The project registry over HTTP: list, read, delete, pause.
+
+`GET /projects/{project}` adds to the project what the viewer's access needs (`docs/spec/access.md`, Public projects):
+nothing for `read`, and its `.fact/project.yaml` is not read either, so a visitor's read never calls GitHub; the settings
+and the pools' keys for `write`; the day's spend too for `admin`.
 
 `GET /projects` lists the viewer's own projects (`listed`: any role, a factory admin's too; every one for the service);
 any other project a viewer may read still opens by link. Each project says its `status`: `onboarding` (a name and a home, whose settings are not read) or `active`. Creating
@@ -25,7 +29,7 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
-from fact.api.auth.access import Viewer, access_of, listed_ids
+from fact.api.auth.access import Action, Viewer, access_of, listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.budgets import now, spends
@@ -33,7 +37,6 @@ from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.missed_fires import mark_missed
-from fact.api.pool_loads import pool_loads
 from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings
 from fact.api.project_problem_inbox import keep_soon
@@ -125,14 +128,18 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await project_or_404(session, project)
     out = await project_out(session, row, request.state.viewer, request.app.state.settings)
-    if is_onboarding(row):  # a name and a home: nothing of its `.fact/` is read
+    access = access_of(request.state.viewer, row)
+    # a reader gets no configuration, and an onboarding project is a name and a home: nothing of its `.fact/` is read
+    if access is Action.READ or is_onboarding(row):
         return ProjectDetail(**out.model_dump())
     try:
         config = await project_settings(request.app.state.settings, ref_of(row))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    pools = await pool_loads(session, project_pools(row.name, config))
-    spend = (await spends(session, {row.name: config.budget_usd_per_day})).get(row.name)
+    pools = [pool.name for pool in project_pools(row.name, config)]
+    spend = None
+    if access is Action.ADMIN:
+        spend = (await spends(session, {row.name: config.budget_usd_per_day})).get(row.name)
     return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), pools=pools, spend=spend)
 
 

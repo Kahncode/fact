@@ -89,7 +89,7 @@ Nothing ticks at midnight: the project's first runner heartbeat after it calls `
 
 An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the project's pools at once. A lift from an earlier day lifts nothing.
 
-`GET /projects/{project}` carries the day's spend (`spend`: the budget, the spent amount, the unknown steps, whether it holds and since when), which Settings shows under Daily budget.
+For an admin, `GET /projects/{project}` carries the day's spend (`spend`: the budget, the spent amount, the unknown steps, whether it holds and since when), which Settings shows under Daily budget.
 
 ### Who pauses
 

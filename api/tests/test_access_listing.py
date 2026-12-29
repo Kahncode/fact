@@ -4,7 +4,8 @@ What a person's pages list, and what each role may do, on the route matrix's wor
 A person lists only their own projects (`listed`): projects, search, the Inbox, Home and the stream show nothing of a
 project they have no role on, a factory admin's included (who lists the factory's own, internal, projects too), though
 a factory admin opens any project by link. Project outputs carry the viewer's `access` from `can`, per role. A
-`viewer` reads a project's Inbox, but marks and answers nothing in it.
+`viewer` reads a project's Inbox, but marks and answers nothing in it. A project's settings, pools and spend go only to
+the roles that need them, and a reader's read never calls GitHub.
 """
 
 import json
@@ -18,9 +19,11 @@ from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Project
+from fact.core.pools import pool_key
 from fact.core.settings import Settings
 from route_matrix_client import HOST, Outcome, Who, headers_of, send
-from route_matrix_seed import GATE, INTERNAL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+from route_matrix_seed import GATE, INTERNAL, POOL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+from scheduler_env import connect_runner
 from sqlalchemy import select, update
 from sse_stream import open_stream
 
@@ -85,6 +88,48 @@ async def test_a_role_lists_its_projects_and_never_the_internal_one(seeded: Seed
 async def test_project_outputs_carry_the_access_of_the_viewer_s_role(seeded: Seeded, who: Who, access: str) -> None:
     reply = await send(seeded, who, "GET", f"/api/v1/projects/{PUBLIC}")
     assert json.loads(reply.body)["access"] == access
+
+
+READERS = [Who.ANONYMOUS, Who.USER, Who.VIEWER]
+
+
+@pytest.mark.parametrize(
+    ("who", "configured", "spend"),
+    [*((who, False, False) for who in READERS), (Who.MEMBER, True, False), (Who.ADMIN, True, True)],
+)
+async def test_a_project_gives_its_settings_pools_and_spend_to_the_roles_that_need_them(
+    seeded: Seeded, tmp_path: Path, who: Who, *, configured: bool, spend: bool
+) -> None:
+    config = tmp_path / "homes" / PUBLIC / ".fact" / "project.yaml"
+    config.write_text(config.read_text(encoding="utf-8") + "budget_usd_per_day: 10\n", encoding="utf-8")
+    await connect_runner(seeded.app.state, pool_key(PUBLIC, POOL), machine="build-box")
+
+    reply = await send(seeded, who, "GET", f"/api/v1/projects/{PUBLIC}")
+
+    found = json.loads(reply.body)
+    assert found["pools"] == ([f"{PUBLIC}/local", f"{PUBLIC}/docker"] if configured else [])
+    assert (found["settings"] is not None, found["spend"] is not None) == (configured, spend)
+    assert found["settings_error"] is None
+    assert "build-box" not in reply.body  # the runners are on the pools' own route
+
+
+@pytest.mark.parametrize(("who", "reads"), [*((who, False) for who in READERS), (Who.MEMBER, True)])
+async def test_a_reader_s_project_read_never_calls_github(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch, who: Who, *, reads: bool
+) -> None:
+    async with seeded.app.state.sessions() as session, session.begin():  # no checkout: its home is on GitHub alone
+        await session.execute(update(Project).where(Project.name == PUBLIC).values(path=None))
+    asked: list[object] = []
+
+    def github(settings: object = None) -> UnreachableGitHub:
+        asked.append(settings)
+        return UnreachableGitHub()
+
+    monkeypatch.setattr(github_app, "shared_app", github)
+
+    found = json.loads((await send(seeded, who, "GET", f"/api/v1/projects/{PUBLIC}")).body)
+
+    assert (bool(asked), found["settings_error"] is not None) == (reads, reads)
 
 
 @pytest.mark.parametrize(

@@ -116,20 +116,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
 
     assert [r["full_name"] for r in activated["repositories"]] == [HOME]
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
-    [pool] = detail["pools"]
-    assert pool == {
-        "pool": f"{PROJECT}/local",  # its own pool: none declared, one `local`
-        "pool_type": "runners",
-        "max_concurrent_runs": None,
-        "active": 0,
-        "slots": 0,
-        "priority": 0,
-        "granted_at": None,
-        "project": PROJECT,
-        "runners": [],
-        "hold": f"no runner of pool {PROJECT}/local is connected",
-        "pause": None,
-    }
+    assert detail["pools"] == [f"{PROJECT}/local"]
     assert detail["settings"]["task_source"] == {"type": "github", "repo": TASK_REPO}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)
@@ -149,10 +136,7 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
     assert detail["path"] is None
-    assert [(p["pool"], p["priority"], p["max_concurrent_runs"]) for p in detail["pools"]] == [  # as on GitHub now
-        (f"{PROJECT}/gpu", 1, 5),
-        (f"{PROJECT}/local", 0, None),
-    ]
+    assert detail["pools"] == [f"{PROJECT}/gpu", f"{PROJECT}/local"]  # as on GitHub now, by priority
 
 
 @pytest.mark.usefixtures("github")

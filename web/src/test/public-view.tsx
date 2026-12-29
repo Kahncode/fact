@@ -51,7 +51,7 @@ export function serve(role: Role) {
     ),
     http.untyped.get("/api/v1/projects/:project", ({ params }) =>
       params.project === "demo"
-        ? HttpResponse.json({ ...DEMO, access, settings: SETTINGS, settings_error: null })
+        ? HttpResponse.json({ ...DEMO, access, settings: access === "read" ? null : SETTINGS })
         : new HttpResponse(null, { status: 404 }),
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),

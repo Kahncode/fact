@@ -6921,6 +6921,9 @@ export interface components {
         /**
          * ProjectDetail
          * @description A project with its project-wide settings, as its `.fact/project.yaml` has them now.
+         *
+         *     Each field is empty for a viewer whose access does not give it: `settings`, `settings_error` and `pools` need
+         *     `write`, `spend` needs `admin`.
          */
         ProjectDetail: {
             /**
@@ -6956,7 +6959,7 @@ export interface components {
              */
             paused: boolean;
             /** Pools */
-            pools?: components["schemas"]["PoolLoad"][];
+            pools?: string[];
             /**
              * Quiet
              * @default false
