@@ -186,7 +186,7 @@ Below 1024 px `ChatsView` renders the list or the open chat, never both, and ope
 
 Every button that starts a chat is an `AgentSplitButton` (`components/agent-prompt/`). Open chat, which returns to a chat already started, stays a plain button. The choice is kept in the browser (`lib/chat-place.ts`) and every split button on the page follows a change at once.
 
-- `useAgentStart` decides what the main part does. While fact cannot run the chat it gives the prompt, and the remembered choice stays as it was. That is while the project has a `no_runner` problem (`GET /projects/{project}/problems`), and for AI edit also while its `settings_error` is set. Why the problem rather than the pools: every member can read it, and the pools are an admin's.
+- `useAgentStart` decides what the main part does. While fact cannot run the chat it gives the prompt, and the remembered choice stays as it was. That is while the project has a `no_runner` problem (`GET /projects/{project}/problems`), and for AI edit also while its `settings_error` is set. Why the problem rather than the pools: every member can read it, and the pools are an admin's. For a viewer who may only read, the button is disabled and the problems are not asked for.
 - `chatPrompt` (`chat-prompts.ts`) writes every prompt, from what the dialog reads as it opens. Text from a tracker, a run or a check goes in through `untrustedBlock` (`lib/untrusted.ts`), the same block as the server's. No prompt holds a token: it names the environment variable the agent reads and links the page on making one.
 - A gate's prompt holds the request that answers it, sent as the person with their own token.
 - On Home, New chat asks for the project first. When that project has no runner, the dialog opens and says so.

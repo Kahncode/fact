@@ -120,9 +120,9 @@ A public project opens without signing in, read only. A route admits an anonymou
 
 The flag is an opt-in so that a new read route stays signed in until someone marks it, and the mark shows in the snapshot's diff.
 
-The marked routes are what a project's pages read: the project and its problems, tasks, runs and their outputs, insights, workflows, chats, the Improve tab and the project's Inbox. A private, internal or unknown project answers 404.
+The marked routes are what a project's pages read: the project, its tasks, runs and their outputs, insights, workflows, chats, the Improve tab and the project's Inbox. A private, internal or unknown project answers 404.
 
-Settings, the tracker, GitHub checks, onboarding, pools, the scheduler, artifacts by key, lists across projects and every write stay signed in. Marking an Inbox item read is a write, since it is read for everyone.
+The project's [problems](project-problems.md#read-from-state), settings, the tracker, GitHub checks, onboarding, pools, the scheduler, artifacts by key, lists across projects and every write stay signed in. Marking an Inbox item read is a write, since it is read for everyone.
 
 No anonymous read makes fact call GitHub per request, and none writes a row:
 
