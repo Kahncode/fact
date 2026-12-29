@@ -2,8 +2,8 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { Icon } from "@/components/icons";
 import { NodeButton, type StageData } from "@/components/run/graph-parts";
+import { nodeLook } from "@/components/run/node-look";
 import { hoverProps } from "@/lib/hover-props";
-import type { NodeStatus } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
 // What hangs under a stage of the run graph: the chip of a step off the main path, and what a failed stage's way back
@@ -18,25 +18,10 @@ export interface ChipData extends StageData {
 
 export type ChipNode = Node<ChipData, "chip">;
 
-/** Its look once a run took it: its status's border while that asks to be seen. */
-const TAKEN: Partial<Record<NodeStatus, string>> = {
-  running: "border-status-running bg-card",
-  waiting: "border-status-waiting bg-card",
-  failed: "border-status-failed bg-card",
-};
-
 export function ChipNodeView({ data }: NodeProps<ChipNode>) {
-  const { node, backTo, count, linked, selected, again } = data;
+  const { node, backTo, count } = data;
   const taken = count !== undefined || node.attempts.length > 0;
-  const look = cn(
-    "flex h-full w-full flex-col justify-center rounded-md border px-2 text-left text-xs text-muted-foreground",
-    taken ? ((node.status && TAKEN[node.status]) ?? "border-sage-ink bg-sage-soft") : "border-line",
-    !taken && "bg-card",
-    selected && "ring-2 ring-ink",
-    linked === "highlighted" && "ring-2 ring-sage/60",
-    linked === "selected" && "ring-2 ring-sage",
-    again && "bg-sage-soft",
-  );
+  const look = cn(nodeLook(data, taken), "px-2 text-xs text-muted-foreground");
   return (
     <>
       <Handle type="target" position={Position.Left} id="in" className="opacity-0" />

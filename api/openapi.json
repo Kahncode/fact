@@ -16367,7 +16367,7 @@
             "title": "Last Run At",
             "type": "string"
           },
-          "median_total_seconds": {
+          "median_machine_seconds": {
             "anyOf": [
               {
                 "type": "number"
@@ -16376,7 +16376,7 @@
                 "type": "null"
               }
             ],
-            "title": "Median Total Seconds"
+            "title": "Median Machine Seconds"
           },
           "number": {
             "title": "Number",
@@ -16414,7 +16414,7 @@
           "removed",
           "runs",
           "success_rate",
-          "median_total_seconds",
+          "median_machine_seconds",
           "attempts_per_stage"
         ],
         "title": "VersionInsight",
@@ -16954,10 +16954,6 @@
           "tokens": {
             "$ref": "#/components/schemas/TokenTotals"
           },
-          "version_runs": {
-            "title": "Version Runs",
-            "type": "integer"
-          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/VersionInsight"
@@ -16985,7 +16981,6 @@
           "time_days",
           "versions",
           "manifest",
-          "version_runs",
           "edges",
           "moves"
         ],

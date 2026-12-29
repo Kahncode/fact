@@ -1,5 +1,6 @@
 // The run graph (run-graph.tsx, graph-parts.tsx, docs/spec/ui-runs.md, Run graph), shared by the run page, the step
-// page and Insights through one name, RUN_GRAPH. The main path is the thick line, wrapped like text. An alternative step
+// page and Insights through one name, RUN_GRAPH. The main path is the thick line, wrapped like text, green where the
+// run went from one stage straight to the next; a jump over skipped stages is a thick line over the row. An alternative step
 // is a chip under the stage it leaves from, with a thin arrow back once a run took it; a check that failed sends a thin
 // arrow back from under it, "Failed ×N" beside it; asking a person is a chip under the stage that asked. A node is
 // [label, executor, status, seconds, attempts, cost, limit, warning], status one of the graph's, `limit` what a step's
@@ -29,7 +30,7 @@ const RUN_GRAPH = (() => {
     "Open PR": "Pushes the change and opens the PR, or updates the one already open.",
     "Wait for CI": "Waits for the PR's CI to finish on GitHub.",
     "Fix CI": "Fixes the change when CI fails.",
-    "Ask the classifier": "Asks a second model the questions Classify answers, to compare the two; it decides nothing.",
+    "Classify (Jev)": "Asks Jev, a decision model, whether the change needs a person's review, to compare its answer with the LLM's. It decides nothing.",
     "Wait for review": "Waits for a person to review the PR on GitHub, when the change needs one.",
     Merge: "Merges the PR on GitHub once CI is green and any review it needs is approved.",
   };
@@ -55,7 +56,7 @@ const RUN_GRAPH = (() => {
   }
   const colorOf = (taken) => `var(${taken ? "--graph-taken" : "--graph-untaken"})`;
   const mainEdge = (points, taken) => `<path d="${line(points)}" style="stroke:${colorOf(taken)};stroke-width:${taken ? 2.4 : 2}"/>${head(points, colorOf(taken))}`;
-  const backEdge = (points) => `<g class="back"><path d="${line(points)}" style="stroke:${colorOf(true)};stroke-width:1.4"/>${head(points, colorOf(true))}</g>`;
+  const backEdge = (points, taken = true) => `<g class="back${taken ? " taken" : ""}"><path d="${line(points)}" style="stroke:${colorOf(taken)};stroke-width:1.4"/>${head(points, colorOf(taken))}</g>`;
 
   const limitLine = (limit) => (limit ? `<span class="lim" title="${limit}">${limit}</span>` : "");
 
@@ -75,7 +76,7 @@ const RUN_GRAPH = (() => {
   function chipHtml({ node, back, count }, at, to) {
     const [label, , status, , attempts = 1] = node;
     const on = Boolean(count) || ran(status);
-    const cls = on ? (["running", "waiting", "failed"].includes(status) ? status : "taken") : "";
+    const cls = count ? "stat" : on ? status : "skipped";
     const link = to && on ? go(...to) : "";
     return `<button class="fx-gchip ${cls}" style="left:${at.x}px;top:${at.y}px;width:${W - 12}px;height:${back ? 44 : 28}px"${link}><span class="n"><span class="l">${label}</span>${on ? `<b>${count ?? `×${attempts}`}</b>` : ""}</span>${back ? `<span class="b">↺ back to ${back}</span>` : ""}</button>`;
   }
@@ -83,7 +84,7 @@ const RUN_GRAPH = (() => {
   /**
    * `loops`: [from, to, taken, share] by main index; `alts`: { from, node, back (a main index), taken, share };
    * `aside`: { nodes, from, share } (`from`: the stage that asked, none without one); `lines(i)`: a node's numbers
-   * instead of its status (Insights), where an arrow back shows on hover alone; `pointed`: the node hovered or focused,
+   * instead of its status (Insights), where a chip's arrow back shows on hover alone; `pointed`: the node hovered or focused,
    * its tooltip open.
    */
   function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines, pointed } = {}) {
@@ -112,28 +113,37 @@ const RUN_GRAPH = (() => {
       bottoms[row] = deep;
       y = deep + GY;
     }
-    const taken = (i) => !lines && ran(nodes[i][2]) && nodes.slice(i + 1).some((n) => ran(n[2]));
+    // the stage the run went to next: the one after, else the first it did not skip, by a line of its own over the row
+    const nextOf = (i) => (!lines && ran(nodes[i][2]) ? nodes.findIndex((n, j) => j > i && ran(n[2])) : -1);
+    const taken = (i) => nextOf(i) === i + 1;
     const svg = nodes.slice(1).map((_, i) => {
       const a = at[i], b = at[i + 1], my = a.y + H / 2, by = b.y + H / 2;
       if (rowOf(i) === rowOf(i + 1)) return mainEdge([[a.x + W, my], [b.x - 1, by]], taken(i));
       const gutter = bottoms[rowOf(i)] + 12;
       return mainEdge([[a.x + W, my], [a.x + W + 22, my], [a.x + W + 22, gutter], [b.x - 22, gutter], [b.x - 22, by], [b.x - 1, by]], taken(i));
     });
+    nodes.forEach((_, i) => {
+      const j = nextOf(i);
+      if (j <= i + 1) return;
+      const f = at[i], t = at[j], x = f.x + W * 0.65, over = f.y - 16, side = t.x - (j % cols ? 20 : 30);
+      const rest = rowOf(i) === rowOf(j) ? [[t.x + W / 2, over], [t.x + W / 2, t.y - 1]] : [[side, over], [side, t.y + H * 0.8], [t.x - 1, t.y + H * 0.8]];
+      svg.push(mainEdge([[x, f.y], [x, over], ...rest], true));
+    });
     /** Back to a stage: over the row onto its top, or by the gap at its left from another row. */
-    const backTo = (start, from, target) => {
+    const backTo = (start, from, target, taken = true) => {
       const f = at[from], t = at[target], gap = f.x - 14, over = f.y - 10;
       const rest = rowOf(from) === rowOf(target) ? [[t.x + W / 2, over], [t.x + W / 2, t.y - 1]] : [[t.x - (target % cols ? 20 : 30), over], [t.x - (target % cols ? 20 : 30), t.y + H * 0.8], [t.x - 1, t.y + H * 0.8]];
-      return backEdge([...start, [gap, start.at(-1)[1]], [gap, over], ...rest]);
+      return backEdge([...start, [gap, start.at(-1)[1]], [gap, over], ...rest], taken);
     };
     const labels = failed.map(([from, target, , label]) => {
       const f = at[from], t = at[target], x = f.x + W / 2, bottom = f.y + H + (nodes[from][6] ? LIMIT : 0), low = bottom + LANE + span(from, target) * STEP;
       const end = t.x + W / 2 - 14 - span(from, target) * 10;
-      svg.push(rowOf(from) === rowOf(target) ? backEdge([[x, bottom], [x, low], [end, low], [end, t.y + H + 1]]) : backTo([[x, bottom], [x, low]], from, target));
+      svg.push(rowOf(from) === rowOf(target) ? backEdge([[x, bottom], [x, low], [end, low], [end, t.y + H + 1]], !lines) : backTo([[x, bottom], [x, low]], from, target, !lines));
       return `<span class="fx-gfail" style="left:${x + 8}px;top:${bottom + 5}px">Failed ${label ?? `×${Math.max(1, (nodes[from][4] ?? 1) - 1)}`}</span>`;
     });
     const chipHtmls = placed.map((chip) => {
       const on = Boolean(chip.count) || ran(chip.node[2]), low = chip.y + (chip.back ? 22 : 14);
-      svg.push(`<path d="M${chip.x - 6} ${at[chip.from].y + H} V${low} H${chip.x}" style="stroke:${colorOf(on)};stroke-width:${on ? 2 : 1.25}"/>`);
+      svg.push(`<path d="M${chip.x - 6} ${at[chip.from].y + H} V${low} H${chip.x}" style="stroke:${colorOf(on && !lines)};stroke-width:${on && !lines ? 2 : 1.25}"/>`);
       if (on && chip.back) svg.push(backTo([[chip.x, low]], chip.from, chip.target));
       return chipHtml(chip, chip, to);
     });

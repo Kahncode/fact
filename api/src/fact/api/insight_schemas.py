@@ -189,7 +189,7 @@ class VersionInsight(BaseModel):
     removed: list[VersionStage]  # stages the version before it had and it has not
     runs: int
     success_rate: float | None
-    median_total_seconds: float | None
+    median_machine_seconds: float | None
     attempts_per_stage: float | None
 
 
@@ -235,8 +235,7 @@ class WorkflowInsights(InsightsWindow):
     versions: list[VersionInsight]  # the versions with a run in the window, newest first
     # of the newest run of the workflow that recorded one, in or out of the window (of `version`'s newest run)
     manifest: list[ManifestStage] | None
-    # the graph's version: `version`, else the newest run's. Its runs in the window, which `edges` count, and every move
-    # any run of it ever made
-    version_runs: int
+    # the graph's version: `version`, else the newest run's. `edges` count its runs in the window, `moves` are those any
+    # run of it ever made
     edges: list[EdgeRuns]
     moves: list[StageMove]

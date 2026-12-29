@@ -23,13 +23,13 @@ DESCRIPTIONS = {
     FIX_CI_STAGE: "Fixes the change when CI fails.",
     RERUN_STAGE: "Runs the failed CI jobs again when the cause is temporary and not the change.",
     REDESCRIBE_STAGE: "Writes the PR's title and description again from the final change, once CI is green.",
-    CLASSIFIER_STAGE: "Asks a second model the questions Classify answers, to compare the two; it decides nothing.",
-    CLASSIFY_STAGE: "Decides whether the change can merge on its own or needs a person.",
+    CLASSIFIER_STAGE: "Asks a decision model whether the change needs a person's review, to compare its answer with the LLM's. It decides nothing.",
+    CLASSIFY_STAGE: "Asks an LLM whether the change needs a person's review. Its answer decides, with the project's rules.",
     LABEL_STAGE: "Labels the PR with what Classify decided.",
     REVIEW_STAGE: "Waits for a person to review the PR on GitHub, when the change needs one.",
     REVIEW_REPLY_STAGE: "Answers a review on the PR and decides whether the change needs more work.",
     MERGE_STAGE: "Merges the PR on GitHub once CI is green and any review it needs is approved.",
-    SYNC_STAGE: "Brings the latest base branch into the PR when GitHub says it conflicts or is out of date.",
+    SYNC_STAGE: "Brings the latest base branch into the change, at the start of a run that resumes a branch behind it, or when GitHub says the PR conflicts or is out of date.",
     RESOLVE_STAGE: "Resolves the conflicts when the base branch does not merge cleanly.",
 }
 

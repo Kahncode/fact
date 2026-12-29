@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 // The workflow versions that ran in the window (docs/spec/ui-insights.md, Workflow dashboard): one row per
 // shape of the stage graph, newest first, the current one marked, with when it first ran, what changed from the
 // version before (stages added and removed, by label), its runs in the window, the share that succeeded, its median
-// total time and attempts per stage. A click on a row (or Enter, Space) picks the version.
+// machine time and attempts per stage. A click on a row (or Enter, Space) picks the version.
 
 type Version = Schemas["VersionInsight"];
 
@@ -95,12 +95,14 @@ const COLUMNS: Column<Version>[] = [
     ...NUMBER,
   },
   {
-    id: "total_time",
-    header: "Median total time",
-    hint: "From a run's start to its end, every wait included",
+    id: "machine_time",
+    header: "Median machine time",
+    hint: "Only while a run's steps run, no wait on a person included",
     cell: (version) =>
-      version.median_total_seconds === null ? "—" : formatDuration(version.median_total_seconds),
-    sort: (version) => version.median_total_seconds,
+      version.median_machine_seconds === null
+        ? "—"
+        : formatDuration(version.median_machine_seconds),
+    sort: (version) => version.median_machine_seconds,
     ...NUMBER,
   },
   {

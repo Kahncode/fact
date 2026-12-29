@@ -4,7 +4,7 @@ import { roundedPath, type Point } from "@/lib/graph-paths";
 
 // The run graph's edges once its nodes are placed (`@/lib/graph-grid`). No edge crosses a node: it runs under a row,
 // over it, or in the gap at the left of a column. A failed stage's way back leaves from its bottom, under the row; any
-// other goes over it. Edges sharing one of those each take their own lane.
+// other way back, and a jump ahead, goes over it. Edges sharing one of those each take their own lane.
 
 const WRAP = 22; // how far past a row's ends the main path runs to the next row
 const WRAP_DROP = 12; // and how far under it
@@ -94,7 +94,7 @@ function outOf(from: Box, lane: number | undefined, over: number, router: Router
   return [...start, { x: gap, y }, { x: gap, y: over }];
 }
 
-/** Back to an earlier stage: under the row for a failed one of the same row, else over it. */
+/** Over other stages, ahead or back: under the row for a failed one's way back within it, else over the row. */
 function backPath(edge: GraphEdge, from: Box, to: Box, router: Router): Point[] {
   const { grid, take } = router;
   const lane = edge.route === "loop" ? (grid.lanes.get(edge.id) ?? 0) : undefined;
@@ -132,6 +132,7 @@ export function edgePaths(edges: readonly GraphEdge[], grid: Grid): Map<string, 
       const points = {
         next: () => nextPath(from, to, grid),
         stem: () => stemPath(from, to),
+        jump: () => backPath(edge, from, to, router),
         loop: () => backPath(edge, from, to, router),
         back: () => backPath(edge, from, to, router),
       }[edge.route]();

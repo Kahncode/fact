@@ -21,7 +21,7 @@ async def test_versions_are_stage_graph_shapes_numbered_over_the_whole_history(c
     assert rows == [(4, True, 1, 1.0), (3, False, 1, None), (2, False, 2, 0.5), (1, False, 1, 1.0)]
     v2, v1 = versions[2], versions[3]
     assert (_ids(v2["added"]), v2["removed"], v1["added"]) == ([("review", "Review")], [], [])
-    assert (v2["median_total_seconds"], v2["attempts_per_stage"]) == (1.5 * HOUR, 8 / 5)
+    assert (v2["median_machine_seconds"], v2["attempts_per_stage"]) == (400.0, 8 / 5)
     assert (v1["first_run_at"], v1["last_run_at"]) == ("2026-01-01T09:00:00Z", "2026-01-10T09:00:00Z")
 
     later = await _get(client, **{"from": "2026-01-11T00:00:00Z"})

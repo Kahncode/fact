@@ -56,10 +56,12 @@ test("a version's graph has the moves its runs made, and the steps they reached"
   const graph = buildGraph(STANDARD, undefined, NOW, moves);
 
   expect(edges(graph, "loop")).toEqual(["test->implement"]);
-  expect(edges(graph, "back")).toEqual(["lint->publish"]);
-  expect(edges(graph, "stem")).toEqual(["review->address", "review->needs_human@review"]);
+  expect(edges(graph, "back")).toContain("lint->publish");
+  expect(edges(graph, "stem")).toContain("review->needs_human@review");
   expect(ids(graph)).toContain("publish");
-  expect(ids(graph)).not.toContain("fix_ci");
+  // a step no run needed yet stays, with the way back it declares; a hidden one does not
+  expect(edges(graph, "back")).toContain("fix_ci->open_pr");
+  expect(ids(graph)).not.toContain("fact_check");
 });
 
 test("a folded step is no node, unless the run ended on it", () => {
@@ -142,4 +144,28 @@ test("a main-path stage passed over is skipped", () => {
   const going = graphOf(["implement", "review"]);
   expect(statusOf(going, "lint")).toBe("skipped");
   expect(statusOf(going, "learn")).toBe("not_started");
+});
+
+test("a run that jumps ahead takes one edge over the stages it passed, never theirs", () => {
+  const graph = graphOf(["implement", "follow_ups"]);
+
+  expect(edges(graph, "jump")).toEqual(["implement->follow_ups"]);
+  expect(taken(graph)).toEqual(["implement->follow_ups"]);
+});
+
+test("a step off the main path hangs under the stage it ran after, and where it is declared", () => {
+  const graph = graphOf([
+    ...["setup", "sync_base!", "resolve_conflicts", "sync_base", "setup", "implement"],
+    ...["merge", "sync_base", "wait_for_ci"],
+  ]);
+  const attempts = Object.fromEntries(graph.nodes.map((n) => [n.id, n.attempts.map((s) => s.id)]));
+
+  expect(attempts["sync_base@setup"]).toEqual(["sync_base-1", "sync_base-2"]);
+  expect(attempts["resolve_conflicts@setup"]).toEqual(["resolve_conflicts-1"]);
+  expect(attempts.sync_base).toEqual(["sync_base-3"]);
+  expect(statusOf(graph, "resolve_conflicts")).toBe("not_needed"); // the declared one, under Merge
+  expect(graph.edges.filter((edge) => edge.returned).map((edge) => edge.id)).toEqual([
+    "setup->sync_base@setup",
+  ]);
+  expect(taken(graph)).toEqual(["setup->implement", "implement->merge", "sync_base->wait_for_ci"]);
 });

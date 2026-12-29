@@ -150,11 +150,13 @@ test("without a run the stages show no status and are not clickable", () => {
   const graph = screen.getByRole("region", { name: "Run graph" });
   expect(within(graph).queryByRole("button", { name: /^Implement/ })).toBeNull();
   expect(within(graph).getByRole("img", { name: "Implement" })).not.toHaveAttribute("data-status");
-  // the way back shows only while "Failed" is pressed or pointed at: nothing went along it
-  const back = { name: "Checks loops back to Implement" };
-  expect(within(graph).queryByRole("img", back)).toBeNull();
-  fireEvent.click(within(graph).getByRole("button", { name: "Failed: Checks back to Implement" }));
-  expect(within(graph).getByRole("img", back)).toBeInTheDocument();
+  // a failed stage's label always has its arrow
+  expect(
+    within(graph).getByRole("button", { name: "Failed: Checks back to Implement" }),
+  ).toBeInTheDocument();
+  expect(
+    within(graph).getByRole("img", { name: "Checks loops back to Implement" }),
+  ).toBeInTheDocument();
 });
 
 test("one button follows the run, pressed while it does; without a run it only recenters", () => {

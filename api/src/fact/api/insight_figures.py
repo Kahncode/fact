@@ -54,6 +54,11 @@ def success_rate(runs: Sequence[Run]) -> float | None:
     return sum(1 for r in runs if r.outcome in SUCCEEDED) / finished if finished else None
 
 
+def median_machine(runs: Sequence[Run]) -> float | None:
+    """Return the median machine time of the finished runs."""
+    return median([r.machine_seconds for r in runs if r.status == RunStatus.FINISHED])
+
+
 def median_total(runs: Sequence[Run]) -> float | None:
     return median([t for r in runs if (t := total_seconds(r)) is not None])
 
@@ -72,7 +77,7 @@ def figures(runs: Sequence[Run], steps: Sequence[Step]) -> Figures:
         runs=len(runs),
         success_rate=success_rate(runs),
         median_total_seconds=median_total(runs),
-        median_machine_seconds=median([r.machine_seconds for r in finished]),
+        median_machine_seconds=median_machine(runs),
         cost_per_run_usd=per(cost, len(known)) if known else None,
         cost_unknown_runs=len(finished) - len(known),
         attempts_per_stage=attempts_per_stage(steps),

@@ -67,7 +67,7 @@
 
   // ---- the sections under the graph ----
   /** The classifier's script, which calls a model without a harness, among a classified run's steps once CI passed. */
-  const CLASSIFIER = ["Ask the classifier", "script", "passed", 3, 1, "&lt;$0.01"];
+  const CLASSIFIER = ["Classify (Jev)", "script", "passed", 3, 1, "&lt;$0.01"];
   const withClassifier = (run, nodes) => (run.classified ? nodes.toSpliced(5, 0, CLASSIFIER) : nodes);
   /** The steps that ran a model: the agents' sessions, and the classifier's script. */
   const sessions = (run) => K.stepsOf(withClassifier(run, K.ranNodes(run))).filter((s) => s.executor === "agent" || s.executor === "script");

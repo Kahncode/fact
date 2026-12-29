@@ -102,19 +102,27 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 
 `run/graph-*`. Nodes and edges on `paper-raised` with soft `graph-dot` dots. It follows the theme and takes no hand-drawn touch.
 
-- A node's 2 px border is its status, dashed when not started.
-- **Skipped** and **Not needed** look the same: dashed and faded.
+- **Every box looks by the same rules** (`run/node-look`), on the main path or a chip, in a run or on Insights:
+
+  | Look | Means |
+  | --- | --- |
+  | 2 px solid border in its status's colour | The step began; on Insights `border`, with no status |
+  | 2 px dashed `status-queued` border, muted text | Not taken: not started, skipped, not needed, or on Insights an alternative step no run took |
+  | A `sage` ring | Pointed at from elsewhere, or ran again because of the way back brought out |
+  | `sage-soft` fill and a `sage` ring | Selected |
+
+  A box is filled only while selected (or hovered, `accent`), so a fill never says what happened.
 - A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. That node grows down for it.
 - A step whose checkpoint, or another step folded into it, warned has a small `error` icon in `status-waiting` by its name, the warning in its title.
 - Hovering or focusing a node or a chip shows what the step does in the one [Tooltip](components.md#tooltip). A box that opens nothing still takes focus for it, with the focus ring; without a description it has no tooltip and takes no focus.
 - The step's and the stage's panel say it under their title, in muted 14 px. The narrow layout's step page says it first.
 - **A box or a chip is a step, an arrow is a move.** Nothing that is not a step looks like one.
 - The main path is the thick line through the rows, solid before the run gets there: 2.4 px `graph-taken` as far as the run went, 2 px `graph-untaken` after.
-- An alternative step is a **chip** under the stage it leaves from: 28 px high, 44 px with its "↺ back to Implement" line. It is quiet (`line` border, muted text) until the run takes it, then `sage-soft` with a `graph-taken` border and its count, "×2". Running, waiting and failed take their status's border. Asking a person is a chip under the stage that asked, only once one asked.
+- An alternative step is a **chip** under the stage it leaves from: 28 px high, 44 px with its "↺ back to Implement" line. It has no status word; once taken its name is `ink`, with its count, "×2". Asking a person is a chip under the stage that asked, only once one asked.
 - A move off the main path that the run made is a thin arrow, 1.4 px `graph-taken`: one for each place it leaves from, however often it happened. A move the run did not make has none.
 - A check that failed sends its arrow from its bottom middle, under the row, with "Failed ×2" beside it in 12 px medium `ink`. A step's way back goes over the row.
-- Hovering, focusing or selecting a chip or a "Failed" label draws its arrow at 2.4 px and marks the stages that ran again in `sage-soft`.
-- On Insights a chip and a "Failed" label carry their share in place of the count, and the arrows show only on hover, focus or selection.
+- Hovering, focusing or selecting a chip or a "Failed" label draws its arrow at 2.4 px and rings the stages that ran again.
+- On Insights a chip and a "Failed" label carry their share in place of the count, and no line or chip is green at rest: green is a run's route there, and what is pointed at here. A failed check's arrow always shows, `graph-untaken`; a chip's shows only on hover, focus or selection.
 - No edge crosses a node, and two arrows never share a line.
 - Every graph canvas, the stage graph's included, uses the same dots.
 - The zoom and follow controls float over the canvas, so they take a border and a shadow.

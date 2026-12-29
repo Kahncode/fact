@@ -6,9 +6,9 @@
   const N = 30;
   const LABELS = C.days(N);
   const VERSIONS = [
-    { n: 3, first: "Dec 9", days: "Dec 9 – Dec 23", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "38m", tries: "1.18", index: 15 },
-    { n: 2, first: "Nov 30", days: "Nov 30 – Dec 8", changed: "Added Checks", runs: 32, ok: "81%", time: "44m", tries: "1.24", index: 6 },
-    { n: 1, first: "Nov 12", days: "Nov 12 – Nov 29", changed: "", runs: 10, ok: "70%", time: "51m", tries: "1.31", index: -1 },
+    { n: 3, first: "Dec 9", days: "Dec 9 – Dec 23", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "21m", tries: "1.18", index: 15 },
+    { n: 2, first: "Nov 30", days: "Nov 30 – Dec 8", changed: "Added Checks", runs: 32, ok: "81%", time: "24m", tries: "1.24", index: 6 },
+    { n: 1, first: "Nov 12", days: "Nov 12 – Nov 29", changed: "", runs: 10, ok: "70%", time: "27m", tries: "1.31", index: -1 },
   ];
   // stage, runs, share, attempts, [once, twice, three, four+], time, its line, change, cost, its line, change, failed
   const STAGES = [
@@ -60,7 +60,7 @@
   function versionsTable(picked, phone) {
     if (phone) return list(VERSIONS.map((v) => ({ title: `v${v.n}${v.n === 3 ? " · Current" : ""}`, facts: [v.first, v.changed || "First", `${v.runs} runs`, v.ok] })));
     const rows = VERSIONS.map((v) => ({ cells: [`${mono(`<b>v${v.n}</b>`)}${v.n === 3 ? ` ${muted("Current")}` : ""}`, v.first, v.changed || muted("First"), mono(v.runs), mono(v.ok), mono(v.time), mono(v.tries)], selected: picked === v.n }));
-    return table(["Version", "First ran", "What changed", ["Runs", "num"], ["Succeeded", "num"], [hint("Median total time"), "num"], [hint("Attempts per stage"), "num"]], rows);
+    return table(["Version", "First ran", "What changed", ["Runs", "num"], ["Succeeded", "num"], [hint("Median machine time"), "num"], [hint("Attempts per stage"), "num"]], rows);
   }
 
   /** The version bar: Every version, or one picked with its days, runs and what changed. */
@@ -75,7 +75,7 @@
     const against = picked ? "vs v2" : "vs previous 30 days";
     const t = (k, v, d) => stat(k, v, `<b>${d}</b> ${against}`);
     const runs = t("Runs", picked ? 54 : 96, picked ? "+22" : "+10").replace('class="fx-stat ', 'class="fx-stat linked ').replace("<div ", `<div${go("runs")} `);
-    const tiles = [runs, t("Succeeded", picked ? "86%" : "84%", picked ? "+5 pts" : "+3 pts"), t("Median total time", picked ? "38m" : "41m", "−9%"), t("Median machine time", picked ? "21m" : "23m", "−6%"), t("Average cost per run", picked ? "$2.41" : "$2.58", "−7%"), t("Attempts per stage", picked ? "1.18" : "1.21", "−0.06")];
+    const tiles = [runs, t("Succeeded", picked ? "86%" : "84%", picked ? "+5 pts" : "+3 pts"), t("Median machine time", picked ? "21m" : "23m", "−6%"), t("Median total time", picked ? "38m" : "41m", "−9%"), t("Average cost per run", picked ? "$2.41" : "$2.58", "−7%"), t("Attempts per stage", picked ? "1.18" : "1.21", "−0.06")];
     return `<div class="${phone ? "fx-stats2" : cols3 ? "fx-stats3" : "fx-stats6"}">${tiles.join("")}</div>`;
   }
 
@@ -89,7 +89,7 @@
     const fmt = cost ? (t) => `$${t}` : (t) => `${t}m`;
     const svg = C.spread(cols, { labels: LABELS, marks, fade, rings: cost ? [4, 18] : [], fmt, picked });
     const lg = C.legend([{ label: "Median", color: "var(--sage-ink)", mark: "ln", link: true }, { label: "Half of the runs (25th to 75th percentile)", color: "var(--sage)", mark: "ar" }, ...(cost ? [{ label: "No cost reported", color: "var(--status-waiting)", mark: "rg" }] : [])]);
-    const controls = cost ? "" : seg(["Total time", "Machine time", "Waiting for you"], view);
+    const controls = cost ? "" : seg(["Machine time", "Total time", "Waiting for you"], view);
     return `<section class="fx-chart">${C.head(title, controls)}${lg}${svg}</section>`;
   }
 
@@ -108,7 +108,7 @@
   function sections(state, phone) {
     const picked = state === "A version picked" ? 3 : undefined;
     const stage = state === "Stage panel open" ? "Implement" : undefined;
-    const view = state === "Waiting for you shown" ? "Waiting for you" : "Total time";
+    const view = state === "Waiting for you shown" ? "Waiting for you" : "Machine time";
     const draw = () => [spreadChart("How long a run takes", { picked, view }), spreadChart("What a run costs", { cost: true, picked }), ...dayCharts(picked)];
     const [time, cost, merged, runs] = C.narrow(draw, phone ? 360 : stage ? 520 : 600);
     const charts = phone || stage ? time + cost + merged + runs : `${time}${cost}<div class="fx-two">${merged}${runs}</div>`;
@@ -162,7 +162,7 @@
     area: "Insights",
     name: "Insights: a workflow",
     tab: "Insights",
-    note: "How one workflow's runs behave and what each version changed: total time, machine time and waiting for you, cost, and each stage's share of it.",
+    note: "How one workflow's runs behave and what each version changed: machine time, total time and waiting for you, cost, and each stage's share of it.",
     states: STATES,
     desktop,
     phone,
