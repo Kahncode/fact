@@ -92,16 +92,36 @@ PROVIDER_CODERS: dict[str, Harness] = {"sonnet": SONNET, "sol": SOL}  # their va
 class Standard(Workflow):
     harness = OPUS_OR_ASTRA  # every agent step, review included
 
-    implement = Agent("Implement")
+    implement = Agent(
+        "Implement", description="Writes the change the task asks for, and fixes what the checks after it find."
+    )
     checks = Checks(["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
     # the agent steps that read the change declare it: in a run without one (a design) they are skipped, as are the
     # checks and `ship`, and the run only files its follow-ups
-    review = Agent("Review", answer=Review, pr_text=False, writes=False, needs_change=True)  # reads only: no checkpoint
-    address = Agent(
-        "Address review", prompt="address_review", then=checks, needs_change=True
-    )  # its title and summary, if any, replace
+    review = Agent(
+        "Review",
+        description="Reviews the change against the task's acceptance criteria.",
+        answer=Review,
+        pr_text=False,
+        writes=False,  # reads only: no checkpoint
+        needs_change=True,
+    )
+    address = Agent(  # its title and summary, if any, replace
+        "Address review",
+        description="Makes the changes Review asked for, when it asked for any.",
+        prompt="address_review",
+        then=checks,
+        needs_change=True,
+    )
     # the docs only: a change to another path is undone and fails the step, and one that does not pass ends no run
-    learn = Agent("Learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"], needs_change=True)
+    learn = Agent(
+        "Learn",
+        description="Updates the docs with what this change taught.",
+        required=False,
+        pr_text=False,
+        paths=["docs/**", "**/*.md"],
+        needs_change=True,
+    )
     ship = ChangeSet(
         ci_fix=Agent("Fix CI", prompt="fix_ci"),
         max_ci_fixes=MAX_CI_FIX_ATTEMPTS,

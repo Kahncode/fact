@@ -30,7 +30,8 @@ class ManifestStage(BaseModel):
     One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
 
     `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
-    `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.
+    `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`
+    says in one sentence what the step does; None when the workflow gives none.
     """
 
     id: str
@@ -40,6 +41,7 @@ class ManifestStage(BaseModel):
     place: StagePlace = StagePlace.MAIN_PATH
     leaves_from: str | None = None
     returns_to: str | None = None
+    description: str | None = None
 
 
 class RunCreate(BaseModel):

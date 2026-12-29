@@ -192,3 +192,52 @@ test("a stage says its session was resumed past a limit while the next stretch r
   expect(node).toHaveTextContent("the last 60 min changed nothing");
   expect(node).not.toHaveTextContent("resumed");
 });
+
+test("a node and a chip say what their step does when focused, and one without a description says nothing", async () => {
+  const manifest: typeof MANIFEST = [
+    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+    {
+      id: "checks",
+      label: "Checks",
+      executor: "shell",
+      place: "main_path",
+      description: "Runs the tests on the change.",
+    },
+    {
+      id: "fix",
+      label: "Fix checks",
+      executor: "agent",
+      place: "alternative_path",
+      leaves_from: "checks",
+      returns_to: "implement",
+      description: "Fixes what the tests found.",
+    },
+  ];
+  const steps = STEPS.filter((each) => each.stage_id === "checks");
+  render(
+    <RunGraph
+      manifest={manifest}
+      run={{ status: "running", steps }}
+      now={NOW}
+      onSelect={vi.fn()}
+    />,
+  );
+
+  const node = screen.getByRole("button", { name: /^Checks, / });
+  fireEvent.focus(node);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Runs the tests on the change.");
+  fireEvent.blur(node);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+
+  // a step that never ran opens nothing, and still takes focus to say what it does
+  const chip = screen.getByRole("img", { name: /^Fix checks, / });
+  expect(chip).toHaveAttribute("tabindex", "0");
+  fireEvent.focus(chip);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Fixes what the tests found.");
+  fireEvent.blur(chip);
+
+  const bare = screen.getByRole("img", { name: /^Implement, / });
+  expect(bare).not.toHaveAttribute("tabindex");
+  fireEvent.focus(bare);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});

@@ -33,10 +33,10 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
 
 A run without a change (`fact.sdk.changes`) runs none of them: the step is skipped and records nothing. A step that
 checks what the workspace holds whatever changed (onboarding's check of a home's existing `.fact/`) declares
-`needs_change=False`.
+`needs_change=False`. `descriptions` replaces the framework's text saying what a check does, by its name.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
@@ -56,6 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.agent_results import session_failed
     from fact.sdk.asking import QUESTION_STAGE
     from fact.sdk.changes import skips_without_change
+    from fact.sdk.check_stages import check_stages
     from fact.sdk.failures import failure_context
     from fact.sdk.needs import need_of
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
@@ -70,7 +71,6 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 FIXES: dict[Check, str] = {"lint": "style: lint fixes"}  # the checks that may change files -> their commit's message
-LABELS: dict[Check, str] = {"lint": "Lint", "test": "Test", "build": "Build", FACT_CHECK: "Check .fact/"}
 Failure = tuple[CheckResult, StepResult]
 RunSlot = Callable[["Checks", "Run"], Awaitable[list[Failure]]]
 FixSlot = Callable[["Checks", "Run", str], Awaitable[bool]]
@@ -197,10 +197,13 @@ class Checks(Step):
         on_exhausted: ExhaustedSlot | None = None,
         script: Script[Any, Any] | None = None,
         needs_change: bool = True,
+        descriptions: Mapping[str, str] | None = None,
     ) -> None:
-        label = script.label if script is not None else "Checks"
-        super().__init__(label, StepExecutor.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
+        label, description = (script.label, script.description) if script is not None else ("Checks", None)
+        loops_to = fix if isinstance(fix, Agent) else None
+        super().__init__(label, StepExecutor.SHELL, loops_to=loops_to, description=description)
         self.checks = tuple(checks)
+        self.descriptions = dict(descriptions or {})  # by stage id, over the framework's
         self.fix = fix
         self.max_fixes = max_fixes
         self.fix_prompt = fix_prompt
@@ -225,10 +228,7 @@ class Checks(Step):
     def entries(self) -> list[ManifestStage]:
         """Return a stage per check and the framework's `fact_check`; a `Script`'s is the declaration's own."""
         (own,) = super().entries()
-        if self.script is not None or not self.checks:
-            return [own]
-        names = dict.fromkeys((*self.checks, FACT_CHECK))
-        return [ManifestStage(name, LABELS.get(name, name), own.executor, own.loops_to) for name in names]
+        return check_stages(own, () if self.script is not None else self.checks, self.descriptions)
 
     def failed_stage(self, failures: Sequence[Failure]) -> str:
         """Return the stage of the first failure: its check's (`lint`, or `lint (repo)` with several repositories)."""

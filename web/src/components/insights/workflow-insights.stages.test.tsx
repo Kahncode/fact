@@ -17,10 +17,16 @@ test("the graph and the stage table point at and pick the same stage, and a node
   fireEvent.blur(row);
   expect(node.className).not.toContain("ring-sage");
 
+  fireEvent.focus(node);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Runs the tests on the change.");
+  fireEvent.blur(node);
+
   fireEvent.click(node);
   expect(node).toHaveAttribute("aria-pressed", "true");
   expect(row).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("complementary", { name: "Stage Checks" })).toBeInTheDocument();
+  expect(screen.getByRole("complementary", { name: "Stage Checks" })).toHaveTextContent(
+    "Runs the tests on the change.",
+  );
   fireEvent.click(row); // a second click lets it go
   expect(node).toHaveAttribute("aria-pressed", "false");
   expect(row).toHaveAttribute("aria-selected", "false");

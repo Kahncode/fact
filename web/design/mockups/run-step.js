@@ -157,7 +157,7 @@
     const body = BODY[state]().replace(/<span class="fx-errors"[\s\S]*?<\/span><\/span>/, "").replace(/<div class="fx-otbar">[\s\S]*?<\/div>(?=<div class="fx-(trans|ofill))/, (bar) => (bar.includes("fx-tpos") ? bar.replace(/<button[\s\S]*?<\/button>/, "") : ""));
     const open = SHEETS[state] ? sheet(SHEETS[state].rows(s), SHEETS[state].label) : "";
     const about = s.tabs && !d.open ? "" : `<div class="stack" style="gap:0">${K.stepDetails({ ...d, open: true })}</div>`;
-    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${about && s.tabs ? "" : body}${about}</div>${dock}</div>${open}`;
+    return `<div class="mk-fill fx-npage"><div class="hd">${RUN_GRAPH.about(s.title)}${status}${tabs}</div><div class="bd">${before}${about && s.tabs ? "" : body}${about}</div>${dock}</div>${open}`;
   }
   const narrow = (state) => ({ back: true, title: STEPS[state].title, line: `${DATA.project} · ${STEPS[state].run.key}`, bottomBar: false });
 

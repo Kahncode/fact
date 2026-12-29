@@ -25,20 +25,67 @@ with workflow.unsafe.imports_passed_through():
 
 PREPARE_STAGE = "prepare"  # recorded by the `prepare_workspace` activity itself
 
-RUNNER_STAGES = (Stage("Prepare workspace", StepExecutor.SHELL, id=PREPARE_STAGE),)
+RUNNER_STAGES = (
+    Stage(
+        "Prepare workspace",
+        StepExecutor.SHELL,
+        id=PREPARE_STAGE,
+        description="Makes the run's workspace on the runner, where the steps work.",
+    ),
+)
 WORKSPACE_STAGES = (
-    Stage("Set up workspace", StepExecutor.SHELL, id=SETUP_STAGE),
+    Stage(
+        "Set up workspace",
+        StepExecutor.SHELL,
+        id=SETUP_STAGE,
+        description="Runs each repository's setup command, so the steps after it find what they need installed.",
+    ),
     # recorded by the `checkpoint` activity, when it pushes
-    FoldedStage("Checkpoint", StepExecutor.SHELL, id=CHECKPOINT_STAGE),
+    FoldedStage(
+        "Checkpoint",
+        StepExecutor.SHELL,
+        id=CHECKPOINT_STAGE,
+        description="Pushes the work of the step before it to the run's branch, so none is lost.",
+    ),
 )
 PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs opened, checked and merged
-    Stage("Push the plan", StepExecutor.SHELL, id=LAND_STAGE),  # recorded by `land_plan`
-    Stage("Open the plan's PR", StepExecutor.GITHUB, id=PLAN_PR_STAGE),  # recorded by `open_plan_pr`
+    Stage(  # recorded by `land_plan`
+        "Push the plan",
+        StepExecutor.SHELL,
+        id=LAND_STAGE,
+        description="Pushes the plan's changes to the chat's work branch when a person commits the plan.",
+    ),
+    Stage(  # recorded by `open_plan_pr`
+        "Open the plan's PR",
+        StepExecutor.GITHUB,
+        id=PLAN_PR_STAGE,
+        description="Opens the PR that brings the committed plan's changes to the default branch.",
+    ),
     # recorded by `merge_plan_pr`, the wait for what GitHub's rules require included
-    Stage("Merge the plan", StepExecutor.GITHUB, id=MERGE_PLAN_STAGE),
+    Stage(
+        "Merge the plan",
+        StepExecutor.GITHUB,
+        id=MERGE_PLAN_STAGE,
+        description="Merges the plan's PR once GitHub's rules allow it.",
+    ),
 )
 ASKING_STAGES = (
-    AnyAgentStepStage("Ask Human", StepExecutor.GATE, id=QUESTION_STAGE),
-    AnyAgentStepStage("Read the answer", StepExecutor.AGENT, id=ANSWER_STAGE),
-    Stage("File follow-ups", StepExecutor.GITHUB, id=FOLLOW_UPS_STAGE),  # recorded by `file_follow_ups`
+    AnyAgentStepStage(
+        "Ask Human",
+        StepExecutor.GATE,
+        id=QUESTION_STAGE,
+        description="Asks a person and waits for the answer, when a step cannot go on without one.",
+    ),
+    AnyAgentStepStage(
+        "Read the answer",
+        StepExecutor.AGENT,
+        id=ANSWER_STAGE,
+        description="Reads what a person replied on the task and decides whether the run can go on.",
+    ),
+    Stage(  # recorded by `file_follow_ups`
+        "File follow-ups",
+        StepExecutor.GITHUB,
+        id=FOLLOW_UPS_STAGE,
+        description="Files what the agents left for later, and the steps only a person can take, when there are any.",
+    ),
 )

@@ -119,8 +119,9 @@ class Script[I: BaseModel, O: BaseModel | None = None](Step):
         external: bool = False,
         dry: DrySetting = None,
         env: Mapping[str, str | Secret] | None = None,
+        description: str | None = None,
     ) -> None:
-        super().__init__(label, StepExecutor.SHELL)
+        super().__init__(label, StepExecutor.SHELL, description=description)
         if not run or any(not isinstance(arg, str) for arg in run):
             msg = f"Script {label!r}: `run` is the command's argv, a non-empty list of strings"
             raise TypeError(msg)

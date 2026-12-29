@@ -5974,9 +5974,12 @@ export interface components {
          * @description One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
          *
          *     `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
-         *     `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.
+         *     `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere. `description`
+         *     says in one sentence what the step does; None when the workflow gives none.
          */
         ManifestStage: {
+            /** Description */
+            description?: string | null;
             executor: components["schemas"]["StepExecutor"];
             /** Id */
             id: string;

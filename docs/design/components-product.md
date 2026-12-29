@@ -106,6 +106,8 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 - **Skipped** and **Not needed** look the same: dashed and faded.
 - A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. That node grows down for it.
 - A step whose checkpoint warned has a small `error` icon in `status-waiting` by its name, the warning in its title.
+- Hovering or focusing a node or a chip shows what the step does in the one [Tooltip](components.md#tooltip). A box that opens nothing still takes focus for it, with the focus ring; without a description it has no tooltip and takes no focus.
+- The step's and the stage's panel say it under their title, in muted 14 px. The narrow layout's step page says it first.
 - **A box or a chip is a step, an arrow is a move.** Nothing that is not a step looks like one.
 - The main path is the thick line through the rows, solid before the run gets there: 2.4 px `graph-taken` as far as the run went, 2 px `graph-untaken` after.
 - An alternative step is a **chip** under the stage it leaves from: 28 px high, 44 px with its "↺ back to Implement" line. It is quiet (`line` border, muted text) until the run takes it, then `sage-soft` with a `graph-taken` border and its count, "×2". Running, waiting and failed take their status's border. Asking a person is a chip under the stage that asked, only once one asked.

@@ -1,13 +1,36 @@
-"""The stages a `ChangeSet` ends with in the manifest: the wait for review, the merge, and the paths off them."""
+"""A `ChangeSet`'s stages in the manifest: what each does, and those it ends with, from the wait for review on."""
 
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StagePlace, StepExecutor
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
-    from fact.sdk.pull_requests import CI_STAGE, MERGE_STAGE
+    from fact.sdk.ci_reruns import RERUN_STAGE
+    from fact.sdk.classifier import CLASSIFIER_STAGE
+    from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
+    from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, MERGE_STAGE, OPEN_PR_STAGE
+    from fact.sdk.redescribe import REDESCRIBE_STAGE
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
     from fact.sdk.stages import ManifestStage
+
+DESCRIBE_STAGE = "describe"  # the stage of a `Script` filling the `describe` slot, unless it is declared itself
+# what each stage does, for the ones whose declaration does not say (an inline agent or script of a slot included)
+DESCRIPTIONS = {
+    DESCRIBE_STAGE: "Writes the PR's title and description.",
+    OPEN_PR_STAGE: "Pushes the change and opens the PR, or updates the one already open.",
+    CI_STAGE: "Waits for the PR's CI to finish on GitHub.",
+    FIX_CI_STAGE: "Fixes the change when CI fails.",
+    RERUN_STAGE: "Runs the failed CI jobs again when the cause is temporary and not the change.",
+    REDESCRIBE_STAGE: "Writes the PR's title and description again from the final change, once CI is green.",
+    CLASSIFIER_STAGE: "Asks a second model the questions Classify answers, to compare the two; it decides nothing.",
+    CLASSIFY_STAGE: "Decides whether the change can merge on its own or needs a person.",
+    LABEL_STAGE: "Labels the PR with what Classify decided.",
+    REVIEW_STAGE: "Waits for a person to review the PR on GitHub, when the change needs one.",
+    REVIEW_REPLY_STAGE: "Answers a review on the PR and decides whether the change needs more work.",
+    MERGE_STAGE: "Merges the PR on GitHub once CI is green and any review it needs is approved.",
+    SYNC_STAGE: "Brings the latest base branch into the PR when GitHub says it conflicts or is out of date.",
+    RESOLVE_STAGE: "Resolves the conflicts when the base branch does not merge cleanly.",
+}
 
 
 def merge_stages(rework: str | None) -> list[ManifestStage]:

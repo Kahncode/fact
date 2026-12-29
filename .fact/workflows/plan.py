@@ -28,6 +28,7 @@ class Plan(Workflow):
     # alone. The model may change on any message, the harness for a new chat only
     plan = Interactive(
         "Plan",
+        description="Turns an idea into a plan and the tasks to build it, in a chat with a person.",
         prompt="plan",
         output=Proposal,
         choices={"Opus": OPUS, "Sonnet": SONNET, "Astra": ASTRA, "Sol": SOL},

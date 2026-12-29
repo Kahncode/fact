@@ -117,7 +117,7 @@ Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.
 
 Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
 
-A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others and the checkpoints that went wrong. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. It says first what the step does, when the run's manifest has a [description](workflows.md#stages-and-the-manifest) for it. Its state, time and cost open its details, and its attempt opens the others and the checkpoints that went wrong. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
 
 The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
@@ -135,7 +135,7 @@ The page reads the version's moves once per load, before it draws the graph (`li
 
 Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
 
-A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`). A checkpoint belongs to the last step begun before it: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass.
+A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`). A checkpoint belongs to the last step begun before it: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
 
 Three stage ids are still written in `web/`, against the rule that the manifest alone says how a step shows ([ui-runs](../spec/ui-runs.md#run-graph)), because no manifest can say it yet: `push` and `open_pr` in `lib/folded-steps.ts` (the push before the PR is folded into Open PR unless it failed) and `fact_check` in `lib/graph-shape.ts` (a chip, only once it ran). They go once the SDK declares both.
 
