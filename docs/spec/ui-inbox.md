@@ -24,7 +24,7 @@ What waits on a person shows one of two needs:
 - **Needs human action**, a raised hand (never the pause icon, which is for pauses);
 - **Needs instruction**, a question mark.
 
-A finished run's icon and a failed run's are muted, as they only inform.
+A failed run's icon is muted, as it only informs.
 
 Filters, each with its count:
 
@@ -36,7 +36,7 @@ Filters, each with its count:
 | Reviews | PRs to review |
 | Errors | Every other error: a failed run, a refused project version, a factory problem |
 | Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting, a project where [nothing is running](ui-home.md#homes-inbox) |
-| Info | Everything else: a task a run filed (an idea), a finished run, a step's notice |
+| Info | Everything else: a task a run filed (an idea), what a workflow tells |
 
 Each row is under exactly one filter besides All, so their counts add up to All's. The last three go by the notification's [severity](notifications.md).
 
@@ -79,6 +79,12 @@ A task a run filed on its own (`task_filed`) is news, not a request, so it is no
 Why: a filed task is mostly an idea nobody asked for, so the person turns it into work or clears it where it arrives, without opening the task.
 
 Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Drop resolves the item, and so does Plan.
+
+### What a workflow tells
+
+A [notification of a workflow](workflow-sdk.md#a-workflow-tells-a-person) shows the icon it chose, tinted by its severity, its title, and its body as formatted text. When it offers a chat, its button is under the body (secondary), named as the workflow named it.
+
+It resolves once read, like all news: it stays in the pane until another item is opened, and under Resolved after that, its button still there.
 
 ## Needs you card
 

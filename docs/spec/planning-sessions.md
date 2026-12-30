@@ -26,6 +26,7 @@ The person talks to the planner in the web UI, never through a comment on the is
 | **AI edit** | "What is out of date in `.fact/`?" |
 | **New experiment**, **New scorer** | "Help me set up an experiment.", "Help me write a scorer.": the agent asks what it should try or judge |
 | **Ship**, **Drop** on an [experiment](experiments.md#decided-by-a-person), and **Try on live runs** on a [comparison](benchmarks.md#comparisons) | "Ship this variant.", "Drop this experiment." or "Try this variant on live runs.", with its report |
+| A [workflow's notification](workflow-sdk.md#a-workflow-tells-a-person) that offers a chat, such as **Plan these tasks** on a report's | The one its workflow gives |
 | **New chat** | None |
 
 Text the person had typed in the card's answer field is sent in place of the default.

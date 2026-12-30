@@ -132,7 +132,8 @@ A workflow sends a [notification](notifications.md) wherever its code decides to
 
 - a title, and optionally a body and a link, the run's page by default;
 - a severity, `info` unless it says `warning` or `error`, which the Inbox sorts, filters and tints by;
-- an icon, by name, from a fixed list of the design system's. Why a list: the Inbox stays consistent, and a name means the same in every project.
+- an icon, by name, from a fixed list of the design system's. Why a list: the Inbox stays consistent, and a name means the same in every project;
+- optionally a chat to start from it: the button's name and the first message. The click starts a [planning chat](planning-sessions.md#starting) with that message, as every button that opens a chat does, and a second click opens the same chat.
 
 It reads what the run knows to decide: whether a person started it, whether fact merged its change, and why there was nothing to change.
 

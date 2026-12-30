@@ -201,6 +201,8 @@ A change to fact itself (the SDK, a harness adapter) is a task on fact, not an e
 
 **Analyze** on an experiment's page, or its `analyze` cron, starts a run of the [built-in](project-config.md#built-in-workflows) `analyze` workflow, on the project's runner. Its cost is the project's.
 
+Every analysis that ends well, of an experiment or of a [comparison](benchmarks.md#comparisons), [tells a person](workflow-sdk.md#a-workflow-tells-a-person), whoever or whatever started it, with what it recommends and why in a line or two.
+
 **Its scorers run first.** Analyze has the experiment's scorers score the runs they have never scored, and the analysis starts by itself once they are done. The experiment's page says how many runs are left to score. An experiment that lists no scorer is analysed at once.
 
 The runs are those that had ended when Analyze was pressed. One that could not be scored does not hold the analysis back: the report says how many runs have no score. Runs judged at two analyses may have been judged by two versions of a scorer, in both arms alike.
