@@ -157,7 +157,7 @@ A person can release it too: the task is routed again at once. A person's own st
 
 A person can say something to the task's next run when they release it, start it with Run now or answer [the question of a run that failed](gates-and-notifications.md#a-run-that-fails-with-a-gate-open) (`api/src/fact/api/run_instructions.py`).
 
-The text is stored pending, with its author and time, in the release's transaction or in the one that inserts the run's row, so a start refused because the task already has a run stores nothing. Blank text stores nothing. Text over the limit of a gate's note is refused (422), never cut.
+The text is stored pending, with its author and time, in the release's transaction or in the one that inserts the run's row, so a start refused because the task already has a run stores nothing. Blank text stores nothing. What the person writes is refused (422) over the limit of a gate's note, never cut; a failed run's question, stored whole with its answer, does not count toward it.
 
 The author is the person's GitHub login, `factory admin` for an email sign-in without one, or `you` locally: never an email address, which a public project would show.
 
