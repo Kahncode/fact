@@ -124,6 +124,10 @@ Plan or Chat on a task opens the same page. The panel shows once the chat has a 
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages, with the [files](chat-files.md) either side shows. Answered questions show as the person's message, each question with its answer.
 
+A chat opens at its end, on the latest message, at every width. While the person is at the end it stays there as the conversation grows; once they scroll up, nothing moves what they read. Sending a message goes back to the end.
+
+Why: what a person opens a chat for is the last reply, and in a long one it was many screens away.
+
 A message is headed **You** for the person reading, from the moment it is sent, and by the GitHub username of whoever wrote it for anyone else. Why not the username for everyone: one's own name read as somebody else's, and it changed once the message was recorded.
 
 **The panel** has two tabs:
