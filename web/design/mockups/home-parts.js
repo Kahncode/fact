@@ -5,7 +5,7 @@ const HOME_PARTS = (() => {
   /** The projects as their cards show them: 7 days of merges, the last one; `harbor` is paused. */
   const PROJECTS = [
     { name: "atlas", repo: "acme/atlas", state: "Active", needsYou: 4, running: 2, next: 2, merged: [1, 0, 2, 1, 0, 2, 1], last: "2 h ago", cost: "$38.40" },
-    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 0, paused: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", cost: "$12.10" },
+    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 0, paused: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", cost: "$12.10 +?" },
     { name: "harbor", repo: "acme/harbor", state: "Paused", needsYou: 0, running: 0, next: 3, merged: [1, 0, 0, 0, 0, 0, 0], last: "6 days ago", cost: "$2.75" },
     { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], cost: "$0.00" },
   ];
@@ -51,9 +51,19 @@ const HOME_PARTS = (() => {
     `<p class="fx-load"><b class="${p.needsYou ? "on" : ""}">${p.needsYou}</b> <span class="${p.needsYou ? "on" : ""}">need you</span> · ${p.running} running${p.paused ? ` · ${p.paused} paused` : ""} · ${p.next} next</p>`;
   const merged = (p) => `<p class="fx-merged-l">${mline(p.merged)}<span>${total(p)} merged this week${p.last ? ` · last ${p.last}` : ""}</span></p>`;
 
+  const STATUS = { Active: "passed", Onboarding: "running", Paused: "waiting" };
+  /** Where a card or a row of a project leads: its Home, or its setup until it is live. */
+  const projLink = (p) => (p.state === "Onboarding" ? go("onboarding") : go("project-home", p.state === "Paused" ? "Paused" : undefined));
+  /** The merged PRs, when the last one merged, and the cost at the right. */
+  const week = (p) => `<span class="week">${mline(p.merged)}<span>${total(p)} merged${p.last ? ` · ${p.last}` : ""}</span><span class="cost">${p.cost}</span></span>`;
+  /** What every overview of a project shows, in three lines; an onboarding project has its repository alone. */
+  const summaryLines = (p, end = "") =>
+    `<span class="top"><span class="name"><b>${p.name}</b></span><span class="state">${dot(STATUS[p.state])}${p.state}</span>${end}</span>${p.state === "Onboarding" ? `<code>${p.repo}</code>` : `${load(p)}${week(p)}`}`;
+
   /** Home's card of a project: the whole card is its link. */
-  const projCard = (p) =>
-    `<div class="fx-proj"${go("project-home", p.state === "Paused" ? "Paused" : undefined)}><span class="top"><span class="name"><b>${p.name}</b>${paused(p)}</span><span class="arrow" aria-hidden="true">→</span></span>${load(p)}${merged(p)}</div>`;
+  const projCard = (p) => `<div class="fx-proj"${projLink(p)}>${summaryLines(p, '<span class="arrow" aria-hidden="true">→</span>')}</div>`;
+  /** The projects on a narrow window, on Home and on Projects: one list, each row its link. */
+  const projList = (projects) => `<div class="fx-list">${projects.map((p) => `<div class="fx-projrow"${projLink(p)}>${summaryLines(p)}</div>`).join("")}</div>`;
   /** The switcher's row of a project: the same summary, compact. */
   const projRow = (p, current) =>
     `<div class="fx-prow"${current ? ' aria-current="true"' : ""}${go("project-home")}><span class="name"><b>${p.name}</b>${paused(p)}</span>${load(p)}${merged(p)}</div>`;
@@ -84,5 +94,5 @@ const HOME_PARTS = (() => {
   /** A page that fills the window up to its width, as the app's `Page` does (a flex item with auto margins shrinks). */
   const fill = (html, width) => page(html, width).replace('class="fx-page"', 'class="fx-page fx-fill"');
 
-  return { fill, switcherMenu, switcherFloat, switcherSheet, PROJECTS, NEEDS, needsRow, needsList, hsec, mline, total, projCard, projRow, banner, BANNERS };
+  return { fill, switcherMenu, switcherFloat, switcherSheet, STATUS, PROJECTS, NEEDS, needsRow, needsList, hsec, mline, total, projLink, projCard, projList, projRow, banner, BANNERS };
 })();

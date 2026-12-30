@@ -3,7 +3,6 @@
 (() => {
   addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>' });
   const H = HOME_PARTS;
-  const STATUS = { Active: "passed", Onboarding: "running", Paused: "waiting" };
   const ALL = H.PROJECTS;
 
   const n = (value, strong = false) => `<span style="font-family:var(--font-mono);${strong ? "font-weight:700" : "color:var(--ink-muted)"}">${value}</span>`;
@@ -12,9 +11,9 @@
   const merged = (p) =>
     `<span class="row" style="gap:8px;flex-wrap:nowrap;white-space:nowrap">${H.mline(p.merged)}${n(H.total(p), true)}${p.last ? `<span class="cap">· last ${p.last}</span>` : ""}</span>`;
   function row(p) {
-    const state = chip(STATUS[p.state], p.state);
+    const state = chip(H.STATUS[p.state], p.state);
     const to = p.state === "Onboarding" ? ["onboarding"] : ["project-home", p.state === "Paused" ? "Paused" : undefined];
-    if (p.state === "Onboarding") return { cells: [nameCell(p), state, "", "", `<span class="cap">Setting up: its setup PR waits to be merged</span>`, ""], to };
+    if (p.state === "Onboarding") return { cells: [nameCell(p), state, "", "", "", ""], to };
     return { cells: [nameCell(p), state, n(p.needsYou, p.needsYou > 0), n(`${p.running} · ${p.paused ? `${p.paused} paused · ` : ""}${p.next}`), merged(p), n(p.cost)], to };
   }
   const COLUMNS = ["Project", "State", ["Needs you", "num"], ["Running · next", "num"], "Merged, 7 days", ["Cost, 7 days", "num"]];
@@ -33,15 +32,6 @@
     Error: () => errorBox("Could not load the projects: the API did not answer."),
   };
 
-  const item = (p) => ({
-    title: `<span style="font-family:var(--font-heading)">${p.name}</span>`,
-    facts:
-      p.state === "Onboarding"
-        ? [dot("running"), "Onboarding", mono(p.repo)]
-        : [dot(STATUS[p.state]), p.state, p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running, ${p.paused ? `${p.paused} paused, ` : ""}${p.next} next`, `${H.total(p)} merged`, mono(p.cost)],
-    end: "",
-    to: p.state === "Onboarding" ? ["onboarding"] : ["project-home"],
-  });
   function phone(state) {
     const top = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Projects</h2>${!["No projects yet", "Loading", "Error"].includes(state) ? btn(`Filters${state === "Filtered: paused" ? ` ${mono("<b>1</b>")}` : ""}`, { icon: "filters", size: "lg" }) : ""}</div><div>${btn("New project", { variant: "default", icon: "add", to: ["new-project"] })}</div>`;
     const chipOn = `<div class="row"><button class="fx-filter" aria-pressed="true" aria-label="Remove State: Paused">State: Paused${icon("close")}</button></div>`;
@@ -50,9 +40,9 @@
     const filtersSheet = () =>
       sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${labeled("State", `All (${ALL.length})`)}${labeled("Order", "Needs you first")}${btn("Show results", { variant: "default", icon: "filters" })}</div>` }], "Filters");
     const PHONE = {
-      "Every project": () => search("", "All") + list(ALL.map(item)),
-      "Filters sheet": () => search("", "All") + list(ALL.map(item)) + filtersSheet(),
-      "Filtered: paused": () => search("", "Paused") + list(ALL.filter((p) => p.state === "Paused").map(item)),
+      "Every project": () => search("", "All") + H.projList(ALL),
+      "Filters sheet": () => search("", "All") + H.projList(ALL) + filtersSheet(),
+      "Filtered: paused": () => search("", "Paused") + H.projList(ALL.filter((p) => p.state === "Paused")),
       "Search matches nothing": () => search("orbit", "All") + noMatch("No project matches."),
       "No projects yet": () => empty("seedling", "No projects yet", "Plant the first one.", "section"),
       Loading: () => loading("Loading the projects…"),

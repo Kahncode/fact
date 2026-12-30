@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { PHONE } from "./phone";
 
 // A new project's onboarding against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding with nothing
 // run for it, `example/broken`'s `.fact/project.yaml` does not read, `example/shop`'s does, and `empty` is live. Its
@@ -54,4 +55,19 @@ test("a live project's setup ends on Connect a runner, and Connect later opens i
   await expect(page.getByRole("region", { name: /^Connect a runner to empty/ })).toBeVisible();
   await page.getByRole("link", { name: /Connect later|Open empty/ }).click();
   await expect(page).toHaveURL(/\/projects\/empty$/);
+});
+
+test.describe("on a phone", () => {
+  test.use(PHONE);
+
+  test("an onboarding project's row opens its setup, from Home and from Projects", async ({
+    page,
+  }) => {
+    for (const from of ["/", "/projects"]) {
+      await page.goto(from);
+      const list = page.getByRole("list", { name: "Projects", exact: true });
+      await list.getByRole("link", { name: /^widgets/ }).tap();
+      await expect(page).toHaveURL(/\/projects\/widgets\/onboarding$/);
+    }
+  });
 });

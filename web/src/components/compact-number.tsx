@@ -9,12 +9,15 @@ export function CompactNumber({
   value,
   usd = false,
   suffix = "",
+  inLink = false,
 }: {
   /** A count, or with `usd` an amount in dollars (the API's decimal string or a number). */
   value: number | string;
   usd?: boolean;
   /** Text after the figure and its exact value, such as `+` for a cost some steps did not report. */
   suffix?: string;
+  /** Inside a link, which holds no tab stop of its own: the tooltip opens on hover alone. */
+  inLink?: boolean;
 }) {
   const amount = Number(value);
   const shown = (usd ? formatCompactUsd(amount) : formatCompact(amount)) + suffix;
@@ -22,7 +25,7 @@ export function CompactNumber({
   if (shown === exact) return <>{shown}</>;
   return (
     <Tooltip content={exact}>
-      <TooltipTarget>{shown}</TooltipTarget>
+      {inLink ? <span>{shown}</span> : <TooltipTarget>{shown}</TooltipTarget>}
     </Tooltip>
   );
 }

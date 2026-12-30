@@ -3,7 +3,6 @@
 (() => {
   const H = HOME_PARTS;
   const SHOWN = 5;
-  const yours = H.PROJECTS.filter((p) => p.state !== "Onboarding");
   const needsCount = H.NEEDS.length;
 
   /** The line under Needs you: how many more, and the chats whose turn it is. */
@@ -22,7 +21,7 @@
   };
   const projectsSection = (body) => H.hsec("Your projects", null, ["projects"], body);
   const PROJECTS = {
-    full: () => projectsSection(`<div class="fx-projs">${yours.map(H.projCard).join("")}</div>`),
+    full: () => projectsSection(`<div class="fx-projs">${H.PROJECTS.map(H.projCard).join("")}</div>`),
     loading: () => projectsSection(loading("Loading the projects…")),
     error: () => projectsSection(errorBox("Could not load the projects: the API did not answer.")),
   };
@@ -48,11 +47,6 @@
     facts: [`<span class="fx-pchip">${r.project}</span>`, r.need, r.problem ? r.ask : "", r.priority ?? r.age, r.priority ? r.age : ""].filter(Boolean),
     to: r.chat ? ["chat"] : r.problem ? ["project-home", "Several problems"] : ["home-inbox"],
   });
-  const projectItem = (p) => ({
-    title: `${p.name} ${p.state === "Paused" ? '<span class="fx-paused">paused</span>' : ""}`,
-    facts: [p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running`, ...(p.paused ? [`${p.paused} paused`] : []), `${H.total(p)} merged this week`],
-    to: ["project-home"],
-  });
   const phoneHead = (title, count, to) => `<h3 style="font-size:18px;line-height:28px"${go(to)}>${title}${count === null ? "" : ` <b style="font-family:var(--font-mono);font-size:16px">${count}</b>`} ${icon("more")}</h3>`;
   function phone(state) {
     if (state.startsWith("No project yet")) return H.newProject.firstPhone(state === "No project yet" ? "steps" : "picker");
@@ -62,7 +56,7 @@
       Error: () => errorBox("Could not load the inbox: the API did not answer."),
       "Nothing needs you": () => empty("coffee", "Nothing in your inbox", "", "small"),
     }[state]?.() ?? list(rowsOf(state).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>2 more in Inbox, 2 chats are your turn</a>`;
-    const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects: the API did not answer.") }[state]?.() ?? list(yours.map(projectItem));
+    const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects: the API did not answer.") }[state]?.() ?? H.projList(H.PROJECTS);
     const top = state === "A project was deleted" ? deleted : "";
     const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount + (state === "A deployment approval" ? 1 : 0);
     return `${top}${h}${phoneHead("Your projects", null, "projects")}${projects}${phoneHead("Needs you", count, "home-inbox")}${needs}`;

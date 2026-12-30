@@ -45,10 +45,16 @@
 
 /* a project's card on Home, and its row in the switcher (`project-summary.tsx`) */
 .fx-projs { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 12px; }
-.fx-proj { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--card-foreground); transition: border-color 0.15s; }
+.fx-proj, .fx-projrow { display: flex; flex-direction: column; gap: 8px; }
+.fx-proj { padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--card-foreground); transition: border-color 0.15s; }
+.fx-projrow { gap: 4px; padding: 12px; } .fx-projrow + .fx-projrow { border-top: 1px solid var(--border); } .fx-projrow:hover { background: var(--accent); }
 .fx-proj:hover { border-color: var(--sage); } .fx-proj:hover .arrow { color: var(--sage-ink); transform: translateX(2px); }
 .fx-proj .name, .fx-prow .name { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; } .fx-proj .name b { font: 600 18px/28px var(--font-heading); } .fx-prow .name b { font: 600 14px/20px var(--font-heading); }
-.fx-proj .top { display: flex; align-items: center; gap: 8px; } .fx-proj .arrow { color: var(--ink-muted); transition: transform 0.15s; }
+.fx-projrow .name { display: flex; flex: 1; min-width: 0; } .fx-projrow .name b { font: 600 14px/20px var(--font-heading); }
+.fx-proj .top, .fx-projrow .top { display: flex; align-items: center; gap: 8px; } .fx-proj .arrow { color: var(--ink-muted); transition: transform 0.15s; }
+.fx-proj .state, .fx-projrow .state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.fx-proj code, .fx-projrow code { font: 12px/16px var(--font-mono); color: var(--ink-muted); overflow-wrap: anywhere; }
+.fx-proj .week, .fx-projrow .week { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); } .week .cost { margin-left: auto; font-family: var(--font-mono); }
 .fx-load { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-load b { font: 700 14px var(--font-mono); } .fx-load .on { color: var(--ink); }
 .fx-merged-l { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .fx-mline { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; } .fx-mline i { display: block; width: 4px; background: var(--sage); } .fx-mline i.z { height: 2px; background: var(--line); }
