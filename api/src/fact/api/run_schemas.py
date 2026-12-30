@@ -20,7 +20,7 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
-from fact.core.pool_pause import RunHold
+from fact.core.pool_pause import RunPause
 from fact.core.run_end import RunEnd
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -151,6 +151,9 @@ class RunOut(BaseModel):
     # when fact deleted its files (logs, transcripts, diffs), 30 days after it ended; None: they are still there
     files_deleted_at: datetime | None = None
     outputs: list[OutputOut] = Field(default_factory=list)  # what the run produced, as its steps recorded it
+    # what paused it, while it is (`fact.api.run_holds.paused_runs`): it then reads Paused, whatever its `status`; only
+    # the answers that show a run have it (the runs list, the run's page, a task's runs)
+    paused: RunPause | None = None
 
 
 class CurrentStage(BaseModel):
@@ -179,8 +182,6 @@ class RunRow(RunOut):
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
     current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
     prs: list[RunPR] = Field(default_factory=list)
-    # what holds the run while it waits for a slot: its pool's pause, until when (`fact.api.run_holds`); None: nothing
-    pool_hold: RunHold | None = None
 
 
 class TaskNeeds(BaseModel):
@@ -223,5 +224,4 @@ class RunDetail(RunOut):
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks
-    pool_hold: RunHold | None = None  # what holds the run while it waits for a slot, as on its row
     can_benchmark: bool = False  # it ended and its task can be added to the benchmarks

@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 
 type QueueGroup = Schemas["QueueGroup"];
-export type HeldGroup = Exclude<QueueGroup, "asking" | "running" | "next">;
+export type HeldGroup = Exclude<QueueGroup, "asking" | "running" | "paused" | "next">;
 
 /** The Queue view's held groups (docs/spec/ui-tasks.md, Queue) and their headings. */
 export const HELD_TITLES: Record<HeldGroup, string> = {

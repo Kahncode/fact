@@ -4,6 +4,9 @@ import { taskStatus, type StatusDetail } from "@/lib/task-status";
 import { PR, ended, run, type Task } from "@/lib/task-status.fixtures";
 import { task } from "@/test/fixtures";
 
+const OPEN_PR = { ...PR, state: "open" } as const;
+const PAUSED = { cause: "person", until: null, pool: "acme/linux", machine_id: null } as const;
+
 // A task with a run going: the state its run is in, and the detail line from the run.
 test.each<[string, Task, string, StatusDetail | undefined]>([
   [
@@ -20,6 +23,21 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     }),
     "Running",
     { lineType: "text", text: "implementing" },
+  ],
+  [
+    "paused run",
+    task({ queue: "running", last_run: run({ status: "waiting", paused: PAUSED }) }),
+    "Paused",
+    { lineType: "text", text: "until a person resumes pool linux" },
+  ],
+  [
+    "paused run already waiting on a review",
+    task({
+      queue: "running",
+      last_run: run({ status: "waiting", waiting_for: "review", prs: [OPEN_PR], paused: PAUSED }),
+    }),
+    "In review",
+    { lineType: "pr", pr: OPEN_PR },
   ],
   [
     "planning run",

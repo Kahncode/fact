@@ -24,7 +24,7 @@ type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
 
 // The run graph (docs/spec/ui-runs.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
-// wheel to zoom, no scrollbars. It opens at zoom 1 centered on the run's cursor (the stage running or waiting, else the
+// wheel to zoom, no scrollbars. It opens at zoom 1 centered on the run's cursor (the stage running, waiting or paused, else the
 // one that ran last) and, while following (the follow button pressed), pans (never zooms) to keep the cursor centered
 // as the run moves. Panning or zooming by hand stops following, and while the pointer is over the canvas the view stays
 // still; the follow button turns it back on. The main path is drawn in the accent color as far as the run went, with a
@@ -151,7 +151,7 @@ export function RunGraph({
   /** How many runs went along each edge, which each way's share is from (Insights). */
   counts?: readonly EdgeRuns[] | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
-  run?: Pick<Run, "steps" | "status" | "outcome" | "end"> | undefined;
+  run?: Pick<Run, "steps" | "status" | "outcome" | "end" | "paused"> | undefined;
   now: Date;
   /** The node of the selected step is outlined, a folded step's being the one it follows. */
   selected?: Step | undefined;
@@ -163,7 +163,12 @@ export function RunGraph({
 }) {
   const graph = buildGraph(
     manifest,
-    run && { steps: run.steps, end: run.end ?? null, finished: run.status === "finished" },
+    run && {
+      steps: run.steps,
+      end: run.end ?? null,
+      paused: run.paused ?? null,
+      finished: run.status === "finished",
+    },
     now,
     moves,
   );

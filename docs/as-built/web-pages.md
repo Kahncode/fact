@@ -14,7 +14,7 @@ Deleting a project lands here with a notice.
 
 A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out.
 
-The queue names no pool, cap or slot: a run asking for its slot back is shown running, and a task waiting for a slot is simply next.
+The queue names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
 
 ## Inbox
 
@@ -67,7 +67,7 @@ The card of a refusal says whose problem it is, by the refusal's class. A `proje
 
 The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](task-mirror.md)), so it shows at once and does not wait for GitHub.
 
-**Queue** shows what runs, what is next in the scheduler's own order, and what is held, by reason. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
+**Queue** shows what runs, what is paused, what is next in the scheduler's own order, and what is held, by reason. A group with no task is not drawn, here and on a project's Home; with none, the queue is empty and says so. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
 
 Every group of the Queue, **All tasks** and **Finished** load 30 rows at a time as you scroll, searched, filtered, ordered and counted by the API ([task lists](task-lists.md)), so their tables do not sort by a header. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
 
@@ -75,7 +75,7 @@ Rows have no actions, so a run starts only where the task is in view.
 
 Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
 
-A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate or for a deployment approval, and a task held for a person, the failure cap included, show as Needs you; a run waiting for its PR's review shows as In review.
 
@@ -97,73 +97,11 @@ Below 1024 px each run is an item: its task's title, then its status and stage, 
 
 Its own date filter is in local days on the run's creation. A link from Insights counts UTC days, as Insights does, on the time that number is about: the creation, the merge, the run's end, or the days its steps cost something. What the link set shows as removable chips.
 
+A [paused](runner-pools.md#a-paused-run) run reads Paused in place of its stage, with what paused it and until when. `pauseText` (`lib/run-wait.ts`) writes those words from the pause's cause, for every place that shows them: the list, the run's page, a task's row and page, and Home. No hint tells that a machine went silent, so what shows an open run is read again every 30 seconds.
+
 ## A run's page
 
-The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores), its details and the task's earlier runs (`run/run-column.tsx`). On a narrow window the details come last.
-
-Run now appears on the task's newest failed run, under the same rules as on the task's page.
-
-An instruction added to a run shows as queued until a session takes it, then in that step's Instructions tab. Open in Temporal shows to factory admins only: the API gives the link to no one else.
-
-Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages count a step's tokens and cost alike; the alternative was another endpoint.
-
-Insights counts finished steps only, so a running step's tokens show here first.
-
-The model shown, in a step's details and both tables, is the main one that answered, else the one the code asked for, after its provider when the code names one (`openrouter · z-ai/glm-5.4`). The totals group by harness, provider and model; [Insights](insights.md#cost-and-time) groups by harness and model alone. The row says under it how many other models answered, and which one was asked for where it differs. A step's details list each model that answered, when several did, with its calls, tokens and cost.
-
-### A run on a narrow window
-
-Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.tsx`): a row per attempt with its state, time, cost, attempt number and how much failed. The last comes from what Wait for CI records (`outputs.failures` of `outputs.checks`); another step's row has its state alone, since no other step records a count.
-
-Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
-
-A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. It says first what the step does, when the run's manifest has a [description](workflows.md#stages-and-the-manifest) for it. Its state, time and cost open its details, and its attempt opens the others and the checkpoints that went wrong. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
-
-The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
-
-### Run graph
-
-The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest. An old run therefore keeps its shape.
-
-Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the stages any agent step can lead to. Each alternative path is a chip under the main-path stage it leaves from. In a run (`lib/graph-places.ts`), an attempt belongs to a chip under the last main-path stage begun before it: the declared chip when that is the declared stage, else one of its own, `<stage>@<under>`, so nothing in `web/` knows which steps run at two places. Insights keeps the declared chip alone: the version's moves do not say which stage a step reached through another came from.
-
-The edges (`lib/graph-moves.ts`) are the main path, a stem to each chip, and the moves back. A run's graph has the moves back that run made, each once with its count and the stages that ran again because of it. In Insights they are those the version's runs made ([edge shares and moves](insights.md#edge-shares-and-moves)), or the declared ones before any run. A move to the next main-path stage counts on that edge; one over other stages is a `jump`, an edge of its own over the row, and leaves those between untaken. A step that goes back to the stage it hangs under puts an arrowhead on its stem (`returned`). Insights draws no jump, and a chip's way back only while brought out; a failed stage's (`loop`) always, beside its label.
-
-A stage that asked a person has a chip of its own for it, by the id `needs_human@<stage>`, since several stages of one run may ask.
-
-The page reads the version's moves once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. On a run's page they only give a node, from the start, to a stage the manifest does not list, so the run reaching it moves no other.
-
-Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked, a stage `hidden_until_started` it ran) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
-
-A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`), nor a stage of Insights. Its step belongs to the last step begun before it that is not folded: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass. The panel's title and description stay those of the step it belongs to.
-
-The folded step that ended the run is shown as a step of its own, on a row of the graph under the rest. The run's `end` names it, by stage and attempt ([how a run ends](run-lifecycle.md)). The page never infers it from the steps: a checkpoint that failed only warns, and the run goes on past it.
-
-A stage `hidden_until_started` is a chip only where the run, or in Insights a run of the version, ran it.
-
-A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
-
-A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next.
-
-A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
-
-The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
-
-In Insights the same graph carries numbers and no status.
-
-### Step output
-
-A step's panel has a tab per attempt of its stage, one per checkpoint after it that went wrong ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. Once the run's files were deleted (`files_deleted_at`), the transcript or the log is an empty state saying so, the tabs the step's row fills stay, and no file is asked for (`DeletedOutput`). The prompt shows as plain text, since rendering it would hide the tags the agent read.
-
-The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
-
-The transcript is built in the browser from fact's transcript events, the same for every harness ([harnesses](harnesses.md)), so it needs no API of its own. The harness's own output is a download, for debugging.
-
-Messages show in full, and the tool calls between two of them fold into one line. A subagent is one line that opens its own transcript beside its parent's, at any depth. The bar searches, and steps through the errors.
-
-Files edited comes from git, not from the agent's calls: what the step's commits changed, so a change made by a shell command counts, and the same change shows the same under every harness. A file links to the call that edited it when one did.
-
-Each log line starts unstyled: colours do not carry over from the line before.
+Its graph, steps and step output are in [a run's page](web-run-page.md).
 
 ## Chats
 

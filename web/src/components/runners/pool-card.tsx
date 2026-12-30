@@ -217,8 +217,8 @@ export function PoolCard({
             </>
           ) : (
             <>
-              Paused: &ldquo;{pool.pause.reason}&rdquo; Runs already going carry on; no new run
-              starts.
+              Paused: &ldquo;{pool.pause.reason}&rdquo; Runs already going stop at their next step;
+              no new run starts.
             </>
           )}
         </p>

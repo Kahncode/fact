@@ -12,6 +12,7 @@ import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration, taskRunSeconds } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
+import { pauseText } from "@/lib/run-wait";
 import { isInternalKey, shortKey } from "@/lib/task-key";
 import { HIDDEN_BLOCKER } from "@/lib/task-status";
 import { foldKeys, KEYS_IN_SECTION, KEYS_ON_LINE } from "@/lib/task-waits";
@@ -91,7 +92,10 @@ function Joins({
 
 /** Where the task stands in the queue, as the scheduler's preview puts it, with its most specific hold. */
 function QueuePlace({ project, task }: { project: string; task: Detail }) {
-  if (task.queue === "running") return <span>Running</span>;
+  if (task.queue === "running") {
+    const pause = task.last_run?.paused;
+    return <span>{pause ? pauseText(pause) : "Running"}</span>;
+  }
   if (task.queue === "next") {
     return (
       <span>

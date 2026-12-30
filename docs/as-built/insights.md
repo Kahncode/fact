@@ -97,7 +97,7 @@ Why the first move: a run that loops takes several edges out of one stage (back 
 
 ## Project activity
 
-`GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs (which no page shows) and known cost of those days. Here each PR counts, not each change set.
+`GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, those [paused](runner-pools.md#a-paused-run) counted apart, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs (which no page shows) and known cost of those days. Here each PR counts, not each change set.
 
 ## From a count to its runs
 

@@ -13,9 +13,10 @@ from fact.api.lookups import project_or_404, run_or_404
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.run_detail import run_extras
-from fact.api.run_holds import with_holds
+from fact.api.run_filters import ProjectRunFilter, RunFilter
+from fact.api.run_holds import paused_runs
 from fact.api.run_outputs import outputs_by_run
-from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, count_rows, list_rows
+from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, list_page
 from fact.api.run_schemas import (
     RunCreate,
     RunDetail,
@@ -148,14 +149,15 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-    Each row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of
+    Each row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`
+    or `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of
     the viewer's own projects
     (`listed`).
     """
     listed_projects = listed_ids(request.state.viewer)
-    response.headers[TOTAL_HEADER] = str(await count_rows(session, scope, listed_projects))
-    rows = await list_rows(session, scope, limit, offset, listed_projects)
-    return await with_holds(request.app.state.settings, session, rows)
+    total, rows = await list_page(request.app.state.settings, session, scope, limit, offset, listed_projects)
+    response.headers[TOTAL_HEADER] = str(total)
+    return rows
 
 
 @router.get(
@@ -173,9 +175,9 @@ async def list_project_runs(  # noqa: PLR0913 - the route's parameters
 ) -> list[RunRow]:
     """Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project."""
     scope_of_project = RunFilter(**scope.model_dump(), project=project)
-    response.headers[TOTAL_HEADER] = str(await count_rows(session, scope_of_project))
-    rows = await list_rows(session, scope_of_project, limit, offset)
-    return await with_holds(request.app.state.settings, session, rows)
+    total, rows = await list_page(request.app.state.settings, session, scope_of_project, limit, offset)
+    response.headers[TOTAL_HEADER] = str(total)
+    return rows
 
 
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])
@@ -185,7 +187,8 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     order = (Step.queued_at, Step.started_at, Step.stage_id, Step.attempt)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
-    out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
+    paused = await paused_runs(request.app.state.settings, session, Run.id == run_id)
+    out = RunOut.model_validate(run).model_copy(update={"outputs": outputs, "paused": paused.get(run_id)})
     viewer = request.state.viewer  # the route's policy read it
     await session.refresh(run, ["manifest"])
     extras = await run_extras(session, request.app.state.settings, store, run, outputs, viewer=viewer)

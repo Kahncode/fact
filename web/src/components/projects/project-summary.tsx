@@ -9,7 +9,7 @@ import { CARD } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 // A project's summary, one component for the user home's cards and the project switcher's rows
-// (docs/spec/ui-home.md, Home): its name, what needs you, its runs going and next
+// (docs/spec/ui-home.md, Home): its name, what needs you, its runs going, those paused and next
 // up, and its PRs merged in the last 7 days. The card is a link to the project and looks like one.
 
 export function PausedChip() {
@@ -31,7 +31,8 @@ function Load({ summary }: { summary: ProjectSummary }) {
       {activity && (
         <>
           {" "}
-          · {activity.running} running · {activity.next_up} next
+          · {activity.running} running
+          {activity.paused > 0 && ` · ${String(activity.paused)} paused`} · {activity.next_up} next
         </>
       )}
     </p>
@@ -112,6 +113,7 @@ export function ProjectListRow({ summary }: { summary: ProjectSummary }) {
               {needsYou} need you
             </span>
             {activity && <span>{activity.running} running</span>}
+            {activity && activity.paused > 0 && <span>{activity.paused} paused</span>}
             {activity && <span>{mergedCount(activity)} merged this week</span>}
           </span>
         </span>

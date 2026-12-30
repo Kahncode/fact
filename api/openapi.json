@@ -6492,6 +6492,19 @@
         ],
         "type": "string"
       },
+      "PauseCause": {
+        "description": "What paused a run (`RunPause.cause`): each has its words in the UI (`ui-runs.md`, Runs).",
+        "enum": [
+          "usage_reserve",
+          "person",
+          "misconfigured",
+          "daily_budget",
+          "no_runner",
+          "runner_disconnected"
+        ],
+        "title": "PauseCause",
+        "type": "string"
+      },
       "PauseIn": {
         "properties": {
           "reason": {
@@ -7706,6 +7719,11 @@
             "title": "Next Up",
             "type": "integer"
           },
+          "paused": {
+            "default": 0,
+            "title": "Paused",
+            "type": "integer"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -8579,6 +8597,7 @@
         "enum": [
           "asking",
           "running",
+          "paused",
           "next",
           "needs_you",
           "waiting",
@@ -10008,10 +10027,10 @@
             "title": "Outputs",
             "type": "array"
           },
-          "pool_hold": {
+          "paused": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RunHold"
+                "$ref": "#/components/schemas/RunPause"
               },
               {
                 "type": "null"
@@ -10197,7 +10216,7 @@
         "type": "string"
       },
       "RunHold": {
-        "description": "What holds a run going on, until when (None: until resumed) and why.\n\nIts pool's pause, no runner on the pool it keeps to, or its project's budget.",
+        "description": "What holds a run going on, until when (None: until resumed) and why.\n\nIts pool's pause, or its project's budget.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -10236,7 +10255,6 @@
         "description": "What holds a run going on (`RunHold.held_by`).",
         "enum": [
           "pool_pause",
-          "no_runner",
           "daily_budget"
         ],
         "title": "RunHoldCause",
@@ -10365,6 +10383,16 @@
             },
             "title": "Outputs",
             "type": "array"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "project_id": {
             "title": "Project Id",
@@ -10512,6 +10540,53 @@
         "title": "RunPR",
         "type": "object"
       },
+      "RunPause": {
+        "description": "What paused a run, and until when: it stopped, and only capacity coming back makes it go on.\n\nWorked out at each read (`fact.api.run_holds.paused_runs`), never stored.",
+        "properties": {
+          "cause": {
+            "$ref": "#/components/schemas/PauseCause"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "cause"
+        ],
+        "title": "RunPause",
+        "type": "object"
+      },
       "RunRow": {
         "description": "A row of the runs list: the run plus what the Runs page shows of it.",
         "properties": {
@@ -10647,10 +10722,10 @@
             "title": "Outputs",
             "type": "array"
           },
-          "pool_hold": {
+          "paused": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RunHold"
+                "$ref": "#/components/schemas/RunPause"
               },
               {
                 "type": "null"
@@ -13036,6 +13111,7 @@
           "planned",
           "ready",
           "running",
+          "paused",
           "needs_you",
           "in_review",
           "done",
@@ -15702,6 +15778,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPause"
               },
               {
                 "type": "null"
@@ -24730,7 +24816,7 @@
     },
     "/api/v1/runs": {
       "get": {
-        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs and what holds it (its pool's pause). Only the runs of\nthe viewer's own projects\n(`listed`).",
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`\nor `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of\nthe viewer's own projects\n(`listed`).",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {

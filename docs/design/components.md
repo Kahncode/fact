@@ -44,7 +44,7 @@ Copying is the copy icon alone, on the top right of what it copies: every code b
 
 ### StatusDot
 
-`ui/status-dot`. `status` is `queued`, `waiting`, `running`, `passed` or `failed` (the `Status` type of `web/src/lib/status.ts`). Sizes are 8, 10 and 12 px; `pulse` is for something going on now.
+`ui/status-dot`. `status` is `queued`, `waiting`, `running`, `paused`, `passed` or `failed` (the `Status` type of `web/src/lib/status.ts`). Sizes are 8, 10 and 12 px; `pulse` is for something going on now. `paused` draws the `held` icon in the dot's place, filled, 12 px, in `muted-foreground`: grey, as nobody has to act.
 
 Components take a status, never a `bg-status-*` class string.
 

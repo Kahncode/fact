@@ -8,7 +8,7 @@ import {
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import type { paths } from "@/api/schema";
-import { LABELS_STALE_MS } from "@/lib/refresh-times";
+import { LABELS_STALE_MS, openRunsPoll, RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
 import { otherLabels } from "@/lib/task-labels";
 
 // The Tasks tab's lists (docs/spec/ui-tasks.md, Views): the API filters, orders, counts and pages them, and the page
@@ -46,6 +46,11 @@ export function taskPagesQuery(project: string, filters: TaskFilters) {
       const next = pages.length * TASKS_PAGE;
       return next < last.total ? next : undefined;
     },
+    refetchInterval: ({ state }) =>
+      openRunsPoll(
+        state.data?.pages.flatMap((page) => page.tasks.map((task) => task.last_run)) ?? [],
+        SAFETY_NET_MS,
+      ),
   });
 }
 
@@ -112,6 +117,13 @@ export function queueQuery(project: string) {
         }),
         `could not load the queue of ${project}`,
       ),
+    // its groups tell the paused runs from the running ones
+    refetchInterval: ({ state }) => {
+      const going = state.data?.groups.some(
+        ({ group, count }) => count > 0 && (group === "running" || group === "paused"),
+      );
+      return going ? RUNNER_POLL_MS : SAFETY_NET_MS;
+    },
   });
 }
 

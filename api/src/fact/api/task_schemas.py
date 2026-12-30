@@ -10,6 +10,7 @@ from fact.api.task_queue import MirroredView, TaskQueue
 from fact.api.task_run_waits import RunWait
 from fact.api.task_totals import TaskTotals
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.pool_pause import RunPause
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +30,7 @@ class TaskRun(BaseModel):
     # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)
     stage: CurrentStage | None = None
     waiting_for: RunWait | None = None
+    paused: RunPause | None = None  # what paused it, while it is
     # a planning run's: its chat is still open, the run going or holding a draft (`fact.api.task_chat_runs`); None for
     # any other run
     chat_open: bool | None = None

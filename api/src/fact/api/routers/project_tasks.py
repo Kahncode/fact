@@ -33,6 +33,7 @@ from fact.api.mirror_writes.internal import read_internal
 from fact.api.mirror_writes.refresh import rehydrate
 from fact.api.projects import registered
 from fact.api.routers.tasks import refresh_mirror
+from fact.api.run_holds import paused_runs
 from fact.api.run_outputs import outputs_by_run
 from fact.api.run_schemas import RunOut
 from fact.api.scheduler import start_ready
@@ -216,13 +217,19 @@ async def get_task(
     )
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
-    runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
+    paused = await paused_runs(state.settings, session, Run.id.in_([r.id for r in found])) if found else {}
+    runs = [
+        RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, []), "paused": paused.get(r.id)})
+        for r in found
+    ]
     totals = await task_totals(session, project, [task_key])
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
     newest, work = _newest(found)
     chats = await open_chat_runs(session, found[:1])
     fields: dict[str, Any] = out.model_dump() | {
-        "last_run": task_run(newest, outputs, await run_waits(session, found[:1]), chats) if newest else None,
+        "last_run": task_run(newest, outputs, await run_waits(session, found[:1]), chats, paused.get(newest.id))
+        if newest
+        else None,
         "last_work_run": task_run(work, outputs, {}) if work else None,
         "totals": totals.get(task_key.lower(), TaskTotals()),
         "schedule": schedules.get(task_key.lower()),

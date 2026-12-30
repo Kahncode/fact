@@ -1,11 +1,12 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
 import { taskHoldDetail } from "@/lib/holds";
+import { pauseWords } from "@/lib/run-wait";
 import { isHumanTask, isMarkedPlanned } from "@/lib/task-labels";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
 // A task's one state (docs/spec/ui-tasks.md, Task state), the same on the Tasks list, its page and the
-// Queue: Idea, Planning (a planning run open on it), Planned, Ready, Running, Needs you, In review, Done or Dropped,
+// Queue: Idea, Planning (a planning run open on it), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped,
 // written by the UI from the API's structured fields (never a hold sentence from the API). What holds a ready task
 // (the tasks it waits on, a parent not ready, a paused project, a full pool, ...) is its detail line, never a state;
 // Needs you is a task held for a person (`fact:needs-human`, the failure cap). The detail line holds a few words,
@@ -73,12 +74,13 @@ export function runWords(run: TaskRun): string {
     default:
       break;
   }
+  if (run.paused) return "Paused";
   if (run.status === "queued") return "Starting";
   if (run.status === "waiting") return "Waiting";
   return run.stage?.label ?? "Running";
 }
 
-/** The state of a task while a run of it goes: Planning, Needs you at a gate or a deployment approval, In review, else Running. */
+/** The state of a task while a run of it goes: Planning, Needs you at a gate or a deployment approval, In review, Paused, else Running. */
 function goingStatus(run: TaskRun): TaskStatus {
   const runId = run.id;
   if (run.trigger === "plan") return status("planning", undefined, runId);
@@ -94,6 +96,7 @@ function goingStatus(run: TaskRun): TaskStatus {
     default:
       break;
   }
+  if (run.paused) return status("paused", text(pauseWords(run.paused)), runId);
   const words = runWords(run);
   return status("running", words === "Running" ? undefined : text(words.toLowerCase()), runId);
 }

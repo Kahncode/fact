@@ -144,10 +144,18 @@ const COLUMNS: Column<ProjectSummary>[] = [
   {
     id: "load",
     header: "Running · next",
-    cell: activityCell((a) => `${String(a.running)} · ${String(a.next_up)}`),
+    cell: activityCell((a) =>
+      [a.running, ...(a.paused > 0 ? [`${String(a.paused)} paused`] : []), a.next_up].join(" · "),
+    ),
     sort: ({ activity }) => activity?.running ?? null,
     item: 3,
-    itemCell: activityItem((a) => `${String(a.running)} running, ${String(a.next_up)} next`),
+    itemCell: activityItem((a) =>
+      [
+        `${String(a.running)} running`,
+        ...(a.paused > 0 ? [`${String(a.paused)} paused`] : []),
+        `${String(a.next_up)} next`,
+      ].join(", "),
+    ),
     align: "right",
   },
   {

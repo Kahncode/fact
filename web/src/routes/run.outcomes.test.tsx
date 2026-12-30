@@ -202,3 +202,24 @@ test("a run held for a deployment approval says where to give it, never asks for
   expect(screen.getByText(/^Waiting for a deployment approval: production on/)).toBeVisible();
   expect(screen.queryByText(/waits? for (your|a) review/i)).toBeNull();
 });
+
+test("a run whose machine is gone reads Paused, and so does the step it was at, everywhere it shows", async () => {
+  serve();
+  const paused = {
+    cause: "runner_disconnected" as const,
+    until: null,
+    pool: "demo/linux",
+    machine_id: "build-01",
+  };
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json({ ...RUN, paused })),
+  );
+  renderWithRouter(<RunPage runId="r1" project="demo" step="s3" onStepChange={() => undefined} />);
+
+  expect(await screen.findByText("Runner build-01 is disconnected")).toBeVisible();
+  const steps = screen.getByRole("table", { name: "Steps" });
+  expect(within(steps).getAllByText("Paused")).toHaveLength(1);
+  // the header, the graph's node, the table's row, the panel's summary and its details
+  expect((await screen.findAllByText("Paused")).length).toBeGreaterThanOrEqual(4);
+  expect(screen.queryByText("Running")).toBeNull();
+});

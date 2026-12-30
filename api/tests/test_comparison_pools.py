@@ -176,7 +176,7 @@ async def test_a_comparisons_run_asks_its_slot_back_from_its_own_pool_alone(
     assert waiting["wants_slot"] is True
     assert temporal.granted == []  # `friend` is free all along
     shown = (await client.get(f"/api/v1/runs/{run.run_id}")).json()
-    assert shown["pool_hold"]["pool"] == MINE
+    assert shown["paused"]["pool"] == MINE
     await _resume(client, MINE)
     await start_ready(app.state, PROJECT)
     assert [pool for _, pool in temporal.granted] == [MINE]
@@ -223,8 +223,8 @@ async def test_run_on_a_task_keeps_to_the_pool_picked_and_waits_while_it_is_paus
 
     assert unknown.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     assert temporal.inputs[started["workflow_id"]][1].starts_without_slot is True
-    held = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()["pool_hold"]
-    assert (started["pool"], held["pool"], held["held_by"], temporal.granted) == (None, MINE, "pool_pause", [])
+    held = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()["paused"]
+    assert (started["pool"], held["pool"], held["cause"], temporal.granted) == (None, MINE, "usage_reserve", [])
     await _resume(client, MINE)
     await start_ready(app.state, PROJECT)
     assert temporal.granted == [(started["workflow_id"], MINE)]
@@ -246,6 +246,6 @@ async def test_a_run_kept_to_a_pool_without_a_runner_says_so(
 
     started = (await client.post(url, json={"task_key": "gh:acme/app#4", "variant": "on", "pool": MINE})).json()
 
-    held = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()["pool_hold"]
-    assert (held["pool"], held["held_by"]) == (MINE, "no_runner")
+    held = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()["paused"]
+    assert held["cause"] == "no_runner"
     assert temporal.granted == []

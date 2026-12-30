@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { manyTasks, serveQueue } from "@/components/tasks/tasks-list.fixtures";
+import { run } from "@/lib/task-status.fixtures";
 import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { stubScrolling } from "@/test/scrolling";
@@ -134,6 +135,24 @@ test("a click anywhere in a row opens fact's page of the task, and a row has no 
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 
   expect(within(await row("Held for a person")).queryByRole("button")).toBeNull();
+});
+
+test("paused runs' tasks are a group of their own, and a group with no task is not there", async () => {
+  const paused = { cause: "no_runner", until: null, pool: null, machine_id: null } as const;
+  const last_run = { ...run({ status: "waiting" }), paused };
+  serveQueue({ paused: [task({ title: "Stopped", queue: "running", position: null, last_run })] });
+  renderWithRouter(<TasksQueue project="acme" />);
+
+  const table = await screen.findByRole("table", { name: "Paused" });
+  expect(await within(table).findByText("no runner is connected")).toBeVisible();
+  expect(screen.getAllByRole("heading").map((each) => each.textContent)).toEqual(["Paused 1"]);
+});
+
+test("open tasks of which none is queued leave the queue empty", async () => {
+  serveQueue({}, { open_tasks: 3 });
+  renderWithRouter(<TasksQueue project="acme" />);
+  expect(await screen.findByText("The queue is empty")).toBeVisible();
+  expect(screen.queryByRole("heading")).toBeNull();
 });
 
 test("a project-wide hold points at the banner", async () => {

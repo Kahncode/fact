@@ -67,8 +67,8 @@ function AttemptPicker({
             current={attempt.id === step.id}
             count={
               <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-                <StatusDot status={stepStatus(attempt)} />
-                {stepState(attempt)}
+                <StatusDot status={stepStatus(attempt, run)} />
+                {stepState(attempt, run)}
                 <span className="font-mono">{stepDuration(attempt, now)}</span>
               </span>
             }
@@ -87,11 +87,13 @@ function AttemptPicker({
 
 /** The attempt's state, time and cost; a button opening its details when they are folded. */
 function Summary({
+  run,
   step,
   now,
   open,
   onToggle,
 }: {
+  run: Pick<Run, "paused">;
   step: Step;
   now: Date;
   open: boolean;
@@ -101,8 +103,8 @@ function Summary({
   const cost = stepCost(step);
   const line = (
     <>
-      <StatusDot status={stepStatus(step)} />
-      <span>{stepState(step)}</span>
+      <StatusDot status={stepStatus(step, run)} />
+      <span>{stepState(step, run)}</span>
       <span className="font-mono text-ink-muted">
         {stepDuration(step, now)}
         {cost !== "—" && ` · ${cost === "unknown" ? "cost unknown" : cost}`}
@@ -167,6 +169,7 @@ export function StepPage({
       )}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 px-4 pt-1">
         <Summary
+          run={run}
           step={step}
           now={now}
           open={open}
@@ -185,7 +188,7 @@ export function StepPage({
           aria-label="Details"
           className="max-h-1/2 shrink-0 overflow-y-auto border-b px-4 pb-3"
         >
-          <StepDetails step={step} now={now} />
+          <StepDetails run={run} step={step} now={now} />
         </section>
       )}
       {output ? (
@@ -200,7 +203,7 @@ export function StepPage({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
           {above}
-          <StepDetails step={step} now={now} />
+          <StepDetails run={run} step={step} now={now} />
         </div>
       )}
     </main>

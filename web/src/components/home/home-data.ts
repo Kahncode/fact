@@ -4,8 +4,9 @@ import type { Schemas } from "@/api/client";
 import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
 import { groupRows, type InboxRow, type Notification } from "@/components/inbox/model";
+import { pauseWords } from "@/lib/run-wait";
 
-// What Home's Needs you and Running read of the notifications and the runs (docs/spec/ui-home.md,
+// What Home's Needs you, Running and Paused read of the notifications and the runs (docs/spec/ui-home.md,
 // Home). What only informs (a run finished or failed, a step's notice) is not asked of you.
 
 type Run = Schemas["RunRow"];
@@ -33,6 +34,7 @@ export interface InFlight {
 
 function doing(run: Run, needsYou: boolean): string {
   if (needsYou) return "Waiting for you";
+  if (run.paused) return pauseWords(run.paused);
   if (run.status === "queued" || !run.current_stage) return "Starting";
   if (run.current_stage.id === "wait_for_review") return "Waiting for review";
   return run.current_stage.label;
@@ -55,10 +57,17 @@ export function inFlight(runs: readonly Run[], items: readonly Notification[]): 
   return found;
 }
 
-/** The tasks running in `project` or in every project, but those waiting on you (Needs you lists them), and the runs' query. */
+/**
+ * The tasks running in `project` or in every project and those whose run is paused, apart, but those waiting on you
+ * (Needs you lists them), and the runs' query.
+ */
 export function useRunning(project: string | undefined) {
   const runs = useQuery(activeRunsQuery(project));
   const open = useOpenNotifications(project);
   const rows = inFlight(runs.data ?? [], open.data ?? []).filter((entry) => !entry.needsYou);
-  return { runs, rows };
+  return {
+    runs,
+    running: rows.filter((entry) => !entry.run.paused),
+    paused: rows.filter((entry) => entry.run.paused),
+  };
 }

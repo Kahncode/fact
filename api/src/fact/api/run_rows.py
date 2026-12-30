@@ -1,193 +1,39 @@
 """
-The runs list (`GET /api/v1/runs`): its filters, its order and what each row shows beyond the run itself.
+A page of the runs list (`GET /api/v1/runs`), its order and what each row shows beyond the run itself.
+
+Its filters are `fact.api.run_filters`, but `status`: a run's stored status, or `paused` for the runs that read so
+(`fact.api.run_holds.paused_runs`), which no other open status then lists. Their ids are worked out first, over the
+runs asking for a slot or holding one alone, so the rows and their count stay one SQL condition.
 
 Active runs (any status but `finished`) come first, then the newest, unless `sort` asks for the most expensive or the
-slowest first; a page is `limit` runs after `offset`, and `count_rows` counts every run the filters match. A row adds
-its task's title (from the task mirror), the stage it is at while active, and its change set's PRs, each with the
-change set's state and, once merged, how it merged (auto merged or human review, from its change set output).
-
-The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`,
-`merged_since`, `merged_until` and `merged_by` for the change sets merged per day, `ended_since` and `ended_until` for
-how long a run takes and what a run costs, `cost_since` and `cost_until` for cost per day) are the
-expressions Insights counts with (`fact.api.run_predicates`); a version is a workflow version as Insights numbers it
-(`fact.api.insight_versions`).
+slowest first; a page is `limit` runs after `offset`, beside how many the filters match. A row adds its task's title
+(from the task mirror), the stage it is at while active, and its change set's PRs, each with the change set's state and,
+once merged, how it merged (auto merged or human review, from its change set output).
 """
 
 from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
-from enum import StrEnum
-from typing import Annotated, Any, Self
+from typing import Any
 
-from fact.api.insight_versions import read_history
+from fact.api.run_filters import PAUSED, RunFilter, RunSort, matching
+from fact.api.run_holds import paused_runs
 from fact.api.run_outputs import outputs_by_run
-from fact.api.run_predicates import (
-    Bucket,
-    Merge,
-    MergedBy,
-    attempts_between,
-    cost_between,
-    ended_between,
-    failed_at,
-    in_bucket,
-    merge_review,
-    merged_as,
-    merged_between,
-    merged_by,
-    needed_no_person,
-    needed_person,
-)
+from fact.api.run_predicates import Merge, merge_review
 from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
 from fact.api.task_run_waits import manifests
 from fact.api.tracker_links import task_url
 from fact.core.change_set_data import change_set_prs
-from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
-from fact.core.model_columns import as_utc
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType, RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
+from fact.core.pool_pause import RunPause
+from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
-from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import ColumnElement, Select, case, false, func, select
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 LIST_DEFAULT = 50
 LIST_MAX = 200
-
-
-class RunSort(StrEnum):
-    NEWEST = "newest"  # active runs first, then the newest
-    COST = "cost"  # the most expensive first
-    DURATION = "duration"  # the longest first (`ended_at - started_at`), runs not ended last
-
-
-class ProjectRunFilter(BaseModel):
-    """The Runs page's filters (`docs/spec/ui-runs.md`, Runs: Runs); all are ANDed."""
-
-    status: str | None = None  # a `RunStatus`
-    outcome: RunOutcome | None = None
-    started_by: StartedBy | None = None
-    # one value or several (`?workflow_type=a&workflow_type=b`), matching any; `str` keeps the published type
-    workflow_type: str | list[str] | None = None
-    task_key: str | None = None  # one task's runs
-    workflow_id: str | None = None
-    since: datetime | None = None  # created at or after
-    until: datetime | None = None  # created before
-    # What Insights links to (`fact.api.run_predicates`). `version` needs one `workflow_type` and a project.
-    version: Annotated[int, Field(ge=1)] | None = None  # the workflow version, as Insights numbers it
-    stage: str | None = None  # runs that reached the stage; the attempts filters count there
-    attempts: Annotated[int, Field(ge=1)] | None = None  # exactly this many attempts at `stage`
-    min_attempts: Annotated[int, Field(ge=1)] | None = None
-    max_attempts: Annotated[int, Field(ge=1)] | None = None
-    failed_stage: str | None = None  # runs that failed at the stage
-    needed_person: bool | None = None  # finished runs a person had to act on (false: finished runs none did)
-    merge: Merge | None = None  # how the change set merged (its change set output): auto merged or human review
-    bucket: Bucket | None = None  # how the run ended, as Insights' runs per day stacks it
-    merged_since: datetime | None = None  # a change set of the run merged at or after
-    merged_until: datetime | None = None  # a change set of the run merged before
-    merged_by: MergedBy | None = None  # a merged run a person acted on before the merge, or no one
-    ended_since: datetime | None = None  # ended at or after: How long a run takes and What a run costs count its day
-    ended_until: datetime | None = None  # ended before
-    cost_since: datetime | None = None  # a step cost per day counts ended at or after
-    cost_until: datetime | None = None  # a step cost per day counts ended before
-    sort: RunSort | None = None  # the order; newest (active first) without
-
-    @model_validator(mode="after")
-    def _attempts_at_a_stage(self) -> Self:
-        if self.stage is None and any(v is not None for v in (self.attempts, self.min_attempts, self.max_attempts)):
-            msg = "`attempts`, `min_attempts` and `max_attempts` count at a `stage`: name one"
-            raise ValueError(msg)
-        if self.version is not None and not isinstance(self.workflow_type, str) and len(self.workflow_type or []) != 1:
-            msg = "`version` numbers the versions of one workflow: name one `workflow_type`"
-            raise ValueError(msg)
-        return self
-
-
-class RunFilter(ProjectRunFilter):
-    """The Runs page's filters, and the project when the path names none."""
-
-    project: str | None = None  # a project's name
-
-    @model_validator(mode="after")
-    def _version_of_one_project(self) -> Self:
-        if self.version is not None and self.project is None:
-            msg = "`version` numbers the versions of a workflow in one project: name the `project`"
-            raise ValueError(msg)
-        return self
-
-
-def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
-    if scope.project is not None:
-        query = query.where(Run.project_id.in_(select(Project.id).where(Project.name == scope.project)))
-    equal = {
-        Run.status: scope.status,
-        Run.outcome: scope.outcome,
-        Run.started_by: scope.started_by,
-        Run.task_key: scope.task_key,
-        Run.workflow_id: scope.workflow_id,
-    }
-    for column, value in equal.items():
-        if value is not None:
-            query = query.where(column == value)
-    if scope.workflow_type is not None:
-        types = [scope.workflow_type] if isinstance(scope.workflow_type, str) else scope.workflow_type
-        query = query.where(Run.workflow_type.in_(types))
-    if scope.since is not None:
-        query = query.where(Run.created_at >= as_utc(scope.since))
-    if scope.until is not None:
-        query = query.where(Run.created_at < as_utc(scope.until))
-    return query.where(*_insights_filters(scope))
-
-
-def _insights_filters(scope: RunFilter) -> list[ColumnElement[bool]]:
-    found: list[ColumnElement[bool]] = []
-    if scope.stage is not None:
-        least = scope.attempts if scope.attempts is not None else scope.min_attempts
-        most = scope.attempts if scope.attempts is not None else scope.max_attempts
-        found.append(attempts_between(scope.stage, least, most))
-    if scope.failed_stage is not None:
-        found.append(failed_at(scope.failed_stage))
-    if scope.needed_person is not None:
-        found.append(needed_person() if scope.needed_person else needed_no_person())
-    if scope.merge is not None:
-        found.append(merged_as(scope.merge))
-    if scope.bucket is not None:
-        found.append(in_bucket(scope.bucket))
-    if any(value is not None for value in (scope.merged_since, scope.merged_until, scope.merged_by)):
-        found.append(merged_between(*_bounds(scope.merged_since, scope.merged_until)))
-    if scope.merged_by is not None:
-        found.append(merged_by(scope.merged_by))
-    if scope.ended_since is not None or scope.ended_until is not None:
-        found.append(ended_between(*_bounds(scope.ended_since, scope.ended_until)))
-    if scope.cost_since is not None or scope.cost_until is not None:
-        found.append(cost_between(*_bounds(scope.cost_since, scope.cost_until)))
-    return found
-
-
-def _bounds(since: datetime | None, until: datetime | None) -> tuple[datetime | None, datetime | None]:
-    return (as_utc(since) if since is not None else None, as_utc(until) if until is not None else None)
-
-
-async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[bool] | None:
-    """Return the runs of `scope.version` of its one workflow in its project; None without a version."""
-    if scope.version is None:
-        return None
-    workflow_type = scope.workflow_type if isinstance(scope.workflow_type, str) else (scope.workflow_type or [""])[0]
-    project_id = await session.scalar(select(Project.id).where(Project.name == scope.project))
-    if project_id is None:
-        return false()
-    history = await read_history(session, project_id, workflow_type)
-    return Run.id.in_([run_id for run_id, number in history.of_run.items() if number == scope.version])
-
-
-async def _matching[*Ts](
-    session: AsyncSession, query: Select[*Ts], scope: RunFilter, project_ids: Collection[int] | None
-) -> Select[*Ts]:
-    query = filtered(query, scope)
-    if project_ids is not None:
-        query = query.where(Run.project_id.in_(project_ids))
-    if (version := await _of_version(session, scope)) is not None:
-        query = query.where(version)
-    return query
-
 
 ORDER = (case((Run.status == RunStatus.FINISHED, 1), else_=0), Run.created_at.desc(), Run.id)
 SORTS = {
@@ -201,20 +47,49 @@ SORTS = {
 }
 
 
-async def count_rows(session: AsyncSession, scope: RunFilter, project_ids: Collection[int] | None = None) -> int:
-    """Count every run `scope` matches, of the projects `project_ids` only (None: every project)."""
-    query = await _matching(session, select(Run.id), scope, project_ids)
-    return await session.scalar(select(func.count()).select_from(query.subquery())) or 0
+async def _by_status(
+    settings: Settings, session: AsyncSession, scope: RunFilter, project_ids: Collection[int] | None
+) -> tuple[list[ColumnElement[bool]], dict[str, RunPause] | None]:
+    """Return the condition of `scope.status`, and what paused the runs of the scope when it had to be read for it."""
+    if scope.status is None:
+        return [], None
+    if scope.status != PAUSED and scope.status not in OPEN_RUN_STATUSES:
+        return [Run.status == scope.status], None
+    where = [] if project_ids is None else [Run.project_id.in_(project_ids)]
+    if scope.project is not None:
+        where.append(Run.project_id.in_(select(Project.id).where(Project.name == scope.project)))
+    paused = await paused_runs(settings, session, *where)
+    if scope.status == PAUSED:
+        return [Run.id.in_(paused)], paused
+    return [Run.status == scope.status, Run.id.not_in(paused)], paused
 
 
-async def list_rows(
-    session: AsyncSession, scope: RunFilter, limit: int, offset: int, project_ids: Collection[int] | None = None
-) -> list[RunRow]:
-    """Return a page of the runs `scope` matches, of the projects `project_ids` only (None: every project)."""
-    query = await _matching(session, select(Run, MirroredTask.title), scope, project_ids)
+async def list_page(  # noqa: PLR0913, PLR0917 - what a page is asked with
+    settings: Settings,
+    session: AsyncSession,
+    scope: RunFilter,
+    limit: int,
+    offset: int,
+    project_ids: Collection[int] | None = None,
+) -> tuple[int, list[RunRow]]:
+    """Return how many runs `scope` matches, and a page of them, of the projects `project_ids` only (None: every one)."""
+    by_status, paused = await _by_status(settings, session, scope, project_ids)
+    counted = (await matching(session, select(Run.id), scope, project_ids)).where(*by_status)
+    total = await session.scalar(select(func.count()).select_from(counted.subquery())) or 0
+    query = (await matching(session, select(Run, MirroredTask.title), scope, project_ids)).where(*by_status)
     query = query.outerjoin(MirroredTask, MirroredTask.id == Run.task_id)
     order = SORTS[scope.sort or RunSort.NEWEST]
-    found = (await session.execute(query.order_by(*order).offset(offset).limit(limit))).all()
+    found = [(run, title) for run, title in await session.execute(query.order_by(*order).offset(offset).limit(limit))]
+    going = [run.id for run, _ in found if run.status != RunStatus.FINISHED]
+    if paused is None:
+        paused = await paused_runs(settings, session, Run.id.in_(going)) if going else {}
+    return total, await _rows(session, found, paused)
+
+
+async def _rows(
+    session: AsyncSession, found: Sequence[tuple[Run, str | None]], paused: dict[str, RunPause]
+) -> list[RunRow]:
+    """Return the runs, each with its task's title, as rows of the list."""
     runs = [run for run, _ in found]
     outputs = await outputs_by_run(session, [r.id for r in runs])
     stages = await _current_stages(session, [r for r in runs if r.status != RunStatus.FINISHED])
@@ -222,8 +97,9 @@ async def list_rows(
     reviews = await merge_reviews(session, with_prs)
     return [
         RunRow(
-            **RunOut.model_validate(run).model_dump(exclude={"outputs"}),
+            **RunOut.model_validate(run).model_dump(exclude={"outputs", "paused"}),
             outputs=outputs.get(run.id, []),
+            paused=paused.get(run.id),
             task_title=title,
             task_url=task_url(run.task_key),
             current_stage=stages.get(run.id),

@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 NO_END = datetime(9999, 1, 1, tzinfo=UTC)
 
 SET_BY_FACT = "fact"  # `set_by` of the pause for a runner configuration error (`fact.sdk.runner_configuration`)
+RUNNER_PREFIX = "runner "  # what `set_by` starts with for a runner's pause
 _MACHINE_REASON = re.compile(r"runner `([^`]+)`: ")
 
 
@@ -82,7 +83,6 @@ class RunHoldCause(StrEnum):
     """What holds a run going on (`RunHold.held_by`)."""
 
     POOL_PAUSE = "pool_pause"  # its pool's pause
-    NO_RUNNER = "no_runner"  # no runner serves the one pool it keeps to (`runs.kept_pool`)
     DAILY_BUDGET = "daily_budget"  # its project spent its daily budget (`fact.core.budget`), until 00:00 UTC
 
 
@@ -90,7 +90,7 @@ class RunHold(BaseModel):
     """
     What holds a run going on, until when (None: until resumed) and why.
 
-    Its pool's pause, no runner on the pool it keeps to, or its project's budget.
+    Its pool's pause, or its project's budget.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -103,6 +103,41 @@ class RunHold(BaseModel):
     @classmethod
     def of(cls, pause: PoolPause) -> RunHold:
         return cls(pool=pause.pool, paused_until=pause.paused_until, detail=pause.detail())
+
+
+class PauseCause(StrEnum):
+    """What paused a run (`RunPause.cause`): each has its words in the UI (`ui-runs.md`, Runs)."""
+
+    USAGE_RESERVE = "usage_reserve"  # its pool, by a runner: its usage reserve, or a limit reached
+    PERSON = "person"  # its pool, by a person
+    MISCONFIGURED = "misconfigured"  # its pool, by fact: a machine not set up, or an error of a workflow's code
+    DAILY_BUDGET = "daily_budget"  # its project's daily budget is spent
+    NO_RUNNER = "no_runner"  # no pool it may take has a runner connected, and none is paused
+    RUNNER_DISCONNECTED = "runner_disconnected"  # the machine holding its workspace is gone
+
+
+class RunPause(BaseModel):
+    """
+    What paused a run, and until when: it stopped, and only capacity coming back makes it go on.
+
+    Worked out at each read (`fact.api.run_holds.paused_runs`), never stored.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    cause: PauseCause
+    until: datetime | None = None  # None: no known end
+    pool: str | None = None  # the key of the pool that is paused, or whose machine is gone
+    machine_id: str | None = None  # RUNNER_DISCONNECTED: the machine
+
+    @classmethod
+    def of(cls, pause: PoolPause) -> RunPause:
+        cause = PauseCause.PERSON
+        if pause.misconfigured:
+            cause = PauseCause.MISCONFIGURED
+        elif pause.set_by.startswith(RUNNER_PREFIX):
+            cause = PauseCause.USAGE_RESERVE
+        return cls(cause=cause, until=pause.paused_until, pool=pause.pool)
 
 
 class PoolHoldAnswer(BaseModel):

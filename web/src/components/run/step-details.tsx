@@ -20,15 +20,15 @@ type Step = Schemas["StepOut"];
 // status, timings, harness, provider and model (the main one that answered, else the one asked for, named apart where they
 // differ; a script's model alone), the harness CLI's version when reported, cost, each model when several answered, an interactive turn's phase timings and outputs.
 
-function Status({ step, now }: { step: Step; now: Date }) {
+function Status({ run, step, now }: { run: Pick<Run, "paused">; step: Step; now: Date }) {
   const asked = askedModel(step);
   const others = othersText(otherModels(step));
   return (
     <dl aria-label="Status" className="text-sm">
       <DetailRow term="State">
         <span className="inline-flex items-center gap-1.5">
-          <StatusDot status={stepStatus(step)} />
-          {stepState(step)}
+          <StatusDot status={stepStatus(step, run)} />
+          {stepState(step, run)}
         </span>
       </DetailRow>
       <DetailRow term="Executor">{step.executor}</DetailRow>
@@ -131,10 +131,18 @@ function Outputs({ step }: { step: Step }) {
 }
 
 /** Everything recorded about the attempt, in two columns where its container has room. */
-export function StepDetails({ step, now }: { step: Step; now: Date }) {
+export function StepDetails({
+  run,
+  step,
+  now,
+}: {
+  run: Pick<Run, "paused">;
+  step: Step;
+  now: Date;
+}) {
   return (
     <div className="grid gap-x-6 gap-y-3 @2xl:grid-cols-2">
-      <Status step={step} now={now} />
+      <Status run={run} step={step} now={now} />
       <Cost step={step} />
       <StepTimings step={step} />
       <div className="flex min-w-0 flex-col gap-3 @2xl:col-span-2">

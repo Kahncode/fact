@@ -4,6 +4,7 @@ import { elapsedSeconds } from "@/lib/format";
 import { edgesOf, type GraphEdge } from "@/lib/graph-moves";
 import { nodesRan, runPlaces, versionPlaces } from "@/lib/graph-places";
 import { shapeOf, type GraphShape } from "@/lib/graph-shape";
+import { isPausedStep } from "@/lib/run-status";
 import type { Status } from "@/lib/status";
 import { inOrder } from "@/lib/step-order";
 
@@ -11,7 +12,7 @@ import { inOrder } from "@/lib/step-order";
 // stage, those off the main path hanging under a stage of it, and the moves between them (`@/lib/graph-moves`). A run's
 // steps give each node its status, total duration and attempt count; without them (Insights) nodes carry no status, and
 // the nodes off the main path are those the version's runs reached (`moves`). `cursor` is where the run is: the node
-// running or waiting, else the one that ran last.
+// running, waiting or paused, else the one that ran last.
 
 type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
@@ -19,7 +20,7 @@ type Move = Schemas["StageMove"];
 
 /** `skipped`: a main-path stage the run passed over. `not_needed`: a path off it that nothing called for. */
 export type NodeStatus =
-  "not_started" | "running" | "passed" | "failed" | "skipped" | "not_needed" | "waiting";
+  "not_started" | "running" | "passed" | "failed" | "skipped" | "not_needed" | "waiting" | "paused";
 
 export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
   not_started: "Not started",
@@ -29,6 +30,7 @@ export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
   skipped: "Skipped",
   not_needed: "Not needed",
   waiting: "Waiting for you",
+  paused: "Paused",
 };
 
 const NOT_TAKEN = "border-dashed border-status-queued text-muted-foreground";
@@ -42,6 +44,7 @@ export const NODE_STYLES: Record<NodeStatus, string> = {
   skipped: NOT_TAKEN,
   not_needed: NOT_TAKEN,
   waiting: "border-status-waiting",
+  paused: "border-status-queued",
 };
 
 /** The status a node's dot shows. */
@@ -53,6 +56,7 @@ export const NODE_DOTS: Record<NodeStatus, Status> = {
   skipped: "queued",
   not_needed: "queued",
   waiting: "waiting",
+  paused: "paused",
 };
 
 export interface GraphNode {
@@ -140,9 +144,11 @@ function unrunStatus(
   return passed(from) && wentOn ? "not_needed" : "not_started";
 }
 
-/** The node running or waiting, else the one whose attempt began last, else the first. */
+const ACTIVE: readonly NodeStatus[] = ["running", "waiting", "paused"];
+
+/** The node running, waiting or paused, else the one whose attempt began last, else the first. */
 function cursorOf(nodes: readonly GraphNode[], last: Step | undefined): string | undefined {
-  const active = nodes.find((node) => node.status === "running" || node.status === "waiting");
+  const active = nodes.find((node) => node.status && ACTIVE.includes(node.status));
   const latest = nodes.find((node) => node.attempts.some((step) => step.id === last?.id));
   return (active ?? latest ?? nodes[0])?.id;
 }
@@ -150,7 +156,7 @@ function cursorOf(nodes: readonly GraphNode[], last: Step | undefined): string |
 /** Build the graph; `run` is undefined to draw the manifest alone. */
 export function buildGraph(
   manifest: readonly Stage[] | null | undefined,
-  run: { steps: Step[]; end?: Schemas["RunDetail"]["end"]; finished: boolean } | undefined,
+  run: (Pick<Schemas["RunDetail"], "steps" | "end" | "paused"> & { finished: boolean }) | undefined,
   now: Date,
   moves: readonly Move[] = [],
 ): Graph {
@@ -180,8 +186,10 @@ export function buildGraph(
       warnings: latest ? foldedWarnings(recorded, latest, owners) : [],
     };
     if (declared?.description) node.description = declared.description;
-    if (run)
+    if (run) {
       node.status = nodeStatus(attempts, unrunStatus(stage, shape, ran, passed, run.finished));
+      if (latest && isPausedStep(latest, run)) node.status = "paused";
+    }
     const note = limitNote(attempts);
     if (note !== undefined) node.limitNote = note;
     return node;

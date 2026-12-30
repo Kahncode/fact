@@ -29,6 +29,16 @@ export const RUN_STATUS_POLL_MS = WINDOW_MS.open;
 export const STEP_FILE_POLL_MS = WINDOW_MS.open;
 /** What a runner's heartbeat says: the runners' connections, and a project's problems. */
 export const RUNNER_POLL_MS = WINDOW_MS.list;
+/**
+ * What shows runs: read as fast as a runner's heartbeat while one of them is open, as its machine going silent pauses
+ * it (`RunPause`) and nothing hints it; else at the usual `rest`.
+ */
+export function openRunsPoll<T extends number | false>(
+  runs: readonly ({ status: string } | null | undefined)[],
+  rest: T,
+): number | T {
+  return runs.some((run) => run && run.status !== "finished") ? RUNNER_POLL_MS : rest;
+}
 /** The API itself: its version, the factory's halt, an upgrade holding it. */
 export const API_POLL_MS = MINUTE_MS;
 

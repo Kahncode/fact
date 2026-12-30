@@ -3,14 +3,14 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
 import { runState, runStatus, stageOrOutcome, type RunStanding } from "@/lib/run-status";
-import { holdText } from "@/lib/run-wait";
+import { pauseText } from "@/lib/run-wait";
 import { Tooltip } from "@/components/ui/tooltip";
 import { StatusDot } from "@/components/ui/status-dot";
 
 type Run = Schemas["RunRow"];
 
 // Pieces the Runs page, the run page and a task's page share: the status badge (where the run stands, or how it
-// ended), a row's cost, its link, and what holds it (its pool's pause).
+// ended), a row's cost, its link, and what paused it.
 
 export function StatusBadge({ run }: { run: RunStanding }) {
   return (
@@ -21,7 +21,7 @@ export function StatusBadge({ run }: { run: RunStanding }) {
   );
 }
 
-/** The run's status dot alone, its state (queued, running, waiting, or how it ended) in its tooltip. */
+/** The run's status dot alone, its state (queued, running, waiting, paused, or how it ended) in its tooltip. */
 export function RunDot({ run }: { run: RunStanding }) {
   return (
     <Tooltip content={runState(run)}>
@@ -79,25 +79,26 @@ export function RunItemTitle({ run, project }: { run: Run; project: string }) {
   );
 }
 
-/** Where the run stands on its item's line: "Running · Implement", or how it ended, with what holds it. */
+/** Where the run stands on its item's line: "Running · Implement", what paused it, or how it ended. */
 export function RunItemStatus({ run }: { run: Run }) {
+  if (run.paused) {
+    return (
+      <span>
+        <StatusDot status="paused" className="-mt-0.5" /> Paused · {pauseText(run.paused)}
+      </span>
+    );
+  }
   const stage = run.status === "finished" ? undefined : run.current_stage?.label;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <StatusBadge run={run} />
       {stage && <span>· {stage}</span>}
-      <RunHeld run={run} />
     </span>
   );
 }
 
-/** "Held" beside a run its pool's pause holds, until when and why in its tooltip; nothing for any other run. */
-export function RunHeld({ run }: { run: Run }) {
-  const hold = run.pool_hold;
-  if (!hold) return null;
-  return (
-    <Tooltip content={hold.detail}>
-      <span className="text-sm text-ink-muted">{holdText(hold)}</span>
-    </Tooltip>
-  );
+/** What paused a run and until when, under its status; nothing for any other run. */
+export function RunPauseLine({ run }: { run: Run }) {
+  if (!run.paused) return null;
+  return <span className="text-muted-foreground">{pauseText(run.paused)}</span>;
 }

@@ -127,7 +127,7 @@ async def test_an_edit_starts_on_a_pool_paused_by_a_workflow_code_error(
 
     workflow_type, spec = temporal.started[-1]
     assert (workflow_type, spec.runner_pool, spec.starts_without_slot) == ("edit", POOL, False)
-    hold = (await client.get(f"/api/v1/runs/{started['run']['run_id']}")).json()["pool_hold"]
+    hold = (await client.get(f"/api/v1/runs/{started['run']['run_id']}")).json()["paused"]
     assert hold is None
 
 

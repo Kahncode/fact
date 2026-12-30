@@ -197,6 +197,7 @@ test("the Status filter picks one state; Done lists the closed tasks", async () 
     "Planned",
     "Ready",
     "Running",
+    "Paused",
     "Needs you",
     "In review",
     "Done",

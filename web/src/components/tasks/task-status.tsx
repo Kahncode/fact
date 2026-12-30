@@ -133,6 +133,15 @@ interface StatusProps {
 /** The same on one line, in a task's item of a narrow window's list: "Ready · #1 in queue". */
 export function TaskStatusItem({ project, task, after }: StatusProps) {
   const status = taskStatus(task, after);
+  if (status.state === "paused" && status.detail) {
+    // one run of text, which wraps as words do: what paused it is longer than a phone is wide
+    return (
+      <span>
+        <Words status={status} project={project} /> ·{" "}
+        <Detail detail={status.detail} project={project} own={task} />
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <Words status={status} project={project} />
@@ -153,7 +162,12 @@ export function TaskStatusCell({ project, task, after }: StatusProps) {
     <div className="flex flex-col items-start gap-0.5 text-sm">
       <Words status={status} project={project} />
       {status.detail && (
-        <span className="pl-4 text-xs text-muted-foreground">
+        <span
+          className={cn(
+            "pl-4 text-xs text-muted-foreground",
+            status.state === "paused" && "max-w-64",
+          )}
+        >
           <Detail detail={status.detail} project={project} own={task} />
         </span>
       )}

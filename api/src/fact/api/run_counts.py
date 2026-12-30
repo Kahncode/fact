@@ -6,7 +6,7 @@ cap, the runs asking for a slot, and whether the project's next start is a backg
 """
 
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from itertools import takewhile
 
 from fact.api.counted_runs import counts_as_run
@@ -104,8 +104,14 @@ async def background_turn(session: AsyncSession, project: str) -> BackgroundTurn
     return BackgroundTurn(tasks_since=len(tasks), going=going is not None)
 
 
-async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
-    """Return the runs asking for a slot (of `projects`, or every one), oldest first, with the harnesses each needs."""
+async def slot_requests(
+    session: AsyncSession, projects: list[str] | None = None, *, where: Sequence[ColumnElement[bool]] = ()
+) -> list[SlotRequest]:
+    """
+    Return the runs asking for a slot (of `projects`, or every one), oldest first, with the harnesses each needs.
+
+    `where` narrows them, by conditions on `Run`.
+    """
     query = (
         select(
             Run.id,
@@ -122,7 +128,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             Run.choice,
         )
         .join(Project, Project.id == Run.project_id)
-        .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
+        .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED, *where)
         .order_by(Run.wants_slot_at, Run.id)
     )
     if projects is not None:

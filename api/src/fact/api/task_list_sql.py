@@ -97,10 +97,11 @@ def listed(project: str, filters: TaskFilter, facts: ProjectFacts, joined: Colle
 
 
 def _queue_rank(facts: ProjectFacts) -> Order:
-    ranks = {group.value: 2 for group in QueueGroup} | {
+    ranks = {group.value: 3 for group in QueueGroup} | {
         QueueGroup.asking.value: 0,
         QueueGroup.running.value: 0,
-        QueueGroup.next.value: 1,
+        QueueGroup.paused.value: 1,
+        QueueGroup.next.value: 2,
     }
     return case(ranks, value=queue_group(facts), else_=_LAST)
 

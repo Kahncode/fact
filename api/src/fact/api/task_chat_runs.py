@@ -20,16 +20,21 @@ from fact.api.task_run_waits import RunWhere
 from fact.api.task_schemas import TaskRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
+from fact.core.pool_pause import RunPause
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def task_run(
-    run: Run, outputs: dict[str, list[OutputOut]], waits: dict[str, RunWhere], chats: Collection[str] = ()
+    run: Run,
+    outputs: dict[str, list[OutputOut]],
+    waits: dict[str, RunWhere],
+    chats: Collection[str] = (),
+    paused: RunPause | None = None,
 ) -> TaskRun:
-    """Show the run as a task's row does: its change set's PRs, the stage it is at, what it waits for, its chat open."""
+    """Show the run as a task's row does: its change set's PRs, the stage it is at, what it waits for or paused it, its chat open."""
     chat_open = run.id in chats if run.trigger == RunTrigger.PLAN else None
-    update = {"prs": prs_of(outputs.get(run.id, []), None), "chat_open": chat_open}
+    update = {"prs": prs_of(outputs.get(run.id, []), None), "chat_open": chat_open, "paused": paused}
     return TaskRun.model_validate(run).model_copy(update=update | dict(waits.get(run.id, {})))
 
 

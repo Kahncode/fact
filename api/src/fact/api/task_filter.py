@@ -26,6 +26,7 @@ class ShownState(StrEnum):
     planned = "planned"
     ready = "ready"
     running = "running"
+    paused = "paused"  # its run is paused (`fact.api.run_holds.paused_runs`)
     needs_you = "needs_you"
     in_review = "in_review"
     done = "done"
@@ -41,6 +42,7 @@ class QueueGroup(StrEnum):
 
     asking = "asking"  # its run waits at a gate for a person
     running = "running"
+    paused = "paused"  # its run stopped until capacity comes back
     next = "next"  # in start order, then those joining optimistically
     needs_you = "needs_you"  # held: `fact:needs-human`, or the failure cap
     waiting = "waiting"  # held by dependencies not done
@@ -54,7 +56,7 @@ class QueueGroup(StrEnum):
 
 
 class TaskSort(StrEnum):
-    queue = "queue"  # running, next up in start order, held, not ready, closed
+    queue = "queue"  # running, paused, next up in start order, held, not ready, closed
     priority = "priority"  # the scheduler's start order: priority, issues first, then number
     newest = "newest"
     oldest = "oldest"

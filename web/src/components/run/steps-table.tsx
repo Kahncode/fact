@@ -29,6 +29,7 @@ const EXECUTOR_NAMES: Record<Schemas["StepExecutor"], string> = {
 };
 
 function columns(
+  run: Pick<Run, "paused">,
   labels: ReadonlyMap<string, string>,
   warnings: (step: Step) => readonly string[],
   order: ReadonlyMap<string, number>,
@@ -88,11 +89,11 @@ function columns(
       header: "Outcome",
       cell: (step) => (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <StatusDot status={stepStatus(step)} />
-          {stepState(step)}
+          <StatusDot status={stepStatus(step, run)} />
+          {stepState(step, run)}
         </span>
       ),
-      sort: stepState,
+      sort: (step) => stepState(step, run),
     },
     {
       id: "started",
@@ -140,7 +141,7 @@ export function StepsTable({
   selected,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest" | "outcome">;
+  run: Pick<Run, "steps" | "manifest" | "outcome" | "paused">;
   now: Date;
   selected: string | undefined;
   onSelect: (step: Step) => void;
@@ -158,7 +159,7 @@ export function StepsTable({
   return (
     <DataTable
       label="Steps"
-      columns={columns(labels, warnings, order, now, onSelect)}
+      columns={columns(run, labels, warnings, order, now, onSelect)}
       defaultSort={{ id: "order", direction: "asc" }}
       rows={ordered}
       rowKey={(step) => step.id}

@@ -63,7 +63,7 @@ A run may be kept to one pool for its whole life (`runs.kept_pool`): a [comparis
 
 - That pool's pause holds it whoever started it: it has no other pool to go to, and going past the pause would spend what the pause keeps.
 - A person's start on a pool that is paused or has no runner is not refused. The run starts without a slot, as a restart does, and asks for one (`fact.api.start_pools.must_wait`), as when that pool lacks [its harnesses](#which-harnesses-a-run-needs), even if another has them. A pool only at its cap or without a free slot takes it [past the cap](#runs-past-the-cap).
-- Its `pool_hold` names its pool, held by `pool_pause`, or by `no_runner` when no runner is connected to it or the project no longer declares it.
+- While that pool is paused, has no runner or is no longer declared, the run shows as [paused](runner-pools.md#a-paused-run).
 - fact's restart of it keeps the pool while the project declares it, else picks by priority.
 - While it waits for a slot, [background runs](#background-runs) and new tasks go on in the other pools.
 
