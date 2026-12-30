@@ -22,6 +22,7 @@ from ._harnesses import OPUS_OR_ASTRA
 
 @workflow("report")
 class Report(Workflow):
+    sandbox_args = ("--ulimit", "core=0")  # no memory dump of a crashed process in a clone
     light_workspace = True  # the agent reads, searches and runs git: no setup, nothing of the repositories executed
     harness = OPUS_OR_ASTRA  # a report is only as good as its search: a weak model misses what is there
 

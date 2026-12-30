@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from fact.worker.git_push import PushError, refuse_unsafe_clone, run_logged
 from fact.worker.git_token import push_env, redactor
+from fact.worker.large_files import LargeFile, unstage_large
 from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 
@@ -40,23 +41,29 @@ async def stopped_merge(git: WorkspaceGit) -> list[str] | None:
     return sorted({line.strip() for line in lines if line.strip()}) if code == 0 else []
 
 
-async def commit_pending(git: WorkspaceGit, log: Callable[[str], None], message: str = PLANNING_COMMIT_MESSAGE) -> bool:
+async def commit_pending(
+    git: WorkspaceGit, log: Callable[[str], None], message: str = PLANNING_COMMIT_MESSAGE
+) -> tuple[bool, list[LargeFile]]:
     """
-    Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks; whether it did.
+    Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks.
 
-    `message` is the commit's: a planning checkpoint's by default, or a writing step's uncommitted work
-    (`CheckpointInput.wip`).
+    Return whether it did, and the files too large for GitHub it left out, which the caller warns of
+    (`fact.worker.large_files`). `message` is the commit's: a planning checkpoint's by default, or a writing step's
+    uncommitted work (`CheckpointInput.wip`).
     """
     try:
         if not await git.lines("status", "--porcelain"):
-            return False
+            return False, []
         await git.lines("add", "--all")
+        left_out = await unstage_large(git)
+        if left_out and await git.ok("diff", "--cached", "--quiet"):
+            return False, left_out
         log(f"$ git commit --no-verify -m {message!r}")
         for line in await git.lines("commit", "--no-verify", "--quiet", "-m", message):
             log(line)
     except RunnerError as exc:
         raise PushError(str(exc)) from exc
-    return True
+    return True, left_out
 
 
 async def fetch_default(
