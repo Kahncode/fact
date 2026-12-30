@@ -51,6 +51,10 @@ HELD = "held-secret-value-4711"
         ("![x](<chat-files/my page.html>) ![y](chat-files/my%20page.html) ![z](chat-files/v(1).png)", ["my page.html", "v(1).png"]),
         ("![x](https://example.com/chat-files/a.png) [a link](chat-files/a.png)", []),
         ("Write `![a](chat-files/a.png)`, or:\n\n```md\n![b](chat-files/b.png)\n```\n\n![c](chat-files/c.png)", ["c.png"]),
+        ("Press the ` key.\n\n![a](chat-files/a.html)\n\nThen ` again.", ["a.html"]),
+        ("```foo``` is it\n\n![a](chat-files/a.html)", ["a.html"]),
+        ("1. Write:\n\n    ```md\n    ![a](chat-files/a.png)\n\n    ![b](chat-files/b.png)\n    ```", []),
+        ("| Phone |\n| --- |\n| ![a](chat-files/a.png) |", ["a.png"]),
         ("![x](chat-files/../WORKSPACE.md)", ["../WORKSPACE.md"]),
     ],
 )  # fmt: skip

@@ -12,6 +12,7 @@ from urllib.parse import unquote
 from uuid import UUID, uuid5
 
 from fact.core.artifacts import validate_key
+from markdown_it import MarkdownIt
 from pydantic import BaseModel, ConfigDict, Field
 
 CHAT_FILES_DIR = "chat-files"  # beside the clones in the workspace, outside every repository
@@ -29,13 +30,11 @@ MEDIA_TYPES = {  # by suffix
     ".htm": PAGE_TYPE,
 }
 
-# code, whose text is no image: a fenced block (its end missing: the rest), then a code span
-_CODE = re.compile(
-    r"^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.MULTILINE | re.DOTALL
-)
+# reads a reply as the conversation draws it (CommonMark with GitHub's tables), so both see the same images
+_MARKDOWN = MarkdownIt("commonmark").enable("table")
 _IMAGE = re.compile(
     r"!\[(?P<caption>(?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]\(\s*"
-    rf"(?:<{CHAT_FILES_DIR}/(?P<quoted>[^<>\n]+)>|{CHAT_FILES_DIR}/(?P<plain>(?:[^\s()<>]|\([^\s()]*\))+))"
+    rf"(?:<{CHAT_FILES_DIR}/[^<>\n]+>|{CHAT_FILES_DIR}/(?:[^\s()<>]|\([^\s()]*\))+)"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
 )
 
@@ -54,9 +53,11 @@ class ChatFile(BaseModel):
 
 def named_files(reply: str) -> list[str]:
     """Return the names of the files a reply's markdown images place, each once, in order; code is not read."""
-    text = _CODE.sub(" ", reply)
-    names = (unquote(found["quoted"] or found["plain"]) for found in _IMAGE.finditer(text))
-    return list(dict.fromkeys(names))
+    inline = (each for block in _MARKDOWN.parse(reply) for each in block.children or [])
+    sources = (unquote(str(each.attrs["src"])) for each in inline if each.type == "image")
+    folder = f"{CHAT_FILES_DIR}/"
+    names = (source.removeprefix(folder) for source in sources if source.startswith(folder))
+    return list(dict.fromkeys(name for name in names if name))
 
 
 def with_captions(reply: str) -> str:
