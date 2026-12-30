@@ -166,7 +166,7 @@ Each call is a step, stage `merge`, reported by the activity (`worker/src/fact/w
 
 A change set fact does not merge after all (`auto_merge` off, a refusal, still out of date after `max_base_syncs`) is relabelled `fact:needs-review` with the reason added, so a PR that waits for a person never reads `fact:auto-merge`.
 
-A run whose change set fact merged notifies no one. fact never queues merges of its own.
+The framework notifies no one of a change set fact merged; a workflow may, as [`standard`](standard-workflow.md#how-it-ends) does for a run a person started. fact never queues merges of its own.
 
 ### `on_green`
 

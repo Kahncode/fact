@@ -163,7 +163,7 @@ def parse_events(text: str) -> Events:
     Parse the events file: one JSON object per line, each with one of `output`, `notify`, `progress` or `usage`.
 
     An `output` is a run output (`RunOutput`; its `key` defaults to its `output_type`), a `notify` a notification
-    (`StepNotice`: `title`, `body`, `link`), a `progress` a line of text, a `usage` what one
+    (`StepNotice`: `title`, `body`, `link`, `severity`, `icon`, `chat`), a `progress` a line of text, a `usage` what one
     model call used (`ModelCall`). Blank lines are skipped.
     """
     events = Events()

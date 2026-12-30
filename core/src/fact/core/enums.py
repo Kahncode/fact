@@ -115,7 +115,7 @@ class AuditVia(StrEnum):
 
 
 class StartedBy(StrEnum):
-    """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
+    """Who started a run (`runs.started_by`): a workflow may tell a person of what they started."""
 
     PERSON = "person"  # `POST /runs` from the UI, the API or the CLI
     SCHEDULER = "scheduler"  # the factory itself: `start_next`, a restart, a background run
@@ -168,12 +168,11 @@ class NotificationType(StrEnum):
     # an approved PR's merge waits for a person to approve the deployment its CI job waits for
     DEPLOYMENT_APPROVAL = "deployment_approval"
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
-    RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
     # a chat nobody wrote in for 24 hours keeps a ready task from starting (`fact.api.chat_open_notifications`)
     CHAT_OPEN = "chat_open"
     TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
-    STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
+    STEP_NOTICE = "step_notice"  # a workflow told a person something: `self.notify`, a `Script`'s `notify` event
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
@@ -191,13 +190,12 @@ class NotificationType(StrEnum):
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
-# hold (`task_held`) asks for what a person must do; a task a run filed (`task_filed`) is news, its triage the Tasks
+# hold (`task_held`) asks for what a person must do; a task a run filed (`task_filed`) and what a workflow tells (`step_notice`) are news, its triage the Tasks
 # tab's (it shows `Planned` or `Idea` there); a scrubbed secret (`secret_scrubbed`) went out scrubbed, and rotating a real one happens outside fact. Every
 # other type asks a person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`);
 # none is ever dismissed by hand.
 INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
     {
-        NotificationType.RUN_FINISHED,
         NotificationType.STEP_NOTICE,
         NotificationType.RUN_FAILED,
         NotificationType.SECRET_SCRUBBED,
@@ -219,7 +217,6 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.PRS_READY: NotificationSeverity.INFO,
     NotificationType.DEPLOYMENT_APPROVAL: NotificationSeverity.WARNING,
     NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
-    NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,
     NotificationType.CHAT_OPEN: NotificationSeverity.WARNING,
     NotificationType.TASK_FILED: NotificationSeverity.INFO,

@@ -85,6 +85,7 @@ async def test_only_what_waits_on_a_person_is_sent(
     await turn_on(service, ada, "laptop")
     for each in set(NotificationType) - PROBLEM_TYPES:
         await notify(client, each, each)
+    await notify(client, "step_notice", "a workflow's error", severity="error")  # it only informs, whatever it says
     for key, severity in {**PAUSES, "runner_problem:acme:m2": "warning"}.items():  # another runner carries on
         await notify(client, key.split(":")[0], key, severity=severity)
     await after_a_minute(app)

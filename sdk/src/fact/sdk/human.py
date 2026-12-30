@@ -10,31 +10,27 @@ reports `gate_opened` to the task's source (`fact:needs-human`); answering the l
 signal), which call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`,
 `next_attempt`, `activity`, `record` and `tasks.report`.
 
-Steering (Add instruction) is `SteeringSteps` (`fact.sdk.steering`), which `HumanSteps` builds on.
+Notifications are `NotificationSteps` (`fact.sdk.notifications`), and steering (Add instruction) `SteeringSteps`
+(`fact.sdk.steering`), which `HumanSteps` builds on.
 """
 
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
-    from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.activity_contract import RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
+    from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput
+    from fact.core.enums import NotificationType, StepOutcome
     from fact.core.gate_details import GateDetails
     from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, WorkflowStatus
-    from fact.core.notification_titles import gate_need, gate_title, prs_ready_title, task_name
-    from fact.core.types import PRRef
-    from fact.sdk.steering import SteeringSteps
+    from fact.core.notification_titles import gate_need, gate_title
+    from fact.sdk.notifications import NotificationSteps
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
     from fact.sdk.stages import Stage
-
-TITLE_MAX_CHARS = 300
-KEY_MAX_CHARS = 300  # `NotifyInput` refuses longer: a ValidationError would fail the workflow task
 
 
 def gate_labels(details: GateDetails | dict[str, Any] | None, approve: str | None, decline: str | None) -> GateDetails:
@@ -52,7 +48,7 @@ def gate_id(stage_id: str, attempt: int) -> str:
     return f"{stage_id}-{attempt}"
 
 
-class HumanSteps(SteeringSteps):
+class HumanSteps(NotificationSteps):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self._open_gates: dict[str, OpenGate] = {}
@@ -125,63 +121,6 @@ class HumanSteps(SteeringSteps):
         if not self._open_gates:
             await self.run.tasks.report("gate_answered")
         return answer
-
-    @property
-    def task_name(self) -> str:
-        """What a notification calls the run's task."""
-        return task_name(self.run.input.task.key, self.run.input.task.title)
-
-    async def notify(  # noqa: PLR0913 - the notification's fields
-        self,
-        notification_type: NotificationType,
-        title: str,
-        body: str = "",
-        link: str | None = None,
-        key: str = "",
-        *,
-        severity: NotificationSeverity | None = None,
-        held_reason: str | None = None,
-        review_reasons: Sequence[str] = (),
-    ) -> None:
-        """
-        Tell a person through a notification, best effort: a failed one is logged, and the run goes on.
-
-        One notification per run and `key` (`notification_type` if empty): calling again with the same one changes nothing.
-        `severity` None is the notification type's default. `held_reason` (a `task_held`'s) and `review_reasons` (a
-        `prs_ready`'s) say why it asks, for what shows them apart from its text.
-        """
-        run_id = self.run.input.run_id
-        spec = NotifyInput(
-            run_id=run_id,
-            notification_type=notification_type,
-            severity=severity,
-            title=title[:TITLE_MAX_CHARS],
-            body=body,
-            link=link or self.run.input.run_url or None,
-            dedupe_key=f"{run_id}:{key or notification_type}"[:KEY_MAX_CHARS],
-            held_reason=held_reason,
-            review_reasons=list(review_reasons) or None,
-        )
-        try:
-            await self.run.activity(NOTIFY, spec, int)
-        except ActivityError as exc:
-            workflow.logger.warning("notify failed for %s: %s", spec.dedupe_key, exc.cause or exc)
-
-    async def notify_prs_ready(
-        self, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = (), key: str = ""
-    ) -> None:
-        """
-        Tell a person the PRs are ready for review (`prs_ready`), once per run and `key`, with why they need one.
-
-        The first time for a PR, its review is requested on GitHub too (`fact.sdk.review_requests`).
-        """
-        title = prs_ready_title(self.task_name, prs)
-        link = prs[0].url if prs else None
-        body = body or ", ".join(pr.url for pr in prs)
-        if reasons:
-            body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
-        await self.notify(NotificationType.PRS_READY, title, body, link, key, review_reasons=reasons)
-        await self.run.reviews.request_first_reviews(prs)
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""

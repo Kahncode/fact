@@ -8,7 +8,7 @@ from fact.core.activity_contract import (
     REPORT_STATUS,
     WORKSPACE_CHANGED,
 )
-from fact.core.enums import NotificationSeverity, NotificationType, OutputType, RunOutcome, StepOutcome
+from fact.core.enums import NotificationSeverity, NotificationType, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE
@@ -90,12 +90,13 @@ async def test_an_implement_with_nothing_to_do_ends_the_run_so_with_its_reason_a
     reason = "Already on main: `x()` exists and its test passes."
     answer = {"status": "nothing_to_do", "summary": "checked", "reason": reason, "follow_ups": [DESIGN]}
     passed = StepResult(outcome=StepOutcome.PASSED, summary=reason, outputs=answer)
+    scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})  # told whoever started it
     fakes = FakeActivities(changed=False, implement_script=[passed])
     filer = Filer()
     env = await time_skipping_env()
     async with workers(env.client, fakes, STANDARD, real=[filer.file_follow_ups]):
         result = await env.client.execute_workflow(
-            STANDARD.run, run_input(), id="run-nothing-to-do", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            STANDARD.run, scheduled, id="run-nothing-to-do", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
 
     assert (result.outcome, result.summary) == (RunOutcome.NOTHING_TO_DO, reason)
@@ -104,8 +105,10 @@ async def test_an_implement_with_nothing_to_do_ends_the_run_so_with_its_reason_a
     _shipped_nothing(fakes)
     *_, ended = fakes.of(REPORT_STATUS)  # closes the task with the reason and what it filed
     assert (ended.event, ended.detail) == ("nothing_to_do", f"{reason}\n\nIt filed gh:acme/widget#0.")
-    notified = fakes.of(NOTIFY)[-1]
-    assert (notified.notification_type, notified.severity) == (
-        NotificationType.RUN_FINISHED,
+    (told,) = fakes.of(NOTIFY)
+    assert (told.notification_type, told.severity, told.body) == (
+        NotificationType.STEP_NOTICE,
         NotificationSeverity.WARNING,
+        reason,  # a person who disagrees reopens the task
     )
+    assert told.title == f"{run_input().task.title}: nothing to change"

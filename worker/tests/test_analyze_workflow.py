@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 from experiment_workflows import ComparisonFakes, ExperimentFakes
-from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT
+from fact.core.activity_contract import AGENT_STEP, NOTIFY, RECORD_OUTPUT
 from fact.core.comparison_data import ComparisonData
-from fact.core.enums import OutputType, RunOutcome, StepOutcome
+from fact.core.enums import OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiment_stats import ArmSummary, ExperimentData, TranscriptSample
 from fact.core.experiments import REPORT_KEY
 from fact.core.settings import REPO_ROOT
@@ -79,6 +79,8 @@ async def test_analyze_reads_the_experiment_and_records_the_agents_report() -> N
     assert [(r.output_type, r.state) for r in reports] == [(OutputType.REPORT, "ship")]
     assert reports[0].data["report"] == ANSWER["report"]
     assert reports[0].data["confidence"] == "directional"
+    (told,) = fakes.of(NOTIFY)
+    assert (told.title, told.body) == ("Experiment greeting: ship it", ANSWER["summary"])
 
 
 COMPARISON = ComparisonData(
@@ -119,7 +121,7 @@ async def test_a_comparisons_report_is_recorded_only_once_it_ranks_every_setup(
     async with workers(env.client, fakes, Analyze, real=[agent.agent_step, comparison.read_comparison]):
         result = await env.client.execute_workflow(
             Analyze.run,
-            _input("analyze-comparison.3"),
+            _input("analyze-comparison.3").model_copy(update={"started_by": StartedBy.SCHEDULER}),
             id=f"run-analyze-comparison-{len(answers)}-{outcome}",
             task_queue=WORKFLOW_QUEUE,
             result_type=RunResult,
@@ -129,3 +131,5 @@ async def test_a_comparisons_report_is_recorded_only_once_it_ranks_every_setup(
     assert {session.prompt_name for session in agent.sessions} == {"analyze_comparison"}
     assert len(agent.sessions) == len(answers)
     assert [o.output.state for o in fakes.of(RECORD_OUTPUT) if o.output.key == REPORT_KEY] == recorded
+    told = [n.title for n in fakes.of(NOTIFY) if n.notification_type == "step_notice"]
+    assert told == ["Comparison 3 of greeting: formal came first, try it on live runs"] * len(recorded)

@@ -20,4 +20,5 @@ a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 # again, and the fire and upgrade routes it calls take a runner's pool token now
 # 12: a comparison is of setups: its data for the analysis names them and their reference, no longer its variants, and an
 # older generation's analysis would record a report, ranked by variant, that this version cannot read
-API_COMPAT = 12
+# 13: a good end is no notification type any more: the API refuses what an older generation's run sends as it ends well
+API_COMPAT = 13

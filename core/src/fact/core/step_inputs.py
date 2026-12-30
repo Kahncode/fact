@@ -10,8 +10,9 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fact.core.conversation import StepInstruction
-from fact.core.enums import StepOutcome
+from fact.core.enums import NotificationSeverity, StepOutcome
 from fact.core.harness_spec import ENV_NAME, Harness, Secret
+from fact.core.notices import NotificationChat, NotificationIcon
 from fact.core.turn_timings import TurnTimings
 from fact.core.types import Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
@@ -186,8 +187,11 @@ class StepOutcomeInput(_Input):
 
 
 class StepNotice(_Input):
-    """A notification a step asks fact to send a person (a `Script`'s `notify` event)."""
+    """A notification a workflow (`self.notify`) or a step of it (a `Script`'s `notify` event) sends a person."""
 
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
-    link: str | None = None
+    link: str | None = None  # None: the run's page
+    severity: NotificationSeverity = NotificationSeverity.INFO
+    icon: NotificationIcon | None = None  # None: its severity's
+    chat: NotificationChat | None = None  # a button starting a planning chat

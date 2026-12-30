@@ -5,7 +5,7 @@ Cost per day and human actions per day (`docs/spec/ui-insights.md`, Insights), o
   ran a model without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).
 - Human actions: the notifications that ask a person to act (`HUMAN_ACTION_NOTIFICATION_TYPES`): opened on the day created,
   resolved on the day resolved, and outstanding at the end of each day (at the window's end for its last day). A project's problem is none: its banner shows it, no Inbox does.
-  The informational notification types (`INFORMATIONAL_NOTIFICATION_TYPES`: a run finished or failed, a step's notice) ask nothing.
+  The informational notification types (`INFORMATIONAL_NOTIFICATION_TYPES`: a failed run, a step's notice) ask nothing.
 """
 
 from __future__ import annotations

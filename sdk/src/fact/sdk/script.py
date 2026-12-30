@@ -47,7 +47,7 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_STEP_OUTCOME, SCRIPT_STEP
     from fact.core.activity_specs import spec_for
-    from fact.core.enums import NotificationType, StepExecutor, StepOutcome
+    from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.git_inputs import StepChangesInput
     from fact.core.harness_spec import ENV_NAME, Secret
     from fact.core.payload_text import limit_text
@@ -217,9 +217,7 @@ class Script[I: BaseModel, O: BaseModel | None = None](Step):
         for output in reported.outputs.get("outputs", []):
             await run.lifecycle.record_output(RunOutput.model_validate(output))
         for number, notice in enumerate(reported.outputs.get("notices", []), start=1):
-            note = StepNotice.model_validate(notice)
-            key = f"{self.id}-{spec.attempt}-{number}"
-            await run.human.notify(NotificationType.STEP_NOTICE, note.title, note.body, note.link, key=key)
+            await run.human.tell(StepNotice.model_validate(notice), f"{self.id}-{spec.attempt}-{number}")
         result, step = self.parse(reported)
         if step.outcome != reported.outcome:
             await self._correct(run, step)

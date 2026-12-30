@@ -3,8 +3,8 @@
 (() => {
   const { ITEMS, row, rows, tile, code, LOOKS } = INBOX;
   const FILTERS = [["All", "inbox"], ["Needs human action", "needsHuman"], ["Needs instruction", "question"], ["Reviews", "pr"], ["Errors", "failed"], ["Warnings", "error"], ["Info", "info"]];
-  const COUNTS = { All: 12, "Needs human action": 3, "Needs instruction": 4, Reviews: 1, Errors: 1, Warnings: 2, Info: 1 };
-  const EMPTIED = { ...COUNTS, All: 11, Reviews: 0 };
+  const COUNTS = { All: 16, "Needs human action": 3, "Needs instruction": 4, Reviews: 1, Errors: 1, Warnings: 3, Info: 4 };
+  const EMPTIED = { ...COUNTS, All: 15, Reviews: 0 };
 
   /** `InboxSideNav`: Show (each filter and its count), Sort by, Include (the Resolved switch). */
   INBOX.side = ({ show = "All", counts = COUNTS, resolved = false, dash = false } = {}) => {

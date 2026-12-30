@@ -19,27 +19,28 @@ def _sent(fakes: FakeActivities) -> list[tuple[NotificationType, str]]:
     return [(n.notification_type, n.dedupe_key) for n in fakes.of(NOTIFY)]
 
 
-async def test_a_change_set_fact_cannot_merge_notifies_its_prs_are_ready_then_merged() -> None:
+async def test_a_change_set_fact_cannot_merge_notifies_its_prs_are_ready_and_no_more_once_a_person_merged() -> None:
     fakes = FakeActivities(merges=False)
     await run_standard(fakes, "run-notify-green")
-    ready, ended = fakes.of(NOTIFY)
+    (ready,) = fakes.of(NOTIFY)
     assert (ready.notification_type, ready.dedupe_key, ready.link) == (
         NotificationType.PRS_READY,
         "run-1:prs_ready",
         PR.url,
     )
-    assert (ended.notification_type, ended.link, ended.severity) == (
-        NotificationType.RUN_FINISHED,
-        PR.url,
-        None,
-    )  # its default
 
 
-async def test_a_scheduler_run_whose_change_set_merged_does_not_notify_its_end() -> None:
-    fakes = FakeActivities(merges=False)
+async def test_a_change_fact_merged_is_told_to_the_person_who_started_its_run_alone() -> None:
+    fakes, routine = FakeActivities(), FakeActivities()
     scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})
-    await run_standard(fakes, "run-notify-scheduled", scheduled)
-    assert _sent(fakes) == [(NotificationType.PRS_READY, "run-1:prs_ready")]
+
+    await run_standard(fakes, "run-notify-merged")
+    await run_standard(routine, "run-notify-scheduled", scheduled)
+
+    (told,) = fakes.of(NOTIFY)
+    assert (told.notification_type, told.severity, told.link) == (NotificationType.STEP_NOTICE, "info", PR.url)
+    assert told.title == f"{run_input().task.title}: fact merged PR #{PR.number}"
+    assert routine.of(NOTIFY) == []
 
 
 async def test_each_gate_notifies_once_then_the_end() -> None:

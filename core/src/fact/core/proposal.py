@@ -228,8 +228,6 @@ class ApplyProposalInput(BaseModel):
     """
     Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
 
-    `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
-    (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own.
     `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
     one, and must not stay one; `human`: it is a person's, which no run follows; `gate`: the session is a gate's
     chat, and the task its gated run's): replaced, it closes as not planned with a comment linking the tasks created; waits, it
@@ -241,7 +239,6 @@ class ApplyProposalInput(BaseModel):
     run_id: str
     project: str  # the project whose `.fact/project.yaml` names the task source
     proposal: Proposal
-    notify: bool = False
     task_key: str | None = None
     author: str = ""  # who committed it, named in the comment on each task it closes
     session_url: str = ""  # the session's run page, linked there; empty without `ui.url`

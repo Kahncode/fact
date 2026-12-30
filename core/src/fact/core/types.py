@@ -207,7 +207,7 @@ class RunInput(_Model):
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     # the experiments its project declares, the defaults included: only these record an exposure (`self.experiment`)
     declared_experiments: list[str] = Field(default_factory=list)
-    started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
+    started_by: StartedBy = StartedBy.PERSON  # `Workflow.started_by_person`
     # a restart: its start only asked for a slot, so its first compute waits for the grant (`fact.sdk.slots`)
     starts_without_slot: bool = False
     # the key of the pool it starts on (`<project>/<pool>`), until a grant names another (`fact.sdk.slots`): its

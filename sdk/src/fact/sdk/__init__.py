@@ -31,6 +31,7 @@ from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision, ProposedAnswer
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
+from fact.core.notices import NotificationChat
 from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.results_endings import ResultsAnswer
@@ -73,6 +74,7 @@ __all__ = [
     "HarnessChooser",
     "Interactive",
     "MissingSecretError",
+    "NotificationChat",
     "PRDescription",
     "Proposal",
     "ProposedAnswer",

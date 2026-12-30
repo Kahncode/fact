@@ -21,14 +21,13 @@ changes the end), so a run shown finished already has it and the task's next run
 in that order: recording the end frees the task, and the scheduler must find it held or closed already (`end_run`: a `succeeded` run with a change set reports its
 state (but an AI edit's open PR, which its person reviews already: it reports
 nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
-closes it too, with the run's reason), sends the run-end notification
-(`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
-sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
+closes it too, with the run's reason; a planning run's `stopped` reports nothing: its draft is no hold), sends what no workflow may
+forget (`notify_run_end`: a bad end, a PR left open; a good end is the workflow's to tell, `self.notify`), and tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
 `fact.sdk.github_runner`). Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
-`LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`, `stops.write_note`,
+`LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `stop_requested`, `stops.stop`, `stops.write_note`,
 `tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `dry_runs`, `teardown` and
 `record`, and the workflow's `steps`.
 
@@ -48,14 +47,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunStartedInput, TaskEvent
     from fact.core.enums import (
         ChangeSetState,
-        NotificationSeverity,
         NotificationType,
         OutputType,
         RunEndCause,
         RunOutcome,
-        StartedBy,
     )
-    from fact.core.notification_titles import run_end_title
+    from fact.core.notification_titles import run_failed_title
     from fact.core.plan_subjects import PLAN_STOPS
     from fact.core.run_end import RunEnd
     from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
@@ -198,40 +195,26 @@ class LifecycleSteps(Component):
 
     async def notify_run_end(self, result: RunResult) -> None:
         """
-        Notify how the run ended: `prs_ready` with its change set open, `run_failed` if it failed or needs a person.
+        Tell a person what no workflow may forget: `run_failed` for a bad end, `prs_ready` for a change set left open.
 
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
-        `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
-        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
-        and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
-        an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub), nor a
-        workflow that notifies no end (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the
-        project's one notification.
+        nothing: its workflow says what is worth telling (`self.notify`). Neither does an editing session's open PR (AI
+        edit's Open PR: the person who asked for it reviews it on GitHub), nor a workflow that notifies no end
+        (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the project's one notification.
         """
-        if self._planning_stop(result) or not type(self.run.workflow).notify_end:
+        if not type(self.run.workflow).notify_end:
             return
         if result.end is not None and result.end.cause == RunEndCause.CODE_ERROR:
             return
-        state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
-        if state == ChangeSetState.MERGED and self.run.merged_by_fact:
-            return
-        if state == ChangeSetState.OPEN:
-            if not type(self.run.workflow).planning:  # an editing session's PR: its person reviews it already
-                await human.notify_prs_ready(result.prs, result.summary)
-            return
-        severity = None
         if result.outcome in BAD_ENDS:
-            notification_type = NotificationType.RUN_FAILED
-        elif result.outcome == RunOutcome.NOTHING_TO_DO:
-            notification_type, severity = NotificationType.RUN_FINISHED, NotificationSeverity.WARNING
-        elif self.run.input.started_by == StartedBy.PERSON:
-            notification_type = NotificationType.RUN_FINISHED
-        else:
-            return  # routine progress: a scheduler run that ended well notifies no one
-        title = run_end_title(human.task_name, result.outcome, state)
-        link = result.prs[0].url if result.prs else None
-        await human.notify(notification_type, title, result.summary, link, severity=severity)
+            title = run_failed_title(human.task_name, result.outcome)
+            link = result.prs[0].url if result.prs else None
+            await human.notify(NotificationType.RUN_FAILED, title, result.summary, link)
+            return
+        left_open = result.outcome == RunOutcome.SUCCEEDED and self.change_set_state() == ChangeSetState.OPEN
+        if left_open and not type(self.run.workflow).planning:  # an editing session's PR: its person reviews it already
+            await human.notify_prs_ready(result.prs, result.summary)
 
     def _result(self, ended: RunResult | None) -> RunResult:
         """

@@ -109,7 +109,7 @@ async def test_notification_errors(client: AsyncClient) -> None:
 async def test_severity_defaults_by_notification_type_and_project_comes_from_the_run(client: AsyncClient) -> None:
     run_id = await _run_id(client)
     gate = (await client.post("/api/v1/notifications", json=_body(run_id, "g"))).json()
-    empty = _body(run_id, "e", notification_type="run_finished", severity="warning")
+    empty = _body(run_id, "e", notification_type="step_notice", severity="warning")
     nothing = (await client.post("/api/v1/notifications", json=empty)).json()
     refused = _body(None, "r", notification_type="error", project="fact")
     error = (await client.post("/api/v1/notifications", json=refused)).json()
@@ -122,6 +122,26 @@ async def test_severity_defaults_by_notification_type_and_project_comes_from_the
     assert unknown.status_code == HTTPStatus.NOT_FOUND
 
 
+async def test_only_a_workflows_own_notification_carries_an_icon_and_a_chat(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    chat = {"label": "Plan these tasks", "message": "Go through gh:acme/app#1."}
+    said = _body(run_id, "n", notification_type="step_notice", icon="tasks", chat=chat)
+
+    created = await client.post("/api/v1/notifications", json=said)
+    read = (await client.get(f"/api/v1/notifications/{created.json()['id']}")).json()
+    refused = [
+        await client.post("/api/v1/notifications", json=body)
+        for body in (
+            _body(run_id, "gate-chat", chat=chat),
+            _body(run_id, "gate-icon", icon="tasks"),
+            _body(run_id, "unknown-icon", notification_type="step_notice", icon="rocket"),
+        )
+    ]
+
+    assert (read["icon"], read["chat"], read["severity"]) == ("tasks", chat, "info")
+    assert [r.status_code for r in refused] == [HTTPStatus.UNPROCESSABLE_ENTITY] * 3
+
+
 async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: AsyncClient) -> None:
     run_id = await _run_id(client)
     ids = {}
@@ -129,7 +149,7 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
         ("gate", run_id, {}),
         ("failed", run_id, {"notification_type": "run_failed"}),
         ("remote", None, {"project": "remote"}),
-        ("done", run_id, {"notification_type": "run_finished"}),
+        ("done", run_id, {"notification_type": "step_notice"}),
     ):
         ids[key] = (await client.post("/api/v1/notifications", json=_body(run, key, **extra))).json()["id"]
     await client.post(f"/api/v1/notifications/{ids['done']}/read")  # it asks nothing: read, it is resolved
@@ -166,7 +186,7 @@ async def test_needs_you_counts_a_task_once_and_nothing_that_only_informs(client
         _body(None, "no_runner:fact", project="fact", notification_type="no_runner"),  # its banner's
         _body(None, "factory", notification_type="error"),  # about no project
         _body(run_id, "news", task_key="task:M9-02", notification_type="task_filed"),
-        _body(theirs, "their-news", notification_type="run_finished"),
+        _body(theirs, "their-news", notification_type="step_notice"),
     ):
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 

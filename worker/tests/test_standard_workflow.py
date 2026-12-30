@@ -62,7 +62,6 @@ async def test_green_path() -> None:
     assert order.index(WAIT_FOR_CI) < order.index(CLASSIFY_SIGNALS) < order.index(LABEL_CHANGE_SET)
     assert order.index(LABEL_CHANGE_SET) < order.index(MERGE_CHANGE_SET)
     assert order[-1] == TEARDOWN_WORKSPACE
-    assert NOTIFY not in order  # fact merged it: no one needs telling
     assert [(r.task_key, r.event) for r in fakes.of(REPORT_STATUS)] == [
         ("fact:acme/widget", "run_started"),
         ("fact:acme/widget", "prs_opened"),

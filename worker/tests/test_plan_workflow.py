@@ -9,7 +9,7 @@ then writes the tasks, and is retried by committing again after a failure.
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, PUSH_BRANCH, SHELL_STEP
+from fact.core.activity_contract import CHECKPOINT, NOTIFY, PREPARE_WORKSPACE, PUSH_BRANCH, SHELL_STEP
 from fact.core.conversation import AuthorType
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
@@ -132,6 +132,7 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
     (merged,) = planner.merged
     assert (merged.pr, merged.branch, merged.title) == (PR, BRANCH, title)
     assert not fakes.of(PUSH_BRANCH)  # no push but the work branch's, by `land_plan`
+    assert fakes.of(NOTIFY) == []  # the person just committed it: they know
 
 
 async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:

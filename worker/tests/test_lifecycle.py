@@ -11,7 +11,7 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WRITE_HANDOFF,
 )
-from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, StartedBy
+from fact.core.enums import NotificationType, RunOutcome
 from fact.core.types import RunInput, RunResult
 from lifecycle_workflows import ChatFails, Idle, LeavesPrOpen, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
@@ -63,22 +63,20 @@ async def test_a_failed_chat_tears_its_session_folder_down() -> None:
     (prepared,) = fakes.of(PREPARE_WORKSPACE)
     assert (prepared.light, prepared.chat) == (True, True)
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # nothing of a chat stays on disk, whatever its end
+    assert [n.notification_type for n in fakes.of(NOTIFY)] == [NotificationType.RUN_FAILED]
 
 
-async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -> None:
+async def test_a_run_that_produced_nothing_ends_nothing_to_do_and_tells_no_one() -> None:
     fakes = FakeActivities()
-    scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})
 
-    result = await _run(fakes, Idle, "run-idle", scheduled)
+    result = await _run(fakes, Idle, "run-idle")
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
     assert finished(fakes) == RunOutcome.NOTHING_TO_DO
     assert fakes.of(RECORD_OUTPUT) == []
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
     assert [n.outcome for n in fakes.of(WRITE_HANDOFF)] == [RunOutcome.NOTHING_TO_DO]
-    ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
-    assert (ended.notification_type, ended.severity) == (NotificationType.RUN_FINISHED, NotificationSeverity.WARNING)
-    assert NotificationType.TASK_HELD not in [n.notification_type for n in fakes.of(NOTIFY)]  # it closes, holds nothing
+    assert fakes.of(NOTIFY) == []  # a good end is its workflow's to tell, and the task closes, held by nothing
 
 
 async def test_a_run_that_ends_with_its_pr_open_holds_its_task() -> None:

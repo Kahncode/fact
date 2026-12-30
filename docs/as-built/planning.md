@@ -188,9 +188,9 @@ A run stopped so is cancelled with one of `PLAN_STOPS` (`REPLACED_STOP`, `WAITS_
 
 ### Runs nobody watches
 
-A workflow may write a proposal with no person in the loop: `self.apply_proposal(proposal, notify=True)`. Each task created then sends one `task_filed` notification about it, keyed by the run and the task, so a retry sends no second one. An edit sends none, and neither does a person's own commit.
+A workflow may write a proposal with no person in the loop: `self.write_tasks(proposal)`, through the same `apply_proposal` activity. Writing sends no notification: the workflow says what it filed with `self.notify`.
 
-`task_filed` is news and not a request: the task is triaged from the task list ([Gates and notifications](gates-and-notifications.md)).
+`report` sends one per report: the summary, each task's key (which the web shows as its link) and title, and a chat whose message holds the keys alone, since it is sent as the person's own words. A report with no task sends its summary, with no chat.
 
 ## How a chat on a task ends with an answer
 

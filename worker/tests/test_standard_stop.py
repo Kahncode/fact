@@ -122,7 +122,7 @@ async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_
     assert note.steps[0].summary == "which API?"
     assert fakes.of(OPEN_CHANGE_SET) == []
     notified = [n.notification_type for n in fakes.of("notify") if n.notification_type != NotificationType.GATE_WAITING]
-    assert notified == [NotificationType.RUN_FINISHED]  # the stop holds the task but sends no `task_held`
+    assert notified == []  # whoever stopped it knows, that it holds the task too
     reports = [(r.event, r.detail) for r in fakes.of(REPORT_STATUS)]
     assert reports[-1] == ("stopped", "restart on the new prompts")  # the task is held, said why
     assert [e for e, _ in reports].count("gate_opened") == 1  # the gate was never answered

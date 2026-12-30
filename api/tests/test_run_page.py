@@ -52,7 +52,7 @@ async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncC
     run = await _make_run(client)
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["needs"] is None
     for notification_type, key in (
-        ("run_finished", "run_finished"),
+        ("step_notice", "step_notice"),
         ("gate_waiting", "gate:needs_human-1"),
     ):  # one only informs
         body = {

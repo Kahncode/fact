@@ -15,6 +15,8 @@ class Quick(Workflow):
         await self.implement()
         await self.checks()
         await self.ship()
+        if (reason := self.nothing_to_change) is not None:  # the agent found nothing to do: a person may disagree
+            await self.notify(f"{self.task_name}: nothing to change", reason, severity="warning")
         return None
 
     async def rework(self, context: str) -> None:

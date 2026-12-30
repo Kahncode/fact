@@ -44,7 +44,7 @@ The lifecycle runs in this order:
 2. Run `steps()`.
 3. File the follow-ups its agents left, on every end but a stop.
 4. Write the handoff note, then record the outcome.
-5. Report the end to the task and send the run-end notification. An end that holds the task is reported [before step 4 records the outcome](#what-the-end-says-to-the-task).
+5. Report the end to the task and send the [run-end notification](#the-run-end-notification), if it has one. An end that holds the task is reported [before step 4 records the outcome](#what-the-end-says-to-the-task).
 6. Tear the workspace down, when nothing is left on it.
 
 Recording the start, the end, the outputs and the gates are activities that make no step row, and they are best effort. They are bookkeeping a reviewer does not inspect, and an API outage must not fail a run that did its work.
@@ -113,13 +113,14 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 
 ## The run-end notification
 
+The framework sends only what no workflow may forget:
+
 - `failed` and `needs_human` send `run_failed`, except a [workflow code error](#workflow-code-errors).
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
-- A change set fact merged itself sends nothing.
-- `nothing_to_do` sends `run_finished` as a warning.
-- Any other end sends `run_finished` only for a run a person started. A scheduler's run, or a restart, that ended well is routine progress.
-- A planning run's `stopped` sends nothing: its draft waits in Chats.
-- A run a plan's commit stopped at its gate sends nothing and does not hold its task ([Planning](planning.md#what-becomes-of-the-sessions-task)).
+
+Any other end sends nothing, whoever started the run: whether it is news is the workflow's to say, with `self.notify` ([Workflows](workflows.md#notifications)). A gate's chat (`notify_end` False) sends none for any end.
+
+A run a plan's commit stopped at its gate does not hold its task either ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 
 ## Outputs
 

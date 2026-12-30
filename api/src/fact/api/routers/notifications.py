@@ -33,9 +33,10 @@ from fact.core.enums import (
 )
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Run
+from fact.core.notices import NotificationChat, NotificationIcon
 from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,6 +60,15 @@ class NotificationCreate(BaseModel):
     held_reason: str | None = None  # a `task_held`'s: why its task is held
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
     step_id: str | None = Field(default=None, max_length=32)  # a `secret_scrubbed`'s: the step that posted or pushed
+    icon: NotificationIcon | None = None  # a `step_notice`'s: the icon its workflow chose
+    chat: NotificationChat | None = None  # a `step_notice`'s: the chat it offers to start
+
+    @model_validator(mode="after")
+    def _only_a_notice_chooses(self) -> NotificationCreate:
+        if self.notification_type != NotificationType.STEP_NOTICE and (self.icon or self.chat):
+            msg = "only a `step_notice` takes an `icon` or a `chat`"
+            raise ValueError(msg)
+        return self
 
 
 class NotificationOut(BaseModel):
@@ -81,6 +91,8 @@ class NotificationOut(BaseModel):
     held_reason: str | None = None  # a `task_held`'s: why its task is held; None when its sender gave none
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review; None when none was given
     step_id: str | None = None  # a `secret_scrubbed`'s: the step its run link opens; None: the latest
+    icon: str | None = None  # a `step_notice`'s: the icon its workflow chose; None: its severity's
+    chat: NotificationChat | None = None  # a `step_notice`'s: the planning chat its button starts
     refusal: Refusal | None = None  # a refused version's class, worker, machine, pool, home SHA, sandbox, file, line
     # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule) (`fact.api.human_needs`)
     human_need: HumanNeed | None = None

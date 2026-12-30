@@ -12,6 +12,7 @@ SCRUBBED = frozenset({
     "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
+    "notifications.chat",  # its button's label and message, in a workflow's words
     "notifications.held_reason",
     "notifications.review_reasons",  # a classifier's reasons, an agent's words
     "notifications.refusal",  # a refused version's error, from the project's code
@@ -68,6 +69,7 @@ EXEMPT: dict[str, str] = {
     "notifications.task_key": _ID,
     "notifications.notification_type": _ENUM,
     "notifications.severity": _ENUM,
+    "notifications.icon": _ENUM,
     "notifications.link": "a link fact builds to its own pages or a PR",
     "notifications.dedupe_key": _ID,
     "notifications.step_id": _ID,

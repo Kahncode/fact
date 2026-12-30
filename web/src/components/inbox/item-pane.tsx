@@ -13,6 +13,7 @@ import {
 import { MESSAGE_IN_CARD, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { FiledCard } from "@/components/inbox/filed-card";
+import { NoticeMessage } from "@/components/inbox/notice-message";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { TaskFolds } from "@/components/inbox/task-folds";
@@ -94,9 +95,11 @@ function Asked(props: PaneProps) {
   const asks = open && !item.informs;
   const at = stageAbout(item, run);
   const filed = item.notification_type === "task_filed";
+  const notice = item.notification_type === "step_notice";
   // the card shows a gate's question, a review's reasons and a hold's why itself, and a problem's message as sent
   const inCard =
     filed ||
+    notice ||
     SHOWN_BY_CARD.has(item.notification_type) ||
     (asks && project !== undefined && MESSAGE_IN_CARD.has(item.notification_type));
   // on a narrow window the heading is the task's title: the message then says the item's own
@@ -131,6 +134,9 @@ function Asked(props: PaneProps) {
         <ItemLinks item={item} run={run} project={project} taskKey={narrow ? taskKey : undefined} />
       )}
       {filed && <FiledCard item={item} project={project} />}
+      {notice && (
+        <NoticeMessage item={item} project={project} title={taskTitled ? item.title : ""} />
+      )}
       {!inCard && <Message title={taskTitled ? item.title : ""} body={item.body.trim()} />}
       {asks && (
         <NeedsYou
