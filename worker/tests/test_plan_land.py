@@ -14,8 +14,8 @@ from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.plan_inputs import LandPlanInput, LandPlanResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
-from fact.worker.git_push import PushRefusedError
 from fact.worker.plan_land import delete_remote_branch
+from fact.worker.push_errors import PushRefusedError
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from fact.worker.workspace_git import WorkspaceGit

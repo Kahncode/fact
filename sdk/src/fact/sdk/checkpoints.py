@@ -16,7 +16,8 @@ Best effort: a failed push is a warning on its step and the run goes on; before 
 retries it. A push refused as not a fast-forward, the
 remote branch holding a commit this run did not push, ends the run `needs_human`, as any taken-over branch does
 (`fact.sdk.heads`), as does one fact refused because its
-commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
+commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace). A push GitHub
+refuses for a file over its size limit (`too_large`) ends it `failed`, but for a planning run, which keeps its chat.
 
 Path limits are `PathLimitSteps`' (`fact.sdk.path_limits`), which `CheckpointSteps` extends.
 
@@ -69,7 +70,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.activities import call_activity
-    from fact.sdk.outcomes import RunEnded, folded_end, needs_human
+    from fact.sdk.checkpoint_ends import raise_if_ended
+    from fact.sdk.outcomes import RunEnded
     from fact.sdk.path_limits import PathLimitSteps
 
 if TYPE_CHECKING:
@@ -102,6 +104,7 @@ class CheckpointSteps(PathLimitSteps):
     conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     changes: StepChanges | None = None  # what the last checkpoint's step changed (`StepChangesInput`); None: nothing
     committed: tuple[str, ...] = ()  # the repositories where the last checkpoint committed its step's uncommitted work
+    too_large: str | None = None  # the files the last checkpoint's push was refused for, over GitHub's size limit
     problem: str | None = None  # why the last checkpoint did not push every commit, when it says
     work_files: int | None = None  # the files the work branches change, as a planning checkpoint last read them
 
@@ -168,10 +171,10 @@ class CheckpointSteps(PathLimitSteps):
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
         checkpoint that found a merge conflict did not, nor a dry run's, which never pushes. Shielded: a stop arriving
-        meanwhile waits for the push, then goes on. A foreign push, or a push refused for a secret, ends the run.
+        meanwhile waits for the push, then goes on. A foreign push, or one refused for a secret or a file's size, ends the run.
         """
         self.dirty = None
-        self.refused = self.conflict = self.problem = None
+        self.refused = self.conflict = self.too_large = self.problem = None
         self.changes = None
         self.committed = ()
         self.heads_after = {}
@@ -258,20 +261,20 @@ class CheckpointSteps(PathLimitSteps):
             elif self.problem is not None:
                 outcome = StepOutcome.FAILED_ERROR
             run.human.note_outcome(CHECKPOINT_STAGE, attempt, outcome)
-        for problem in (result.warning, result.refused, result.conflict):
+        for problem in (result.warning, result.refused, result.conflict, result.too_large):
             if problem is not None:
                 workflow.logger.warning("run %s: %s", spec.run_id, problem)
-        _raise_if_ended(run, result)
+        raise_if_ended(run, CHECKPOINT_STAGE, result)
         return self.problem is None
 
     def _note(self, spec: CheckpointInput, result: CheckpointResult) -> None:
         """Keep what the checkpoint `spec` found and pushed, on the component and the run."""
         run = self.run
         self.dirty = list(result.dirty)
-        self.refused, self.conflict = result.refused, result.conflict
+        self.refused, self.conflict, self.too_large = result.refused, result.conflict, result.too_large
         self.changes = result.changes
         self.committed = tuple(result.committed)
-        self.problem = result.warning or result.refused or result.conflict
+        self.problem = result.warning or result.refused or result.conflict or result.too_large
         self.heads_after = dict(result.heads)
         self.work_files = result.work_files if result.work_files is not None else self.work_files
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
@@ -283,13 +286,3 @@ class CheckpointSteps(PathLimitSteps):
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
         self._note_wip(result, unfinished=not spec.wip.endswith(PASSED_WIP))
-
-
-def _raise_if_ended(run: Run, result: CheckpointResult) -> None:
-    """End the run `needs_human` after a foreign push, or a push refused for a secret the runner holds."""
-    if result.foreign is not None:
-        msg = f"a checkpoint found a push this run did not make: {result.foreign}"
-        raise needs_human(msg, end=folded_end(run, CHECKPOINT_STAGE))
-    if result.secret is not None:
-        msg = f"a checkpoint refused to push a secret: {result.secret}"
-        raise needs_human(msg, end=folded_end(run, CHECKPOINT_STAGE))

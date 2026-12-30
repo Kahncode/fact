@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     PUSH_BRANCH,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
+    WRITE_HANDOFF,
 )
 from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
 from fact.core.git_inputs import CheckpointResult
@@ -84,20 +85,27 @@ async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
             CheckpointResult(recorded=True, secret="acme/widget: a.py, line 2: theirs"),  # noqa: S106 - where, not what
             RunOutcome.NEEDS_HUMAN,
         ),
+        (
+            "too-large",
+            CheckpointResult(recorded=True, too_large="acme/widget: theirs.bin (120.00 MB)"),
+            RunOutcome.FAILED,
+        ),
         ("warning", CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
         ("refused", CheckpointResult(recorded=True, refused="commits touch core/app.py"), RunOutcome.SUCCEEDED),
         ("conflict", CheckpointResult(recorded=True, conflict="a merge stopped on a conflict"), RunOutcome.SUCCEEDED),
     ],
 )
-async def test_a_foreign_push_or_a_secret_ends_the_run_and_any_other_failure_does_not(
+async def test_a_foreign_push_a_secret_or_a_too_large_file_ends_the_run_and_any_other_failure_does_not(
     name: str, checkpoint: CheckpointResult, outcome: RunOutcome
 ) -> None:
     fakes = FakeActivities(checkpoints=[checkpoint])
     result, _ = await run_standard(fakes, f"run-checkpoint-{name}")
 
     assert result.outcome == outcome
-    if outcome == RunOutcome.NEEDS_HUMAN:
+    if outcome != RunOutcome.SUCCEEDED:
         assert "theirs" in result.summary
+        assert "theirs" in fakes.of(WRITE_HANDOFF)[-1].summary
+        assert len(fakes.of(CHECKPOINT)) == 1
         assert finished_end(fakes) == RunEnd(stage="checkpoint", attempt=1, cause=RunEndCause.NOT_PASSED)
         assert fakes.of(OPEN_CHANGE_SET) == []
 

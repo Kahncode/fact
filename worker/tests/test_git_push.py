@@ -9,12 +9,8 @@ import shutil
 from pathlib import Path
 
 import pytest
-from fact.worker.git_push import (
-    PushError,
-    PushRefusedError,
-    PushRejectedError,
-    push_branch,
-)
+from fact.worker.git_push import push_branch
+from fact.worker.push_errors import PushError, PushRefusedError, PushRejectedError
 from git_push_env import (
     BRANCH,
     RecordingRunner,

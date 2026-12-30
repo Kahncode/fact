@@ -32,6 +32,7 @@ A planning session's work branch is pushed with `push_branch` too, fast-forward 
 `fact.worker.plan_land`. fact never forces a push.
 """
 
+import re
 import time
 from collections.abc import Callable, Sequence
 from types import MappingProxyType
@@ -40,12 +41,18 @@ from fact.core.secrets import Held
 from fact.worker.git_lfs import LfsError, push_lfs
 from fact.worker.git_token import push_env, redactor
 from fact.worker.push_check import PushCheckError, PushFinding, check_push
+from fact.worker.push_errors import PushError, PushRefusedError, PushRejectedError, PushSecretError, PushTooLargeError
 from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 
 # how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
 # commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
 REJECTED = "\t[rejected]"
+# how GitHub names each file it refuses a push for, beside its `GH001`. Never `GH001` alone: GitHub also prints it as a
+# warning for a file it accepts, over the size it recommends, in a push that may fail for another reason
+TOO_LARGE = re.compile(
+    r"remote: error: File (?P<path>.+) is (?P<size>[\d.,]+ \w+); this exceeds GitHub's file size limit of (?P<limit>[\d.,]+ \w+)"
+)
 # sections of the clone's own config fact never pushes with: TLS, proxies and headers (`http`), URL rewrites (`url`),
 # helpers (`credential`), other files (`include`, `includeif`), signing programs (`gpg`), and git-lfs's transfer
 # agents and endpoints (`lfs`, but for what git-lfs writes there itself: `LFS_OWN`)
@@ -59,46 +66,6 @@ UNSAFE_REMOTE_KEYS = frozenset(
 )
 LFS_OWN = frozenset({"access", "locksverify"})  # `lfs.<url>.access`, `lfs.<url>.locksverify`, written by git-lfs
 CLONE_SCOPES = frozenset({"local", "worktree"})  # the clone's `.git/config` and what it includes, `config.worktree`
-
-
-class PushError(RuntimeError):
-    """`git push`, `git lfs push` or a git query in the clone failed."""
-
-
-class PushRefusedError(PushError):
-    """The branch must not be pushed, such as the repository's default branch."""
-
-
-class PushSecretError(PushError):
-    """
-    The pushed commits hold a secret the runner holds (`fact.worker.push_check`): nothing was pushed.
-
-    The commits stay in the clone. The message names each commit, file and line and the secret by name, never its value.
-    """
-
-    def __init__(self, branch: str, findings: Sequence[PushFinding]) -> None:
-        listed = "; ".join(str(finding) for finding in findings)
-        super().__init__(
-            f"refusing to push {branch!r}: its commits hold a secret fact holds ({listed}); nothing was pushed, the"
-            " commits stay in the workspace: remove the secret from them by hand, and rotate it"
-        )
-        self.branch = branch
-        self.findings = tuple(findings)
-
-
-class PushRejectedError(PushError):
-    """
-    The remote refused the push as not a fast-forward: its branch holds commits the clone does not build on.
-
-    fact never force-pushes, so that is someone else's push (a foreign head), never a failure to retry.
-    `remote_head` is the commit the remote branch is at, when it could be read.
-    """
-
-    def __init__(self, branch: str, remote_head: str | None) -> None:
-        at = f"`{remote_head}`" if remote_head else "a commit this run did not push"
-        super().__init__(f"the remote refused {branch!r} as not a fast-forward: it is at {at}")
-        self.branch = branch
-        self.remote_head = remote_head
 
 
 async def current_branch(git: WorkspaceGit) -> str:
@@ -190,8 +157,9 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     `url` is the run's repository, which the clone's `origin` must be (`refuse_unsafe_clone`); once pushed,
     `origin/<branch>` is set to the commit pushed. Refuses the default branch and a branch not checked out in the
     clone, and never forces: a push the remote refuses
-    as not a fast-forward raises `PushRejectedError`, naming the remote's head; any other failure `PushError`. Output
-    lines go to `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
+    as not a fast-forward raises `PushRejectedError`, naming the remote's head; one GitHub refuses
+    for a file over its size limit raises `PushTooLargeError`; any other failure `PushError`. Output lines go to
+    `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
     `held` (by name to value; the write `token` is added) raises `PushSecretError`, betterleaks' findings alone go to
     `found` and the push goes on.
     """
@@ -238,6 +206,8 @@ async def _push_ref(  # noqa: PLR0913 - the push's URL, environment and log
     log(f"git push in {took(started)}")
     if code != 0 and any(line.startswith("!") and REJECTED in line for line in lines):
         raise PushRejectedError(branch, await _remote_head(git, url, branch, env, redact))
+    if code != 0 and (large := [match for line in lines if (match := TOO_LARGE.match(line))]):
+        raise PushTooLargeError(branch, [(m["path"], m["size"]) for m in large], large[0]["limit"])
     if code != 0:
         msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
         raise PushError(msg)

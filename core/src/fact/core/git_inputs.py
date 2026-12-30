@@ -126,7 +126,8 @@ class CheckpointResult(_Input):
     `recorded`: it recorded a `checkpoint` step. `foreign`: a repository's push was refused as not a fast-forward, the
     remote branch holding a commit this run did not push; it says which. `secret`: a repository's commits hold a secret
     the runner holds, so fact refused to push them (`fact.worker.push_check`); it says where, never the value. Either
-    ends the run `needs_human`. `warning`: another push failure, after the
+    ends the run `needs_human`. `too_large`: GitHub refused a repository's push for a file over its size limit, which no
+    retry changes; it names the files, and ends the run `failed`, but for a planning run. `warning`: another push failure, after the
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
     unstaged or untracked), which a teardown would lose. `wip`: the repositories whose pushed head (full name -> its
     SHA) is a commit of the uncommitted work `CheckpointInput.wip` asked for. `committed`: the repositories where it
@@ -153,6 +154,7 @@ class CheckpointResult(_Input):
     recorded: bool = False
     foreign: str | None = None
     secret: str | None = None
+    too_large: str | None = None
     warning: str | None = None
     refused: str | None = None
     conflict: str | None = None

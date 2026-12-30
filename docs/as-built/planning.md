@@ -98,7 +98,7 @@ Every PR is opened and checked before any is merged, so one refused file merges 
 
 fact waits until GitHub shows the PR at the head it pushed, reads the file list, then reads the head again, so the list is of that commit. A head fact did not push, a PR with more files than GitHub lists (3,000), or one that changes nothing stops the commit.
 
-A required check that failed, a merge GitHub refuses or a wait past 60 minutes stops the commit with the reason, and the PR stays open. A push refused as not a fast-forward, or for a held secret, stops it too.
+A required check that failed, a merge GitHub refuses or a wait past 60 minutes stops the commit with the reason, and the PR stays open. A push refused as not a fast-forward, for a held secret or for a file over GitHub's size limit, stops it too.
 
 ### Started tasks
 

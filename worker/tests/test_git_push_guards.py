@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from fact.worker.git_push import PushRefusedError, push_branch, unsafe_setting
+from fact.worker.git_push import push_branch, unsafe_setting
+from fact.worker.push_errors import PushRefusedError
 from git_push_env import (
     BRANCH,
     SECRETS,

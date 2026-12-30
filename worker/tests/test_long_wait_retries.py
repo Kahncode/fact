@@ -3,6 +3,7 @@ A long wait's push that fails is retried on workflow timers for an hour (`fact.s
 
 One that recovers within the hour goes on, through a worker restart during the retries; one still
 failing at the hour ends the run `failed`, naming what was not pushed, with the workspace never torn down.
+A file over GitHub's size limit ends it without a retry.
 """
 
 from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, TEARDOWN_WORKSPACE, WRITE_HANDOFF
@@ -36,6 +37,16 @@ async def test_a_push_failing_for_an_hour_ends_the_run_failed_naming_what_was_no
     assert _wait_checkpoints(fakes) == ATTEMPTS_IN_AN_HOUR
     assert fakes.of(TEARDOWN_WORKSPACE) == []  # kept while retrying, and by the failed run
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1  # it never went past the wait
+
+
+async def test_a_file_over_githubs_size_limit_ends_the_run_at_the_first_try() -> None:
+    fakes = FakeActivities(checkpoints=[CheckpointResult(recorded=True, too_large=f"{REPO}: big.bin (120.00 MB)")])
+
+    result, _ = await run_standard(fakes, "run-wait-push-too-large", workflow_cls=OnlyWaits)
+
+    assert result.outcome == RunOutcome.FAILED
+    assert "big.bin (120.00 MB)" in result.summary
+    assert _wait_checkpoints(fakes) == 1
 
 
 async def test_a_push_recovering_within_the_hour_goes_on_through_a_restarted_worker() -> None:

@@ -105,3 +105,22 @@ async def test_a_stop_during_a_turns_checkpoint_waits_for_its_push_before_the_ha
 
     assert result.outcome == RunOutcome.STOPPED
     assert planner.order.index("pushed") < planner.order.index("handoff")
+
+
+async def test_a_file_over_githubs_size_limit_keeps_the_chat_and_is_told_to_the_person_and_the_agent() -> None:
+    planner = Planner([{"reply": "Proposed.", "output": PROPOSAL}, {"reply": "Taken out."}], [])
+    fakes = FakeActivities(checkpoints=[CheckpointResult(recorded=True, too_large="acme/widget: big.bin (120.00 MB)")])
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-too-large")
+        try:
+            await _waiting(handle, 1)
+            assert len(fakes.of(CHECKPOINT)) == 1
+            await _act(handle, SessionActionType.SEND, "Go on")
+            await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    told = [m.body for m in planner.messages if m.author_type == AuthorType.FACT]
+    assert ["big.bin (120.00 MB)" in body for body in told] == [True]
+    assert "big.bin (120.00 MB)" in planner.turns[1].context

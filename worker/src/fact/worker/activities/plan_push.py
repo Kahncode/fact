@@ -6,7 +6,7 @@ reaches the default branch before the session's commit. A session limited to pat
 `.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
 the clones to their heads at the turn's start and pushes nothing. A chat still discussing (`read_only`) may change none. It commits what each clone holds, then pushes each
 work branch (the session's own, `fact/plan/<...>` for planning, never the task's branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
-rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
+rejection is a foreign head, as for any task branch; a file over GitHub's size limit is `too_large`, never retried), and records on its step what the work branch changes against the
 default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
 clone with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
 It returns each clone's head once done (`heads`), with which the session tells a turn that changed nothing. Its log
@@ -29,10 +29,11 @@ from fact.worker.activities.push_common import (
     last_attempt,
     push_checkpoint_branch,
 )
-from fact.worker.git_push import PushError, took
+from fact.worker.git_push import took
 from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import FileChange, work_changes
 from fact.worker.plan_land import commit_pending, stopped_merge
+from fact.worker.push_errors import PushError
 from fact.worker.reporting import StepContext
 from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity

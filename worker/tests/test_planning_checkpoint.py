@@ -14,7 +14,7 @@ import pytest
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
-from fact.worker.git_push import PushError
+from fact.worker.push_errors import PushError
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.workspace_files import make_writable_and_retry

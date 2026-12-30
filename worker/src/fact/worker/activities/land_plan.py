@@ -17,7 +17,7 @@ from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.plan_inputs import LandPlanInput, LandPlanResult
 from fact.worker.activities.plan_clones import PlanClones
 from fact.worker.activities.push_common import Clone
-from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
+from fact.worker.git_push import push_branch
 from fact.worker.plan_land import (
     adds_nothing,
     commit_pending,
@@ -26,6 +26,7 @@ from fact.worker.plan_land import (
     merge_default,
     stopped_merge,
 )
+from fact.worker.push_errors import PushRejectedError, PushSecretError, PushTooLargeError
 from fact.worker.reporting import StepContext
 from temporalio import activity
 
@@ -109,7 +110,7 @@ class LandPlanActivities(PlanClones):
             except PushRejectedError as exc:
                 problem = f"{name}: {exc}; the work branch was taken over, nothing was merged"
                 return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
-            except PushSecretError as exc:
+            except (PushSecretError, PushTooLargeError) as exc:
                 problem = f"{name}: {exc}; nothing was merged"
                 return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
             branches[name] = branch

@@ -25,6 +25,8 @@ The config check exists because `-c` on the command line cannot take back every 
 
 fact never force-pushes. A push the remote rejects as not a fast-forward means someone else pushed to the branch, so it is never retried.
 
+GitHub refuses a push holding a file over its size limit (`GH001`), and would refuse every later push of the branch, so it is never retried either. fact knows it by the line that names each file, "this exceeds GitHub's file size limit" (`PushTooLargeError`, with each file, its size and the limit). `GH001` alone does not tell: GitHub also prints it as a warning for a large file it accepts, in a push that may fail for a reason that passes.
+
 ## The URL
 
 Every command that gets the write token names the repository's URL, never a remote. Once pushed, fact sets `origin/<branch>` to the commit itself, since a push to a URL updates no remote-tracking ref.
@@ -85,6 +87,7 @@ A clone has new commits when its branch's head is not one the run pushed, not `o
 | --- | --- |
 | A push is not a fast-forward | the branch was taken over: the run ends `needs_human` |
 | A held secret is in the commits | the run ends `needs_human` |
+| A file is over GitHub's size limit | one try: the run ends `failed`, its summary and handoff note naming each file, its size and the limit; a planning run goes on |
 | The clone is refused (`origin`, config) | a warning on the checkpoint step at once; the run goes on |
 | Any other failure | retried; on the last attempt a warning, and the run goes on |
 
@@ -111,7 +114,7 @@ A session paused at its step's time or turn limit is checkpointed the same way b
 
 ### Planning checkpoints
 
-A planning session's checkpoint commits what each clone holds (`docs: planning checkpoint`) and pushes the session's work branch, fast-forward only ([Planning](planning.md)).
+A planning session's checkpoint commits what each clone holds (`docs: planning checkpoint`) and pushes the session's work branch, fast-forward only ([Planning](planning.md)). A file over GitHub's size limit does not end the session: the step says it, and so does the conversation, to the person and, with the next message, to the agent, which can take the file out of the commits not pushed yet. The next checkpoint pushes again.
 
 ## Files edited
 
