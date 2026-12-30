@@ -93,7 +93,7 @@
     "method": "GET",
     "path": "/api/v1/artifacts/{key:path}",
     "class": "user",
-    "policy": "project(read, by_artifact(key))"
+    "policy": "project(read, by_artifact(key), anonymous)"
   },
   {
     "method": "PUT",
@@ -1012,6 +1012,12 @@
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare",
     "class": "user",
     "policy": "project(write, by_gate(gate_id, run_id))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/handoff-note",
+    "class": "runner",
+    "policy": "runner"
   },
   {
     "method": "POST",

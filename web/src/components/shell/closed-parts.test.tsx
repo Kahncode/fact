@@ -22,7 +22,6 @@ const PROJECT = {
   open_runs: 0,
   quiet: false,
   first_sync_requested: false,
-  starved: false,
 };
 
 /** Each count the shell shows, as its own read. */

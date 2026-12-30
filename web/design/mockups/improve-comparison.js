@@ -6,10 +6,10 @@
   const NAME = "sonnet_review";
   const UNSURE = "no clear change", FEW = "too few runs";
   const GONE = "Public visitor, no longer declared";
-  const STATES = ["Waiting", "Running", "Finished", "Report open", "Scoring before the report", "Too few runs", "Two pools", "Different machines", "A variant that never succeeds", "A task left out", "Stop asks first", "Stopped", "Ended early", "Experiment ended", GONE, "More actions sheet", "Member", "Public visitor", "Loading", "Error"];
+  const STATES = ["Waiting", "Running", "Finished", "Report open", "Scoring before the report", "Too few runs", "Two pools", "Different machines", "A variant that never succeeds", "A task left out", "Stop asks first", "Stopped", "Ended early", "Experiment ended", GONE, "More actions sheet", "Public visitor", "Loading", "Error"];
   const GOING = ["Waiting", "Running", "Stop asks first", "More actions sheet"];
   const NEVER = "A variant that never succeeds", LEFT_OUT = "A task left out", SCORING = "Scoring before the report";
-  const who = (state) => ({ Member: "member", "Public visitor": "public", [GONE]: "public" })[state] ?? "admin";
+  const who = (state) => ({ "Public visitor": "public", [GONE]: "public" })[state] ?? "admin";
   const halted = (state) => state === "Stopped" || state === "Ended early";
   const going = (state) => GOING.includes(state);
 
@@ -59,7 +59,7 @@
   /** The next steps: the recommended one first and primary, each opening the chat with its request sent. */
   function steps(state, pick) {
     const off = state === "Experiment ended" || state === GONE;
-    const one = (s) => I.chatAct(s, who(state), { size: "sm", variant: s === pick ? "default" : "secondary", admin: s !== "Run more", disabled: off, to: ["chat", OPENS[s] ?? "Comparison's chat: starting"] });
+    const one = (s) => I.chatAct(s, who(state), { size: "sm", variant: s === pick ? "default" : "secondary", disabled: off, to: ["chat", OPENS[s] ?? "Comparison's chat: starting"] });
     if (!pick) return "";
     return [pick, ...STEPS.filter((s) => s !== pick)].filter(Boolean).map(one).join("");
   }
@@ -174,7 +174,7 @@
     tab: "Improve",
     note: "One comparison: how often each setup succeeded first, then its cost, time and scores against the reference. The pool is named once when all setups share it, else in each setup's name. Once every run is scored an agent ranks the setups and names the next step; each button opens the chat with that request sent.",
     states: STATES,
-    desktop: (state) => I.desktop({ view: "Comparisons", sub: state === "Two pools" ? "Runner pools" : NAME, subTo: ["improve-comparison"], body: body(state, false), who: who(state) }) + over(state) + (state === "Member" ? I.why("member", true) : ""),
+    desktop: (state) => I.desktop({ view: "Comparisons", sub: state === "Two pools" ? "Runner pools" : NAME, subTo: ["improve-comparison"], body: body(state, false), who: who(state) }) + over(state),
     phone: (state) => I.phone({ view: "Comparisons", body: body(state, true), who: who(state), detail: true }) + over(state) + (state === "More actions sheet" ? more : ""),
     narrow: () => ({ back: true, title: "Comparisons", line: "atlas" }),
   });

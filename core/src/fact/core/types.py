@@ -197,7 +197,8 @@ class RunInput(_Model):
     # the run's page in fact's UI (`fact.core.run_links`), linked from the PR, the task's comments and notifications;
     # "" without `ui.url`
     run_url: str = ""
-    handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
+    # the run whose handoff note its agents read, the task's last (`runs.handoff_note`), never the text; None: no note
+    handoff_run_id: str | None = None
     # a planning run's: the branch the task's last run that was no planning run worked on, fetched to read, never written
     task_branch: str | None = None
     plan_task: str | None = None  # a gate's chat's: the gated run's task, which its plan is about; None: the run's own

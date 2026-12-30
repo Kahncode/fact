@@ -35,7 +35,7 @@ Filters, each with its count:
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
 | Errors | Every other error: a failed run, a refused project version, a factory problem |
-| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting, a project where [nothing is running](ui-home.md#homes-inbox) |
+| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting |
 | Info | Everything else: a task a run filed (an idea), what a workflow tells |
 
 Each row is under exactly one filter besides All, so their counts add up to All's. The last three go by the notification's [severity](notifications.md).
@@ -112,7 +112,7 @@ Every button says what it does. The actions by situation:
 | A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
 | A factory problem | none | See [project-problems.md](project-problems.md#factory-problems) |
 
-- Done, Answer, Try again and Approve resume the run, their text reaching it as the gate's note.
+- Done, Answer, Try again and Approve resume the run, their text reaching it as the gate's note. When the run failed meanwhile, they release the task and their text goes to its next run.
 - Stop opens the run page's Stop form (a reason, or terminate at once). It shows only while a run is open, so never on a held card.
 
 Checks out of fixes offer Try again, not Answer, because an answer is required text and a person who only wants another try has nothing to say.
@@ -131,6 +131,8 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 
 - **Needs human action**, when no run held it: a [human task](#a-human-task), a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
 - **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
+
+A task whose run failed while it asked something shows that question's own card instead, without Stop ([asking-a-person.md](asking-a-person.md#a-run-that-fails-while-it-asks)).
 
 **Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).
 

@@ -136,7 +136,9 @@ def _url(path: str, name: str) -> str:
     values = {
         "project": name,
         "run_id": f"r-{name}",
-        "key:path": _task(name).replace("#", "%23"),
+        "key:path": step_key(f"r-{name}", "implement", 1, "output.log")
+        if path.startswith("/api/v1/artifacts/")
+        else _task(name).replace("#", "%23"),
         "key": "k",  # an output's or a message's key, which holds no slash
         "file_id": "a1",
         "workflow_type": "standard",
@@ -200,9 +202,17 @@ async def test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s(seeded
         assert stream.status == HTTPStatus.NOT_FOUND
 
 
-async def test_artifacts_stay_signed_in(anonymous: AsyncClient) -> None:
-    key = step_key("r-pub", "implement", 1, "output.log")
-    assert (await anonymous.get(f"/api/v1/artifacts/{key}")).status_code == HTTPStatus.UNAUTHORIZED
+async def test_an_anonymous_visitor_reads_a_public_run_s_files_and_writes_none(anonymous: AsyncClient) -> None:
+    def url(run_id: str) -> str:
+        return f"/api/v1/artifacts/{step_key(run_id, 'implement', 1, 'output.log')}"
+
+    read = await anonymous.get(url("r-pub"))
+    assert (read.status_code, read.text, read.headers["cache-control"]) == (HTTPStatus.OK, LOG, "no-store")
+    hidden = [url(f"r-{name}") for name in NOT_PUBLIC]  # private, internal, unknown
+    for path in [*hidden, "/api/v1/artifacts/chat-uploads/pub/a1"]:  # and a key of no run
+        assert (await anonymous.get(path)).status_code == HTTPStatus.NOT_FOUND, path
+    assert (await anonymous.put(url("r-pub"), content=b"x")).status_code == HTTPStatus.UNAUTHORIZED
+    assert (await anonymous.get(url("r-pub"))).text == LOG
 
 
 async def test_project_outputs_carry_the_viewer_s_access(anonymous: AsyncClient, client: AsyncClient) -> None:

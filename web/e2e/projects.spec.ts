@@ -28,11 +28,8 @@ test("a project with nothing in it shows each tab's empty state", async ({ page 
   await page.goto("/projects/empty/runs");
   await expect(page.getByText("No runs yet")).toBeVisible();
 
-  // active with nothing to start, it is starved: its Inbox has only the row that opens its queue
   await page.goto("/projects/empty/inbox");
-  const starved = page.getByRole("list", { name: "Starved projects" });
-  await expect(starved.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Items" })).toHaveCount(0);
+  await expect(page.getByText("Nothing in your inbox")).toBeVisible();
 
   // no run in the range: Insights' overview shows its empty state in place of the charts
   await page.goto("/projects/empty/insights");

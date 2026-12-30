@@ -43,7 +43,7 @@ def factory_fields(body: RunStart) -> list[str]:
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session, background: BackgroundTasks) -> RunStarted:
     """
-    Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
+    Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`).
 
     The task is looked for in the project the policy resolved alone (an operator naming none: in every project); a
     field only the factory sets is 403 for anyone but a factory admin or the service.

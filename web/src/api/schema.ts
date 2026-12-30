@@ -2835,7 +2835,7 @@ export interface paths {
         put?: never;
         /**
          * Start Run
-         * @description Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
+         * @description Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`).
          *
          *     The task is looked for in the project the policy resolved alone (an operator naming none: in every project); a
          *     field only the factory sets is 403 for anyone but a factory admin or the service.
@@ -2856,7 +2856,7 @@ export interface paths {
         };
         /**
          * Get Run
-         * @description Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links.
+         * @description Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links.
          */
         get: operations["get_run_api_v1_runs__run_id__get"];
         put?: never;
@@ -3051,6 +3051,26 @@ export interface paths {
          * @description Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.
          */
         post: operations["prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/handoff-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Handoff Note
+         * @description Return the note the run left, for the agent steps of its task's next run (`RunInput.handoff_run_id`).
+         */
+        get: operations["get_handoff_note_api_v1_runs__run_id__handoff_note_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5972,6 +5992,14 @@ export interface components {
             set_by: string;
         };
         /**
+         * HandoffNoteOut
+         * @description The note a run left its task's next run, as that run's agent steps read it; None: it left none.
+         */
+        HandoffNoteOut: {
+            /** Note */
+            note: string | null;
+        };
+        /**
          * HarnessOption
          * @description One harness a session can use, as far as a machine's heartbeat can tell whether it has it.
          */
@@ -7208,11 +7236,6 @@ export interface components {
             settings_error?: string | null;
             spend?: components["schemas"]["DaySpend"] | null;
             /**
-             * Starved
-             * @default false
-             */
-            starved: boolean;
-            /**
              * Status
              * @default active
              * @enum {string}
@@ -7323,11 +7346,6 @@ export interface components {
             quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
-            /**
-             * Starved
-             * @default false
-             */
-            starved: boolean;
             /**
              * Status
              * @default active
@@ -8023,8 +8041,8 @@ export interface components {
             fact_version: string | null;
             /** Files Deleted At */
             files_deleted_at?: string | null;
-            /** Handoff Ref */
-            handoff_ref?: string | null;
+            /** Handoff Note */
+            handoff_note?: string | null;
             /** Home Sha */
             home_sha: string | null;
             /** Human Touches */
@@ -8386,6 +8404,8 @@ export interface components {
             ended_at?: string | null;
             /** Fact Version */
             fact_version?: string | null;
+            /** Handoff Note */
+            handoff_note?: string | null;
             /** Home Sha */
             home_sha?: string | null;
             /** Human Touches */
@@ -15921,6 +15941,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Prepared"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_handoff_note_api_v1_runs__run_id__handoff_note_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffNoteOut"];
                 };
             };
             /** @description Validation Error */

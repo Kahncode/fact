@@ -171,10 +171,14 @@ class StepApi:
         body = {"repository": repository, "harness": harness, "commands": commands}
         await self._send("report commands", "PUT", f"/runs/{run_id}/reported-commands", json=body)
 
-    async def download_text(self: StepReporter, key: str) -> str | None:
-        """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
-        data = await self.download(key)
-        return data.decode("utf-8", errors="replace") if data is not None else None
+    async def handoff_note(self: StepReporter, run_id: str) -> str | None:
+        """Read the handoff note run `run_id` left; None if it left none, or (after one retry) if refused or unreachable."""
+        response = await self._send("read handoff note", "GET", f"/runs/{run_id}/handoff-note")
+        try:
+            return response.json()["note"] if response is not None else None
+        except ValueError, KeyError, TypeError:
+            log.warning("report_failed", what="read handoff note", error="unexpected response body")
+            return None
 
     async def download(self: StepReporter, key: str) -> bytes | None:
         """Read an artifact through a presigned URL; None (after one retry) if refused or unreachable."""

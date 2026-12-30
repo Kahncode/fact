@@ -1,5 +1,5 @@
 // Chats: the docked composer (web/src/components/plan/composer.tsx, session-actions, model-picker, command-menu): the
-// message field, then ⋯ (Pause, Discard), the model picker, Attach, Send and the commit; the `/` command menu above the field,
+// message field, then ⋯ (Pause, Discard), the model picker, Attach, Dictate, Send and the commit; the `/` command menu above the field,
 // the model picker's menu above its button; and the narrow layout's composer at the phone's bottom edge.
 (() => {
   // the harnesses' marks, in their own view boxes (the sprite's are 24 by 24): Claude's in its orange, OpenAI's in the text's
@@ -27,65 +27,67 @@
     return `<div class="fx-popover fx-slash" role="listbox" aria-label="Commands"><div class="grp">Skills of the repository</div>${opt("/fact-diagnose", "&lt;run or task link&gt;", "Diagnose a fact task or run from its link: why it is held, blocked, stuck or failed", true)}${opt("/next-in-backlog", "[theme]", "Survey the backlog and open ideas, and choose what to plan next")}<div class="grp">Session</div>${opt("/compact", "[what to keep]", "Free up context by summarizing the conversation so far")}</div>`;
   }
 
-  /** The commit beside Send: Commit plan (primary, with what it writes, once complete), Open PR; `null` for none. */
-  function commit({ label = "Commit plan", glyph = "done", ready = false, count = "", off = false } = {}) {
+  /** The commit beside Send: "Commit plan", off, until there is one; then what it writes ("Commit 3 tasks"), primary; Open PR. */
+  function commit({ label = "Commit plan", glyph = "done", ready = false, off = false } = {}) {
     if (!ready) return btn(label, { icon: glyph, disabled: true });
-    return btn(`${label}${count ? ` ${mono(count)}` : ""}`, { variant: "default", icon: glyph, disabled: off });
+    return btn(label, { variant: "default", icon: glyph, disabled: off });
   }
 
   /**
    * What the agent asks, in every chat: one question at a time on top of the message field, its options numbered, the
-   * agent's pick marked. A click answers and shows the next one; the last sends them all as one message. One that takes
+   * agent's pick marked. A click answers and shows the next one without an answer; the last sends them all as one message.
+   * The arrows only look, and the card folds to one line. One that takes
    * several options has checkboxes, and Next or Send; an open one has its text alone. Words of the person's own go in the
    * field. o: { at, of, text, options: [label, why, recommended], several (the options checked, by index), all (every
-   * question has a recommendation) }.
+   * question has a recommendation), picked (the option chosen before, by index), folded, answered (how many are) }.
    */
-  function ask({ at = 1, of = 1, text, options = [], several, all = true }, off = false) {
-    const pager = of > 1 ? `<span class="n">${at} of ${of}</span>${btn("", { variant: "ghost", size: "icon-sm", icon: "back", aria: "Previous question", disabled: at === 1 })}` : "";
+  function ask({ at = 1, of = 1, text, options = [], several, all = true, picked, folded, answered = at - 1 }, off = false) {
+    const toggle = btn("", { variant: "ghost", size: "icon-sm", icon: folded ? "unfold" : "fold", aria: folded ? "Show the question" : "Fold the question", to: ["chat", folded ? "Your turn with a question" : "Your turn: the question folded"] });
+    if (folded) return `<div class="fx-ask folded" role="group" aria-label="The agent asks"><div class="h">${icon("question")}<b>${text}</b>${of > 1 ? `<span class="n">${answered} of ${of} answered</span>` : ""}${toggle}</div></div>`;
+    const pager = of > 1 ? `<span class="n">${at} of ${of}</span>${btn("", { variant: "ghost", size: "icon-sm", icon: "back", aria: "Previous question", disabled: at === 1 })}${btn("", { variant: "ghost", size: "icon-sm", icon: "forward", aria: "Next question", disabled: at === of })}` : "";
     const row = (option, i) =>
       several
         ? `<label class="opt">${kbd(i + 1)}<input class="fx-check" type="checkbox"${several.includes(i) ? " checked" : ""}${off ? " disabled" : ""}>${askWords(option)}</label>`
-        : askOption(option, i, off);
+        : askOption(option, i, off).replace('class="opt"', i === picked ? 'class="opt picked" aria-pressed="true"' : 'class="opt"');
     const acts = [
       of > 1 ? btn("Skip", { variant: "tertiary", size: "sm", disabled: off || several?.length > 0 }) : "",
       of > 1 && all ? btn("Take every recommendation", { variant: "tertiary", icon: "approve", size: "sm", disabled: off }) : "",
       several ? btn(at < of ? "Next" : "Send", { icon: at < of ? undefined : "send", size: "sm", disabled: off || !several.length }) : "",
     ].join("");
-    return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}</div>${options.map(row).join("")}${acts ? `<div class="row" style="justify-content:flex-end">${acts}</div>` : ""}</div>`;
+    return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}${toggle}</div>${options.map(row).join("")}${acts ? `<div class="row" style="justify-content:flex-end">${acts}</div>` : ""}</div>`;
   }
   const OWN_WORDS = "Or answer in your own words…";
 
   /** Attach, in every chat's composer: opens the device's files (on a phone its photos and camera too). */
   const attach = (disabled) => btn("", { size: "icon", icon: "attach", aria: "Attach files", disabled });
 
+  /** Dictate, beside Attach; while it listens (`o.listening`, its seconds), the time in its place, and Stop in Send's. */
+  const dictate = (o, disabled) => (o.listening ? `<span class="fx-listen" role="status"><i class="fx-dot failed pulse"></i>${mono(o.listening)}</span>` : btn("", { size: "icon", icon: "dictate", aria: "Dictate", disabled }));
+
   /**
    * The composer. opts: ask (`ask`'s options: what the agent asks), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
    * ("Discard", "Discard draft" or false), pause, model (false, "closed", "open"), sendPrimary, after (the commit's
    * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar),
-   * attached (the message's files above the field, chat-attach.js).
+   * attached (the message's files above the field, chat-attach.js), listening (dictating: how long).
    */
   function composer(o = {}) {
     const off = o.off || o.readOnly;
     const rows = [...(o.pause === false ? [] : [["held", "Pause"]]), ...(o.discard === false ? [] : [["delete", o.discard ?? "Discard", true]])];
     const more = rows.length ? moreBtn({ rows, start: true, top: true, open: o.moreOpen }) : "";
     const model = o.model && !o.off ? picker(o.model === "open", o.readOnly) : "";
-    const send = btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
+    const send = o.listening ? btn("Stop", { variant: "default", icon: "stop" }) : btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     const tip = o.readOnly ? `<div class="mk-float" style="bottom:calc(100% - 4px);right:0"><span class="fx-tip" role="tooltip">${READ_ONLY}</span></div>` : "";
-    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
+    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}${dictate(o, off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
   }
-  /** An ended AI edit's composer: New AI edit alone. */
-  const endedEdit = () => `<div class="fx-composer ended">${split("New AI edit", { variant: "default" })}</div>`;
-
-  /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), Attach, the model's name, the commit and Send. */
+  /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), Attach, Dictate, the commit and Send. */
   function phoneComposer(o = {}) {
     const off = o.off || o.readOnly;
     const more = o.more === false ? "" : btn("", { size: "icon", icon: "actions", aria: "More actions", disabled: off });
-    const model = o.model === false ? "" : "Opus";
     const commitBtn = o.commit ?? btn("Commit plan", { size: "sm", icon: "done", disabled: true });
-    const send = btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off || o.sendOff });
+    const send = o.listening ? btn("", { size: "icon", variant: "default", icon: "stop", aria: "Stop dictating" }) : btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="1" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
-    return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}<span class="model">${model}</span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
+    return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}${dictate(o, off)}<span class="gap"></span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
   }
   /** The model picker as the narrow layout's sheet. */
   function modelSheet() {
@@ -96,5 +98,5 @@
   /** ⋯ in an open chat: Pause, Change model, then Discard apart. */
   const moreSheet = () => sheet([{ row: ["held", "Pause"] }, { row: ["ai", "Change model"] }, { row: ["delete", "Discard"], danger: true }], "More actions");
 
-  Object.assign(MK_CHATS, { CLAUDE, BEFORE, READ_ONLY, composer, commit, endedEdit, phoneComposer, modelSheet, moreSheet });
+  Object.assign(MK_CHATS, { CLAUDE, BEFORE, READ_ONLY, composer, commit, phoneComposer, modelSheet, moreSheet });
 })();

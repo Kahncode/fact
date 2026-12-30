@@ -47,7 +47,6 @@
 .fx-composer .msg { font-size: 12px; color: var(--muted-foreground); } .fx-composer .err, .fx-pchat .bar .err { font-size: 14px; color: var(--status-failed); }
 .fx-composer .fx-sized textarea:disabled { cursor: not-allowed; }
 .fx-composer .bar .acts { margin-left: auto; display: flex; gap: 8px; } /* they wrap together, at the right */
-.fx-composer.ended { align-items: flex-end; }
 
 /* a proposed task opened: its body, its acceptance criteria, its actions (CardDetails, Opened) */
 .fx-pcard .det { margin: 4px -12px -12px; border-top: 1px solid var(--border); }
@@ -67,7 +66,7 @@
 .fx-pchat > .top { padding: 8px 12px; border-bottom: 1px solid var(--border); } .fx-pchat > .top > * { display: flex; } .fx-pchat > .top button { flex: 1; min-height: 36px; justify-content: center; }
 .fx-pchat .fx-convo { padding: 16px; }
 .fx-pchat .bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--paper-raised); border-top: 1px solid var(--border); position: relative; }
-.fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .model { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
+.fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .gap { flex: 1; } .fx-pchat .bar .two { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; } .fx-pchat .bar .row:has(> .two) { flex-wrap: wrap; }
 .fx-pchat > .bar > .row { gap: 4px; } .fx-pchat > .bar > .row .fx-btn { min-height: 44px; } .fx-pchat > .bar > .row > .fx-btn:last-child { margin-left: auto; } /* Send stays at the right where two answers wrap it */
 .fx-pchat .bar textarea.fx-field { height: auto; min-height: 44px; padding: 10px 12px; resize: none; field-sizing: content; max-height: 40vh; width: 100%; }
 .fx-pchat .panel { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
@@ -98,3 +97,18 @@
 .fx-fileview { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--background); }
 .fx-fileview .caption { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--card); } .fx-fileview .caption b { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
 .fx-fileview .shown { flex: 1; min-height: 0; overflow: auto; }
+.fx-fileview .caption .acts { display: flex; gap: 4px; } .fx-fileview .caption b { flex: 1; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+/* a file's own buttons at its top right, as Copy on a block; a text's numbered lines; any other file */
+.fx-file .frame .tools { position: absolute; top: 4px; right: 4px; z-index: 1; display: flex; gap: 2px; border-radius: var(--radius); background: var(--card); } .fx-pchat .fx-file .tools .fx-btn { width: 36px; height: 36px; }
+.fx-codefile { margin: 0; padding: 12px; overflow: auto; font: 12px/20px var(--font-mono); white-space: pre; } .fx-codefile .ln { display: inline-block; width: 24px; color: var(--muted-foreground); user-select: none; }
+.fx-file .frame:has(.fx-codefile) { background: var(--paper-sunken); }
+.fx-file .other { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 14px; line-height: 20px; } .fx-file .other .t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .fx-file .other small { display: block; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+/* a question looked back at, its option chosen; the card folded to one line */
+.fx-ask .opt.picked { background: var(--sage-soft); } .fx-ask .h { gap: 4px; } .fx-ask .h .n { margin: 0 4px; }
+.fx-ask.folded { padding: 4px 8px 4px 12px; cursor: pointer; } .fx-ask.folded .h { padding: 0; } .fx-ask.folded .h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* dictating: how long, where Dictate was */
+.fx-listen { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; font-size: 12px; color: var(--ink-muted); } .fx-listen .fx-dot { width: 8px; height: 8px; }
+/* another chat is ready: a card each, over the page, under the header at the right; across the top of a phone */
+.fx-readies { position: absolute; top: 104px; right: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: 360px; } .mk-phone .fx-readies { top: 8px; left: 8px; right: 8px; width: auto; }
+.fx-ready { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); box-shadow: var(--shadow-popover); font-size: 14px; line-height: 20px; cursor: pointer; } .fx-ready > .fx-icon { flex: none; margin-top: 2px; }
+.fx-ready .t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fx-ready .h { display: flex; align-items: baseline; gap: 8px; } .fx-ready .h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-ready .h b { flex: 1; font-weight: 500; } .fx-ready small { font-size: 12px; color: var(--muted-foreground); } .fx-ready .m { display: flex; align-items: center; gap: 6px; color: var(--ink-muted); } .fx-ready .m .fx-dot { width: 8px; height: 8px; }

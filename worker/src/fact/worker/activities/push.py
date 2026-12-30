@@ -19,7 +19,8 @@ one that did) first commits what each clone holds uncommitted, tracked changes a
 does not exclude, as one commit authored like the clone's others, then pushes as above, secret check included, so the
 next step starts from a clean tree; `committed` reports the repositories it committed in, `wip` those whose pushed head
 is such a commit. Never under a path limit, whose refusal and reset come first, nor in a clone with a merge or rebase
-stopped or off its task branch.
+stopped or off its task branch. A file too large for GitHub is left out of the commit (`fact.worker.large_files`): the
+step warns of it (a checkpoint with nothing to push records its step for that), and it does not make the clone `dirty`.
 
 The end checkpoint of a writing step (`CheckpointInput.changes`) also records, after any `wip` commit and before
 pushing, what the step's commits changed since its start, as its `changes.json` artifact (`fact.worker.step_changes`),
@@ -71,6 +72,7 @@ from fact.worker.git_push import (
     ahead_of_default,
     push_branch,
 )
+from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.path_limit import refuse_outside, undo_outside, worktree_states
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext
@@ -136,19 +138,26 @@ class PushActivities(PlanPushActivities):
             return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         committing = spec.wip and (spec.before_wait or not spec.limited)
-        committed, wip_log = await self._commit_wip(spec) if committing else ([], [])
+        committed, wip_log, left_out = await self._commit_wip(spec) if committing else ([], [], {})
         wip_log = [*undo_log, *wip_log]
         changes = await record_changes(self._runner, self._reporter, spec)
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
-        dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
+        dirty = [r.full_name for r in spec.repos if await self._dirty(spec, r, left_out.get(r.full_name, []))]
         pushed = set(spec.pushed_heads)
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
-        if not any(retry or b.head != b.remote for b in unpushed):
+        pushing = any(retry or b.head != b.remote for b in unpushed)
+        if not pushing and not left_out:
             return CheckpointResult(dirty=dirty, changes=changes, committed=committed, outside=outside)
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
             for line in wip_log:
                 step.log(line)
-            result = await self._push_all(spec, unpushed, step)
+            if pushing:
+                result = await self._push_all(spec, unpushed, step)
+            else:
+                step.finish(StepOutcome.PASSED, "nothing to push")
+                result = CheckpointResult(recorded=True)
+            for name, files in left_out.items():
+                step.warn(left_out_warning(name, files))
         wip = {b.repo.full_name: b.head for b in unpushed if result.pushed.get(b.repo.full_name) == b.head}
         wip = {name: sha for name, sha in wip.items() if spec.wip and await self._is_wip(spec, name, sha)}
         update = {"dirty": dirty, "wip": wip, "changes": changes, "committed": committed, "outside": outside}
@@ -182,9 +191,11 @@ class PushActivities(PlanPushActivities):
                 return True
         return False
 
-    async def _commit_wip(self, spec: CheckpointInput) -> tuple[list[str], list[str]]:
+    async def _commit_wip(self, spec: CheckpointInput) -> tuple[list[str], list[str], dict[str, list[LargeFile]]]:
         """
-        Commit what each clone holds uncommitted as one commit `spec.wip`, before the push; return where, and the log.
+        Commit what each clone holds uncommitted as one commit `spec.wip`, before the push.
+
+        Return where it committed, the log, and per repository the files left out as too large for GitHub.
 
         `git add --all` takes tracked changes and the untracked files `.gitignore` does not exclude. A clone whose
         merge or rebase is stopped, or whose head is not on its task branch, is left as it is: committing there would
@@ -193,6 +204,7 @@ class PushActivities(PlanPushActivities):
         """
         committed: list[str] = []
         lines: list[str] = []
+        left_out: dict[str, list[LargeFile]] = {}
         for repo in spec.repos:
             worktree = spec.handle.repos.get(repo.full_name)
             if worktree is None or not await self._dirty(spec, repo):
@@ -206,12 +218,15 @@ class PushActivities(PlanPushActivities):
                 continue
             lines.append(f"## {repo.full_name}: committing its uncommitted work")
             try:
-                if await commit_pending(git, lines.append, spec.wip):
+                made, large = await commit_pending(git, lines.append, spec.wip)
+                if large:
+                    left_out[repo.full_name] = large
+                if made:
                     committed.append(repo.full_name)
                     lines.append(f"committed {await git.value('rev-parse', 'HEAD')}")
             except (PushError, RunnerError) as exc:
                 lines.append(f"warning: the uncommitted work of {repo.full_name} could not be committed: {exc}")
-        return committed, lines
+        return committed, lines, left_out
 
     async def _is_wip(self, spec: CheckpointInput, name: str, sha: str) -> bool:
         """Whether commit `sha` of repository `name` is a step's uncommitted work: its subject is `spec.wip`."""

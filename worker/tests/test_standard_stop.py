@@ -34,7 +34,7 @@ from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import Replayer
 
-HANDOFF = "runs/run-0/handoff.md"
+LAST_RUN = "run-0"  # the run whose handoff note the next one reads
 
 
 @dataclass
@@ -178,12 +178,12 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
 
 async def test_restart_hands_the_note_to_every_agent_session() -> None:
     fakes = FakeActivities()
-    result, _ = await run_standard(fakes, "run-restart", run_input().model_copy(update={"handoff_ref": HANDOFF}))
+    result, _ = await run_standard(fakes, "run-restart", run_input().model_copy(update={"handoff_run_id": LAST_RUN}))
 
     assert result.outcome == RunOutcome.SUCCEEDED
     sessions = fakes.of(AGENT_STEP)
     assert [s.prompt_name for s in sessions] == ["implement", "review", "learn", "describe_change", "classify"]
-    assert {s.handoff_ref for s in sessions} == {HANDOFF}
+    assert {s.handoff_run_id for s in sessions} == {LAST_RUN}
     (note,) = fakes.of(WRITE_HANDOFF)  # and leaves its own
     assert (note.outcome, note.summary) == (RunOutcome.SUCCEEDED, result.summary)
     assert _before(fakes, WRITE_HANDOFF, RECORD_RUN_FINISHED)  # a run shown finished already has its note
@@ -192,7 +192,7 @@ async def test_restart_hands_the_note_to_every_agent_session() -> None:
 async def test_a_run_held_for_a_person_leaves_a_note_naming_its_end() -> None:
     fakes = FakeActivities(implement_outcome=StepOutcome.NEEDS_HUMAN)
     result, _ = await run_standard(fakes, "run-held-handoff")
-    assert {s.handoff_ref for s in fakes.of(AGENT_STEP)} == {None}
+    assert {s.handoff_run_id for s in fakes.of(AGENT_STEP)} == {None}
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     (note,) = fakes.of(WRITE_HANDOFF)
     assert (note.outcome, note.summary, note.stage_id) == (RunOutcome.NEEDS_HUMAN, result.summary, "implement")
@@ -200,12 +200,12 @@ async def test_a_run_held_for_a_person_leaves_a_note_naming_its_end() -> None:
 
 
 class HandoffRefused(FakeActivities):
-    """The artifacts API refuses the note."""
+    """The API refuses the note."""
 
     @activity.defn(name=WRITE_HANDOFF)
-    async def write_handoff(self, spec: HandoffInput) -> str:
+    async def write_handoff(self, spec: HandoffInput) -> None:
         self._call(WRITE_HANDOFF, spec)
-        msg = "artifacts API refused"
+        msg = "the API refused"
         raise ApplicationError(msg, non_retryable=True)
 
 

@@ -1,5 +1,4 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import type { InboxRow, Notification } from "@/components/inbox/model";
@@ -34,7 +33,6 @@ export function InboxList({
   taskOf,
   empty,
   hideEmpty,
-  starved,
   onClear,
   projectOf,
   cursor,
@@ -47,8 +45,6 @@ export function InboxList({
   empty: string;
   /** Projects with a problem to fix fill the list above, or are not read: no quiet line under them. */
   hideEmpty: boolean;
-  /** The starved projects' rows, undefined when none shows: after the open rows, above the resolved ones. */
-  starved: ReactNode | undefined;
   /** Back to every notification type, when a type emptied the list. */
   onClear: (() => void) | undefined;
   projectOf: ((id: number | null | undefined) => string | undefined) | undefined;
@@ -70,7 +66,7 @@ export function InboxList({
   }
   if (rows.length === 0) {
     // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line
-    return starved ?? (hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />);
+    return hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className={cn("flex flex-col gap-0.5", NARROW_LIST)}>
@@ -96,11 +92,7 @@ export function InboxList({
   );
   const factory = rows.filter(isFactory);
   const others = rows.filter((row) => !isFactory(row));
-  // the starved rows go between the open and the resolved ones, so only they split the list
-  const isOpen = (row: InboxRow) => !starved || row.items[0]?.resolved_at === null;
-  const open = others.filter(isOpen);
-  const resolved = others.filter((row) => !isOpen(row));
-  // one shape whatever it holds: starved projects or factory items read late never mount the rows again
+  // one shape whatever it holds: factory items read late never mount the rows again
   return (
     <div className="flex flex-col gap-3">
       {factory.length > 0 && (
@@ -111,9 +103,7 @@ export function InboxList({
           {itemList("Factory items", factory)}
         </section>
       )}
-      {open.length > 0 && itemList("Items", open)}
-      {starved}
-      {resolved.length > 0 && itemList("Resolved items", resolved)}
+      {others.length > 0 && itemList("Items", others)}
     </div>
   );
 }

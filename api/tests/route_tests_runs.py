@@ -56,6 +56,10 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
     ],
+    ("/api/v1/runs/{run_id}/handoff-note", "GET"): [
+        "test_runner_routes.test_a_runner_reads_the_handoff_note_of_its_projects_runs",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
     ("/api/v1/runs/{run_id}/moves", "GET"): [
         "test_stage_moves.test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_version_is_drawn"
     ],
@@ -207,5 +211,8 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
-    ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "GET"): [
+        "test_artifacts.test_upload_download",
+        "test_public_projects.test_an_anonymous_visitor_reads_a_public_run_s_files_and_writes_none",
+    ],
 }

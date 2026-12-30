@@ -230,7 +230,6 @@ export function serveImprove(pools: readonly string[] = ["default"]) {
         open_runs: 0,
         quiet: false,
         first_sync_requested: false,
-        starved: false,
         pools: pools.map((pool) => `${PROJECT}/${pool}`),
       }),
     ),

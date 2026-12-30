@@ -58,7 +58,7 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 
 | Notification type | Resolves when |
 | --- | --- |
-| `gate_waiting` | Its gate is answered or its run ends |
+| `gate_waiting` | Its gate is answered, or its run ends other than `failed`. After a failed run, also when a later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
 | `deployment_approval` | The job finishes, the PR is merged or closed, or the run ends |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
@@ -70,6 +70,8 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | `step_notice`, `secret_scrubbed` | They are read |
 
 A failed run asks nothing of a person, since the scheduler retries it. The run that reaches the failure cap, or that ends needing a person, also sends a `task_held`, which carries the actions.
+
+A run that fails with a gate open sends neither: its `gate_waiting` [still waits for the answer](asking-a-person.md#a-run-that-fails-while-it-asks) and is the task's one item. Why: a newer item about the same task would take its row in the Inbox and hide the question.
 
 ### Who receives them
 
@@ -93,17 +95,27 @@ Why one rule: a setting per device or per notification type is a thing to keep i
 
 **Notify this device**, in the user menu, turns it on for that browser, all or nothing. It is off until the person turns it on, and the browser's permission is asked then. On an iPhone, which allows it only for an app on the Home Screen, the switch first says how to add fact there.
 
-**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which, and what a gate asks.
+**They never pile up.** A device holds two notifications at most: one for the chats whose turn it is, one for everything else that waits on the person.
 
-- What arrives next updates that notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
+| Waiting | It says | It opens |
+| --- | --- | --- |
+| One chat | The chat's title and its state: "Rename the queue states: your turn", "… : ready to commit" | The chat |
+| Several chats | "3 chats need you", with their titles under it | Home's [Chats](ui-chats.md) |
+| One other item | Its title, which names the task and what happened: "Export runs needs your answer" | The item |
+| Several other items | "3 tasks need you", with their titles under it | [Home's Inbox](ui-home.md#homes-inbox) |
+
+- What arrives next updates its notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
 - The browser replaces a notification of the same tag. On an iPhone this is [reported not to work](https://bugs.webkit.org/show_bug.cgi?id=258922), so there they may pile up; fact does nothing special about it yet.
+
+The project's name is the line under a single item. No notification quotes a reply, a gate's question or an error. Why: an agent's messages are long, and their first words say nothing; what a person needs is which thing waits and for what.
+
+Why two and not one: with one, a chat and a gate waiting together opened neither. Each now has a page that lists all it counts. Why not one per chat: a phone full of them is noise.
 
 **When it is sent:**
 
-- A chat's reply at once, unless that chat is in view on one of the person's devices. Why: a person goes back and forth with an agent, and a minute's wait each time is felt.
-- Anything else after one minute, and not while the person is using fact on any device. Why: what arrives together makes one notification, and the phone stays quiet while its owner works at a desk.
-
-**Opening it** goes to the item or the chat when one thing waits, else to [Home's Overview](ui-home.md#the-user-home), which lists all of it.
+- A chat's reply at once, unless the person is using fact on any device or has that chat in view: they get [the card](#while-fact-is-in-front). Why: a person goes back and forth with an agent, and a minute's wait each time is felt.
+- **First on the device where the person last used fact**, then on their others 5 minutes later, for what still waits. When that device is not notified, the others are at once. Why: fact cannot see that they are at their desk in another program, and a phone that buzzes beside a computer that just did is noise. The cost is a phone up to 5 minutes late for someone who just left the desk.
+- Anything but a chat's reply after one minute, and not while the person is using fact on any device. Why: what arrives together makes one notification, and the phone stays quiet while its owner works at a desk.
 
 The key pair that signs what is sent to a browser is derived from the API's session secret. Why: a secret of its own would be one more to create and set, and losing this one costs only that each device subscribes again at its next visit.
 
@@ -115,3 +127,14 @@ fact can be installed as an app (its icon, its own window) from the browser on e
 - On an iPhone or iPad, which has no install prompt, pressing it does nothing, and a line under it says how to add fact to the Home Screen.
 - It is absent in the installed app and once fact is installed.
 - fact draws no install banner, dialog or reminder, and does not hold back the browser's own offer.
+
+### While fact is in front
+
+A chat's reply shows as a card in fact, on a computer and on a phone, when fact is what the person is using and that chat is not in view. None of their devices is notified of it.
+
+- A card has the chat's title, its project and its [state](ui-chats.md#the-list): Your turn, Ready to commit or Ready for PR. Pressing it opens the chat.
+- There is one per chat, a newer reply taking its place, and several stack, at the top right, or across the top on a phone.
+- It leaves after 4 seconds, or when it is swiped away or closed. It stays while it is touched or hovered.
+- It needs no permission, so it shows whether Notify this device is on or off.
+
+Why: a person working in several chats goes to the one that is ready with one press, as in a messaging app. Why a card on a phone too: Android may show a notification of the app in front only in its shade.

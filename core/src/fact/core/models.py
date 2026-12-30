@@ -36,7 +36,7 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.exposures import RunExposure  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.mixin_columns import DeletedFiles, NotificationReasons, QuietTimes, WaitingStart, task_run_indexes
+from fact.core.mixin_columns import EndedRun, NotificationReasons, QuietTimes, WaitingStart, task_run_indexes
 from fact.core.model_columns import USD, UTCDateTime, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
@@ -144,10 +144,10 @@ class Repository(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
-class Run(WaitingStart, DeletedFiles, StageManifest, Base):
+class Run(WaitingStart, EndedRun, StageManifest, Base):
     __tablename__ = "runs"
     # both mixins' indexes: SQLAlchemy would take the first mixin's alone
-    __table_args__ = (*DeletedFiles.__table_args__, *StageManifest.__table_args__, *task_run_indexes())
+    __table_args__ = (*EndedRun.__table_args__, *StageManifest.__table_args__, *task_run_indexes())
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)

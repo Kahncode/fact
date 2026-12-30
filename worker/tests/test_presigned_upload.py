@@ -80,7 +80,7 @@ async def test_a_runner_uploads_its_transcript_to_s3_with_a_presigned_url_and_no
     assert all("authorization" not in r.headers and "x-fact-machine-id" not in r.headers for r in to_storage)
     assert not any(r.method == "PUT" and r.url.host == "test" for r in sent)  # no bytes through the API
 
-    assert await reporter.download_text(ref) == TRANSCRIPT.decode()  # a presigned GET, straight from storage
+    assert await reporter.download(ref) == TRANSCRIPT  # a presigned GET, straight from storage
     assert (await client.get(f"/api/v1/artifacts/{ref}")).content == TRANSCRIPT  # the UI reads through the API
     log = (await client.get(f"/api/v1/artifacts/{s.result.log_ref}")).text if s.result and s.result.log_ref else None
     assert log == "working\n"

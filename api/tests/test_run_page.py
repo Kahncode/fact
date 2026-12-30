@@ -34,18 +34,28 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     assert detail["task_url"] == "https://github.com/o/r/issues/12"
     assert detail["temporal_url"] == f"{TEMPORAL_UI}/namespaces/fact-fact/workflows/run-gh-12-1"
-    assert detail["handoff_ref"] is None  # not ended: no note yet
+    assert detail["handoff_note"] is None  # not ended: no note yet
     assert detail["prs"] == []
 
     pr = {"repo": "Kahncode/fact", "number": 7, "url": "https://github.com/Kahncode/fact/pull/7"}
     output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json=output)
-    note = f"runs/{run['id']}/handoff.md"
-    assert (await client.put(f"/api/v1/artifacts/{note}", content=b"# Handoff")).status_code == HTTPStatus.NO_CONTENT
+    saved = await client.patch(f"/api/v1/runs/{run['id']}", json={"handoff_note": "# Handoff"})
+    assert saved.status_code == HTTPStatus.OK
 
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
-    assert detail["handoff_ref"] == note
+    assert detail["handoff_note"] == "# Handoff"
     assert detail["prs"] == [{**pr, "state": "open", "merge_review": None}]
+
+
+async def test_a_list_of_runs_neither_returns_nor_selects_the_handoff_note(client: AsyncClient) -> None:
+    run = await _make_run(client)
+    await client.patch(f"/api/v1/runs/{run['id']}", json={"handoff_note": "# Handoff"})
+
+    (listed,) = (await client.get("/api/v1/runs")).json()
+
+    assert "handoff_note" not in listed
+    assert "handoff_note" not in str(select(Run))
 
 
 async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncClient) -> None:
@@ -127,7 +137,7 @@ async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None
 
 
 @pytest.mark.parametrize("viewer", ["factory admin", "member", "public viewer"])
-async def test_only_a_factory_admin_gets_the_temporal_link(
+async def test_every_viewer_gets_the_handoff_note_and_only_a_factory_admin_the_temporal_link(
     app: FastAPI, settings: Settings, client: AsyncClient, viewer: str
 ) -> None:
     """Temporal's UI is behind Cloudflare Access, which only factory admins pass (`docs/spec/ui.md`)."""
@@ -143,6 +153,7 @@ async def test_only_a_factory_admin_gets_the_temporal_link(
         "member": await person(app, "ada", {"fact": "member"}),
         "public viewer": None,
     }[viewer]
+    await client.patch(f"/api/v1/runs/{run['id']}", json={"handoff_note": "# Handoff"})
 
     async with _as(app, cookie) as reader:
         response = await reader.get(f"/api/v1/runs/{run['id']}")
@@ -150,6 +161,7 @@ async def test_only_a_factory_admin_gets_the_temporal_link(
     assert response.status_code == HTTPStatus.OK, response.text
     linked = response.json()["temporal_url"]
     assert bool(linked) is (viewer == "factory admin")
+    assert response.json()["handoff_note"] == "# Handoff"  # whoever reads the run
 
 
 async def test_no_temporal_link_without_a_temporal_ui(app: FastAPI, client: AsyncClient) -> None:

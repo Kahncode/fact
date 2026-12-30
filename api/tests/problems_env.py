@@ -18,7 +18,7 @@ async def problems(client: AsyncClient) -> list[tuple[str, str]]:
 
 
 async def stored(app: FastAPI) -> list[tuple[str, str]]:
-    """Return the notification type and severity of each open stored problem of `fact`, which Home, the devices and `starved` read."""
+    """Return the notification type and severity of each open stored problem of `fact`, which Home and the devices read."""
     async with app.state.sessions() as session:
         query = select(Notification).join(Project, Project.id == Notification.project_id)
         rows = await session.scalars(query.where(Project.name == "fact", Notification.resolved_at.is_(None)))

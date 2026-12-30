@@ -96,6 +96,7 @@ After 1.0, since compute is the user's own at first: sandboxes on demand instead
 
 None of these has an issue.
 
+- Reading a chat's replies aloud. Dictation came first.
 - Planner follow-ups: talking a gate through, an MCP server so a local Claude Code session can hand work to fact and take it back, and unattended planning.
 - A limit on the run queue, so open PRs and gates do not outgrow their reviewers.
 - Automations started by an event: a GitHub event starts a workflow, with stock templates (dependency updates, flaky tests, stale PRs, CI fixed on `main`). It needs the rule on trusted inputs.

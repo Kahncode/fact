@@ -140,8 +140,8 @@ project.
 | `GET /api/v1/projects/{project}/workflows` | read | List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time). |
 | `GET /api/v1/projects/{project}/workflows/{workflow_type}/insights` | read | One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest. |
 | `GET /api/v1/runs` | read | Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`. |
-| `POST /api/v1/runs` | write | Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`). |
-| `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links. |
+| `POST /api/v1/runs` | write | Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`). |
+| `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links. |
 | `GET /api/v1/runs/{run_id}/chat/choices` | read | Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started. |
 | `POST /api/v1/runs/{run_id}/chat/read` | write | Mark the chat of the run's task read by this person; the service, which is no person, marks nothing. |
 | `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's whole conversation, across all its runs, oldest first. |

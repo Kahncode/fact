@@ -62,7 +62,7 @@ The original on the runner's disk is raw, so a step that reuses one scrubs it th
 
 ### Files the factory writes
 
-The store scrubs each text a factory process gives it, such as the handoff note, and leaves binary data alone. A file a person attached to a chat's message is the exception, kept as they sent it ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
+The store scrubs each text a factory process gives it, and leaves binary data alone. A file a person attached to a chat's message is the exception, kept as they sent it ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
 
 ### Database text
 

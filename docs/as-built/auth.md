@@ -120,9 +120,9 @@ A public project opens without signing in, read only. A route admits an anonymou
 
 The flag is an opt-in so that a new read route stays signed in until someone marks it, and the mark shows in the snapshot's diff.
 
-The marked routes are what a project's pages read: the project, its tasks, runs and their outputs, insights, workflows, chats and the [files they show](artifacts-and-streams.md#files-of-a-chat), the Improve tab and the project's Inbox. A private, internal or unknown project answers 404.
+The marked routes are what a project's pages read: the project, its tasks, runs and their outputs, insights, workflows, chats and the [files they show](artifacts-and-streams.md#files-of-a-chat), a run's [artifacts](artifacts-and-streams.md#the-artifact-store) by key, the Improve tab and the project's Inbox. A private, internal or unknown project answers 404.
 
-The project's [problems](project-problems.md#read-from-state), settings, the tracker, GitHub checks, onboarding, pools, the scheduler, artifacts by key, lists across projects and every write stay signed in. Marking an Inbox item read is a write, since it is read for everyone.
+The project's [problems](project-problems.md#read-from-state), settings, the tracker, GitHub checks, onboarding, pools, the scheduler, lists across projects and every write stay signed in. Marking an Inbox item read is a write, since it is read for everyone.
 
 No anonymous read makes fact call GitHub per request, and none writes a row:
 
@@ -130,7 +130,7 @@ No anonymous read makes fact call GitHub per request, and none writes a row:
 - the project's own read leaves out its configuration, its pools and its spend, and does not read its `.fact/project.yaml` ([what each access gets](projects.md#settings-and-workflows));
 - the workflows answer read from GitHub is kept in the process for 180 seconds per project, and the config read for experiments and scorers for 30 seconds.
 
-A visitor reads step output as stored, through the run's own output route. The runner scrubbed it before uploading, and nothing is scrubbed on read ([secrets](secrets.md)).
+A visitor reads a run's files as they are stored: a step's live output through the run's own output route, every file by its key. Their texts were scrubbed before they were stored, and nothing is scrubbed on read ([secrets](secrets.md#where-it-runs)).
 
 `GET /stream` without a credential takes exactly one topic, `project:<name>` of a public project. It ends at the first hint after the project stops being public.
 

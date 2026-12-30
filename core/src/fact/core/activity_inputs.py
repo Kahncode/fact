@@ -191,7 +191,7 @@ class HandoffStep(_Input):
 
 
 class HandoffInput(_Input):
-    """What a run leaves for the next run of its task at its end: written to the artifact store as `handoff_key`."""
+    """What a run leaves for the next run of its task at its end: rendered onto its row (`runs.handoff_note`)."""
 
     run_id: str
     task: Task

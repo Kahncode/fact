@@ -49,7 +49,7 @@ The whole stock workflow runs with Claude Code or Codex, whichever the machine r
 | Claude Code | Opus | Sonnet |
 | Codex | Astra (`gpt-6.3-astra`) | Sol (`gpt-6.2-sol`) |
 
-Claude Code comes first on a machine that has both. This holds for the standard, planning and report workflows, and for fact's built-in chats: AI edit, a gate's chat, a chat on results. In planning the person may pick any of the four models.
+Claude Code comes first on a machine that has both. This holds for the standard, chat and report workflows. In a chat the person may pick any of the four models.
 
 Scorers, and the reports on experiments and comparisons, run on Claude alone. Why: scores compare runs with each other, so one model has to judge them all.
 

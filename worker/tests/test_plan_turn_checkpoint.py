@@ -52,9 +52,8 @@ class HeldCheckpoint(Planner):
         return CheckpointResult()
 
     @activity.defn(name=WRITE_HANDOFF)
-    async def write_handoff(self, spec: HandoffInput) -> str:
+    async def write_handoff(self, spec: HandoffInput) -> None:  # noqa: ARG002
         self.order.append("handoff")
-        return f"runs/{spec.run_id}/handoff.md"
 
     def real(self) -> list:
         return [*super().real(), self.checkpoint, self.write_handoff]

@@ -17,7 +17,6 @@ import pytest
 from fact.api import breaking_upgrade, upgrade_restarts
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
-from fact.core.artifacts import handoff_key
 from fact.core.enums import StepStatus
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, Step
@@ -135,7 +134,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     app: FastAPI, client: AsyncClient, temporal: Temporal, clock: Clock
 ) -> None:
     (stopped,) = await _stop(app, client, PROJECT)
-    app.state.artifacts.put_bytes(handoff_key(stopped), b"half done")
+    await client.patch(f"/api/v1/runs/{stopped}", json={"handoff_note": "## Handoff"})
     await _pause(client, clock)
 
     await _restart(app)
@@ -152,7 +151,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     assert isinstance(spec, RunInput)
     assert isinstance(first, RunInput)
     assert (spec.started_by, spec.starts_without_slot) == ("scheduler", True)  # its end notifies as the scheduler's
-    assert (spec.repos, spec.handoff_ref) == (first.repos, handoff_key(stopped))  # its branch, so its PR
+    assert (spec.repos, spec.handoff_run_id) == (first.repos, stopped)  # its branch, so its PR
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
     assert (await _run(client, mine.json()["workflow_id"]))["paused"] is None
     assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False

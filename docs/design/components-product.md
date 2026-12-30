@@ -243,22 +243,22 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 
 ### Composer
 
-`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit, a gate's chat and a chat on results are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
+`plan/composer`. The session page's docked composer: what the person can do now. Every chat is the one page: its panel and its commit follow what it holds, never what it was opened on. Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
-2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
+2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and ghost `back` and `forward` when there are several, then a ghost `fold`, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill; the option chosen before, on a question looked back at, is `sage-soft`. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off while a question that takes several options has one checked; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Folded, it is one line: the `question` icon, the question cut with an ellipsis, "1 of 3 answered" in mono 12 and `unfold`; a press anywhere on it unfolds it. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
 3. The files attached to the message, while there are any (`plan/attached-files`, `fx-attached` in the mockup): a wrapping row, 8 px apart, that scrolls past 160 px. Each is on `card` with a border and 4 px padding: a picture as a 40 px square thumbnail, any other file as its name (`text-xs`, cut with an ellipsis) over its size in muted ink; while it uploads, its percentage in mono over a `Meter`; then Remove, a ghost `close` icon button named "Remove" and the file. Send is off until every upload ends.
 4. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; on a touch screen (`pointer: coarse`, whatever the width) Enter starts a new line and only Send sends. No hint says so. The one rule for every such field is `lib/enter-submits`.
-5. One bar: `⋯` at its left, whose menu opens above it with Pause (`held`) and Discard (`delete`), then the model picker when the chat's step offers choices, then Attach (secondary, the `attach` icon alone, "Attach files"), then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
+5. One bar: `⋯` at its left, whose menu opens above it with Pause (`held`) and Discard (`delete`), then the model picker when the chat's step offers choices, then Attach (secondary, the `attach` icon alone, "Attach files") and Dictate (the same with `dictate`; absent where the browser cannot), then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right. While it listens, a pulsing 8 px red dot and the time in mono 12 take Dictate's place, and **Stop** (primary, `stop`) takes Send's; the row keeps its height.
 6. Under the bar, only an error that stopped a message or refused a file (Small, `status-failed`: "video.mov was not attached: it is larger than 20 MB", the other files staying), or that the message sent replaced the one queued.
 
-There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When a chat ends with an answer and no plan, the answer's button takes Commit plan's place, as below, and Send turns secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
+There is one primary on the page: Send, until Commit plan is on, which then takes it and names what it writes (**Commit 3 tasks**, **Commit spec**, **Commit 3 tasks + PR**: [what the commit button says](../spec/ui-chats.md#what-the-commit-button-says)); with a `.fact/` PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When a chat ends with an answer and no plan, the answer's button takes Commit plan's place, as below, and Send turns secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
 
-On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, Attach, the model's name, the commit and Send (its icon alone), each 44 px high and 4 px apart, so that Attach fits beside a commit with its count; a long model name is cut, and Send wraps, still at the right, only under a choice's two buttons. An attached file's Remove is 44 px too. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
+On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, Attach, Dictate, the commit and Send (its icon alone), each 44 px high and 4 px apart. The model is in `⋯` alone. The commit with a PR drops its icon; a choice's two buttons have a row of their own under it. An attached file's Remove is 44 px too. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
 
 The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
 
-AI edit's commit is **Open PR** (`pr`), off until `.fact/` passes its checks, and its panel shows the `.fact/` changes with no Tasks. No text names `fact-check` outside a turn's folded calls.
+The commit of a `.fact/` change alone is **Open PR** (`pr`), off until `.fact/` passes its checks, and the panel shows the `.fact/` changes with no Tasks. With a plan too, they are the panel's third tab, `.fact/`. No text names `fact-check` outside a turn's folded calls.
 
 In a planning chat, `/` at the start of the message opens the **command menu** (`plan/command-menu`): the repository's commands the harness last reported ([chats](../spec/ui-chats.md), The composer).
 
@@ -278,7 +278,7 @@ Once a session ended, what takes the composer's place depends on how:
 - a draft keeps the composer, with Discard draft behind `⋯`; Send resumes it with the message;
 - after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
 - with an AI edit's PR open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
-- once that PR merged or closed, **New AI edit** (primary, `ai`) alone;
+- once that PR merged or closed, as after a commit;
 - after a discard, the composer stays; a tracker task's, a gate's and an AI edit's hold the default message in the field.
 
 No Continue anywhere: it did not say what it did.
@@ -302,17 +302,25 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### Chat file
 
-`plan/chat-file`. A picture or a page an agent's reply shows ([files in chats](../spec/chat-files.md)), where the reply places it, with its caption under it in `text-xs` muted. It is in a `rounded-md` 1 px border on `paper`, and one press anywhere on it opens it full screen.
+`plan/chat-file`. A picture, a page, a text or another file an agent's reply shows ([files in chats](../spec/chat-files.md)), where the reply places it, with its caption under it in `text-xs` muted. It is in a `rounded-md` 1 px border on `paper`, and one press anywhere on it opens it full screen. At its top right, on `card`, are its own ghost icon buttons (28 px, 36 px on a narrow window): Copy on a text, then Full screen (`fullScreen`).
 
 - **A picture** keeps its own size, at most the column's width.
 - **A page** is a still preview of its top, the column's width at 16:10. It takes no pointer, key or focus, so a drag or the wheel over it scrolls the conversation.
-- **Full screen** is a [Dialog](components.md#dialog) with `size="full"`, on `paper`: a bar on `card` with the caption as its title and Close, always in view, then the picture fitted to the window, or the page, which can be used. Escape closes it until the page itself has the focus: the browser then gives the page every key.
+- **A text** is its first lines in mono 12 on `paper-sunken`, each with its number in muted ink, its name and its number of lines as its caption.
+- **Another file** is a bordered row: the `file` icon, its name over its size in Small muted, and Download (ghost, `download`).
+- **Full screen** is a [Dialog](components.md#dialog) with `size="full"`, on `paper`: a bar on `card` with **Back to chat** (ghost, `back`), the caption as its title, then Copy for a text and Download, always in view, then the picture fitted to the window, or the page, which can be used. Escape and the browser's or the phone's Back close it; Escape does until the page itself has the focus: the browser then gives the page every key.
 - **Uploading**, while the reply is written: a dashed box keeping the place at 16:10 on `paper-sunken`, the caption and "Uploading…" under it.
 - **Not drawn**: a dashed box with an icon, the caption and why in muted ink: "File deleted" (`delete`) once its run's files are, "Not shown: larger than 20 MB" (`error`) with the reason.
 
 Any other image of a reply is a link, never loaded.
 
 **In a person's message** (`plan/person-files`) the files they attached follow its text, 8 px apart. A picture is drawn as in a reply, its name as its caption. Any other file, HTML and SVG included, is never drawn: the `download` icon and its name in `sage-ink`, then its size in `text-xs` muted (`fx-msgfile` in the mockup), a link that downloads it, 44 px high on a narrow window. Once the run's files are deleted, each is the "File deleted" box.
+
+### ReadyCards
+
+`chats/ready-cards` (`fx-readies` in the mockup). While fact is in front, a card for each other chat whose turn it is now ([notifications](../spec/notifications.md#while-fact-is-in-front)). They stack 8 px apart over the page, on the popover's surface and shadow: under the header at the right, 360 px wide, or across the top on a narrow window. A card has the `ai` icon, the chat's title in medium weight with its project in Small muted at the right, its state under it in `ink-muted` with its `StatusDot`, and Close; a long title is cut with an ellipsis. A press opens the chat, a swipe to either side dismisses it, and it leaves after 4 seconds unless it is touched or hovered. They are a polite live region and never take the focus.
+
+It is the one thing that shows over the content on a narrow window: it is gone in seconds, and asks for nothing.
 
 ### ModelPicker
 
@@ -480,4 +488,4 @@ A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with 
 
 ### AdminOnly
 
-New experiment, New scorer, Ship, Try on live runs and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.
+New experiment, New scorer, Ship, Try on live runs and Drop are for whoever can write to the project, as every chat.

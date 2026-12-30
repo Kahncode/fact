@@ -13,6 +13,7 @@ import httpx
 import pytest
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
+from fact.worker import large_files
 from fact.worker.activities.push import PushActivities
 from fact.worker.git_push import PushError
 from fact.worker.reporting import StepReporter
@@ -77,6 +78,29 @@ async def test_pushes_the_work_branch_with_what_it_changes_and_never_the_default
     assert changes["tasks/backlog.md"]["status"] == "A"
     again = await _checkpoint(push, handle, repos, 2, tuple(result.pushed.values()))
     assert again == CheckpointResult(heads={REPO: pushed})  # nothing to push: the head the turn compares
+
+
+async def test_a_file_too_large_for_github_is_left_in_the_clone_and_does_not_make_it_dirty(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(large_files, "MAX_FILE_BYTES", 16)
+    clone = Path(handle.repos[REPO])
+    commit(clone, "docs/spec/plan.md", "planned\n")
+    (clone / "core.1").write_bytes(b"\0" * 32)
+
+    result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos)
+
+    assert result.dirty == []
+    assert head_of(remote, BRANCH) == result.pushed[REPO]
+    assert git("ls-tree", "--name-only", BRANCH, cwd=remote).splitlines() == ["docs"]
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert "core.1" in step["outputs"]["warning"]
 
 
 async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_pushes_nothing(

@@ -102,7 +102,7 @@ function StepsOrGraph({
 function Outcome({ run, project, onSelect }: Pick<ColumnProps, "run" | "project" | "onSelect">) {
   return (
     <>
-      {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
+      {run.handoff_note && <HandoffNote note={run.handoff_note} />}
       <AssumptionsSection run={run} />
       <UsageSection run={run} onSelect={onSelect} />
       <ScoresSection runId={run.id} project={project} />

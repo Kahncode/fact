@@ -89,7 +89,7 @@ export function HeldCard({
   reason,
   body,
   showRun = true,
-  handoffRef,
+  handoffNote,
   run,
 }: {
   project: string;
@@ -102,7 +102,7 @@ export function HeldCard({
   /** Open the last run, unless this is its page. */
   showRun?: boolean;
   /** The note its run's stop left for the next run, shown on the card. */
-  handoffRef?: string | null | undefined;
+  handoffNote?: string | null | undefined;
   /** The run that held it, once loaded: its `end` says which stage ended it and how. */
   run?: EndedRun | undefined;
 }) {
@@ -216,7 +216,7 @@ export function HeldCard({
       reason={ended?.reason ?? `${sentence(reason ?? "the last run ended and the task is held")}.`}
       body={
         <>
-          {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
+          {handoffNote && <HandoffNoteText note={handoffNote} />}
           {field}
         </>
       }

@@ -43,7 +43,7 @@ class AgentStepInput(_Input):
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
-    handoff_ref: str | None = None  # artifact key of the task's last run's handoff note, in the task block
+    handoff_run_id: str | None = None  # the run whose handoff note goes in the task block; None: no note
     writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
     # with `resume_session_id`: `context` is the resumed session's prompt as is (a person's message in an interactive
     # step), not the resume prompt

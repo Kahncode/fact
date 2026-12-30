@@ -66,6 +66,8 @@ test("a row keeps its task's title while the tasks of a changed list are read", 
   });
   serve([notification({ id: 1, created_at: new Date().toISOString() }), failed]);
   let asked = 0;
+  let titlesShown: () => void = () => undefined;
+  const titled = new Promise<void>((resolve) => (titlesShown = resolve));
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ request }) => {
       // both rows' tasks are answered; those of the list without the failed run never are
@@ -73,7 +75,8 @@ test("a row keeps its task's title while the tasks of a changed list are read", 
       asked += 1;
       return new Promise<never>(() => undefined);
     }),
-    http.post("/api/v1/notifications/{notification_id}/read", ({ response }) => {
+    http.post("/api/v1/notifications/{notification_id}/read", async ({ response }) => {
+      await titled; // the list changes only once the titles were read
       Object.assign(failed, { resolved_at: "2026-11-29T10:00:00Z" }); // the API resolves it as it is read
       return response(200).json({ ...failed });
     }),
@@ -81,6 +84,8 @@ test("a row keeps its task's title while the tasks of a changed list are read", 
   renderWithRouter(<OpenInbox item={2} />);
 
   const list = await unresolvedList();
+  await within(list).findByRole("button", { name: /Plan the login/ });
+  titlesShown();
   await expect.poll(() => within(list).getAllByRole("button").length).toBe(1);
   await expect.poll(() => asked).toBeGreaterThan(0);
   expect(within(list).getByRole("button")).toHaveTextContent("Plan the login");

@@ -13,7 +13,6 @@ import pytest
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror import store
 from fact.api.mirror_writes.internal import internal_source
-from fact.core.artifacts import handoff_key
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -75,12 +74,12 @@ async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_t
 
     await connect_runner(app.state, free=0)  # none free: no run starts by itself once this one ends
     await finish(client, first.json()["run_id"], "stopped")
-    app.state.artifacts.put_bytes(handoff_key(first.json()["run_id"]), b"## Handoff\n")
+    await client.patch(f"/api/v1/runs/{first.json()['run_id']}", json={"handoff_note": "## Handoff"})
     second = await start(client, task_key=KEY)
 
     assert second.status_code == HTTPStatus.CREATED, second.text
     assert [r.branch for r in fake.inputs[1].repos] == [BRANCH]
-    assert fake.inputs[1].handoff_ref == handoff_key(first.json()["run_id"])
+    assert fake.inputs[1].handoff_run_id == first.json()["run_id"]
     assert fake.inputs[1].task.labels == ["type:chore", "fact:needs-review"]  # a resumed run reads them again
 
 

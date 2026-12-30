@@ -22,7 +22,6 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 | `.../prompt.md` | The prompt an agent step was given, rendered. |
 | `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
 | `.../changes.json` | What a writing step's commits changed, each file with its diff. |
-| `runs/<run>/handoff.md` | The note a run leaves for the next run of its task. |
 | `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
 | `chat-uploads/<file id>/<name>` | A file attached to a message not sent yet ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
@@ -35,7 +34,7 @@ A runner compresses the final upload of each text file with gzip, after scrubbin
 
 Why: these files are most of what the store holds, and they shrink 3 to 27 times, so the store grows more slowly and reading them back costs less egress.
 
-What stays plain: live uploads, which replace the file each time, and what goes through the API's `PUT`, such as the handoff note, which is small and which a run of an older version may read. Files stored before compression stay as they are.
+What stays plain: live uploads, which replace the file each time, and what goes through the API's `PUT`. Files stored before compression stay as they are.
 
 Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 
@@ -52,7 +51,7 @@ The hosted factory deletes a run's files 30 days after the run ended (`fact.api.
 
 Batch after batch, until none is left, it takes the runs that ended before the limit and are not marked, the oldest first and at most 200, deletes `runs/<run>/` of each, then sets `runs.files_deleted_at`. The files go before the mark, so one cut in between deletes again. A run whose delete failed is logged and stays unmarked for the next batch. S3 answers the objects it could not delete beside a 200, so `delete_prefix` raises on them. A run that has not ended is never due.
 
-`handoff.md` stays while the task's next run would read it: the task is open, and the run is its latest that ended, or its latest that ended and was no planning run. The run is then marked `runs.handoff_kept`. Each batch asks the database which of those runs alone no longer need their note, because the task closed, a later run ended or the draft was settled, and deletes it.
+The run's [handoff note](run-lifecycle.md#handoff-note) is on its row, not a file, so it stays.
 
 A chat's files are under their run, so they go with it, and with a deleted project's runs. What reads the files goes on without them. Each message of the conversation says `files_deleted`, and its files show "File deleted". The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's or a comparison's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
 
@@ -72,9 +71,9 @@ The local store presigns too: its URLs are the API's own `/api/v1/presigned/<key
 
 Outside dev, without `session_secret`, local URLs are signed with a key of the process and stop working when the API restarts.
 
-A control activity's writes, such as the handoff note, go through `PUT /api/v1/artifacts/{key}`.
+`PUT /api/v1/artifacts/{key}` stores a file through the API. This version's workers never call it. It is kept for the runs that finish on an earlier worker version, which stores their [handoff notes](run-lifecycle.md#handoff-note) as files; no start reads those.
 
-People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
+People read through `GET /api/v1/artifacts/{key}`, anonymous visitors too for a [public project](auth.md#public-projects)'s runs, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
 
 Artifacts are untrusted agent output: logs and transcripts are served as plain text and everything else as a download, never sniffed.
 

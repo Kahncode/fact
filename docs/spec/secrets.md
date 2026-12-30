@@ -73,7 +73,7 @@ A regex list of fact's own is not worth maintaining for something this critical.
 
 ### Where
 
-**Artifacts.** The runner scrubs a step's log and transcript before it uploads them, whole lines at a time, and every other artifact it writes: session files, the handoff note, diffs. A factory process scrubs what it stores itself.
+**Artifacts.** The runner scrubs a step's log and transcript before it uploads them, whole lines at a time, and every other artifact it writes: session files, prompts, diffs. A factory process scrubs what it stores itself.
 
 **Database text.** One hook scrubs every text column that holds what agents and people wrote, so no route or column can forget. A test fails on a text column marked neither scrubbed nor exempt with a reason.
 

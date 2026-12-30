@@ -101,7 +101,7 @@ Lead with the vision, then back it up. Candid about the risks, confident about t
 
 - ~~British spelling~~ (observed in the repo; superseded by Q6: American spelling, European dates and units). Dates as "1 Dec 2026".
 - The product name is always lowercase: fact.
-- UI messages are full sentences ending in a period: "Could not load the projects." "Nothing is running."
+- UI messages are full sentences ending in a period: "Could not load the projects." "Choose how the run goes on."
 - Buttons are verbs: Run now, Mark ready, Stop.
 - "a person" over "user" when the text must tell a human from an agent.
 

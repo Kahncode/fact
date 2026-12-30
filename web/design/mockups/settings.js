@@ -39,8 +39,6 @@
     "Could not refresh": callout("error", "error", `Could not refresh from GitHub: showing fact's last copy. <button class="fx-btn link" style="height:auto;padding:0">Try again</button>`),
   };
   const ACTIONS = {
-    "Edit in review": { edit: "review" },
-    "Draft edit": { edit: "draft" },
     "Starting AI edit": { pending: true },
     "AI edit error": {},
   };
@@ -63,7 +61,7 @@
     name: "Settings",
     tab: "Settings",
     note: "What an admin operates here, runners and repositories, then a short look at the configuration, which is code in .fact/: every change goes through GitHub, by hand or with AI edit. Only the project's admins open it.",
-    states: ["Default", "Refreshing from GitHub", "Could not refresh", "Edit in review", "Draft edit", "Starting AI edit", "AI edit error", "Config unreadable", "Workflows loading", "Workflows error", "No workflow files", "Budget reached", "Budget lifted", "No budget", "Member or visitor", "Loading", "Error"],
+    states: ["Default", "Refreshing from GitHub", "Could not refresh", "Starting AI edit", "AI edit error", "Config unreadable", "Workflows loading", "Workflows error", "No workflow files", "Budget reached", "Budget lifted", "No budget", "Member or visitor", "Loading", "Error"],
     desktop: (state) => draw(state, false),
     phone: (state) => draw(state, true),
   });

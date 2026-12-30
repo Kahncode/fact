@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { runOf, writeArtifact } from "./run-steps";
+import { runOf, writeHandoffNote } from "./run-steps";
 
 // The run page against the seeded API (`scripts/seeded_api.py`): `task:seed-loop` ran implement and checks twice
 // (its first checks failed), then waited two days for a review. A click on its row in the runs list opens it. The phone's
@@ -91,7 +91,7 @@ for (const width of [390, 1280]) {
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     await page.setViewportSize({ width, height: 900 });
     const id = await runOf(page, "task:seed-loop");
-    await writeArtifact(request, `runs/${id}/handoff.md`, "The widget is fixed.");
+    await writeHandoffNote(request, id, "The widget is fixed.");
     await page.goto(`/projects/demo/runs/${id}`);
 
     const note = await page.getByText("The widget is fixed.").boundingBox();

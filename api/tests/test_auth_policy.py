@@ -169,14 +169,14 @@ async def probe(seeded: FastAPI, settings: Settings) -> AsyncIterator[AsyncClien
         ("/runs/r-acme/gates/review-1", HTTPStatus.OK),
         ("/runs/nope/gates/review-1", HTTPStatus.NOT_FOUND),
         ("/projects/other/runs/r-acme/gates/review-1", HTTPStatus.NOT_FOUND),  # another project's gate
-        ("/artifacts/runs/r-acme/handoff.md", HTTPStatus.OK),
-        ("/artifacts/runs/nope/handoff.md", HTTPStatus.NOT_FOUND),
+        ("/artifacts/runs/r-acme/notes.md", HTTPStatus.OK),
+        ("/artifacts/runs/nope/notes.md", HTTPStatus.NOT_FOUND),
         ("/artifacts/sessions/r-acme.jsonl", HTTPStatus.NOT_FOUND),  # outside `runs/<run>/`
-        ("/artifacts/runs/r-acme/%2E%2E/r-hidden/handoff.md", HTTPStatus.NOT_FOUND),  # climbs out of its run
-        ("/artifacts/runs/r-acme/%2E/handoff.md", HTTPStatus.NOT_FOUND),  # not in normal form
-        ("/artifacts/runs/r-acme//handoff.md", HTTPStatus.NOT_FOUND),  # an empty segment
-        ("/artifacts/runs/r-acme/handoff.md/", HTTPStatus.NOT_FOUND),  # a trailing empty segment
-        ("/projects/other/artifacts/runs/r-acme/handoff.md", HTTPStatus.NOT_FOUND),  # another project's artifact
+        ("/artifacts/runs/r-acme/%2E%2E/r-hidden/notes.md", HTTPStatus.NOT_FOUND),  # climbs out of its run
+        ("/artifacts/runs/r-acme/%2E/notes.md", HTTPStatus.NOT_FOUND),  # not in normal form
+        ("/artifacts/runs/r-acme//notes.md", HTTPStatus.NOT_FOUND),  # an empty segment
+        ("/artifacts/runs/r-acme/notes.md/", HTTPStatus.NOT_FOUND),  # a trailing empty segment
+        ("/projects/other/artifacts/runs/r-acme/notes.md", HTTPStatus.NOT_FOUND),  # another project's artifact
     ],
 )
 async def test_resolvers(probe: AsyncClient, path: str, status: HTTPStatus) -> None:

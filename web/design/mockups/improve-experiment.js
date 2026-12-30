@@ -5,7 +5,7 @@
   const I = IMPROVE;
   const NAME = "verify_tool";
   const DESCRIPTION = "Give implement a verify tool with trimmed output instead of running checks by hand. Expect fewer turns and checks fixes at the same outcome; watch that review rounds do not rise.";
-  const STATES = ["Active, with a report", "Report open", "Several variants", "Run on a task", "Run on a task refused", "Ship: several variants", "Scoring before the analysis", "Analysis started", "Not analysed yet", "By work type", "Ended", "Member", "Public visitor", "Loading", "Error"];
+  const STATES = ["Active, with a report", "Report open", "Several variants", "Run on a task", "Run on a task refused", "Ship: several variants", "Scoring before the analysis", "Analysis started", "Not analysed yet", "By work type", "Ended", "Public visitor", "Loading", "Error"];
   const SCORING = "Scoring before the analysis";
   const UNSURE = "no clear change", FEW = "too few runs";
   // measure, default, tool, its change
@@ -24,7 +24,7 @@
   const STRICT = { Succeeded: ["61%", "−22%"], "Cost per run": ["$1.92", "−24%"], "Machine time": ["29m 40s", "+27%"], "Code quality": ["0.69", "−9%"] };
   const several = (state) => state === "Several variants" || state === "Ship: several variants";
 
-  const who = (state) => ({ Member: "member", "Public visitor": "public" })[state] ?? "admin";
+  const who = (state) => ({ "Public visitor": "public" })[state] ?? "admin";
   /** The header (`DetailHeader`): Analyze is the main action; Ship and Drop are beside the report. */
   function head(state, phone) {
     const w = who(state);
@@ -48,7 +48,7 @@
   /** The latest report (`ExperimentReport`): what it recommends, how sure, its summary, Ship and Drop; the rest on demand. */
   function report(state) {
     const w = who(state);
-    const off = { admin: true, size: "sm", disabled: state === "Ended" };
+    const off = { size: "sm", disabled: state === "Ended" };
     const decide = I.chatAct("Ship", w, off) + I.chatAct("Drop", w, off);
     const title = sectionHead("Latest report");
     if (state === "Not analysed yet") return `<section class="stack">${title}<div class="stack" style="align-items:center">${empty("coffee", "Not analysed yet", "The jury is still out.")}<div class="row" style="gap:8px">${decide}</div></div></section>`;
@@ -126,7 +126,7 @@
     states: STATES,
     desktop: (state) =>
       I.desktop({ view: "Experiments", sub: NAME, subTo: ["improve-experiment"], body: body(state, false), who: who(state) }) +
-      (state === "Ship: several variants" ? shipMenu : "") + (state === "Member" ? I.why("member", true) : ""),
+      (state === "Ship: several variants" ? shipMenu : ""),
     phone: (state) => I.phone({ view: "Experiments", body: body(state, true), who: who(state), detail: true }) + (state === "Ship: several variants" ? shipSheet : ""),
     narrow: () => ({ back: true, title: "Experiments", line: "atlas" }),
   });

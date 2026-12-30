@@ -182,7 +182,7 @@ Every factory but the named one treats a routed issue as not ready, so an issue 
 
 A maintainer applies the label. Trust is each factory's own: each has its own GitHub App, so one factory's bot never makes an issue trusted for another.
 
-Moving the label between runs moves the task. The next run, in the other factory, resumes the branch and the PR from GitHub, without the handoff note, which stays in the first factory's artifact store.
+Moving the label between runs moves the task. The next run, in the other factory, resumes the branch and the PR from GitHub, without the handoff note, which stays in the first factory's database.
 
 A machine serves several factories with one runner per factory, each with that factory's pool token.
 

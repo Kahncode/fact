@@ -13,7 +13,6 @@ from fact.api.foreman.lost_runs import LOST_HEADING
 from fact.api.planning_sessions import latest_draft
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.core.artifacts import handoff_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Notification, Run
@@ -80,6 +79,12 @@ async def test_a_lost_run_is_stopped_and_its_task_restarted_told_of_it_as_the_fa
     app: FastAPI, temporal: FakeTemporal, acme_github: MirrorGitHub
 ) -> None:
     run_id = await _running(app)
+    async with app.state.sessions() as session, session.begin():
+        lost = await session.get(Run, run_id)
+        ended = {"status": RunStatus.FINISHED, "outcome": RunOutcome.STOPPED, "handoff_note": "stopped at review"}
+        same = {"project_id": lost.project_id, "task_key": lost.task_key, "workflow_type": lost.workflow_type}
+        at = lost.created_at - timedelta(days=1)
+        session.add(Run(workflow_id="run-before", created_at=at, started_at=at, **same, **ended))
     acme_github.issues[4].body = "Depends on #6."  # unfinished meanwhile: the restart overrides it
     temporal.errors[LOST] = _not_found()
 
@@ -100,12 +105,14 @@ async def test_a_lost_run_is_stopped_and_its_task_restarted_told_of_it_as_the_fa
     assert temporal.routed[-1].trigger == "restart"  # routed again, as a restart
     spec = temporal.inputs[RESTART][1]
     assert isinstance(spec, RunInput)
-    assert spec.handoff_ref == handoff_key(run_id)  # in its agent sessions' task block
-    with app.state.artifacts.open(handoff_key(run_id)) as f:
-        note = f.read().decode()
+    assert spec.handoff_run_id == run_id  # in its agent sessions' task block
+    async with app.state.sessions() as session:
+        note = await session.scalar(select(Run.handoff_note).where(Run.id == run_id))
+    assert note is not None
     assert note.startswith(LOST_HEADING)
     assert f"`{run_id}`" in note
     assert "Its work is on the task branch" in note
+    assert "stopped at review" in note  # the note of the run before it
 
 
 async def test_a_lost_planning_run_keeps_its_draft_and_starts_nothing(app: FastAPI, temporal: FakeTemporal) -> None:

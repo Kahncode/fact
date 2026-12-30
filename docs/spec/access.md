@@ -208,7 +208,11 @@ The Inbox shows how fact works with people, and holds nothing that the issues, c
 
 Agents echo whatever they read or run, so a secret may reach a log. The confirmation says so, and that making the project private again cannot recall what was already seen. Scrubbing is a safety net, not a guarantee: [secrets](secrets.md).
 
-Never public: Settings, onboarding, usage, the runners' machines, the project's [problems](project-problems.md), and any raw artifact, such as a download, a session file, a handoff note or a raw diff.
+**What a page of a public project shows, a visitor can read**, however fact stores it: as a row or as a file. How something is stored never decides who may read it, and the only exceptions are the ones listed below.
+
+A run's files are public with it: logs, transcripts, prompts, large inputs, diffs and whatever else its steps stored, read in the page or downloaded. Why: a public project's code is public too, every text file is scrubbed before it is stored, and hiding a file would only break the page that shows it.
+
+Never public: Settings, onboarding, usage, the runners' machines and the project's [problems](project-problems.md).
 
 A person is shown by their GitHub login, never by an email. A factory admin who signed in by email is shown as "factory admin".
 
@@ -222,7 +226,7 @@ An anonymous read never makes fact call GitHub. It is served from what fact alre
 
 Nothing is marked read or unread by a visitor.
 
-A visitor reads logs and transcripts through routes that name a step, never through the raw artifact route. An artifact's key is no secret, since the run's id is in every URL, so the project check is the protection.
+A visitor reads a run's files through the same routes as a signed-in person. An artifact's key is no secret, since the run's id is in every URL, so the project check is the protection: a file of a private project's run, or one that belongs to no run, is not found.
 
 A visitor's stream names one public project, receives only its hints, and closes once the project is private again. Anonymous connections are capped, and Cloudflare limits requests per address, signed in or not ([the rule](../guides/deploy-accounts.md#rate-limit)). Public pages have no address of their own to limit apart: a link to a run then opens the same for everyone.
 

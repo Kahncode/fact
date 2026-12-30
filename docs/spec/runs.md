@@ -87,6 +87,8 @@ A checkpoint first commits what each clone holds uncommitted: tracked changes, a
 
 A failed push is retried, then logged on the checkpoint, and the run goes on.
 
+A push GitHub refuses for a file over its size limit is not retried: no later push of that branch can pass. The run ends `failed` at once, naming the file and its size, and the task's next run starts from the last pushed commit with the handoff note. Why: going on only adds work that can never be pushed. fact does not rewrite the commits to take the file out, as starting again does it with nothing new to get wrong.
+
 A rejected push is different: the remote branch holds commits this run did not push, since fact never forces. It ends the run `needs_human` ([reviews](reviews.md), A head fact did not push). So does a push refused for a secret it holds ([secrets](secrets.md)).
 
 ## Long waits
@@ -103,7 +105,7 @@ When the wait ends with work to do, the run asks for a slot, ahead of any new ta
 
 The pushed branch, the saved session and Temporal's state are all a run needs to resume without loss. So the answer may come weeks later, and the run may resume on another machine of its pool.
 
-A push or a session save that fails is retried with growing delays for an hour, and the run keeps its workspace meanwhile. Still failing, the run ends `failed` and says what was not saved. Why: a workspace cannot be kept for weeks, and work must not be lost silently.
+A push or a session save that fails is retried with growing delays for an hour, and the run keeps its workspace meanwhile. Still failing, the run ends `failed` and says what was not saved; [what it asked still waits for its answer](asking-a-person.md#a-run-that-fails-while-it-asks). Why: a workspace cannot be kept for weeks, and work must not be lost silently.
 
 A run held by its pool's pause or its project's budget waits the same way ([runner pools](runner-pools.md)), and is [paused](#a-paused-run).
 
@@ -144,6 +146,8 @@ Every end leaves a note for the task's next run: how the run ended and why, the 
 
 The next run starts from the same branches, reuses the open PRs, and its agents read the note with the task. It gets the note of the task's latest finished run, whatever its outcome, and none when that run was a planning run whose draft was discarded.
 
+The note is text on the run's row, as the instructions a step received are on the step's, never a file. It is part of the run's history, so it stays when the run's files are deleted. The next run is given a reference to it, never the text, which stays out of Temporal's payloads.
+
 A note that fails to write never changes how the run ended.
 
 ## Outcomes
@@ -168,7 +172,7 @@ It sends a warning, so a person who disagrees reopens the issue. The issue is st
 
 ### Ends that hold the task
 
-`stopped`, `needs_human`, and `succeeded` with a change set still open or closed unmerged hold the task until a person acts. An AI edit that opened its PR is the exception: it holds nothing, as its [chat](ui-chats.md#once-the-pr-is-open) waits for the person. A `failed` run is tried again, up to a cap ([scheduling](scheduling.md)).
+`stopped`, `needs_human`, and `succeeded` with a change set still open or closed unmerged hold the task until a person acts. An AI edit that opened its PR is the exception: it holds nothing, as its [chat](ui-chats.md#once-the-pr-is-open) waits for the person. A `failed` run is tried again, up to a cap ([scheduling](scheduling.md)), but one that failed with a question open waits for [its answer](asking-a-person.md#a-run-that-fails-while-it-asks) first.
 
 The run records which stage ended it and how, so the held task's card can say so.
 

@@ -8,9 +8,9 @@ The factory database is the record and the one store backed up for recovery. Eve
 
 | Store | Holds | Backup | Losing it |
 | --- | --- | --- | --- |
-| Factory database (Supabase) | The registry, access roles, pool tokens, pending instructions, planning drafts, the audit log, runs, steps, costs and outputs | Daily, kept 7 days | Up to 24 hours of changes, below |
+| Factory database (Supabase) | The registry, access roles, pool tokens, pending instructions, planning drafts, the audit log, runs and their handoff notes, steps, costs and outputs | Daily, kept 7 days | Up to 24 hours of changes, below |
 | Temporal's database | Open runs' histories, closed workflows for 14 days, the schedules, the workers' versions | Daily, kept about a week, and never relied on | The runs in flight, which restart |
-| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, handoff notes | None | History. A run whose saved session is missing opens a new one |
+| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions | None | History. A run whose saved session is missing opens a new one |
 | The `api` volume | Caches and tools only, once artifacts are in object storage | None | Nothing |
 
 After losing a day of the factory database, tasks come back from GitHub and PR states from the foreman's passes. Notifications and costs since the backup are lost. A project registered or a pool token created since is redone by hand.

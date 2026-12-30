@@ -18,7 +18,6 @@ from fact.api.start_options import RoutedStart, StartOptions
 from fact.api.task_branches import start_handoff
 from fact.api.waiting_starts import fill, put_back, was_asked
 from fact.core.activity_contract import workflow_queue
-from fact.core.artifacts import ArtifactStore
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
@@ -37,7 +36,7 @@ from temporalio.service import RPCError
 
 @dataclass(frozen=True)
 class Launched:
-    """A run Temporal took, the pending instructions its input gives it, and its handoff note's key."""
+    """A run Temporal took, the pending instructions its input gives it, and the run whose handoff note it reads."""
 
     run: Run
     given: list[run_instructions.Pending]
@@ -54,7 +53,7 @@ async def launch(state: State, session: AsyncSession, options: StartOptions, sta
         spec = spec.model_copy(update={"instructions": [each.instruction for each in given]})
         # an id taken by an earlier try that timed out here and did reach Temporal is this run's workflow
         if await _start_in_temporal(state, session, options, start, run, spec) or maybe_started:
-            return Launched(run=run, given=given, handoff=spec.handoff_ref)
+            return Launched(run=run, given=given, handoff=spec.handoff_run_id)
         await _mark_start_failed(session, run, start.found)  # the id is taken in Temporal only: keep it used
     key = start.found.check.task.key
     raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {key} are taken in Temporal")
@@ -92,11 +91,10 @@ async def _build_input(
 ) -> RunInput:
     """Build the run's workflow input, but for its instructions."""
     settings: Settings = state.settings
-    store: ArtifactStore = state.artifacts
     found = start.found
     # each scheduled or dry run is new work
     wants_handoff = options.body.handoff and not found.scheduled and options.dry is None
-    handoff, task_branch = await start_handoff(session, store, found, run, wanted=wants_handoff)
+    handoff, task_branch = await start_handoff(session, found, run, wanted=wants_handoff)
     draft = await latest_draft(session, run.project_id, run.task_key) if options.plan else None  # Resume planning
     spec = run_input(
         found,

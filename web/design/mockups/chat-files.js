@@ -6,17 +6,24 @@
   const PICTURE = "The two views, side by side";
   const PAGE = "Runs grouped by workflow";
 
-  /** A file shown where the reply speaks of it: its drawing, still and clipped, one button over it, then its caption. */
+  /** A file's own buttons, at its top right: Copy for a text, Full screen. */
+  const tools = (caption, { copy = false, to } = {}) => `<span class="tools">${copy ? btn("", { variant: "ghost", size: "icon-xs", icon: "copy", aria: `Copy ${caption}` }) : ""}${btn("", { variant: "ghost", size: "icon-xs", icon: "fullScreen", aria: `Full screen: ${caption}`, to })}</span>`;
+  /** A file shown where the reply speaks of it: its drawing, still and clipped, one button over it, Full screen at its top right, then its caption. */
   const shown = (caption, drawing, { picture = false, to } = {}) =>
-    `<figure class="fx-file"><div class="frame${picture ? "" : " page"}"><div class="still" aria-hidden="true" inert>${drawing}</div><button type="button" aria-label="Open ${caption}"${to ? go(...to) : ""}></button></div><figcaption>${caption}</figcaption></figure>`;
+    `<figure class="fx-file"><div class="frame${picture ? "" : " page"}"><div class="still" aria-hidden="true" inert>${drawing}</div><button type="button" aria-label="Open ${caption}"${to ? go(...to) : ""}></button>${tools(caption, { to })}</div><figcaption>${caption}</figcaption></figure>`;
   /** A file with nothing to draw: its icon, its caption and why. */
   const missing = (caption, glyph, why) => `<figure class="fx-file none">${icon(glyph)}<figcaption>${caption}<span>${why}</span></figcaption></figure>`;
   /** A file on its way, while the reply streams: its place is kept. */
   const uploading = (caption) =>
     `<figure class="fx-file none uploading" aria-busy="true"><div class="place"><svg class="fx-icon fx-spin" aria-hidden="true"><use href="#i-spin"/></svg></div><figcaption>${caption}<span>Uploading…</span></figcaption></figure>`;
-  /** A page or a picture filling the window. */
-  const fullScreen = (caption, drawing) =>
-    `<div class="fx-fileview" role="dialog" aria-label="${caption}"><div class="caption"><b>${caption}</b>${btn("", { icon: "close", variant: "ghost", size: "icon-sm", aria: "Close", to: ["chat", "Shows a page"] })}</div><div class="shown">${drawing}</div></div>`;
+  /** A text shown in place: its first lines, numbered; whole, full screen. */
+  const code = (lines) => `<pre class="fx-codefile">${lines.map((text, i) => `<span class="ln">${i + 1}</span>${esc(text)}`).join("\n")}</pre>`;
+  const text = (caption, lines, { of, to }) => `<figure class="fx-file"><div class="frame">${tools(caption, { copy: true, to })}${code(lines)}</div><figcaption>${caption} · ${of} lines</figcaption></figure>`;
+  /** Any other file: its name, its size and Download. */
+  const other = (name, size) => `<figure class="fx-file"><div class="other">${icon("file")}<span class="t">${name}<small>${size}</small></span>${btn("", { variant: "ghost", size: "icon", icon: "download", aria: `Download ${name}` })}</div></figure>`;
+  /** A page, a picture or a text filling the window; Back to chat does what the browser's and the phone's Back do. */
+  const fullScreen = (caption, drawing, { copy = false, back = "Shows a page" } = {}) =>
+    `<div class="fx-fileview" role="dialog" aria-label="${caption}"><div class="caption">${btn("Back to chat", { icon: "back", variant: "ghost", size: "sm", to: ["chat", back] })}<b>${caption}</b><span class="acts">${copy ? btn("", { icon: "copy", variant: "ghost", size: "icon", aria: "Copy" }) : ""}${btn("", { icon: "download", variant: "ghost", size: "icon", aria: "Download" })}</span></div><div class="shown">${drawing}</div></div>`;
 
   // the picture: a sketch of both views, as an image of the agent's
   function sketch() {
@@ -66,6 +73,10 @@
   });
   const page = (narrow) => reply(SHOW_PAGE, shown(PAGE, drawnPage(narrow), { to: ["chat", "Page full screen"] }), "Should the groups start open or closed?");
   const picture = () => reply(SHOW_PICTURE, shown(PICTURE, sketch(), { picture: true }), "Which view first?");
+  // a text and a file of another format
+  const SCRIPT = "group_counts.py";
+  const LINES = ['"""Count the runs of each workflow, newest first."""', "", "from collections import Counter", "", "", "def group_counts(runs):", "    counts = Counter(run.workflow for run in runs)", "    return counts.most_common()"];
+  const textReply = () => M.turn(["This is how I would count each group:", text(SCRIPT, LINES.slice(0, 6), { of: LINES.length, to: ["chat", "Text full screen"] }), "And the runs I counted, if you want to check them:", other("runs-by-workflow.csv", "48 KB")], { age: "just now", work: WORK });
   const streaming = () => M.live("Thinking", "1m 26s", { work: WORK, reply: `<p>${SHOW_PAGE}</p>${uploading(PAGE)}` });
 
   M.shown = shown;
@@ -73,6 +84,8 @@
     "Shows a picture": () => chatWith(picture),
     "Shows a page": () => chatWith(page),
     "Page full screen": () => chatWith(page, { overlay: (narrow) => fullScreen(PAGE, drawnPage(narrow)) }),
+    "Shows a text and another file": () => chatWith(textReply),
+    "Text full screen": () => chatWith(textReply, { overlay: () => fullScreen(SCRIPT, code(LINES), { copy: true, back: "Shows a text and another file" }) }),
     "File uploading": () => chatWith(streaming, { state: M.SAYS.answering, facts: undefined }),
     "File deleted": () => chatWith(() => reply(SHOW_PAGE, missing(PAGE, "delete", "File deleted"), "Should the groups start open or closed?")),
     "File not shown": () => chatWith(() => reply(SHOW_PICTURE, missing(PICTURE, "error", "Not shown: larger than 20 MB"), "Which view first?")),

@@ -153,13 +153,15 @@ The cancellation is handled by the worker version the run is pinned to. A run wh
 
 ## Handoff note
 
-Every recorded end leaves a note for the task's next run: `runs/<run id>/handoff.md` in the artifact store. A dry run leaves none, since the task's next run is not its own.
+Every recorded end leaves a note for the task's next run: text on the run's row, `runs.handoff_note`. A dry run leaves none, since the task's next run is not its own.
 
 The note says how the run ended and why, the last stage reached, the last commit pushed in each repository, its PRs, and each agent step with its outcome and summary. It names a `wip:` commit of a step that did not pass as unfinished work to check and build on.
 
 The note is written once per run, before the end is recorded. It is best effort: one that fails to write changes nothing of the run's end.
 
-The note's key derives from the run's id. No column has to name it, and a retried write replaces the same file. The next run's input carries the key and never the text, which stays out of Temporal's payloads.
+`write_handoff` saves it with `PATCH /api/v1/runs/{id}`, scrubbed as it is stored, and a retried write replaces the same text. The note a lost run leaves its restart is saved in the transaction that records it stopped (`fact.api.foreman.lost_runs`). The column is deferred and raises when read without being asked for, so no list of runs loads it.
+
+The next run's input carries the id of the run that left the note (`RunInput.handoff_run_id`) and never the text, which stays out of Temporal's payloads. Its agent steps read the text from `GET /api/v1/runs/{id}/handoff-note`, which a runner may call for its own project's runs.
 
 The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 

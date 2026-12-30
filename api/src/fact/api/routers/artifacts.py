@@ -5,9 +5,10 @@ A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-url
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
 (`fact.api.routers.presigned`). After each live upload it says so (`POST /artifact-writes`), which wakes the output
 streams reading that file at once, whatever the store, and is told whether anyone follows the step. The UI reads
-through `GET /artifacts/{key}`. `PUT /artifacts/{key}` goes through the API and stores a text scrubbed
-(`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload holds what it
-scrubbed itself.
+through `GET /artifacts/{key}`, as does an anonymous visitor for a public project's runs. `PUT /artifacts/{key}` goes
+through the API and stores a text scrubbed (`fact.core.artifacts`), while a runner's presigned upload holds what it
+scrubbed itself. No worker of this version calls that `PUT`; one of an earlier version does, for its runs' handoff
+notes, which are now on their rows.
 """
 
 import asyncio
@@ -199,6 +200,6 @@ async def put_artifact(key: str, request: Request, store: Store, session: Sessio
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/artifacts/{key:path}", dependencies=[USER, project("read", by_artifact())])
+@router.get("/artifacts/{key:path}", dependencies=[USER, project("read", by_artifact(), anonymous=True)])
 async def get_artifact(key: str, store: Store) -> Response:
     return await asyncio.to_thread(file_response, store, _key(key))

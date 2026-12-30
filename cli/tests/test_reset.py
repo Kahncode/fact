@@ -14,7 +14,7 @@ FACTORY_DATA = [
     "fact.db",
     "fact.db-wal",
     "temporal.db",
-    "artifacts/runs/r1/handoff.md",
+    "artifacts/runs/r1/notes.md",
     "step-logs/r1/implement/1/log.txt",
     "workspaces/r1/README.md",
     "repos/fact/HEAD",
