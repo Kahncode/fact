@@ -49,4 +49,15 @@ const DATA = {
     { key: "c-8", title: "Retry failed webhook deliveries with backoff", type: "gate", state: "Your turn", status: "waiting", last: "The retry budget is per delivery, not per hook.", age: "38 min ago" },
     { key: "c-7", title: "Edit .fact/ of ledger", type: "AI edit", state: "In review", status: "waiting", last: "Opened the PR.", age: "4 d ago", project: "ledger" },
   ],
+  /** The chats that ended, Chats' History, newest ended first; `found`: what a search for "retry budget" shows of it. */
+  ended: [
+    { key: "e-8", title: "Show why a task waits", type: "plan", state: "Planned 3 tasks", status: "passed", last: "Committed the plan: 3 tasks.", age: "6 h ago" },
+    { key: "e-7", title: "Merge the duplicate webhook tasks", type: "plan", state: "Updated 2 tasks", status: "passed", last: "Both now name the same delivery log.", age: "1 d ago", found: "…keep one retry budget per delivery, and say so in both tasks…" },
+    { key: "e-6", title: "Deliver webhooks at least once", type: "gate", state: "Answered", status: "passed", last: "Approve, with the cap at 5 tries.", age: "2 d ago", found: "…the retry budget should stop at 5 tries, then the row goes to…" },
+    { key: "e-5", title: "Edit .fact/ of atlas", type: "AI edit", state: "PR merged", status: "passed", last: "Opened the PR.", age: "3 d ago" },
+    { key: "e-4", title: "opus against default", type: "results", state: "Runs started", status: "passed", last: "Queued 4 runs", age: "5 d ago" },
+    { key: "e-3", title: "Say what fact never does", type: "plan", state: "Plan committed", status: "passed", last: "Only the spec changes.", age: "8 d ago" },
+    { key: "e-2", title: "Edit .fact/ of ledger", type: "AI edit", state: "PR closed", status: "queued", last: "Opened the PR.", age: "9 d ago", project: "ledger" },
+    { key: "e-1", title: "Try a second runner pool", type: "plan", state: "Closed", status: "queued", last: "Which machines would it have?", age: "12 d ago" },
+  ],
 };

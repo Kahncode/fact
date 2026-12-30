@@ -9,8 +9,11 @@ from fact.core.tasks.analysis_keys import (
 )
 from fact.core.tasks.base import (
     DROPPED,
+    EDIT_TASK_KEY,
     EDIT_TASK_PREFIX,
+    GATE_CHAT_TASK_KEY,
     GATE_CHAT_TASK_PREFIX,
+    SESSION_TASK_KEY,
     SESSION_TASK_PREFIX,
     TaskKey,
     TaskSource,
@@ -34,6 +37,7 @@ from fact.core.tasks.base import (
 from fact.core.tasks.github_issues import GitHubIssuesSource
 from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSource
 from fact.core.tasks.results_keys import (
+    RESULTS_CHAT_KEY,
     RESULTS_CHAT_PREFIX,
     ResultsChatKey,
     ResultsSubject,
@@ -49,9 +53,13 @@ from fact.core.tasks.work_branches import draft_branch, opens_own_pr, planning_b
 __all__ = [
     "ANALYZE_TASK_PREFIX",
     "DROPPED",
+    "EDIT_TASK_KEY",
     "EDIT_TASK_PREFIX",
+    "GATE_CHAT_TASK_KEY",
     "GATE_CHAT_TASK_PREFIX",
+    "RESULTS_CHAT_KEY",
     "RESULTS_CHAT_PREFIX",
+    "SESSION_TASK_KEY",
     "SESSION_TASK_PREFIX",
     "GitHubIssuesSource",
     "InternalTask",

@@ -110,4 +110,5 @@ export const RUN = { key: ["runs", "detail", "r1"] };
 export const OTHER_RUN = { key: ["runs", "detail", "r2"] };
 export const INSIGHTS = { key: ["insights", "demo", "project", "7d"] };
 export const CHATS = { key: ["runs", "chats", "demo"] };
+export const HISTORY = { key: ["runs", "chat-history", "demo", ""] };
 export const COUNT = { key: ["runs", "chat-count", "demo"] };

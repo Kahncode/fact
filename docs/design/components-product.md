@@ -229,6 +229,8 @@ A row is a button. From the left: its state's `StatusDot`; the title, semibold w
 | Ready to commit, Ready for PR | `passed` |
 | In review | `waiting` |
 | Draft | `queued` |
+| History: a plan committed, answered, PR merged, Runs started | `passed` |
+| History: PR closed, Closed | `queued` |
 
 Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window the rows are one card: the title whole, the last message, then one line with the state, the tags and the age; no `Kbd` footer. What a chat does is in [chats](../spec/ui-chats.md).
 

@@ -27,7 +27,7 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
 EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the project it edits: `edit-<n>`
 SESSION_TASK_KEY = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
-_EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
+EDIT_TASK_KEY = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
 GATE_CHAT_TASK_PREFIX = "gate-"  # a gate's chat's task, in the gated run's project: `gate-<run id>.<gate id>`
 # a gate's id is `<stage>-<attempt>` (`fact.sdk.human`), its stage an id (`fact.core.types.STAGE_NAME`)
 GATE_CHAT_TASK_KEY = re.compile(r"^fact:[^/]+/gate-([A-Za-z0-9]+)\.([a-z][a-z0-9_]*-\d+)$")
@@ -112,7 +112,7 @@ def is_session_task(key: str) -> bool:
 
 def is_edit_task(key: str) -> bool:
     """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`)."""
-    return _EDIT_TASK_RE.fullmatch(key) is not None
+    return EDIT_TASK_KEY.fullmatch(key) is not None
 
 
 def gate_chat_name(run_id: str, gate_id: str) -> str:

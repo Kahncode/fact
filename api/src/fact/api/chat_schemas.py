@@ -1,4 +1,4 @@
-"""The bodies of the Chats list (`fact.api.chats`)."""
+"""The bodies of the Chats list (`fact.api.chats`) and its History (`fact.api.chat_history`)."""
 
 from datetime import datetime
 from typing import Literal
@@ -8,6 +8,9 @@ from pydantic import BaseModel
 
 ChatState = Literal["answering", "your_turn", "ready_to_commit", "ready_for_pr", "in_review", "draft"]
 ChatWorkflow = Literal["plan", "edit", "gate", "improve"]
+# how a chat ended: its plan was committed and created tasks, only edited some, or only changed the spec; its task or
+# gate was answered; its PR merged or closed; it started the runs it proposed; or its task closed or went on without it
+ChatOutcome = Literal["planned", "updated", "committed", "answered", "pr_merged", "pr_closed", "runs_started", "closed"]
 
 
 class ChatOut(BaseModel):
@@ -29,3 +32,25 @@ class ChatCount(BaseModel):
     """How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs."""
 
     your_turn: int
+
+
+class EndedChatOut(BaseModel):
+    """One chat of the History: its task, project and workflow, how it ended, and its last message or what a search found."""
+
+    key: str
+    title: str
+    project: str
+    workflow: ChatWorkflow
+    run_id: str  # its last session run; the page after this row starts `after` it
+    outcome: ChatOutcome
+    count: int | None  # how many tasks a `planned` chat created, or an `updated` one edited; else null
+    last_message: str  # the last message's first characters (the task's body before any)
+    passage: str | None  # the words around the match, when a search found it by a message; null when by its title
+    ended_at: datetime  # when its last session ended
+
+
+class ChatHistoryPage(BaseModel):
+    """A page of the History, newest ended first, and whether more chats follow it."""
+
+    chats: list[EndedChatOut]
+    more: bool

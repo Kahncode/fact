@@ -10,7 +10,20 @@ from fact.core.db import Base, create_engine, database_url, session_factory
 from fact.core.enums import RunStatus, StepExecutor, StepOutcome, StepStatus
 from fact.core.models import Project, Run, Step
 from fact.core.settings import Settings
-from sqlalchemy import JSON, URL, Boolean, Connection, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
+from sqlalchemy import (
+    JSON,
+    URL,
+    Boolean,
+    Connection,
+    DateTime,
+    Float,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    TypeDecorator,
+)
 from sqlalchemy.exc import IntegrityError
 
 UUID_HEX_LENGTH = 32
@@ -97,7 +110,12 @@ async def test_workflow_id_and_project_name_are_unique(url: URL) -> None:
 
 async def test_migrations_from_empty_match_models(url: URL) -> None:
     def compare(connection: Connection) -> list[object]:
-        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        def built_here(item: object, *_: object) -> bool:  # SQLite has no index with a method (`gin`)
+            method = isinstance(item, Index) and item.dialect_options["postgresql"]["using"]
+            return not method or connection.dialect.name == "postgresql"
+
+        opts = {"compare_type": True, "include_object": built_here}
+        context = MigrationContext.configure(connection, opts=opts)
         return compare_metadata(context, Base.metadata)
 
     engine = create_engine(url)

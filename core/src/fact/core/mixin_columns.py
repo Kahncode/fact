@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Index, String, Text, false
+from sqlalchemy import JSON, Boolean, Index, String, Text, false, text
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 
@@ -59,3 +59,12 @@ class DeletedFiles:
     def __table_args__(cls) -> tuple[Index, ...]:
         """Index the runs whose files are due, the oldest first."""
         return (Index("ix_runs_files_deleted_at_ended_at", "files_deleted_at", "ended_at"),)
+
+
+def task_run_indexes() -> tuple[Index, ...]:
+    """Index a task's runs, by its key in any case, and the session runs by their end (`fact.api.chat_history`)."""
+    sessions = text("trigger = 'plan'")
+    return (
+        Index("ix_runs_task_key_lower", text("lower(task_key)")),
+        Index("ix_runs_sessions_ended_at", "ended_at", "id", sqlite_where=sessions, postgresql_where=sessions),
+    )

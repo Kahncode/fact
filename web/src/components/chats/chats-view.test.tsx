@@ -4,7 +4,8 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 
 import { ChatsView, type OpenedChat } from "@/components/chats/chats-view";
-import type { Chat, ChatFilter } from "@/components/chats/model";
+import type { Chat } from "@/components/chats/model";
+import type { ChatsSearch } from "@/lib/chats-search";
 import { useLiveUpdates } from "@/lib/live-updates";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -33,15 +34,15 @@ function chat(key: string, over: Partial<Chat> = {}): Chat {
 
 // The page as its route holds it: the filter and the opened chat in its state, the stream following the project.
 function Harness({ project, live = false }: { project?: string; live?: boolean }) {
-  const [filter, setFilter] = useState<ChatFilter>("all");
+  const [search, setSearch] = useState<ChatsSearch>({});
   const [opened, setOpened] = useState<OpenedChat | undefined>(undefined);
   useLiveUpdates(live ? ["home"] : []);
   return (
     <ChatsView
       project={project}
       opened={opened}
-      filter={filter}
-      onFilter={setFilter}
+      search={search}
+      onSearch={setSearch}
       onOpen={(next) => {
         setOpened({ project: next.project, key: next.key });
       }}
