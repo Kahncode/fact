@@ -144,6 +144,8 @@ Every end leaves a note for the task's next run: how the run ended and why, the 
 
 The next run starts from the same branches, reuses the open PRs, and its agents read the note with the task. It gets the note of the task's latest finished run, whatever its outcome, and none when that run was a planning run whose draft was discarded.
 
+The note is text on the run's row, as the instructions a step received are on the step's, never a file. It is part of the run's history, so it stays when the run's files are deleted. The next run is given a reference to it, never the text, which stays out of Temporal's payloads.
+
 A note that fails to write never changes how the run ended.
 
 ## Outcomes

@@ -161,7 +161,7 @@ Anyone opens `/projects/<project>/...` of a public project without signing in. `
 - The Inbox is readable, its answers disabled.
 - Chats are readable: the list, a conversation and its panel. No chat is unread, and opening one marks nothing as read. The composer and every chat action are disabled.
 - Improve's views and pages are readable, every action disabled.
-- Logs and transcripts are read in their step panel, scrubbed, with no download.
+- A run's page shows all it shows a signed-in person: logs, transcripts, prompts, inputs, changed files and the handoff note, with their downloads.
 
 A signed-in person sees what their role on the project allows, decided in the same place:
 

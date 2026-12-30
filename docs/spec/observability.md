@@ -32,7 +32,7 @@ Nothing else about a step goes in the database.
 
 Logs, transcripts, large inputs, diffs and other artifacts are files in the artifact store, under the run, the step and the attempt. The row keeps only their keys, and no log, transcript or diff travels in a Temporal payload.
 
-The handoff note a run leaves at its end is stored per run.
+The [handoff note](runs.md#handoff-note) a run leaves at its end is no file: it is on the run's row.
 
 ### Live output
 
@@ -69,10 +69,9 @@ An interactive turn's timings record only the phases that applied. They are aggr
 
 The hosted factory deletes a run's files 30 days after the run ended: logs, transcripts, prompts, diffs, CI logs, saved agent sessions, [files in chats](chat-files.md) and every other artifact. One rule covers every file and every project, with no setting per project.
 
-Rows stay forever: runs, steps, costs, scores, outputs and conversations. Insights keeps all its numbers, and an old run still opens. Where its output would be, it says the files were deleted.
+Rows stay forever: runs with their handoff notes, steps, costs, scores, outputs and conversations. Insights keeps all its numbers, and an old run still opens. Where its output would be, it says the files were deleted.
 
 - The 30 days count from the end of the run. A run that has not ended keeps its files, however old it is.
-- The handoff note of a task that is still open stays, since the task's next run reads it.
 - What reads an old run's files goes on without them: a session that cannot be restored opens a new one, and an experiment's analysis leaves out the transcripts that are gone.
 
 Why: the files grow with every run and their value fades quickly, while the rows are small and are the history. Keeping everything stored about half a gigabyte a day with two projects. Thirty days leaves time to look into a run, and one rule is simpler than one per type of file.
