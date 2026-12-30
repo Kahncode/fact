@@ -121,8 +121,8 @@ Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts
 | --- | --- |
 | The open chat or planning session, its run's state included | 2 s |
 | The open run or task, and a project's onboarding and runner pools | 5 s |
-| The inbox and every count, and the list of projects | 10 s |
-| Lists (tasks, runs, chats, Home's sections) | 30 s |
+| The inbox and every count | 10 s |
+| Lists (tasks, runs, chats, projects, Home's sections) | 30 s |
 | Insights' numbers, on its tab and on a project's Home | 5 min |
 
 The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest since each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
