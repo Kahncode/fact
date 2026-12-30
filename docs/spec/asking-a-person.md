@@ -51,6 +51,19 @@ An answer in the inbox works for any gate and wins over the conversation on the 
 
 The session is read only, enforced and not only asked. If it leaves a commit or a changed file, every clone goes back to where it started, nothing is pushed, its replies are not posted and the step fails.
 
+### A run that fails while it asks
+
+A question outlives its run. When a run ends `failed` with a gate open, whatever made it fail, the gate still waits for its answer:
+
+- Its card stays where it was, the same card with the same choices, and the run it links says that it failed.
+- The task keeps `fact:needs-human`, so nothing starts it before the answer.
+- The answer releases the task and goes, with the question, to its next run as [instructions](#instructions-for-the-next-run). That run starts from the pushed branch with the handoff note, like any other.
+- Nobody reads the issue for the run any more, so fact comments there that the run failed and that the answer is given in fact.
+
+Any other end closes its gates.
+
+Why: the person was asked something and still has to say it. Closing the question with the run left a held task that no longer said what it needed. Nothing else of the run is kept for it: the branch and the handoff note are what every new run starts from.
+
 ## Question formats
 
 A question is open text, a yes or no, or a call to action such as "merge the base by hand, then continue". It may come with 2 to 4 options when the task leaves something open, in the shape every [chat's questions](planning-sessions.md#what-the-agent-asks) have.
@@ -85,7 +98,7 @@ An instruction is text a person sends to a running run. It reaches one session, 
 - The workflow keeps each instruction in its state, and the session's own events are the proof it was taken, so a worker's restart neither loses nor repeats one.
 - The run shows each as queued or delivered.
 
-An answer to a question goes to the run that asked. The reason of a stop only explains, and reaches the next run in its handoff note.
+An answer to a question goes to the run that asked, or to the task's next run when that one [failed](#a-run-that-fails-while-it-asks). The reason of a stop only explains, and reaches the next run in its handoff note.
 
 ## Instructions for the next run
 

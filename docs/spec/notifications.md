@@ -58,7 +58,7 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 
 | Notification type | Resolves when |
 | --- | --- |
-| `gate_waiting` | Its gate is answered or its run ends |
+| `gate_waiting` | Its gate is answered, or its run ends other than `failed`. After a failed run, also when a later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
 | `deployment_approval` | The job finishes, the PR is merged or closed, or the run ends |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
@@ -70,6 +70,8 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | `step_notice`, `secret_scrubbed` | They are read |
 
 A failed run asks nothing of a person, since the scheduler retries it. The run that reaches the failure cap, or that ends needing a person, also sends a `task_held`, which carries the actions.
+
+A run that fails with a gate open sends neither: its `gate_waiting` [still waits for the answer](asking-a-person.md#a-run-that-fails-while-it-asks) and is the task's one item. Why: a newer item about the same task would take its row in the Inbox and hide the question.
 
 ### Who receives them
 
