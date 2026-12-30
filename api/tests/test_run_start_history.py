@@ -6,7 +6,6 @@ from http import HTTPStatus
 
 from fact.api.dry_start import DryStart
 from fact.api.start_task import RunStart, start_task
-from fact.core.artifacts import handoff_key
 from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -20,14 +19,14 @@ async def test_the_next_run_gets_the_last_runs_handoff_note(app: FastAPI, client
     fake = FailingClient()
     app.state.temporal = Connection(fake)
     first = (await start(client, task_key="gh:acme/app#6")).json()
-    assert fake.inputs[0].handoff_ref is None
+    assert fake.inputs[0].handoff_run_id is None
     update = {"status": "finished", "outcome": "needs_human", "started_at": "2026-11-01T00:00:00Z"}
     await client.patch(f"/api/v1/runs/{first['run_id']}", json=update)
-    app.state.artifacts.put_bytes(handoff_key(first["run_id"]), b"## Handoff\n")
+    await client.patch(f"/api/v1/runs/{first['run_id']}", json={"handoff_note": "## Handoff"})
 
     again = await start(client, task_key="gh:acme/app#6")
     assert again.status_code == HTTPStatus.CREATED, again.text
-    assert fake.inputs[1].handoff_ref == handoff_key(first["run_id"])
+    assert fake.inputs[1].handoff_run_id == first["run_id"]
     assert fake.inputs[1].repos[0].branch == fake.inputs[0].repos[0].branch  # the same branch, so the same PR
 
 
@@ -37,13 +36,13 @@ async def test_a_start_without_handoff_gets_no_older_runs_note(app: FastAPI, cli
     first = (await start(client, task_key="gh:acme/app#6")).json()
     update = {"status": "finished", "outcome": "stopped", "started_at": "2026-11-01T00:00:00Z"}
     await client.patch(f"/api/v1/runs/{first['run_id']}", json=update)
-    app.state.artifacts.put_bytes(handoff_key(first["run_id"]), b"## Handoff\n")
+    await client.patch(f"/api/v1/runs/{first['run_id']}", json={"handoff_note": "## Handoff"})
     second = (await start(client, task_key="gh:acme/app#6")).json()
     await client.patch(f"/api/v1/runs/{second['run_id']}", json=update)  # terminated: it wrote no note
 
     again = await start(client, task_key="gh:acme/app#6", handoff=False)
     assert again.status_code == HTTPStatus.CREATED, again.text
-    assert fake.inputs[2].handoff_ref is None  # the first run's note predates the second's pushed work
+    assert fake.inputs[2].handoff_run_id is None  # the first run's note predates the second's pushed work
 
 
 async def test_start_refused_while_the_task_has_an_active_run(app: FastAPI, client: AsyncClient) -> None:

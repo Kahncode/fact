@@ -70,6 +70,7 @@ class RunUpdate(BaseModel):
     config_version: str | None = Field(default=None, max_length=64)
     manifest: list[ManifestStage] | None = None  # the workflow's stages, recorded once at its start
     end: RunEnd | None = None  # which stage ended a `needs_human` run and how, recorded with its end
+    handoff_note: str | None = None  # what it leaves its task's next run, written just before its end
 
 
 class OutputIn(BaseModel):
@@ -184,6 +185,12 @@ class RunRow(RunOut):
     prs: list[RunPR] = Field(default_factory=list)
 
 
+class HandoffNoteOut(BaseModel):
+    """The note a run left its task's next run, as that run's agent steps read it; None: it left none."""
+
+    note: str | None
+
+
 class TaskNeeds(BaseModel):
     """
     What a task or run needs from a person: its newest open inbox item asking for something.
@@ -222,6 +229,6 @@ class RunDetail(RunOut):
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
     temporal_url: str = ""  # the workflow in Temporal's Web UI, for a factory admin alone; else ""
     prs: list[RunPR] = Field(default_factory=list)
-    handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
+    handoff_note: str | None = None  # the note the run left its task's next run at its end; None: none (yet)
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks
     can_benchmark: bool = False  # it ended and its task can be added to the benchmarks

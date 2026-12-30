@@ -1014,6 +1014,12 @@
     "policy": "project(write, by_gate(gate_id, run_id))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/handoff-note",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/instructions",
     "class": "user",

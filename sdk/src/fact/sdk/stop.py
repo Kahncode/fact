@@ -2,7 +2,7 @@
 Stopping a run, a component of the run: a person cancels the workflow (Stop on the run page) to restart its task.
 
 The run ends `stopped`: the step it interrupted checkpoints first (`fact.sdk.checkpoints`), so every commit is on the
-remote branch; then it writes a handoff note to the artifact store (the last stage reached, each agent step's summary,
+remote branch; then it writes a handoff note on the run's row (the last stage reached, each agent step's summary,
 the PR links, the last commit pushed in each repository, named as unfinished work when it is a step's WIP commit,
 `fact.sdk.checkpoints`) and tears its workspace down so the task branch is free; then it ends like any run
 (`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source
@@ -65,7 +65,7 @@ class StopSteps(Component):
             wip=dict(run.checkpoints.wip),
         )
         try:
-            await run.activity(WRITE_HANDOFF, note, str)
+            await run.activity(WRITE_HANDOFF, note, type(None))
         except ActivityError as exc:
             workflow.logger.warning("handoff note failed for run %s: %s", run.input.run_id, exc.cause or exc)
 

@@ -6,8 +6,8 @@ them, straight to the store: Supabase Storage hosted, the API's own `/presigned`
 (`fact.api.routers.presigned`). After each live upload it says so (`POST /artifact-writes`), which wakes the output
 streams reading that file at once, whatever the store, and is told whether anyone follows the step. The UI reads
 through `GET /artifacts/{key}`. `PUT /artifacts/{key}` goes through the API and stores a text scrubbed
-(`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload holds what it
-scrubbed itself.
+(`fact.core.artifacts`), while a runner's presigned upload holds what it scrubbed itself. No worker of this version
+calls it; one of an earlier version does, for its runs' handoff notes, which are now on their rows.
 """
 
 import asyncio

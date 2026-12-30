@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import { artifactTextQuery, taskRunsQuery } from "@/api/run-queries";
+import { taskRunsQuery } from "@/api/run-queries";
 import { LinkifiedText } from "@/components/linkified-text";
-import { ErrorState } from "@/components/states";
 import { RunRows } from "@/components/tasks/run-rows";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { CopyBox } from "@/components/ui/copy-button";
@@ -21,27 +20,16 @@ type Run = Schemas["RunDetail"];
 
 /** The note's text with its copy button, full width, as plain text: it is never rendered as markup. */
 export function HandoffNoteText({
-  noteRef,
+  note,
   framed = true,
 }: {
-  noteRef: string;
+  note: string;
   /** In a card of its own; not inside one (a folded card). */
   framed?: boolean;
 }) {
-  const note = useQuery(artifactTextQuery(noteRef));
-  if (note.isError) {
-    return (
-      <ErrorState
-        message="Could not load the handoff note"
-        error={note.error}
-        onRetry={() => void note.refetch()}
-      />
-    );
-  }
-  if (note.data === undefined) return null;
   return (
     <CopyBox
-      text={note.data}
+      text={note}
       label="Copy the handoff note"
       scroll="max-h-96"
       className={framed ? CARD : "bg-card"}
@@ -49,23 +37,23 @@ export function HandoffNoteText({
       <pre
         className={cn("w-full reading text-sm wrap-anywhere whitespace-pre-wrap", framed && "p-3")}
       >
-        <LinkifiedText text={note.data} />
+        <LinkifiedText text={note} />
       </pre>
     </CopyBox>
   );
 }
 
 /** The handoff note's section; on a narrow window a card like those under it, unfolded. */
-export function HandoffNote({ noteRef }: { noteRef: string }) {
+export function HandoffNote({ note }: { note: string }) {
   if (useNarrow())
     return (
       <FoldedCard title="Handoff note" open>
-        <HandoffNoteText noteRef={noteRef} framed={false} />
+        <HandoffNoteText note={note} framed={false} />
       </FoldedCard>
     );
   return (
     <Section id="handoff-note" title="Handoff note">
-      <HandoffNoteText noteRef={noteRef} />
+      <HandoffNoteText note={note} />
     </Section>
   );
 }

@@ -13,7 +13,7 @@ import os
 import secrets
 import shutil
 import tempfile
-from collections.abc import AsyncIterable, Collection, Generator
+from collections.abc import AsyncIterable, Generator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO, Literal, NamedTuple, Protocol, runtime_checkable
@@ -91,7 +91,7 @@ class ArtifactStore(Protocol):
 
     def presign(self, method: PresignMethod, key: str, expires_in: int) -> str: ...
 
-    def delete_prefix(self, prefix: str, keep: Collection[str] = ()) -> None: ...
+    def delete_prefix(self, prefix: str) -> None: ...
 
 
 def step_key(run_id: str, stage_id: str, attempt: int, name: str) -> str:
@@ -104,13 +104,6 @@ def step_key(run_id: str, stage_id: str, attempt: int, name: str) -> str:
 def run_prefix(run_id: str) -> str:
     """Key prefix `runs/<run>`: the folder of every artifact of a run."""
     return validate_key(f"runs/{run_id}")
-
-
-def handoff_key(run_id: str) -> str:
-    """Key `runs/<run>/handoff.md` of the note a run leaves at its end for the next run of its task."""
-    key = f"runs/{run_id}/handoff.md"
-    validate_key(key)
-    return key
 
 
 def session_key(run_id: str, session_id: str) -> str:
@@ -229,17 +222,10 @@ class LocalArtifactStore:
         validate_key(key)
         return self.signer.url(method, key, expires_in)
 
-    def delete_prefix(self, prefix: str, keep: Collection[str] = ()) -> None:
-        """
-        Delete every artifact under `prefix` (a folder such as `run_prefix(run_id)`) but the keys in `keep`.
-
-        Nothing there is no error.
-        """
-        path, kept = self.path_for(prefix), {self.path_for(key) for key in keep}
-        if kept and path.is_dir():
-            for file in [found for found in path.rglob("*") if found.is_file() and found not in kept]:
-                file.unlink()
-        elif path.is_dir():
+    def delete_prefix(self, prefix: str) -> None:
+        """Delete every artifact under `prefix` (a folder such as `run_prefix(run_id)`); nothing there is no error."""
+        path = self.path_for(prefix)
+        if path.is_dir():
             shutil.rmtree(path)
         else:
             path.unlink(missing_ok=True)

@@ -220,7 +220,7 @@ function NeedCard(props: NeedsYouProps) {
         reason={need.held_reason ?? undefined}
         body={need.body}
         showRun={need.run_id !== here}
-        handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
+        handoffNote={need.run_id === here ? undefined : run?.handoff_note}
         run={run}
       />
     ) : null;

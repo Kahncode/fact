@@ -24,14 +24,12 @@ Not started again:
 The caller fires `run_ended` afterwards, so the scheduler never takes the task before its restart does.
 """
 
-import asyncio
 from datetime import datetime
 
 from fact.api.run_start import latest_handoff
 from fact.api.run_totals import lock_run
 from fact.api.start_task import RunStart, start_task
 from fact.api.stopped_run import hold_stopped, record_stopped
-from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -68,17 +66,18 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     planning = run.trigger == RunTrigger.PLAN
     kept = PLANNING if planning else DRY if run.dry else None  # why this run is never restarted
     restarts = kept is None and restart_of is None
-    store: ArtifactStore = state.artifacts
     # before the stop: the lost run is still open, so this is the note of a stopped run before it
-    older = await latest_handoff(session, store, run.project_id, run.task_key) if restarts else None
+    older = await latest_handoff(session, run.project_id, run.task_key) if restarts else None
     await record_stopped(session, run, now)
+    if restarts:
+        before = await session.scalar(select(Run.handoff_note).where(Run.id == older)) if older else None
+        run.handoff_note = _note(run, before)
     lost = LostRun(run_id=run.id, lost_at=now, note=kept)
     session.add(lost)
     await session.commit()  # recorded before the start, which may roll its own writes back
     if restart_of is not None:
         lost.note = f"the restart of lost run {restart_of}: its task is held"
     elif restarts:
-        await asyncio.to_thread(store.put_bytes, handoff_key(run.id), _note(store, run, older).encode())
         lost.restart_run_id, lost.note = await _restart(state, session, run)
     await session.commit()
     log.info(
@@ -106,7 +105,7 @@ async def _restart(state: State, session: AsyncSession, run: Run) -> tuple[str |
     return started.run_id, None
 
 
-def _note(store: ArtifactStore, run: Run, older: str | None) -> str:
+def _note(run: Run, older: str | None) -> str:
     """Write the note the lost run leaves its restart: what happened, where its work is, and the note before it."""
     lines = [
         LOST_HEADING,
@@ -123,6 +122,5 @@ def _note(store: ArtifactStore, run: Run, older: str | None) -> str:
         ),
     ]
     if older is not None:
-        with store.open(older) as f:
-            lines.extend(["", "The stopped run before it left this note:", "", f.read().decode(errors="replace")])
+        lines.extend(["", "The stopped run before it left this note:", "", older])
     return "\n".join(lines).rstrip() + "\n"

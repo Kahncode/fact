@@ -71,7 +71,7 @@ export const RUN: Schemas["RunDetail"] = {
   human_touches: 0,
   outputs: [],
   prs: [],
-  handoff_ref: null,
+  handoff_note: null,
   can_benchmark: false,
   manifest: [
     {

@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from fact.api import planning_drafts
-from fact.core.artifacts import handoff_key
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -75,7 +74,7 @@ async def test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_sta
     afresh = await plan(client, draft["key"])  # Plan on it: no proposal, no session, no handoff
     assert afresh.status_code == HTTPStatus.CREATED, afresh.text
     spec = temporal.started[-1][1]
-    assert (spec.proposal, spec.resumed_session, spec.handoff_ref) == (None, None, None)
+    assert (spec.proposal, spec.resumed_session, spec.handoff_run_id) == (None, None, None)
 
 
 async def test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr(
@@ -132,19 +131,19 @@ async def test_discard_deletes_nothing_while_the_cancelled_run_has_not_ended(
 
 
 async def test_a_planning_run_on_a_worked_task_reads_its_branch_and_note_and_discard_leaves_that_branch(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+    client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     worked = await start(client, task_key=ISSUE)
     worked_id = worked.json()["run_id"]
     await finish(client, worked_id, "failed")
-    app.state.artifacts.put_bytes(handoff_key(worked_id), b"## Handoff\n")
+    await client.patch(f"/api/v1/runs/{worked_id}", json={"handoff_note": "## Handoff"})
 
     planned = await plan(client, ISSUE)
 
     assert planned.status_code == HTTPStatus.CREATED, planned.text
     spec = temporal.started[-1][1]
     assert {repo.branch for repo in spec.repos} == {f"fact/plan/gh-{NEXT}"}  # its own, never the task's
-    assert (spec.task_branch, spec.handoff_ref) == (f"fact/gh-{NEXT}", handoff_key(worked_id))
+    assert (spec.task_branch, spec.handoff_run_id) == (f"fact/gh-{NEXT}", worked_id)
     await finish(client, planned.json()["run"]["run_id"], "stopped")
     github = fake_github(monkeypatch)  # the App's answers to Discard alone: the starts read the issue as usual
     discarded = await discard(client, ISSUE)

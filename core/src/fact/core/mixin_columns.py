@@ -2,7 +2,8 @@
 Groups of columns `fact.core.models` mixes into its tables, each about one part of fact.
 
 What a project's row and a run's keep of its pauses and its quiet times (`fact.api.quiet`), which are themselves never
-stored, what a run's keeps of its files once they are old (`fact.api.sync.run_files`), and why a notification asks.
+stored, what a run's keeps of its files once they are old (`fact.api.sync.run_files`), its handoff note, and why a
+notification asks.
 """
 
 from datetime import datetime
@@ -50,12 +51,15 @@ class NotificationReasons:
     chat: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True))
 
 
-class DeletedFiles:
-    """Columns of `runs`."""
+class EndedRun:
+    """Columns of `runs`: what stays of it once it ended."""
 
+    # the note it leaves its task's next run, written at its end (`docs/spec/runs.md`, Handoff note); None: it left none.
+    # Long text, so a query that uses it names it (or `undefer`) and any other read raises
+    handoff_note: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)
     # when the hosted factory deleted its files, 30 days after it ended (`fact.api.sync.run_files`); None: it has not
     files_deleted_at: Mapped[datetime | None] = _ts()
-    # its handoff note alone was left, as its open task's next run would read it: deleted once none would
+    # unused, dropping it would be a breaking migration: the note is on the row
     handoff_kept: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), index=True)
 
     @declared_attr.directive

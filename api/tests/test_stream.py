@@ -228,13 +228,13 @@ async def test_output_reads_only_its_own_attempt_even_if_the_row_points_elsewher
     app: FastAPI, client: AsyncClient
 ) -> None:
     secret, _ = await _run_and_step(client, workflow_id="wf-secret")
-    await client.put(f"/api/v1/artifacts/runs/{secret['id']}/handoff.md", content=b"secret")
+    await client.put(f"/api/v1/artifacts/runs/{secret['id']}/notes.md", content=b"secret")
     run, step = await _run_and_step(client)
     await client.put(f"/api/v1/artifacts/runs/{run['id']}/implement/1/output.log", content=b"own")
     async with session_factory(app.state.engine)() as session:  # a row written before refs were checked
         row = await session.get(Step, step["id"])
         assert row is not None
-        row.log_ref = f"runs/{secret['id']}/handoff.md"
+        row.log_ref = f"runs/{secret['id']}/notes.md"
         await session.commit()
 
     path = f"/api/v1/runs/{run['id']}/stages/implement/attempts/1/output/log/stream"

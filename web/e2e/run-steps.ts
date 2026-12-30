@@ -29,6 +29,12 @@ export async function appendArtifact(request: APIRequestContext, key: string, te
   await writeArtifact(request, key, (await held.text()) + text);
 }
 
+/** Saves a run's handoff note, as its worker does at its end. */
+export async function writeHandoffNote(request: APIRequestContext, runId: string, note: string) {
+  const response = await request.patch(`/api/v1/runs/${runId}`, { data: { handoff_note: note } });
+  expect(response.ok()).toBe(true);
+}
+
 /** Writes an artifact whole, as a worker does. */
 export async function writeArtifact(request: APIRequestContext, key: string, text: string) {
   const response = await request.put(`/api/v1/artifacts/${key}`, { data: text });

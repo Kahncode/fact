@@ -4878,6 +4878,27 @@
         "title": "HaltOut",
         "type": "object"
       },
+      "HandoffNoteOut": {
+        "description": "The note a run left its task's next run, as that run's agent steps read it; None: it left none.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "HandoffNoteOut",
+        "type": "object"
+      },
       "HarnessOption": {
         "description": "One harness a session can use, as far as a machine's heartbeat can tell whether it has it.",
         "properties": {
@@ -10342,7 +10363,7 @@
             ],
             "title": "Files Deleted At"
           },
-          "handoff_ref": {
+          "handoff_note": {
             "anyOf": [
               {
                 "type": "string"
@@ -10351,7 +10372,7 @@
                 "type": "null"
               }
             ],
-            "title": "Handoff Ref"
+            "title": "Handoff Note"
           },
           "home_sha": {
             "anyOf": [
@@ -11534,6 +11555,17 @@
               }
             ],
             "title": "Fact Version"
+          },
+          "handoff_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoff Note"
           },
           "home_sha": {
             "anyOf": [
@@ -26040,7 +26072,7 @@
         "summary": "List Runs"
       },
       "post": {
-        "description": "Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).\n\nThe task is looked for in the project the policy resolved alone (an operator naming none: in every project); a\nfield only the factory sets is 403 for anyone but a factory admin or the service.",
+        "description": "Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`).\n\nThe task is looked for in the project the policy resolved alone (an operator naming none: in every project); a\nfield only the factory sets is 403 for anyone but a factory admin or the service.",
         "operationId": "start_run_api_v1_runs_post",
         "requestBody": {
           "content": {
@@ -26079,7 +26111,7 @@
     },
     "/api/v1/runs/{run_id}": {
       "get": {
-        "description": "Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links.",
+        "description": "Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links.",
         "operationId": "get_run_api_v1_runs__run_id__get",
         "parameters": [
           {
@@ -26654,6 +26686,46 @@
           }
         },
         "summary": "Prepare Gate Chat"
+      }
+    },
+    "/api/v1/runs/{run_id}/handoff-note": {
+      "get": {
+        "description": "Return the note the run left, for the agent steps of its task's next run (`RunInput.handoff_run_id`).",
+        "operationId": "get_handoff_note_api_v1_runs__run_id__handoff_note_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffNoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Handoff Note"
       }
     },
     "/api/v1/runs/{run_id}/instructions": {

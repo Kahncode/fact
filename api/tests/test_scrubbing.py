@@ -56,7 +56,8 @@ async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, cli
     recorded = await client.put(f"/api/v1/runs/{run_id}/outputs/proposal", json=output)
     message = {"author_type": "person", "author": "ada", "source": "session", "body": SAID, "at": AT}
     said = await client.put(f"/api/v1/runs/{run_id}/messages/m1", json=message)
-    assert all(r.status_code == HTTPStatus.OK for r in (patched, recorded, said))
+    noted = await client.patch(f"/api/v1/runs/{run_id}", json={"handoff_note": SAID})
+    assert all(r.status_code == HTTPStatus.OK for r in (patched, recorded, said, noted))
 
     app.state.temporal = _Temporal()
     headers = await _person(app, "ada", admin=False, role=True)
@@ -71,7 +72,9 @@ async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, cli
         assert await session.scalar(select(User.id).where(User.supabase_id == "ada")) == entry.actor
     assert stored.outputs == {"summary": SCRUBBED, "answer": {"notes": [SCRUBBED]}}
     assert entry.detail["note"] == SCRUBBED
-    (read,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"]
+    detail = (await client.get(f"/api/v1/runs/{run_id}")).json()
+    (read,) = detail["outputs"]
+    assert detail["handoff_note"] == SCRUBBED
     assert read["data"] == {"create": [{"ref": "a", "title": SCRUBBED}]}
     (message_out,) = (await client.get(f"/api/v1/runs/{run_id}/conversation")).json()
     assert message_out["body"] == SCRUBBED

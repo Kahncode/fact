@@ -262,7 +262,7 @@ class AgentSteps(Component):
             permission_mode=limits.permission_mode,
             home_repo=run.home_repo,
             resume_session_id=resume,
-            handoff_ref=run.handoff_ref,
+            handoff_run_id=run.handoff_run_id,
             writes=options.writes,
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,

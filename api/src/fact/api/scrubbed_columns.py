@@ -25,6 +25,7 @@ SCRUBBED = frozenset({
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
     "run_scores.note",  # a judge's reason
+    "runs.handoff_note",  # how the run ended, in its agents' words
     "runs.end",  # the run's summary and outputs
     "steps.inputs",  # what a step was given: task text, a person's message
     "steps.instructions",  # a person's instructions an agent step received

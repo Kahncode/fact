@@ -55,8 +55,8 @@ class EndsAsTold(Workflow):
 
 
 @activity.defn(name=WRITE_HANDOFF)
-async def write_handoff(spec: HandoffInput) -> str:
-    return f"runs/{spec.run_id}/handoff.md"
+async def write_handoff(spec: HandoffInput) -> None:
+    pass
 
 
 @pytest.fixture(scope="module")
