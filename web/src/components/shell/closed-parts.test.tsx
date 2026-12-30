@@ -75,7 +75,7 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
   await countsRead;
   expect(await screen.findByLabelText("3 your turn")).toBeInTheDocument();
   expect(await screen.findByRole("link", { name: "Chats, 5 your turn" })).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: /demo.*2\s*need you/ })).toBeInTheDocument();
+  expect(await screen.findByLabelText("2 need you")).toBeInTheDocument();
   expect(await screen.findByText("No open tasks")).toBeInTheDocument();
   expect(
     read.filter((path) => /\/chats|project-activity|notifications(?!\?limit=0)/.test(path)),

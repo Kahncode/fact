@@ -61,7 +61,6 @@
 .fx-paused { padding: 0 6px; border: 1px solid color-mix(in oklab, var(--status-waiting) 50%, transparent); border-radius: var(--radius); font-size: 12px; line-height: 16px; color: var(--status-waiting); }
 .fx-prow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; border-radius: var(--radius); font-size: 14px; } .fx-prow:hover { background: var(--accent); } .fx-prow[aria-current] { background: var(--sage-soft); }
 .fx-prow .fx-load { font-size: 14px; }
-.fx-ncount { padding: 0 6px; border-radius: var(--radius); background: var(--sage); font: 700 12px/18px var(--font-mono); color: var(--primary-foreground); }
 .fx-switch-menu { width: 320px; } .fx-switch-menu .home { display: flex; align-items: center; gap: 8px; } .fx-switch-menu .home > .what { flex: 1; display: flex; flex-direction: column; } .fx-switch-menu .home .sub { font-size: 12px; line-height: 16px; color: var(--ink-muted); } .fx-switch-menu .home b { font: 600 14px/20px var(--font-heading); }
 .fx-switch-menu .foot { margin: 2px -4px -4px; padding: 4px; border-top: 1px solid var(--border); } .fx-switch-menu .foot .item { font-weight: 500; color: var(--sage-ink); }
 

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ProjectMenuRow } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
-import { useNeedsYouCount } from "@/components/shell/tabs";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuFooter, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
@@ -13,11 +12,10 @@ import { OPEN_SWITCHER } from "@/lib/shortcuts";
 import { tabRoute } from "@/lib/switch-tab";
 
 // The project switcher (docs/spec/ui.md, Pages and URLs): first in the header on every page. It
-// names where you are (Home, or the project with how many of its tasks need you) and opens Home, every project as the
-// user home's cards show it, and All projects. Picking a project keeps the tab you are on. `g p` opens it. It is the
-// switcher shape of the shared menu (a search field, the list, a footer action) in a `Popover`; on a narrow window
-// (docs/design/patterns.md, The narrow layout) the same menu in a `Sheet`, opened by the project's name with the
-// page's under it.
+// names where you are (Home, or the project) and opens Home, every project as the user home's cards show it, and All
+// projects. Picking a project keeps the tab you are on. `g p` opens it. It is the switcher shape of the shared menu (a
+// search field, the list, a footer action) in a `Popover`; on a narrow window (docs/design/patterns.md, The narrow
+// layout) the same menu in a `Sheet`, opened by the project's name with the page's under it.
 
 function Caret() {
   return (
@@ -25,15 +23,6 @@ function Caret() {
       <path d="M4 6l4 4 4-4z" />
     </svg>
   );
-}
-
-function Count({ value }: { value: number }) {
-  return value > 0 ? (
-    <span className="rounded-md bg-sage px-1.5 font-mono text-xs font-bold text-primary-foreground">
-      {value}
-      <span className="sr-only"> need you</span>
-    </span>
-  ) : null;
 }
 
 function useOpenEvent(open: () => void) {
@@ -45,15 +34,7 @@ function useOpenEvent(open: () => void) {
   }, [open]);
 }
 
-function HomeItem({
-  current,
-  total,
-  onPick,
-}: {
-  current: boolean;
-  total: number;
-  onPick: () => void;
-}) {
+function HomeItem({ current, onPick }: { current: boolean; onPick: () => void }) {
   return (
     <MenuItem asChild className="aria-[current=true]:bg-sage-soft">
       <Link to="/" aria-current={current ? "true" : undefined} onClick={onPick}>
@@ -61,7 +42,6 @@ function HomeItem({
           <span className="block font-heading font-semibold">Home</span>
           <span className="text-xs text-ink-muted">Your inbox across projects</span>
         </span>
-        <Count value={total} />
       </Link>
     </MenuItem>
   );
@@ -113,12 +93,11 @@ function ProjectList({
 
 /**
  * The open menu: a search over the projects, Home, each project on the tab you are on, and All projects. It reads the
- * projects and their activity as it opens; the closed switcher reads its button's count alone.
+ * projects and their activity as it opens; the closed switcher reads nothing.
  */
 function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick: () => void }) {
   const [filter, setFilter] = useState("");
   const summaries = useProjectSummaries();
-  const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
   return (
     <Menu label="Switch project">
       <Input
@@ -136,7 +115,7 @@ function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick
         }}
         className="mb-1"
       />
-      <HomeItem current={current === undefined} total={total} onPick={onPick} />
+      <HomeItem current={current === undefined} onPick={onPick} />
       <MenuSeparator />
       <ProjectList summaries={summaries} filter={filter} current={current} onPick={onPick} />
       <MenuFooter className="p-1">
@@ -150,16 +129,14 @@ function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick
   );
 }
 
-/** The narrow header's trigger: the project (or Home) and its count, the page's name under it. */
+/** The narrow header's trigger: the project (or Home), the page's name under it. */
 function NarrowTrigger({
   name,
-  count,
   page,
   open,
   onOpen,
 }: {
   name: string;
-  count: number;
   page: string | undefined;
   open: boolean;
   onOpen: () => void;
@@ -174,7 +151,6 @@ function NarrowTrigger({
     >
       <span className="flex max-w-full items-center gap-1.5 font-heading text-lg leading-tight font-semibold">
         <span className="truncate">{name}</span>
-        <Count value={count} />
         <Caret />
       </span>
       {page && <span className="max-w-full truncate text-xs text-ink-muted">{page}</span>}
@@ -182,15 +158,13 @@ function NarrowTrigger({
   );
 }
 
-/** The wide header's trigger: the project (or Home) and its count. */
+/** The wide header's trigger: the project (or Home). */
 function WideTrigger({
   name,
-  count,
   open,
   onToggle,
 }: {
   name: string;
-  count: number;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -203,7 +177,6 @@ function WideTrigger({
       className="flex max-w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 font-heading text-lg font-semibold hover:bg-accent"
     >
       <span className="truncate">{name}</span>
-      <Count value={count} />
       <Caret />
     </button>
   );
@@ -226,18 +199,11 @@ export function ProjectSwitcher({
   }, []);
   useOpenEvent(show);
   const narrow = useNarrow();
-  const count = useNeedsYouCount(current);
   const menu = <SwitcherMenu current={current} onPick={close} />;
   if (narrow)
     return (
       <>
-        <NarrowTrigger
-          name={current ?? "Home"}
-          count={count}
-          page={page}
-          open={open}
-          onOpen={show}
-        />
+        <NarrowTrigger name={current ?? "Home"} page={page} open={open} onOpen={show} />
         <Sheet open={open} onClose={close} label="Go to">
           {menu}
         </Sheet>
@@ -252,7 +218,6 @@ export function ProjectSwitcher({
       trigger={
         <WideTrigger
           name={current ?? "Home"}
-          count={count}
           open={open}
           onToggle={() => {
             setOpen(!open);
