@@ -35,7 +35,7 @@ Filters, each with its count:
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
 | Errors | Every other error: a failed run, a refused project version, a factory problem |
-| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting, a project where [nothing is running](ui-home.md#homes-inbox) |
+| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting |
 | Info | Everything else: a task a run filed (an idea), what a workflow tells |
 
 Each row is under exactly one filter besides All, so their counts add up to All's. The last three go by the notification's [severity](notifications.md).

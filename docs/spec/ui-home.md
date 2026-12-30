@@ -41,11 +41,7 @@ Home's Inbox (`/inbox`) is the inbox across projects: the same page as a project
 
 **A project with a problem to fix** has one row, above every item: the project's most severe problem, "Project problem", and "2 more in the project" when it has others. It opens the project, whose banner says all of it and holds the action. Which problems have a row is in [project-problems.md](project-problems.md#project-problems): never a pause, by a person, a usage reserve or the daily budget.
 
-**Nothing is running** is a row for a [starved](glossary.md#tasks) project: active, not paused, writable by you, no run going except those waiting on you, nothing in Next up, and no [project problem](project-problems.md) that holds its runs. The row's subtitle reads "The queue is empty." It opens the project's Queue, whose held groups show what could be released. It is read from state and never stored, so it goes as soon as a task is next up or a run starts. It is a warning: it shows under All and Warnings, which count it, after the open items and above the resolved ones.
-
-Why only starved: every other reason nothing runs is already in front of you. A problem that holds the project's runs has its banner and, unless it is a pause, its own row here, and a task next up starts as soon as the scheduler gets to it, since a pool serves one project and a slot taken means a run of this project is going. The row is only for the one cause nothing else shows: there is no work to start.
-
-The API decides it (`starved` on each project, from indexed reads: an open run, the first ready task, the problems that hold runs); the UI only filters on it.
+**A project with nothing to start has no row**, in either Inbox. An empty queue is a normal state, not a problem: not every project always has work. Its card already shows how many tasks run and are next, and its own Home shows the queue.
 
 **Factory** groups the [factory problems](project-problems.md), which appear nowhere else.
 

@@ -66,7 +66,6 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
 - **Task sync**: the reading that keeps the mirror current. It never starts a run.
 - **Foreman**: the always-on service that does what fact must do without being asked: it runs the sync, closes and restarts runs, and starts the next ones ([task mirror](task-mirror.md#the-foreman)). It is plain code, not an agent, and talks to no one. Not the scheduler, which picks the next task and which the API calls too.
-- **Starved (project)**: an active, unpaused project with no run going but those waiting on a person, no task next up, and no project problem that holds its runs: it has nothing to start. Home's Inbox shows it as **Nothing is running** ([ui-home.md](ui-home.md#homes-inbox)).
 
 ### Workflows and versions
 
