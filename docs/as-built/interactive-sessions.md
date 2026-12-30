@@ -276,22 +276,7 @@ The open chat's header applies the rule to what its page has read (`web/src/lib/
 
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
 
-### History
-
-`GET /projects/{project}/chat-history` and `GET /chat-history` list the chats that ended, under the access rules of the two lists, newest ended first ([the design](../spec/chat-history.md)). `limit` (30 by default) sets the page, `more` says whether others follow, and `after`, the `run_id` of the last row, starts the next page. Why a cursor and not an offset: a chat that ends while the person scrolls would shift every page by one.
-
-What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`api/src/fact/api/chat_rule.py`), conditions on a run that both lists select on. A task is one row, by the last session run of its newest chat that was not discarded, whatever ran on it since, and has none while a chat is open on it. Discard marks only the run it ends, so a draft that a later, discarded run went on with counts as discarded too. A row appears once its session's run has ended.
-
-| `outcome` | Read from |
-| --- | --- |
-| `planned`, `updated`, with their `count` | the run's `tasks` output, once it succeeded: the tasks created, else those edited |
-| `committed` | a run that succeeded and wrote no task |
-| `answered` | its `proposal` output's state |
-| `pr_merged`, `pr_closed` | an AI edit's or a results chat's newest change set, which an earlier session of the chat may have opened |
-| `runs_started` | a results chat's `ending` output |
-| `closed` | none of these |
-
-`q` searches (`api/src/fact/api/chat_history_search.py`): each word is in the title, in a session task's body (its first message) or in a message of one of its session runs. A word under three letters is looked for in titles alone. On Postgres the messages are matched with `ILIKE` in a subquery of its own, which reads the trigram index `ix_task_messages_body_trgm` (`pg_trgm`); SQLite matches them plainly, and ignores the case of ASCII letters only. A row the title alone did not find has its `passage`, cut in SQL around the first word the title lacks.
+The chats that ended are in [Chat history](chat-history.md).
 
 ## AI edit
 

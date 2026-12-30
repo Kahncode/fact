@@ -155,10 +155,11 @@ What no hint tells is polled, never in a hidden tab:
 | A going run's live status: an instruction's delivery, why it waits | 5 s |
 | A running step's input file, until it is uploaded | 5 s |
 | What a runner's heartbeat says: the pools, a project's problems, and what shows an open run (its page, its task's, the lists of runs and tasks), as its machine going silent pauses it | 30 s |
+| The lists of chats, while one listed goes on by itself or is paused (`isGoingOn`, `web/src/lib/chat-state.ts`), for the same reason | 30 s |
 | The API's version, the factory's halt, an upgrade | 1 min |
 | Lists and counts, a safety net for a lost hint | 5 min |
 
-Conversations, chat lists, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
+Conversations, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
 
 ### Only what shows
 
