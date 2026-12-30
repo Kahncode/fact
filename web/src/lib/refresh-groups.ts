@@ -22,6 +22,7 @@ const RUN_GROUPS: Record<string, RefreshGroup> = {
   "chat-choices": "chat",
   "chat-count": "count",
   chats: "list",
+  "chat-history": "list",
   list: "list",
   preview: "list",
   active: "list",
@@ -66,7 +67,9 @@ export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup 
 /** The project a key names, where it does at a fixed level; undefined for one across projects. */
 function projectOf([root, second, third]: QueryKey): unknown {
   if (root !== "runs") return root === "notifications" ? undefined : second;
-  return ["chats", "chat-count", "active", "edit", "improve"].includes(String(second))
+  return ["chats", "chat-count", "chat-history", "active", "edit", "improve"].includes(
+    String(second),
+  )
     ? third
     : undefined;
 }
@@ -139,7 +142,9 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
  */
 function staleByTask([, second, , view, , part]: QueryKey, task: string): boolean {
   if (second === "improve") return view === "scorers" && part === undefined && isScorerKey(task);
-  return ["chats", "chat-count", "gate-chat", "edit", "project-activity"].includes(String(second));
+  return ["chats", "chat-count", "chat-history", "gate-chat", "edit", "project-activity"].includes(
+    String(second),
+  );
 }
 
 /** The list of projects, never one's own reads: whether each is starved follows its runs and its problems. */

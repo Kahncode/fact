@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
   CHATS,
+  HISTORY,
   COUNT,
   INSIGHTS,
   LIST,
@@ -98,6 +99,7 @@ test("a task's hint reads the lists of tasks and chats, and its own page alone",
     { key: ["tasks", "demo", "list"], data: [] },
     { key: ["tasks", "demo", "one", "gh:O/r#1"] },
     CHATS,
+    HISTORY,
     { key: ["tasks", "demo", "one", "gh:o/r#2"] },
     RUN,
   ]);
@@ -105,5 +107,17 @@ test("a task's hint reads the lists of tasks and chats, and its own page alone",
   hint({ type: "task", id: "gh:o/r#1" });
   await pass(WINDOW_MS.list);
 
-  expect(reads()).toEqual([1, 1, 1, 0, 0]);
+  expect(reads()).toEqual([1, 1, 1, 1, 0, 0]);
+});
+
+test("a chat that ends or goes on shows in the history by its run's hint, its steps read none", async () => {
+  const { reads } = await page([HISTORY]);
+
+  hint({ type: "step", id: "s1", run: "r1" });
+  await pass(WINDOW_MS.list);
+  expect(reads()).toEqual([0]);
+
+  runHint("r1");
+  await pass(WINDOW_MS.list);
+  expect(reads()).toEqual([1]);
 });

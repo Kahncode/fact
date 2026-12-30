@@ -35,13 +35,14 @@ function remembered(scope: string | undefined): string | null {
 
 /**
  * The chat the tab opens by itself: the last one opened while it is still listed, else the newest that is your turn,
- * else the newest.
+ * else the newest. The History opens none.
  */
 export function chatToOpen(
   scope: string | undefined,
   chats: readonly Chat[],
   filter: ChatFilter,
 ): Chat | undefined {
+  if (filter === "history") return undefined;
   const listed = sortChats(filterChats(chats, filter));
   const last = remembered(scope);
   return listed.find((chat) => chatId(chat) === last) ?? listed.find(isYourTurn) ?? listed[0];

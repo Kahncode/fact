@@ -18,7 +18,7 @@ import { useRowKeys } from "@/lib/row-keys";
 import { cn } from "@/lib/utils";
 
 // The Chats list (docs/spec/ui-chats.md, Chats): its heading with New chat, the All and Your turn
-// filters with their counts, and the rows, latest message first, so a chat moves to the top whenever either side
+// filters with their counts, then History without one (`HistoryList`), and the rows, latest message first, so a chat moves to the top whenever either side
 // writes; `j`/`k` move through them and Enter opens one. On a narrow window the list
 // is the page: its heading is the page's title and the rows one card, with no keys at its foot.
 
@@ -31,6 +31,7 @@ export function ChatList({
   onOpen,
   newChat,
   empty,
+  history,
 }: {
   chats: readonly Chat[];
   showProject: boolean;
@@ -42,13 +43,16 @@ export function ChatList({
   /** New chat, its button (and on Home its project picker). */
   newChat: ReactNode;
   empty: ReactNode;
+  /** The History, in place of the rows under its filter. */
+  history: ReactNode;
 }) {
   const narrow = useNarrow();
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLElement>(null);
   useRowKeys("Chats", list);
   const shown = sortChats(filterChats(chats, filter));
   return (
     <section
+      ref={list}
       aria-labelledby="chats-heading"
       className="flex min-h-0 flex-1 flex-col gap-2 max-lg:gap-4"
     >
@@ -68,16 +72,19 @@ export function ChatList({
         segments={[
           { id: "all", label: "All", count: chats.length },
           { id: "your_turn", label: "Your turn", count: chats.filter(isYourTurn).length },
+          { id: "history", label: "History" },
         ]}
         value={filter}
         onChange={onFilter}
+        compact={!narrow}
         className="self-start"
       />
-      {shown.length === 0 ? (
+      {filter === "history" ? (
+        history
+      ) : shown.length === 0 ? (
         empty
       ) : (
         <ul
-          ref={list}
           aria-label="Chats"
           className={cn("flex min-h-0 flex-col gap-0.5 overflow-auto", NARROW_LIST)}
         >

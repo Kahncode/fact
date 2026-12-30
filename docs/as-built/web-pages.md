@@ -111,6 +111,8 @@ Opening a chat marks it read for that person, and so does a message arriving whi
 
 New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
 
+**History**, the third filter, shows a search and the chats that ended (`chats/history-list.tsx`), a page more as they scroll. Its rows are the list's `ChatRow`, with how the chat ended in place of its state (`outcomeWord`, `chats/model.ts`) and a search's passage in place of the last message. The filter and the search are in the URL (`?filter=history&q=`, `lib/chats-search.ts`), on Home beside the open chat's `project` and `key`; the API is asked once typing stops. It opens no chat by itself, and one already open stays. A run's or a task's hint reads it again, so a chat that ends appears and one resumed leaves.
+
 ### Chats on a narrow window
 
 Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
