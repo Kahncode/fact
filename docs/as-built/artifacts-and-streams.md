@@ -74,7 +74,7 @@ Outside dev, without `session_secret`, local URLs are signed with a key of the p
 
 A control activity's writes, such as the handoff note, go through `PUT /api/v1/artifacts/{key}`.
 
-People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
+People read through `GET /api/v1/artifacts/{key}`, anonymous visitors too for a [public project](auth.md#public-projects)'s runs, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
 
 Artifacts are untrusted agent output: logs and transcripts are served as plain text and everything else as a download, never sniffed.
 

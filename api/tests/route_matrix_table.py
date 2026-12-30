@@ -23,7 +23,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/admin/runs/stop"): Rule.ADMIN,
     ("POST", "/api/v1/artifact-urls"): Rule.RUNNER,
     ("POST", "/api/v1/artifact-writes"): Rule.RUNNER,
-    ("GET", "/api/v1/artifacts/{key:path}"): Rule.READ,
+    ("GET", "/api/v1/artifacts/{key:path}"): Rule.ANON_READ,
     ("PUT", "/api/v1/artifacts/{key:path}"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/auth/local/codes"): Rule.SERVICE,
     ("POST", "/api/v1/auth/logout"): Rule.SIGNED_IN,
