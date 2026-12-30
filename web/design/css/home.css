@@ -74,8 +74,6 @@
 .fx-hrow .x { display: flex; min-width: 0; flex-direction: column; } .fx-hrow .x > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-hrow .s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-hrow .s .key { font-family: var(--font-mono); color: var(--sage-ink); } .fx-hrow .s .w { color: var(--status-waiting); }
 .fx-hrow > .r { white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-hrow > .r.mono { font-family: var(--font-mono); }
-.fx-held { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: auto 0 0; padding: 8px 12px 6px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; }
-.fx-held:first-child { margin-top: 0; border-top: 0; } .fx-held > span { color: var(--muted-foreground); } .fx-held a { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: var(--radius); background: var(--paper-sunken); color: var(--ink); text-decoration: none; } .fx-held a:hover { color: var(--sage-ink); } .fx-held .fx-dot { width: 8px; height: 8px; }
 
 /* New project: the first steps, the repository picker, the task source cards */
 .fx-repos { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
