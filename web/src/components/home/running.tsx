@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { projectsQuery } from "@/api/queries";
 import type { InFlight } from "@/components/home/home-data";
 import { Dot, HomeRow, ProjectChip } from "@/components/home/home-row";
-import { HOME_SHOWN } from "@/components/home/section";
 import { TaskLink } from "@/components/links";
 import { apiDate, formatDuration } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -11,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 
 // Home's Running and Paused (docs/spec/ui-home.md, Home): the tasks with a run going, one row per task with what
-// its run does now, or what paused it, and for how long it has gone; a row opens the task's page. A project's Queue lists every one.
+// its run does now, or what paused it, and for how long it has gone; a row opens the task's page.
 
 function status(entry: InFlight): Status {
   if (entry.run.paused) return "paused";
@@ -49,7 +48,7 @@ function Row({
   );
 }
 
-/** The first rows of a list of tasks with a run going (`HOME_SHOWN`), each naming its project when `across`. */
+/** A list of tasks with a run going, each naming its project when `across`. */
 export function RunningRows({
   rows,
   project,
@@ -64,7 +63,7 @@ export function RunningRows({
   const now = useNow(30_000);
   return (
     <ul aria-label={label} className="flex flex-col">
-      {rows.slice(0, HOME_SHOWN).map((entry) => (
+      {rows.map((entry) => (
         <Row
           key={entry.run.id}
           entry={entry}
