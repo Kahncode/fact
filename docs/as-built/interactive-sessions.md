@@ -249,7 +249,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
+A chat is a task whose last run that is open or started is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names.
 
@@ -267,6 +267,23 @@ Only the workflow knows `ready_to_commit` and `ready_for_pr`, so its status quer
 `GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs and who spoke last in each, then ask the workflows as the list does.
 
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
+
+### History
+
+`GET /projects/{project}/chat-history` and `GET /chat-history` list the chats that ended, under the access rules of the two lists, newest ended first ([the design](../spec/chat-history.md)). `limit` (30 by default) sets the page, `more` says whether others follow, and `after`, the `run_id` of the last row, starts the next page. Why a cursor and not an offset: a chat that ends while the person scrolls would shift every page by one.
+
+What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`api/src/fact/api/chat_rule.py`), conditions on a run that both lists select on. A task is one row, by the last session run of its newest chat that was not discarded, whatever ran on it since, and has none while a chat is open on it. Discard marks only the run it ends, so a draft that a later, discarded run went on with counts as discarded too. A row appears once its session's run has ended.
+
+| `outcome` | Read from |
+| --- | --- |
+| `planned`, `updated`, with their `count` | the run's `tasks` output, once it succeeded: the tasks created, else those edited |
+| `committed` | a run that succeeded and wrote no task |
+| `answered` | its `proposal` output's state |
+| `pr_merged`, `pr_closed` | an AI edit's or a results chat's newest change set, which an earlier session of the chat may have opened |
+| `runs_started` | a results chat's `ending` output |
+| `closed` | none of these |
+
+`q` searches (`api/src/fact/api/chat_history_search.py`): each word is in the title, in a session task's body (its first message) or in a message of one of its session runs. A word under three letters is looked for in titles alone. On Postgres the messages are matched with `ILIKE` in a subquery of its own, which reads the trigram index `ix_task_messages_body_trgm` (`pg_trgm`); SQLite matches them plainly, and ignores the case of ASCII letters only. A row the title alone did not find has its `passage`, cut in SQL around the first word the title lacks.
 
 ## AI edit
 

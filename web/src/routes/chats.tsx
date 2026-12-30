@@ -1,11 +1,12 @@
 import { getRouteApi } from "@tanstack/react-router";
 
 import { ChatsView } from "@/components/chats/chats-view";
-import { asSearch, filterOf } from "@/lib/chats-search";
+import { chatsSearch } from "@/lib/chats-search";
 
 // The Chats pages (docs/spec/ui-chats.md, Chats): a project's tab at `/projects/<project>/chats`, the
 // chat opened beside the list at `/projects/<project>/chats/<key>` (`new`: a new chat), and Home's at `/chats`, whose
-// opened chat is in its search (`?project=&key=`). The Your turn filter is `?filter=your_turn` in both.
+// opened chat is in its search (`?project=&key=`). The filter and the History's search are
+// `?filter=your_turn` or `?filter=history&q=` in both.
 
 const projectChats = getRouteApi("/projects/$project/chats");
 const projectChat = getRouteApi("/projects/$project/chats/$key");
@@ -20,8 +21,8 @@ export function ProjectChatsPage() {
     <ChatsView
       project={project}
       opened={undefined}
-      filter={filterOf(search)}
-      onFilter={(filter) => void navigate({ search: asSearch(filter), replace: true })}
+      search={search}
+      onSearch={(next) => void navigate({ search: next, replace: true })}
       onOpen={(chat, replace = false) =>
         void navigate({
           to: "/projects/$project/chats/$key",
@@ -43,10 +44,10 @@ export function ProjectChatPage() {
     <ChatsView
       project={project}
       opened={{ project, key }}
-      filter={filterOf(search)}
-      onFilter={(filter) =>
+      search={search}
+      onSearch={(next) =>
         void navigate({
-          search: asSearch(filter),
+          search: next,
           state: true, // an AI edit's prefilled message stays
           replace: true,
           resetScroll: false,
@@ -69,19 +70,20 @@ export function HomeChatsPage() {
   const search = homeChats.useSearch();
   const navigate = homeChats.useNavigate();
   const { project, key } = search;
+  const listSearch = chatsSearch({ ...search });
   return (
     <ChatsView
       opened={project && key ? { project, key } : undefined}
-      filter={filterOf(search)}
-      onFilter={(filter) =>
+      search={listSearch}
+      onSearch={(next) =>
         void navigate({
-          search: { ...asSearch(filter), ...(project && key && { project, key }) },
+          search: { ...next, ...(project && key && { project, key }) },
           replace: true,
         })
       }
       onOpen={(chat, replace = false) =>
         void navigate({
-          search: { ...asSearch(filterOf(search)), project: chat.project, key: chat.key },
+          search: { ...listSearch, project: chat.project, key: chat.key },
           // the same address without the chat: on a narrow window, Back returns to it
           state: project === undefined && !replace ? { listBehind: true } : {},
           replace,

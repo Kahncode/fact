@@ -133,6 +133,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/chat-history",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/chats",
     "class": "user",
     "policy": "listed"
@@ -344,6 +350,12 @@
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/chat-count",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/chat-history",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
   },

@@ -82,7 +82,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 ### Segmented
 
-`ui/segmented`. A switch inside one view (a table's split, a chart's range): one of a few options, the chosen one raised on a sunken track, counts in mono bold. Never a tab's views, which are its `SideNav`.
+`ui/segmented`. A switch inside one view (a table's split, a chart's range): one of a few options, the chosen one raised on a sunken track, counts in mono bold. Never a tab's views, which are its `SideNav`. `compact` tightens its choices, for a panel as narrow as the chat list.
 
 ### Select
 

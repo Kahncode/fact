@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { chatsQuery, useMarkChatRead } from "@/api/chat-queries";
 import { projectsQuery } from "@/api/queries";
 import { ChatList } from "@/components/chats/chat-list";
-import { chatId, type Chat, type ChatFilter } from "@/components/chats/model";
+import { HistoryList } from "@/components/chats/history-list";
+import { chatId, type Chat } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
 import { FillMain } from "@/components/fill-main";
@@ -12,10 +13,10 @@ import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
 import { ChatHeadContext, type ChatHead } from "@/lib/chat-head";
+import { asSearch, filterOf, type ChatsSearch } from "@/lib/chats-search";
 import { useChatInView } from "@/lib/in-view";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
-import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
 // Chats (docs/spec/ui-chats.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
@@ -104,18 +105,20 @@ function useReadWhileOpen(chat: Chat | undefined) {
 export function ChatsView({
   project,
   opened,
-  filter,
-  onFilter,
+  search,
+  onSearch,
   onOpen,
 }: {
   /** The project whose chats are listed; none on Home, every project's. */
   project?: string | undefined;
   opened: OpenedChat | undefined;
-  filter: ChatFilter;
-  onFilter: (filter: ChatFilter) => void;
+  /** The filter, and what its History is searched for. */
+  search: ChatsSearch;
+  onSearch: (search: ChatsSearch) => void;
   /** Open a chat; `replace` when the tab opens it by itself, so Back leaves the tab. */
   onOpen: (chat: OpenedChat, replace?: boolean) => void;
 }) {
+  const filter = filterOf(search);
   const chats = useQuery(chatsQuery(project));
   const sized = usePanelWidth(LIST_PANEL);
   const beside = !useNarrow();
@@ -123,13 +126,16 @@ export function ChatsView({
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
-  // on a narrow window the tab opens on its list
+  // on a narrow window the tab opens on its list, and History opens none by itself (`chatToOpen`)
   const next =
     !opened && beside && chats.data ? chatToOpen(project, chats.data, filter) : undefined;
   useEffect(() => {
     if (opened) rememberChat(project, opened);
     else if (next) onOpen({ project: next.project, key: next.key }, true);
   }, [project, opened, next, onOpen]);
+  const open = (chat: OpenedChat) => {
+    onOpen({ project: chat.project, key: chat.key });
+  };
   return (
     <FillMain fillsNarrow={opened !== undefined}>
       {(beside || !opened) && (
@@ -151,11 +157,22 @@ export function ChatsView({
               showProject={home}
               opened={openedId}
               filter={filter}
-              onFilter={onFilter}
-              onOpen={(chat) => {
-                onOpen({ project: chat.project, key: chat.key });
+              onFilter={(next) => {
+                onSearch(asSearch(next));
               }}
+              onOpen={open}
               newChat={home ? <NewChatPicker /> : <NewChatButton project={project} shortcut />}
+              history={
+                <HistoryList
+                  project={project}
+                  q={search.q ?? ""}
+                  onSearch={(q) => {
+                    onSearch({ filter: "history", ...(q && { q }) });
+                  }}
+                  opened={openedId}
+                  onOpen={open}
+                />
+              }
               empty={
                 none ? (
                   opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
@@ -174,11 +191,10 @@ export function ChatsView({
         </OpenedAccess>
       ) : (
         chats.data &&
-        !next && (
-          <section
-            aria-label="Chat"
-            className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}
-          >
+        !next &&
+        // on a narrow window it comes under the list: only when that draws nothing, which History never does
+        (beside || (none && filter !== "history")) && (
+          <section aria-label="Chat" className="flex flex-1 flex-col justify-center px-4">
             <Empty title="Sit down for a chat" sketch="cups" size="page">
               The coffee is ready.
             </Empty>

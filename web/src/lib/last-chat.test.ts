@@ -38,5 +38,6 @@ test("Chats opens the last chat opened there while it is listed, else the newest
   expect(opens(CHATS)).toBe("old");
   expect(opens(CHATS.filter(({ key }) => key !== "old"))).toBe("turn"); // settled since
   expect(chatToOpen("demo", CHATS, "your_turn")?.key).toBe("turn"); // not in the filter
+  expect(chatToOpen("demo", CHATS, "history")).toBeUndefined(); // it opens none by itself
   expect(chatToOpen(undefined, CHATS, "all")?.key).toBe("turn"); // Home remembers its own
 });

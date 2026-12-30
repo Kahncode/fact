@@ -4,7 +4,7 @@ chat_uploads: the files a person attached to a chat's message that is not sent y
 `docs/spec/chat-files.md`. Additive: one new table.
 
 Revision ID: b7d2f4c8e6a1
-Revises: e1c5b8d2f7a4
+Revises: b7d3f1a9c5e2
 Create Date: 2026-12-30 12:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b7d2f4c8e6a1"
-down_revision: str | None = "e1c5b8d2f7a4"
+down_revision: str | None = "b7d3f1a9c5e2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -298,6 +298,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every Chat History
+         * @description List the chats that ended in every project the person's pages list, newest ended first.
+         */
+        get: operations["every_chat_history_api_v1_chat_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats": {
         parameters: {
             query?: never;
@@ -879,6 +899,26 @@ export interface paths {
          * @description Count the project's chats that are the person's turn: those its list gives as `your_turn`.
          */
         get: operations["project_chat_count_api_v1_projects__project__chat_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chat-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Chat History
+         * @description List the project's chats that ended (its AI edits included), newest ended first.
+         */
+        get: operations["project_chat_history_api_v1_projects__project__chat_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4483,6 +4523,16 @@ export interface components {
             size?: number | null;
         };
         /**
+         * ChatHistoryPage
+         * @description A page of the History, newest ended first, and whether more chats follow it.
+         */
+        ChatHistoryPage: {
+            /** Chats */
+            chats: components["schemas"]["EndedChatOut"][];
+            /** More */
+            more: boolean;
+        };
+        /**
          * ChatOut
          * @description One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.
          */
@@ -5255,6 +5305,41 @@ export interface components {
             /** Resumed */
             resumed: boolean;
             run: components["schemas"]["RunStarted"];
+        };
+        /**
+         * EndedChatOut
+         * @description One chat of the History: its task, project and workflow, how it ended, and its last message or what a search found.
+         */
+        EndedChatOut: {
+            /** Count */
+            count: number | null;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Key */
+            key: string;
+            /** Last Message */
+            last_message: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "planned" | "updated" | "committed" | "answered" | "pr_merged" | "pr_closed" | "runs_started" | "closed";
+            /** Passage */
+            passage: string | null;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Workflow
+             * @enum {string}
+             */
+            workflow: "plan" | "edit" | "gate" | "improve";
         };
         /** EndedRun */
         EndedRun: {
@@ -11075,6 +11160,41 @@ export interface operations {
             };
         };
     };
+    every_chat_history_api_v1_chat_history_get: {
+        parameters: {
+            query?: {
+                /** @description Every word is in the chat's title or its messages. */
+                q?: string;
+                limit?: number;
+                /** @description The `run_id` of the last chat of the page before. */
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHistoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chats_api_v1_chats_get: {
         parameters: {
             query?: never;
@@ -12143,6 +12263,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_chat_history_api_v1_projects__project__chat_history_get: {
+        parameters: {
+            query?: {
+                /** @description Every word is in the chat's title or its messages. */
+                q?: string;
+                limit?: number;
+                /** @description The `run_id` of the last chat of the page before. */
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHistoryPage"];
                 };
             };
             /** @description Validation Error */

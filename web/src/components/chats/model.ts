@@ -6,7 +6,10 @@ import type { Status } from "@/lib/status";
 
 export type Chat = Schemas["ChatOut"];
 export type ChatState = Chat["state"];
-export type ChatFilter = "all" | "your_turn";
+/** A chat that ended, a row of the History. */
+export type EndedChat = Schemas["EndedChatOut"];
+export type ChatOutcome = EndedChat["outcome"];
+export type ChatFilter = "all" | "your_turn" | "history";
 
 export const CHAT_STATES: Record<ChatState, { status: Status; word: string; pulse?: boolean }> = {
   answering: { status: "running", word: "Answering…", pulse: true },
@@ -16,6 +19,27 @@ export const CHAT_STATES: Record<ChatState, { status: Status; word: string; puls
   in_review: { status: "waiting", word: "In review" },
   draft: { status: "queued", word: "Draft" },
 };
+
+/** How an ended chat ended, as its row says it (docs/spec/chat-history.md, The list). */
+export function outcomeWord({ outcome, count }: Pick<EndedChat, "outcome" | "count">): string {
+  const tasks = `${String(count ?? 0)} ${count === 1 ? "task" : "tasks"}`;
+  const words: Record<ChatOutcome, string> = {
+    planned: `Planned ${tasks}`,
+    updated: `Updated ${tasks}`,
+    committed: "Plan committed",
+    answered: "Answered",
+    pr_merged: "PR merged",
+    pr_closed: "PR closed",
+    runs_started: "Runs started",
+    closed: "Closed",
+  };
+  return words[outcome];
+}
+
+/** Whether the chat led to something: its row's dot is then `passed`, else `queued`. */
+export function cameToSomething(outcome: ChatOutcome): boolean {
+  return outcome !== "closed" && outcome !== "pr_closed";
+}
 
 /** The tag naming a chat's workflow. */
 export function workflowTag(chat: Pick<Chat, "workflow">): string {

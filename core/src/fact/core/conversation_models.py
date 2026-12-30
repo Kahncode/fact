@@ -5,7 +5,7 @@ from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import UTCDateTime
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -17,7 +17,13 @@ class TaskMessage(Base):
     """
 
     __tablename__ = "task_messages"
-    __table_args__ = (UniqueConstraint("run_id", "key", name="uq_task_messages_run_key"),)
+    __table_args__ = (
+        UniqueConstraint("run_id", "key", name="uq_task_messages_run_key"),
+        # the search of Chats' History (`fact.api.chat_history_search`) finds a word inside a message by it; SQLite has none
+        Index(
+            "ix_task_messages_body_trgm", "body", postgresql_using="gin", postgresql_ops={"body": "gin_trgm_ops"}
+        ).ddl_if(dialect="postgresql"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)

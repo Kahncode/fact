@@ -91,6 +91,15 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/chat-count", "GET"): [
         "test_chats.test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them",
     ],
+    ("/api/v1/projects/{project}/chat-history", "GET"): [
+        "test_chat_history.test_a_settled_chat_is_in_history_with_how_it_ended_and_not_in_the_list",
+        "test_chat_history.test_a_page_says_whether_more_follow_and_the_next_repeats_none",
+        "test_chat_history.test_a_search_finds_every_word_in_the_title_or_the_messages",
+        "test_chat_history.test_history_is_given_to_the_lists_readers_alone_searched_or_not",
+    ],
+    ("/api/v1/chat-history", "GET"): [
+        "test_chat_history.test_history_is_given_to_the_lists_readers_alone_searched_or_not",
+    ],
     ("/api/v1/needs-you-counts", "GET"): [
         "test_notifications.test_needs_you_counts_a_task_once_and_nothing_that_only_informs",
     ],

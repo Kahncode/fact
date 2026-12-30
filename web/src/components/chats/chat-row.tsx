@@ -1,14 +1,23 @@
-import { CHAT_STATES, workflowTag, type Chat } from "@/components/chats/model";
+import {
+  cameToSomething,
+  CHAT_STATES,
+  outcomeWord,
+  workflowTag,
+  type Chat,
+  type EndedChat,
+} from "@/components/chats/model";
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
 import { StatusDot } from "@/components/ui/status-dot";
 import { useNarrow } from "@/lib/narrow";
+import type { Status } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 // One row of the Chats list (docs/spec/ui-chats.md, Chats; DESIGN.md, Components: Chat row): its state's
 // dot, the title (bold while unread), the state's word, the last message's first lines, then its age and tags at the
 // right: `plan` or `AI edit`, and on Home the project. The opened row is a soft sage, hover a light fill.
-// On a narrow window the title is whole, and one line under the message holds the state, the tags and the age.
+// A row of the History is the same, never bold, with how the chat ended in place of its state, and what a search found in
+// place of the last message. On a narrow window the title is whole, and one line under the message holds the state, the tags and the age.
 
 const STATE_TEXT: Record<Chat["state"], string> = {
   answering: "text-status-running",
@@ -19,20 +28,56 @@ const STATE_TEXT: Record<Chat["state"], string> = {
   draft: "text-ink-muted",
 };
 
-function NarrowBody({ chat, showProject }: { chat: Chat; showProject: boolean }) {
+/** What a row shows, of a chat or of one that ended. */
+interface Shown {
+  status: Status;
+  pulse: boolean;
+  /** Its state's word, or how it ended. */
+  word: string;
+  tone: string;
+  text: string;
+  at: string;
+  unread: boolean;
+}
+
+function shownOf(chat: Chat | EndedChat): Shown {
+  if ("outcome" in chat) {
+    const reached = cameToSomething(chat.outcome);
+    return {
+      status: reached ? "passed" : "queued",
+      pulse: false,
+      word: outcomeWord(chat),
+      tone: reached ? "text-status-passed" : "text-ink-muted",
+      text: chat.passage ?? chat.last_message,
+      at: chat.ended_at,
+      unread: false,
+    };
+  }
+  const { status, word, pulse = false } = CHAT_STATES[chat.state];
+  const { last_message: text, last_at: at, unread } = chat;
+  return { status, pulse, word, tone: STATE_TEXT[chat.state], text, at, unread };
+}
+
+function NarrowBody({
+  chat,
+  shown,
+  showProject,
+}: {
+  chat: Chat | EndedChat;
+  shown: Shown;
+  showProject: boolean;
+}) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className={cn("text-sm wrap-anywhere text-ink", chat.unread && "font-semibold")}>
+      <span className={cn("text-sm wrap-anywhere text-ink", shown.unread && "font-semibold")}>
         {chat.title}
       </span>
-      <span className="line-clamp-2 text-xs wrap-anywhere text-ink-muted">{chat.last_message}</span>
+      <span className="line-clamp-2 text-xs wrap-anywhere text-ink-muted">{shown.text}</span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <span className={cn("font-medium", STATE_TEXT[chat.state])}>
-          {CHAT_STATES[chat.state].word}
-        </span>
+        <span className={cn("font-medium", shown.tone)}>{shown.word}</span>
         {showProject && <Tag muted>{chat.project}</Tag>}
         <Tag muted>{workflowTag(chat)}</Tag>
-        <RelativeTime value={chat.last_at} />
+        <RelativeTime value={shown.at} />
       </span>
     </span>
   );
@@ -44,14 +89,14 @@ export function ChatRow({
   opened,
   onOpen,
 }: {
-  chat: Chat;
+  chat: Chat | EndedChat;
   /** Home's list spans projects: each row names its project. */
   showProject: boolean;
   opened: boolean;
   onOpen: () => void;
 }) {
   const narrow = useNarrow();
-  const state = CHAT_STATES[chat.state];
+  const shown = shownOf(chat);
   return (
     <li>
       <button
@@ -65,19 +110,17 @@ export function ChatRow({
           opened && "bg-sage-soft hover:bg-sage-soft",
         )}
       >
-        <StatusDot status={state.status} size={8} pulse={state.pulse === true} className="mt-1.5" />
+        <StatusDot status={shown.status} size={8} pulse={shown.pulse} className="mt-1.5" />
         {narrow ? (
-          <NarrowBody chat={chat} showProject={showProject} />
+          <NarrowBody chat={chat} shown={shown} showProject={showProject} />
         ) : (
           <>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={cn("truncate text-sm text-ink", chat.unread && "font-semibold")}>
+              <span className={cn("truncate text-sm text-ink", shown.unread && "font-semibold")}>
                 {chat.title}
               </span>
-              <span className={cn("text-xs font-medium", STATE_TEXT[chat.state])}>
-                {state.word}
-              </span>
-              <span className="line-clamp-2 text-xs text-ink-muted">{chat.last_message}</span>
+              <span className={cn("text-xs font-medium", shown.tone)}>{shown.word}</span>
+              <span className="line-clamp-2 text-xs text-ink-muted">{shown.text}</span>
               {showProject && (
                 <span className="mt-0.5 flex gap-1">
                   <Tag muted>{chat.project}</Tag>
@@ -86,7 +129,7 @@ export function ChatRow({
               )}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1 text-xs whitespace-nowrap text-muted-foreground">
-              <RelativeTime value={chat.last_at} />
+              <RelativeTime value={shown.at} />
               {!showProject && <Tag muted>{workflowTag(chat)}</Tag>}
             </span>
           </>

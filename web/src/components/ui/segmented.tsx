@@ -19,6 +19,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   disabled = false,
+  compact = false,
   className,
 }: {
   /** The group's accessible name. */
@@ -28,6 +29,8 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   /** Every choice disabled, such as while a change is saved. */
   disabled?: boolean;
+  /** Tighter choices, for a panel as narrow as the chat list. */
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -48,7 +51,8 @@ export function Segmented<T extends string>({
               onChange(segment.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xs px-3 py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
+              "inline-flex items-center rounded-xs py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
+              compact ? "gap-1 px-1.5" : "gap-1.5 px-3",
               active ? "bg-card font-medium text-ink shadow-sm" : "text-ink-muted hover:text-ink",
             )}
           >
