@@ -29,17 +29,8 @@ function useVisibility(project: string) {
   });
 }
 
-/** What anyone can read once the project is public: everything project-scoped, its whole history included. */
-const EXPOSED = [
-  "step logs and agent transcripts",
-  "prompts and handoff notes",
-  "task bodies, comments and answers",
-  "run costs and tokens",
-  "the whole run history, past runs included",
-];
-
 /**
- * The dialog that makes the project public: what becomes world-readable and the risk that comes with it, and a button
+ * The dialog that makes the project public: every page becomes world-readable but the few it names, and the risk that comes with it, and a button
  * enabled once the project's name is typed. The API checks the repositories on submit; its refusal (409) names those
  * that are not public, shown here.
  */
@@ -54,14 +45,10 @@ function MakePublicDialog({ project, onClose }: { project: string; onClose: () =
       initialFocus={input}
       className="max-h-[85vh] overflow-y-auto"
     >
-      <div className="flex flex-col gap-1 text-sm">
-        <p>Anyone, signed in or not, can then read {project}:</p>
-        <ul className="list-disc pl-5">
-          {EXPOSED.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
+      <p className="text-sm">
+        Anyone, signed in or not, can then see all of {project}, read only, its whole history
+        included. Only its settings, setup, runners, usage and problems stay private.
+      </p>
       <p className="text-sm">
         Agents echo whatever they read or run: environment values, file contents, command output. A
         secret that reaches a log becomes public with it. fact scrubs what visitors see, but the

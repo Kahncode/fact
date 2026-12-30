@@ -132,12 +132,7 @@ Rare, critical settings sit in a red Danger zone at the end of Settings, as on G
 
 A row of every active project. What a public project shows is in [access.md](access.md).
 
-**Make public** opens a dialog that lists what becomes readable by anyone:
-
-- step logs and agent transcripts, prompts and handoff notes;
-- task bodies, comments and answers;
-- run costs and tokens;
-- the whole run history, past runs included.
+**Make public** opens a dialog that says anyone can then see all of the project, read only, its whole history included, and names only what stays private: its settings, setup, runners, usage and problems. Why: a list of what becomes public is never complete, and reads as if the rest were hidden.
 
 It also says:
 

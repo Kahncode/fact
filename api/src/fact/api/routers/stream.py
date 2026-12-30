@@ -17,7 +17,7 @@ Server push over SSE: open pages learn about changes without polling (`docs/spec
   only then. With the S3 store the runner writes straight to storage, so it also looks every `STORAGE_POLL_SECONDS`,
   for a write whose notice was lost. The one path the UI reads output through: an
   anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
-  before uploading (`docs/spec/access.md`, Auth: Views, not files; Secrets are scrubbed on write).
+  before uploading (`docs/spec/access.md`, Public projects; `docs/spec/secrets.md`).
 - `POST /stream/events`: changes another process committed (the foreman, `events.Forwarder`), published here.
 """
 
