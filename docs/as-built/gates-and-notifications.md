@@ -99,7 +99,7 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `run_failed` | error | a run ends `failed` or `needs_human` |
 | `task_held` | warning | a task is held for a person (below) |
 | `chat_open` | warning | a chat nobody wrote in for 24 hours keeps a ready task from starting |
-| `task_filed` | info | a run filed a task on its own ([Planning](planning.md)) |
+| `task_filed` | info | a run filed its [follow-ups](planning.md#follow-ups) as an idea |
 | `step_notice` | info | a workflow tells a person something: `self.notify`, or a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |

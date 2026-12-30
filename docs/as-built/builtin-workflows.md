@@ -78,7 +78,7 @@ The authoring rules, what fact requires of a `.fact/`, are one text per domain, 
 
 Each experiment has one analysis task of its project, `fact:<project>/analyze-<experiment>`, made at its first analysis, never ready and hidden from the Tasks list. Each comparison has one too, `fact:<project>/analyze-comparison.<id>`: no experiment's name holds a `.`, so the two never meet (`fact.core.tasks.analysis_keys`).
 
-Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. The task's key says which it is: an experiment is read by `read_experiment` and analysed on the prompt `analyze`, a comparison by `read_comparison` on `analyze_comparison`. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
+Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. The task's key says which it is: an experiment is read by `read_experiment` and analysed on the prompt `analyze`, a comparison by `read_comparison` on `analyze_comparison`. Once the report is recorded, the workflow sends one [`step_notice`](workflows.md#notifications), whoever started it: what the report recommends in its title, the report's summary as its body. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
 
 ## A gate's chat
 

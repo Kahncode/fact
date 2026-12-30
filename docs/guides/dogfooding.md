@@ -51,7 +51,7 @@ Plain `uv run fact dev` runs the source tree, for developing fact by hand. Runs 
 
 fact labels each change set's PR once CI is green. What merges by itself and what waits is in [Change sets](../as-built/change-sets.md).
 
-- A `fact:auto-merge` PR is merged by fact, with no notification.
+- A `fact:auto-merge` PR is merged by fact. You are notified of it only when you started the run yourself.
 - A `fact:needs-review` PR is merged too, until 1.0, with a comment mentioning you and saying why: review it after the merge.
 - A `fact:needs-review` PR that touches a deploy path (`review_before_merge_paths` in `.fact/project.yaml`), or whose final change does not meet an acceptance criterion, waits for your review.
 - When GitHub refuses the merge (branch protection requiring an approval, say), the PR becomes `fact:needs-review`, you are notified, and the run waits for your review.

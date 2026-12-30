@@ -40,7 +40,7 @@ Below 1024 px the list has the whole width and nothing opens by itself. An item 
 
 Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a device's notification, puts the list in the item's place.
 
-The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as a step's notice, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
+The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as what a workflow tells, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
 
 ### What an item offers
 
@@ -48,11 +48,13 @@ The same card shows in the Inbox, on the task's page, on the run's page and in t
 
 A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. What the gate asks is rendered as markdown (`Asked`, `needs-you/gate-fields.tsx`). A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which starts the gate's chat, or opens the one it has, in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
-The gate to answer (`gate_id`), why a task is held (`held_reason`), why a review is asked (`review_reasons`), the step a scrubbed secret came from (`step_id`) and whether an item only informs (`informs`) are fields of the notification, never parsed from its title, body or key. A review sent without reasons lists none, and a hold without one shows its body or a general line.
+The gate to answer (`gate_id`), why a task is held (`held_reason`), why a review is asked (`review_reasons`), the step a scrubbed secret came from (`step_id`), the icon and the chat a workflow's own notification carries (`icon`, `chat`) and whether an item only informs (`informs`) are fields of the notification, never parsed from its title, body or key. A review sent without reasons lists none, and a hold without one shows its body or a general line.
 
 A held task offers Reschedule after a run's end, or Done when a person had to act, each with optional instructions for the next run. It has no Stop, since no run is open, and Chat for someone who would rather discuss the task. While the task's chat holds a proposed task or edit, or a commit title for its spec changes, Done and Reschedule (Done and Drop on a human task's card) ask to confirm first, since answering settles the chat and discards its plan (`chatHoldsPlan`, `lib/planning-draft.ts`).
 
 A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
+
+What a workflow tells (`step_notice`) shows as its body in markdown and, when it carries a `chat`, a button that starts a planning chat with that message, or opens the one already open on the same message (`inbox/notice-message.tsx`). The button stays once the item is read.
 
 Plan and Chat, on every card, start the chat with the click ([Starting a chat](#starting-a-chat)), or give its prompt ([In fact or with your agent](#in-fact-or-with-your-agent)).
 
@@ -134,9 +136,9 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 
 ### Starting a chat
 
-In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat's page. What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block.
+In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat's page. What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block. A workflow's notification brings its own message.
 
-- It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field. That holds for a running edit, a draft and an open PR, and on the edit's own page, where it goes after what is typed (`plan/use-composing.ts`); once something is sent, the history entry forgets it.
+- It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's or a workflow's notification's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field. That holds for a running edit, a draft and an open PR, and on the edit's own page, where it goes after what is typed (`plan/use-composing.ts`); once something is sent, the history entry forgets it.
 - A [chat on results](builtin-workflows.md#a-chat-on-results) already open is only opened by Chat; a next step (Run more, Ship) sends it its request, whether its run goes, waits as a draft or opened its PR.
 - A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
 - Chat on a task neither held nor to plan has no default: with nothing typed, it opens the page, which waits.
