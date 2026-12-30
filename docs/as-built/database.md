@@ -54,6 +54,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `run_scores` | Named numbers about a run, one per run, name, scorer and scorer version. A changed scorer starts a new series. |
 | `run_exposures` | That a run reached an experiment's branch: its arm and the stage. The first one is kept. |
 | `task_messages` | The task's conversation, one row per run and `key`, so a retried record adds none. |
+| `chat_uploads` | The files attached to a chat's message before it is sent, each its uploader's ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `pending_instructions` | What a person said for a task's next run; that run's start takes the rows by setting `run_id`. |
 | `chat_reads` | When each person last opened a chat. |
 | `notifications` | What a person should look at. |

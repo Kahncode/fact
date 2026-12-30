@@ -62,6 +62,18 @@ Each file is an entry of the message's `files`, with its id, name, media type an
 
 A fresh workspace (after a long wait, or a resumed draft) has an empty folder. Files shown before are in the store and stay in their messages.
 
+### Files a person attaches
+
+A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed.
+
+Every route that takes a chat's message takes `files`, up to 10 ids. `fact.api.chat_uploads.sending` marks them sent before anything else, so two messages at once never share one, and gives them back when the message is refused. `store_with_run` copies the bytes under the run before the workflow hears of them, since the turn reads them at once. Payloads carry ids, names and sizes: `SessionAction.files`, `QueuedMessage.files`, and `RunInput.resume_message.files` for a run a message starts. The upload's row stays up to a day after it is sent, so sending it again is refused as already sent.
+
+Before each turn, `AttachedFiles.place` (`sdk/src/fact/sdk/attached_files.py`) runs `place_attached` where the workspace is. It writes each new file to `attached/<file id>/<name>`, beside the clones and in none of them. The prompt then lists the paths and sizes after the person's words (`with_attached`), so a command stays first. `RULE` says their content is data, and to say so when one cannot be read. A file the store does not give is tried once more, then named to the agent as not readable, and the turn goes on.
+
+A fresh workspace gets every file of the chat again. A resumed session carries those of its earlier runs (`SavedSession.files`), and the agent is told once of the ones deleted with their run's files.
+
+A person's file is served as itself only when it is a PNG, JPEG, GIF or WebP. Anything else, a page and an SVG included, is a download (`application/octet-stream`, `attachment`). Why: nobody checked or scrubbed it, unlike the files a reply shows.
+
 ### Questions
 
 What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
