@@ -34,8 +34,8 @@ const addIcons = (more) => Object.assign(ICONS, more);
 const PROJECT_TABS = [["Home", "home", "project-home"], ["Inbox", "inbox", "inbox"], ["Chats", "ai", "chats"], ["Tasks", "tasks", "tasks"], ["Runs", "runs", "runs"], ["Insights", "insights", "insights"], ["Improve", "improve", "improve"], ["Settings", "settings", "settings"]];
 const HOME_TABS = [["Overview", "home", "home"], ["Inbox", "inbox", "home-inbox"], ["Chats", "ai", "home-chats"]];
 const BAR_TABS = ["Home", "Inbox", "Chats", "Tasks"];
-// What waits on you in the project (its Inbox and Chats tabs; the switcher's is Inbox), and in every project (the
-// header's inbox and chats icons, Home's tabs).
+// What waits on you in the project (its Inbox and Chats tabs), and in every project (the header's inbox and
+// chats icons, Home's tabs).
 const COUNTS = { Inbox: 4, Chats: 2, everyProject: { Inbox: 7, Chats: 2 } };
 /** A tab's count: Inbox and Chats carry theirs, Home's every project's; a public visitor sees none. */
 const tabCount = (s, f, label) => (f.visitor ? 0 : s.frame === "home" ? (COUNTS.everyProject[label] ?? 0) : (COUNTS[label] ?? 0));

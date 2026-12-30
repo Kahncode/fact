@@ -76,13 +76,11 @@ const HOME_PARTS = (() => {
   };
 
   /**
-   * The project switcher open (`project-switcher.tsx`): a search, Home with every project's count, each project as its
-   * card shows it (on the tab you are on), All projects. Wide, a popover under the header's name; narrow, a sheet.
+   * The project switcher open (`project-switcher.tsx`): a search, Home, each project as its card shows it (on the
+   * tab you are on), All projects. Wide, a popover under the header's name; narrow, a sheet.
    */
   function switcherMenu(current) {
-    const count = (n) => (n ? `<span class="fx-ncount">${n}</span>` : "");
-    const all = PROJECTS.reduce((sum, p) => sum + p.needsYou, 0);
-    const home = `<div class="item home${current ? "" : " active"}"${go("home")}><span class="what"><b>Home</b><span class="sub">Your inbox across projects</span></span>${count(all)}</div>`;
+    const home = `<div class="item home${current ? "" : " active"}"${go("home")}><span class="what"><b>Home</b><span class="sub">Your inbox across projects</span></span></div>`;
     const rows = PROJECTS.map((p) => projRow(p, p.name === current)).join("");
     const foot = `<div class="foot"><div class="item"${go("projects")}>All projects →</div></div>`;
     return `<div class="fx-popover fx-menu fx-switch-menu">${field("Find a project…", { size: "sm" })}${home}<div class="sep"></div>${rows}${foot}</div>`;
