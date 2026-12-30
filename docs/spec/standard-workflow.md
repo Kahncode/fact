@@ -85,7 +85,7 @@ The run still files its follow-ups. It ends `succeeded` with the tasks it filed,
 
 Once CI is green, [classify](change-sets.md) routes the change set:
 
-- `auto_merge`: fact merges it and notifies no one;
+- `auto_merge`: fact merges it, and tells a person only when one started the run ([below](#what-it-tells-a-person));
 - `human_review`: the PRs wait for a maintainer, through GitHub's own review flow ([reviews](reviews.md)).
 
 ### fact's own project merges first, until 1.0
@@ -99,6 +99,15 @@ Three things still wait for a person: a path listed to be reviewed before the me
 An ambiguous spec does not force a review on its own there (`review_spec_ambiguous` is off): before 1.0 fact makes broad breaking changes on purpose, so that signal flagged nearly every PR.
 
 At 1.0 `merge_all` becomes `merge`, and sensitive paths wait for a person first.
+
+## What it tells a person
+
+Beside what fact always sends (a failure, a gate, PRs to review), the workflow sends a [notification](workflow-sdk.md#a-workflow-tells-a-person) of its own at two ends:
+
+- **Nothing to change**, whoever started the run: a `warning` with the agent's reason, so a person who disagrees can reopen the task.
+- **fact merged the change of a run a person started**: an `info` linking the PR, since they asked for it and may be waiting.
+
+It sends none when a person merged or closed the PR or stopped the run, as they know, nor when the scheduler's run merged, which is routine.
 
 ## Other workflows in a project
 
