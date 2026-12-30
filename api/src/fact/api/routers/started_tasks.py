@@ -21,14 +21,14 @@ from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_links import run_link
 from fact.core.started_tasks import StartedRun, StartedTasks
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner(run=True)])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
-MAX_KEYS = 200  # a proposal's edits: far fewer
+MAX_KEYS = 200  # a proposal's edits and closes: far fewer
 
 
 @router.get("/projects/{project}/started-tasks")
@@ -41,7 +41,7 @@ async def list_started_tasks(
     query = (
         select(Run, Project.name)
         .join(Project, Project.id == Run.project_id)
-        .where(Run.task_key.in_(key), Run.trigger != RunTrigger.PLAN)
+        .where(func.lower(Run.task_key).in_([k.lower() for k in key]), Run.trigger != RunTrigger.PLAN)
         .where(Run.project_id == project_id)
         .order_by(Run.created_at, Run.id)
     )

@@ -6697,14 +6697,20 @@ export interface components {
          * PlanEnding
          * @description What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
          *
-         *     `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.
+         *     `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's,
+         *     for the session's own task. `closes` instead: the task is one its proposal closes (`fact.core.plan_closes`).
          */
         PlanEnding: {
             answer?: components["schemas"]["TaskAnswer"] | null;
+            /**
+             * Closes
+             * @default false
+             */
+            closes: boolean;
             gate_answer?: components["schemas"]["ProposedAnswer"] | null;
             /** Run Id */
             run_id: string;
-            subject: components["schemas"]["SubjectFate"];
+            subject?: components["schemas"]["SubjectFate"] | null;
         };
         /** PlanIn */
         PlanIn: {

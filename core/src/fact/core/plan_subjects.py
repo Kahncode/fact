@@ -12,7 +12,7 @@ closed already, or must stay released so it starts again once the new tasks are 
 from enum import StrEnum
 
 from fact.core.gates import NOTE_MAX_CHARS, ProposedAnswer
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SubjectFate(StrEnum):
@@ -50,15 +50,24 @@ class PlanEnding(BaseModel):
     """
     What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
 
-    `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.
+    `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's,
+    for the session's own task. `closes` instead: the task is one its proposal closes (`fact.core.plan_closes`).
     """
 
     model_config = ConfigDict(frozen=True)
 
     run_id: str
-    subject: SubjectFate
+    subject: SubjectFate | None = None
     answer: TaskAnswer | None = None
     gate_answer: ProposedAnswer | None = None
+    closes: bool = False
+
+    @model_validator(mode="after")
+    def _one(self) -> PlanEnding:
+        if self.closes == (self.subject is not None):
+            msg = "give either the subject of the session's own task, or closes"
+            raise ValueError(msg)
+        return self
 
 
 # the stop reasons of a run a plan's commit ends at its gate: its task is replaced, or waits for the tasks created; the

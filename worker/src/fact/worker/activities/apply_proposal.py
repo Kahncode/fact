@@ -3,19 +3,21 @@
 
 The control zone holds the tracker's write access, the planning agent never does: the activity writes the proposal
 through the project's task source (`fact.core.proposal_apply.apply`: parents first, sub-issues, blocked-by links,
-statuses, then the edits, then the session's own task as the proposal's `subject` says; labels fact does not define
+statuses, then the edits, then the tasks it closes, then the session's own task as the proposal's `subject` says; labels fact does not define
 are dropped and logged), then asks the API to hydrate every task it wrote, so the mirror has them when it returns. A
 proposal whose subject does not fit the session's tracker task (`task_key`), such as one leaving an idea an idea, is
 refused before anything is written. For a subject that asks more than tracker writes (`goes_on`, `waits`, `replaced`),
 it then has the API end it (`POST /api/v1/projects/{project}/tasks/{key}/plan-ending`, `fact.api.routers.plan_endings`):
 the answer given, the hold released, a run waiting at a gate stopped, open PRs closed, a gate's chat's gate answered.
+For each task the plan closes, the same route settles its open chat and resolves its notifications, as Drop does.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
 
-Before its first write it reads which of the tasks it would edit or supersede a run has started, from fact's own runs
+Before its first write it reads which of the tasks it would edit, close or supersede a run has started, from fact's own runs
 (`GET /api/v1/projects/{project}/started-tasks`, `fact.core.started_tasks`), and refuses the whole proposal, writing
 nothing, when `started_refusal` says so (`ApplicationError` of type `TaskStarted`): a planning commit checked it before
 the spec landed, and a task may have started since. A run created at or after `writing_since`, when the commit began
 writing tasks, never counts: an earlier attempt's own writes may have started it (the session's own task marked ready).
+A task to close must also be an issue of the tracker (`CheckedTasks.untracked`), which the task source says.
 `read_started_tasks` is that read alone, for the commit's first check.
 
 With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
@@ -41,9 +43,9 @@ from fact.core.proposal_apply import TaskWriter, apply
 from fact.core.settings import get_settings
 from fact.core.started_tasks import (
     STARTED_TASK_ERROR,
-    StartedTasks,
+    CheckedTasks,
     StartedTasksInput,
-    checked_keys,
+    started_input,
     started_refusal,
 )
 from fact.core.tasks import is_internal
@@ -90,14 +92,15 @@ class ApplyProposalActivities(TaskStatusActivities):
         return source
 
     @activity.defn(name=READ_STARTED_TASKS)
-    async def read_started_tasks(self, spec: StartedTasksInput) -> StartedTasks:
-        """Return the runs, not planning runs, started on `spec.keys`, from the API."""
+    async def read_started_tasks(self, spec: StartedTasksInput) -> CheckedTasks:
+        """Return the runs, not planning runs, started on `spec.keys`, from the API, and which closes are untracked."""
         with bind_run(spec.run_id):
-            return await self._started(spec)
+            return await self._started(spec, await self._writer(spec.project) if spec.closes else None)
 
-    async def _started(self, spec: StartedTasksInput) -> StartedTasks:
+    async def _started(self, spec: StartedTasksInput, writer: TaskWriter | None) -> CheckedTasks:
+        """Read the check's facts; `writer` is the project's task source, needed only when the plan closes tasks."""
         if not spec.keys:
-            return StartedTasks()
+            return CheckedTasks()
         if self._http is None:
             msg = "no API client: which tasks a run has started cannot be read"
             raise ApplicationError(msg, non_retryable=True)
@@ -105,12 +108,13 @@ class ApplyProposalActivities(TaskStatusActivities):
         url = api_path(api_url, f"/projects/{quote(spec.project, safe='')}/started-tasks")
         answer = await self._http.get(url, params=[("key", key) for key in spec.keys])
         response = accepted(f"reading the started tasks of {spec.project}", answer)
-        return StartedTasks.model_validate(response.json())
+        untracked = [key for key in spec.closes if writer is not None and not await writer.tracks(key)]
+        return CheckedTasks.model_validate({**response.json(), "untracked": untracked})
 
-    async def _refuse_started(self, spec: ApplyProposalInput) -> None:
-        """Refuse the proposal, before anything is written, when it edits or supersedes a task a run has started."""
-        keys = checked_keys(spec.proposal, spec.task_key)
-        started = await self._started(StartedTasksInput(run_id=spec.run_id, project=spec.project, keys=keys))
+    async def _refuse_started(self, spec: ApplyProposalInput, writer: TaskWriter) -> None:
+        """Refuse the proposal, before anything is written, for a task it may not edit, close or supersede."""
+        asked = started_input(spec.proposal, spec.task_key, spec.run_id, spec.project)
+        started = await self._started(asked, writer)
         problem = started_refusal(spec.proposal, spec.task_key, started, spec.run_id, spec.writing_since)
         if problem is not None:
             raise ApplicationError(problem, type=STARTED_TASK_ERROR, non_retryable=True)
@@ -119,7 +123,7 @@ class ApplyProposalActivities(TaskStatusActivities):
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         with bind_run(spec.run_id):
             writer = await self._writer(spec.project)
-            await self._refuse_started(spec)
+            await self._refuse_started(spec, writer)
             api_url = (self._settings or get_settings()).api_url
             try:
                 async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
@@ -131,6 +135,8 @@ class ApplyProposalActivities(TaskStatusActivities):
                         idea=spec.idea,
                         human=spec.human,
                         gate=spec.gate,
+                        author=spec.author,
+                        session_url=spec.session_url,
                     )
             except GitHubError as exc:
                 if permanent(exc):
@@ -139,12 +145,16 @@ class ApplyProposalActivities(TaskStatusActivities):
             except ValueError as exc:  # a key naming no issue, or a proposal leaving its session's task an idea
                 raise ApplicationError(str(exc), non_retryable=True) from exc
             replaced = [result.replaced] if result.replaced else []
-            for key in dict.fromkeys([*result.created.values(), *result.edited, *replaced]):
+            for key in dict.fromkeys([*result.created.values(), *result.edited, *result.closed, *replaced]):
                 await self._hydrate(key)
+            for key in result.closed:
+                await self._post_ending(spec, key, PlanEnding(run_id=spec.run_id, closes=True))
             await self._end_subject(spec)
             if result.dropped_labels:
                 log.warning("proposal_labels_dropped", dropped_labels=result.dropped_labels)
-            log.info("proposal_applied", created=len(result.created), edited=len(result.edited))
+            log.info(
+                "proposal_applied", created=len(result.created), edited=len(result.edited), closed=len(result.closed)
+            )
             if spec.notify:
                 await self._notify_filed(spec.run_id, spec.project, spec.proposal.create, result.created)
             return result
@@ -154,16 +164,19 @@ class ApplyProposalActivities(TaskStatusActivities):
         key, subject = spec.task_key, spec.proposal.subject
         if key is None or subject not in ENDED_BY_API or (is_internal(key) and not spec.gate):
             return  # an internal task's gate is answered all the same
+        proposal = spec.proposal
+        body = PlanEnding(run_id=spec.run_id, subject=subject, answer=proposal.answer, gate_answer=proposal.gate_answer)
+        await self._post_ending(spec, key, body)
+
+    async def _post_ending(self, spec: ApplyProposalInput, key: str, body: PlanEnding) -> None:
         if self._http is None:
             msg = f"no API client: what becomes of {key} cannot be done"
             raise ApplicationError(msg, non_retryable=True)
         path = f"/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}/plan-ending"
         url = api_path((self._settings or get_settings()).api_url, path)
-        proposal = spec.proposal
-        body = PlanEnding(run_id=spec.run_id, subject=subject, answer=proposal.answer, gate_answer=proposal.gate_answer)
         response = await self._http.post(url, json=body.model_dump(mode="json"))
         accepted(f"what becomes of {key}", response)
-        log.info("plan_subject_ended", task_key=key, subject=subject)
+        log.info("plan_subject_ended", task_key=key, subject=body.subject, closes=body.closes)
 
     async def _notify_filed(
         self, run_id: str, project: str, tasks: list[ProposedTask], created: dict[str, str]

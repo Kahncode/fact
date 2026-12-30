@@ -69,7 +69,9 @@ class Planner:
         answer = dict(self.answers[len(self.turns)])
         outputs = {"status": "done", "summary": "turn", **answer}
         self.turns.append(spec)
-        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
+        return StepResult(
+            outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1", step_id="step-plan"
+        )
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
@@ -119,7 +121,8 @@ class Planner:
             self.apply_failures -= 1
             msg = "GitHub is down"
             raise ApplicationError(msg, non_retryable=True)
-        return ApplyResult(created={"api": "gh:acme/widget#9"})
+        created = {t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create, 9)}
+        return ApplyResult(created=created, closed=[close.key for close in spec.proposal.close])
 
 
 async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:

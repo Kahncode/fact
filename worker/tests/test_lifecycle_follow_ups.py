@@ -206,7 +206,7 @@ async def test_follow_ups_all_added_to_open_ideas_end_the_run_succeeded_as_edite
     assert spec.dedupe_warning is None
     assert result.outcome == RunOutcome.SUCCEEDED
     [tasks] = result.outputs
-    assert tasks.data == {"created": {}, "edited": [IDEA_KEY]}
+    assert tasks.data == {"created": {}, "edited": [IDEA_KEY], "closed": []}
     *_, ended = fakes.of(REPORT_STATUS)
     assert (ended.event, ended.detail) == ("completed", IDEA_KEY)
 

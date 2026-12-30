@@ -5,6 +5,7 @@ Checked before anything lands (`fact.sdk.planning`), and again before the first 
 (`fact.core.proposal_apply.apply`). What fact's own runs decide, such as a started task, is `fact.core.started_tasks`'.
 """
 
+from fact.core.plan_closes import close_refusal
 from fact.core.plan_subjects import AnswerAction, SubjectFate
 from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
@@ -21,8 +22,10 @@ def subject_refusal(
     created; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`. An `idea` is never left
     one: it is updated or replaced. A `human` task has no next run: it takes no Reschedule but to wait, and no
     instructions, as its card (`_human_refusal`). In a `gate`'s chat, `task_key` is the gated run's
-    task (`_gate_refusal`).
+    task (`_gate_refusal`). Whatever the task, the tasks the proposal closes are checked first (`close_refusal`).
     """
+    if (problem := close_refusal(proposal.close, task_key)) is not None:
+        return problem
     if gate:
         return _gate_refusal(proposal, task_key)
     if is_internal(task_key):

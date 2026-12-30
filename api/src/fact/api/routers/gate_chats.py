@@ -107,7 +107,7 @@ async def _holds_plan(session: AsyncSession, run: Run) -> bool:
         RunOutputRow.state.is_(None) | RunOutputRow.state.not_in(SETTLED_PROPOSALS),
     )
     data = await session.scalar(query) or {}
-    return any(data.get(field) for field in ("create", "edit", "commit_title"))
+    return any(data.get(field) for field in ("create", "edit", "close", "commit_title"))
 
 
 @router.get("/runs/{run_id}/gates/{gate_id}/chat", dependencies=[project("read", by_gate(), anonymous=True)])

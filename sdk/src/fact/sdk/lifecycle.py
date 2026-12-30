@@ -38,6 +38,7 @@ is kept, whatever its outcome.
 """
 
 import asyncio
+from collections.abc import Sequence
 
 from temporalio import workflow
 from temporalio.exceptions import FailureError
@@ -61,7 +62,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import failure_summary, filed_tasks, raised_end
+    from fact.sdk.outcomes import failure_summary, filed_tasks, raised_end, run_tasks, step_tasks
     from fact.sdk.run_workspace import is_chat
     from fact.sdk.workflow_errors import run_steps
 
@@ -167,29 +168,23 @@ class LifecycleSteps(Component):
         outputs[output.key] = output
         await self.run.record(RECORD_OUTPUT, RecordOutputInput(run_id=self.run.input.run_id, output=output))
 
-    async def record_tasks(self, created: dict[str, str], edited: list[str]) -> None:
-        """Add tasks the run created (key by ref) and edited to its `tasks` output, so it ends `succeeded`."""
+    async def record_tasks(self, created: dict[str, str], edited: list[str], closed: Sequence[str] = ()) -> None:
+        """Add tasks the run created (key by ref), edited and closed to its `tasks` output, so it ends `succeeded`."""
         earlier = self.run.outputs.get(TASKS_KEY)
-        data = earlier.data if earlier is not None else {"created": {}, "edited": []}
-        tasks = {"created": {**data["created"], **created}, "edited": sorted({*data["edited"], *edited})}
+        tasks = run_tasks(None if earlier is None else earlier.data, created, edited, closed)
         await self.record_output(RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data=tasks))
 
-    async def record_step_tasks(self, created: list[str], edited: list[str]) -> None:
+    async def record_step_tasks(self, created: list[str], edited: list[str], closed: Sequence[str] = ()) -> None:
         """
-        Add tasks an Apply created and edited to the `tasks` output of the step that applied (`run.last_step`).
+        Add tasks an Apply created, edited and closed to the `tasks` output of the step that applied (`run.last_step`).
 
         The planning view's Apply runs after the turn that proposed, and a report's after its agent step: the run's last
         agent step is the one that produced them, and its side panel lists them. Nothing when the Apply wrote none.
         """
         step = self.run.last_step
-        if step is None or step.step_id is None or not (created or edited):
+        if step is None or step.step_id is None or not (created or edited or closed):
             return
-        earlier = step.outputs.get(TASKS_KEY)
-        earlier = earlier if isinstance(earlier, dict) else {}
-        tasks = {
-            "created": list(dict.fromkeys([*earlier.get("created", []), *created])),
-            "edited": list(dict.fromkeys([*earlier.get("edited", []), *edited])),
-        }
+        tasks = step_tasks(step.outputs.get(TASKS_KEY), created, edited, closed)
         outputs = {**step.outputs, TASKS_KEY: tasks}
         self.run.last_step = step.model_copy(update={"outputs": outputs})
         await self.run.record(

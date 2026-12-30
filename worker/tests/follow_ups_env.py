@@ -68,7 +68,10 @@ class FakeWriter:
 
     async def advance_status(self, key: str, status: TaskStatus) -> None: ...
 
-    async def supersede(self, key: str, comment: str, marker: str) -> None: ...
+    async def tracks(self, key: str) -> bool:
+        return bool(key)
+
+    async def close_with(self, key: str, comment: str, marker: str, *, completed: bool = False) -> None: ...
 
 
 def _activities(tmp_path: Path, client: httpx.AsyncClient, http: httpx.AsyncClient | None = None) -> FollowUpActivities:

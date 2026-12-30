@@ -3,7 +3,7 @@ The planning half of the GitHub Issues task source: creating issues, finding the
 
 `GitHubIssueCreates` is a mixin of `GitHubIssuesSource`, which provides `_client` and `_issue`; it implements
 `fact.core.proposal_apply.TaskWriter`, through which `apply_proposal` writes a planning run's proposal. Each link is
-read before it is written, so writing one again changes nothing. A marker (`fact:proposed`, `fact:superseded`) counts
+read before it is written, so writing one again changes nothing. A marker (`fact:proposed`, `fact:superseded`, `fact:closed`) counts
 only in an issue or a comment the App's bot user wrote: anyone can type one into their own.
 """
 
@@ -127,13 +127,21 @@ class GitHubIssueCreates:
             await client.post(url, json={"issue_id": await self._database_id(blocker)})
         log.info("task_blocker_added", task_key=key, blocker=blocker)
 
-    async def supersede(self: GitHubIssuesSource, key: str, comment: str, marker: str) -> None:
+    async def tracks(self: GitHubIssuesSource, key: str) -> bool:
+        """Whether `key` is an issue of this repository, open or closed: never a PR, nor another source's key."""
+        issue = await self._issue(key) if self._owns(key) else None
+        return issue is not None and "pull_request" not in issue
+
+    async def close_with(
+        self: GitHubIssuesSource, key: str, comment: str, marker: str, *, completed: bool = False
+    ) -> None:
         """
-        Close issue `key` as not planned, after a comment (`comment`, holding `marker`) linking what replaces it.
+        Close issue `key` as not planned (`completed`: as completed), after the comment `comment`, holding `marker`.
 
         Idempotent: a comment of the App's bot user holding `marker` is not posted twice, and a closed issue is left as
         it is.
         """
+        reason = "completed" if completed else "not_planned"
         repo, path = _path(key)
         slug = (await self.app.app_info()).slug
         async with self._client(repo) as client:
@@ -144,5 +152,5 @@ class GitHubIssueCreates:
             comments = await pages(client, f"{path}/comments")
             if marker not in app_bodies(comments, slug):
                 await client.post(f"{path}/comments", json={"body": comment})
-            await client.patch(path, json={"state": "closed", "state_reason": "not_planned"})
-        log.info("task_superseded", task_key=key)
+            await client.patch(path, json={"state": "closed", "state_reason": reason})
+        log.info("task_closed_by_plan", task_key=key, reason=reason)
