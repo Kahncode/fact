@@ -61,7 +61,7 @@ In the workflow (`fact.sdk.lifecycle`), once `steps()` ended, `answer_gate` refu
 `POST gates/{gate_id}` on such a run sends nothing to Temporal (`fact.api.routers.failed_gates`). It settles the task's open chat as a release does, then, in one transaction:
 
 1. resolves the `gate_waiting`: the answer that resolved it is the one that counts, and any other gets a 409, as does one after the task was released;
-2. stores the question, whole, with the answer as a [pending instruction](task-holds.md#instructions-for-the-next-run), and the decision and note on the gate's step, for the run's page;
+2. stores the question, whole, with the answer as a [pending instruction](task-holds.md#instructions-for-the-next-run), and the decision and note on the gate's step, for the run's page. The question is wrapped as data (`untrusted_block`), since the failed run wrote it and an instruction reads as the person's own words;
 3. removes `fact:needs-human`. A tracker that refuses rolls the rest back, and the question stays open.
 
 The note's limit is checked alone, before the question is added, so a long question never makes a permitted answer too long.

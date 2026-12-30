@@ -11,6 +11,7 @@ from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
+from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
@@ -122,8 +123,10 @@ async def test_the_answer_releases_the_task_and_its_next_run_gets_it_with_the_qu
     spec = temporal.inputs[started][1]
     assert isinstance(spec, RunInput)
     (instruction,) = spec.instructions
-    assert QUESTION.strip() in instruction.text
-    assert note in instruction.text
+    # the failed run wrote the question, so it is data; only the answer speaks for the person
+    question, answer = instruction.text.split(UNTRUSTED_CLOSE)
+    assert QUESTION.strip() in question.split(UNTRUSTED_OPEN)[1]
+    assert note in answer
 
 
 async def test_two_answers_at_once_store_one(app: FastAPI, client: AsyncClient, asked: str) -> None:
