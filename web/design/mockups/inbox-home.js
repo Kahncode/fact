@@ -3,7 +3,7 @@
 // nothing last.
 (() => {
   const { ITEMS, row, rows, needsCard, gateCard } = INBOX;
-  const COUNTS = { All: 18, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Errors: 3, Warnings: 4, Info: 1 };
+  const COUNTS = { All: 22, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Errors: 3, Warnings: 5, Info: 4 };
 
   Object.assign(INBOX.TASKS, {
     "#87": { title: "Reconcile the March statements", state: ["waiting", "Needs you"], priority: "high", labels: ["type:feature", "complexity:standard"], text: ["Match each bank line of March to a ledger entry and list what is left over."], runs: [["waiting", "run_01JF3T6L", "Implement", "15 min ago"]] },

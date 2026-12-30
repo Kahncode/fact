@@ -25,7 +25,7 @@ A change merged to `main` loads in the running workers within about 30 seconds, 
 - `plan.py`, `plan.yaml`: the planner, named by `workflows.plan` in `../project.yaml`, never by the route hook. One interactive session on a light workspace, ended by Commit plan (`docs/as-built/planning.md`). Its composer offers Opus, Sonnet, and on Codex Astra (`gpt-6.3-astra`) and Sol (`gpt-6.2-sol`) (`choices`). A new chat starts on the first a runner pool can run: Opus, or Astra in a project with Codex alone. Those no pool can run are shown off.
 - `report.py`, `report.yaml`: the planner's unattended counterpart, for a scheduled task that reports instead of building. The schedule names it (`workflow: report`). It runs on Opus, else Astra.
 
-`report` runs one read-only session that cannot ask a person; a blocked agent ends the run `needs_human`. Its summary is the report. The tasks it proposes are filed at once as `fact:planned`, each with a `task_filed` notification.
+`report` runs one read-only session that cannot ask a person; a blocked agent ends the run `needs_human`. Its summary is the report. The tasks it proposes are filed at once as `fact:planned`, and the run sends one notification: the summary, a link to each task, and a chat to plan them. One that found nothing says so.
 
 It files nothing as ready and edits no existing task, and a filed task may only name another one of the same report as its parent or dependency. The code enforces this whatever the agent answers, since an injected agent must not touch tasks it did not file.
 

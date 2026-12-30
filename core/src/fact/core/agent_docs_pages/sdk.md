@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.39.6: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.40.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -291,6 +291,16 @@ Members:
 - `args`: `attribute: getset_descriptor`
 - `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
 
+## `NotificationChat`
+
+```python
+class NotificationChat(*, label: typing.Annotated[str, MinLen(min_length=1), MaxLen(max_length=40)], message: typing.Annotated[str, MinLen(min_length=1), MaxLen(max_length=16000)]) -> None
+```
+
+A chat a notification offers to start: its button's name, and the first message, sent with the click.
+
+The message is sent as the person's own: write in it keys and fixed words, never text an agent wrote.
+
 ## `PRDescription`
 
 ```python
@@ -433,7 +443,6 @@ Members:
 - `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
-- `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
 - `checkout`: `async def (self, target: ScoreTarget) -> CheckedOut`. Put the workspace at `target`'s result, set up once for the batch; return each repository's head and base.
 - `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult`. Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
 - `commit_pr`: `async def (self, description: PRDescription) -> str`. Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
@@ -447,6 +456,9 @@ Members:
 - `instruct`: `def (self, instruction: SteeringInstruction) -> None`. Take a person's instruction: the running agent session gets it where its harness can, else the next one.
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
+- `merged_by_fact`: `property -> bool`
+- `nothing_to_change`: `property -> str | None`
+- `notify`: `async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None`. Tell a person something worth telling: a notification in the project's Inbox, until it is read.
 - `notify_end`: `attribute: ClassVar[bool]`
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
@@ -458,10 +470,13 @@ Members:
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
+- `started_by_person`: `property -> bool`
 - `status`: `def (self) -> WorkflowStatus`
 - `steps`: `async def (self) -> dict[str, Scores]`. Score `self.targets`: return the scores of each run scored, by run id.
 - `targets`: `property -> list[ScoreTarget]`
+- `task_name`: `property -> str`
 - `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
+- `write_tasks`: `async def (self, proposal: Proposal) -> ApplyResult`. Write a proposal's tasks through the project's task source.
 
 ## `Scores`
 
@@ -582,7 +597,6 @@ Members:
 - `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
-- `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
 - `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult`. Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
 - `commit_pr`: `async def (self, description: PRDescription) -> str`. Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
 - `experiment`: `async def (self, name: str) -> Assignment | None`. Return the run's variant of experiment `name` (its name and payload), or None for the default.
@@ -595,6 +609,9 @@ Members:
 - `instruct`: `def (self, instruction: SteeringInstruction) -> None`. Take a person's instruction: the running agent session gets it where its harness can, else the next one.
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
+- `merged_by_fact`: `property -> bool`
+- `nothing_to_change`: `property -> str | None`
+- `notify`: `async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None`. Tell a person something worth telling: a notification in the project's Inbox, until it is read.
 - `notify_end`: `attribute: ClassVar[bool]`
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
@@ -605,9 +622,12 @@ Members:
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
+- `started_by_person`: `property -> bool`
 - `status`: `def (self) -> WorkflowStatus`
 - `steps`: `async def (self) -> RunResult | None`. Run the project's graph: return None once done, or a `RunResult` to end the run another way.
+- `task_name`: `property -> str`
 - `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
+- `write_tasks`: `async def (self, proposal: Proposal) -> ApplyResult`. Write a proposal's tasks through the project's task source.
 
 ## `analysis_context`
 
@@ -863,12 +883,83 @@ What a `Script` step's command is given and may return: its input file and resul
   ],
   "events": {
     "notify": {
-      "description": "A notification a step asks fact to send a person (a `Script`'s `notify` event).",
+      "$defs": {
+        "NotificationChat": {
+          "description": "A chat a notification offers to start: its button's name, and the first message, sent with the click.\n\nThe message is sent as the person's own: write in it keys and fixed words, never text an agent wrote.",
+          "properties": {
+            "label": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "message": {
+              "maxLength": 16000,
+              "minLength": 1,
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "message"
+          ],
+          "title": "NotificationChat",
+          "type": "object"
+        },
+        "NotificationSeverity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "title": "NotificationSeverity",
+          "type": "string"
+        }
+      },
+      "description": "A notification a workflow (`self.notify`) or a step of it (a `Script`'s `notify` event) sends a person.",
       "properties": {
         "body": {
           "default": "",
           "title": "Body",
           "type": "string"
+        },
+        "chat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotificationChat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "enum": [
+                "info",
+                "warning",
+                "error",
+                "done",
+                "pull_request",
+                "tasks",
+                "idea",
+                "experiment",
+                "cost",
+                "time",
+                "checks",
+                "secret"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
         },
         "link": {
           "anyOf": [
@@ -881,6 +972,10 @@ What a `Script` step's command is given and may return: its input file and resul
           ],
           "default": null,
           "title": "Link"
+        },
+        "severity": {
+          "$ref": "#/$defs/NotificationSeverity",
+          "default": "info"
         },
         "title": {
           "maxLength": 300,

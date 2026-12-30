@@ -48,11 +48,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.run_workspace import SETUP_STAGE
     from fact.sdk.stages import ManifestStage, Stage, as_data, declarations, derive_manifest
+    from fact.sdk.workflow_notices import WorkflowNotices
 
 __all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "define", "failure_context"]
 
 
-class FactWorkflow:
+class FactWorkflow(WorkflowNotices):
     """Base class for project workflows: the Temporal handlers, the run's state, gates, and the `rework` hook."""
 
     stage_manifest: ClassVar[tuple[ManifestStage, ...]] = ()
@@ -140,19 +141,17 @@ class FactWorkflow:
         """The change set's PRs, at the head SHA last pushed (read-only: the run holds them)."""
         return list(self.fact_run.prs)
 
-    async def apply_proposal(self, proposal: Proposal, *, notify: bool = False) -> ApplyResult:
+    async def write_tasks(self, proposal: Proposal) -> ApplyResult:
         """
-        Write a proposal through the project's task source (the `apply_proposal` control activity).
+        Write a proposal's tasks through the project's task source.
 
         For a run that files tasks on its own, such as `report` (a planning session commits instead: `commit_plan`).
         The tasks it creates are marked with this run, so applying again updates them instead of creating them twice.
         What every Apply wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
-        `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step.
-
-        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Drop): for a
-        run nobody watches, such as `report`.
+        `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step. It tells no one:
+        a run nobody watches says what it filed with `self.notify`.
         """
-        return await self.fact_run.plan_commit.write(proposal, notify=notify)
+        return await self.fact_run.plan_commit.write(proposal)
 
     async def commit_plan(self, proposal: Proposal) -> ApplyResult:
         """

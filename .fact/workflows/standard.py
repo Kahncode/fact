@@ -7,7 +7,7 @@ stage, with fix sessions; review against the acceptance criteria, `address` if i
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
 GitHub says the PR conflicts or is out of date, and once CI is green describes the change again from its final diff
 (`redescribe`), updates the PR and classifies the change set (by `ship`'s `classify` rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
-the run ends `succeeded`, its change set output `merged`, with no notification.
+the run ends `succeeded`, its change set output `merged`.
 Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
 approval merges it once CI is green on its head, whatever `auto_merge` says (it holds through fact's own pushes, which
 fact notes on the merged PR); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
@@ -25,7 +25,8 @@ whose change alters what the PR does (one that answers none keeps the earlier te
 fails. A run whose implement changed nothing (a design or an investigation, delivered as a follow-up) runs no check,
 `review`, `address`, `learn` or `ship` (`needs_change`, `fact.sdk.changes`): it pushes nothing, opens no PR and ends
 once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
-task reporting, stop, teardown, and the run-end notifications (`fact.sdk.lifecycle`).
+task reporting, stop, teardown, and the notifications no workflow may forget (`fact.sdk.lifecycle`). The workflow sends
+its own at two ends (`_tell`): nothing to change, and a change fact merged for the person who started the run.
 
 The `coder` experiment (`.fact/project.yaml`) writes the code on another harness, Codex on the model its variant's
 payload names (`codex_sol`, `codex_astra`) or Pi (`pi`). That harness runs implement, the checks' fixes, address
@@ -161,7 +162,21 @@ class Standard(Workflow):
         review = await self._implemented(coder=coder or self._provider_coder)
         await self.learn()
         await self.ship(review=review, harness=coder)  # never the provider's: it would run classify too
+        await self._tell()
         return None
+
+    async def _tell(self) -> None:
+        """Tell a person of the two good ends they may not expect (`docs/spec/standard-workflow.md`, What it tells)."""
+        if (reason := self.nothing_to_change) is not None:
+            await self.notify(f"{self.task_name}: nothing to change", reason, severity="warning")
+        elif self.started_by_person and self.merged_by_fact:  # they asked for it, and nobody asked them to review it
+            prs = self.prs
+            merged = f"PR #{prs[0].number}" if len(prs) == 1 else f"{len(prs)} PRs"
+            await self.notify(
+                f"{self.task_name}: fact merged {merged}",
+                "" if len(prs) == 1 else "\n".join(f"- {pr.url}" for pr in prs),
+                link=prs[0].url,
+            )
 
     async def rework(self, context: str) -> Review:
         """Run the chain again from implement, with the review that asked for changes as its steering."""

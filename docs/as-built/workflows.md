@@ -165,6 +165,14 @@ A script writes by default, so it checkpoints like an agent step. One with an ef
 
 `env` holds strings and `secret(name)` references. The activity's input and the step's recorded inputs carry the names; `script_step` fills the values from what the pool supplies (`fact.worker.secrets.fill_script`), for that command alone, before it starts it. A missing one ends the activity with its names in `outputs.missing_secrets`, and the step raises `MissingSecretError` in the workflow ([runner configuration errors](runner-pools.md#runner-configuration-errors)). When the script is an interactive step's `check`, the person is told and the check counts as not run, since the agent cannot fix the machine. A `ChangeSet`'s [classifier](change-sets.md#the-classifier) catches it too: the run goes on without its answer.
 
+## Notifications
+
+`self.notify(title, body, link=, severity=, icon=, chat=)` (`fact.sdk.workflow_notices`) tells a person something ([the feature](../spec/workflow-sdk.md#a-workflow-tells-a-person)). Each call is one `step_notice`, keyed `<run id>:notice:<n>` by a counter in workflow state, so a replay or a retried activity repeats none. A dry run sends none, and one that cannot be sent is logged.
+
+A title over 300 characters, a chat label over 40 or an unknown icon raises, which is a [workflow code error](run-lifecycle.md#workflow-code-errors). `self.task_name`, the task's title shortened to 200 characters, is what to start a title with: an internal task's title has no limit.
+
+To decide, a workflow reads `self.started_by_person`, `self.merged_by_fact` (every PR of the change set merged by fact, none by a person) and `self.nothing_to_change` (the agent's reason, None once the run has a change set).
+
 ## A run without a change
 
 A run has no change when no repository has a commit ahead of its base, nor an uncommitted or untracked file. The answer is asked of the workspace, and kept once true.

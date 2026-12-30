@@ -118,13 +118,13 @@ Each line is an object with one key:
 
 ```json
 {"output": {"output_type": "deployment", "url": "https://..."}}
-{"notify": {"title": "...", "body": "...", "link": "https://..."}}
+{"notify": {"title": "...", "body": "...", "link": "https://...", "severity": "warning", "icon": "time"}}
 {"progress": "uploading"}
 {"usage": {"model": "acme/judge-1.3", "tokens_in": 1200, "tokens_out": 40, "cache_read_tokens": 200, "cache_write_tokens": 0, "cost_usd": 0.0004}}
 ```
 
 - `output` records an output of the run. Its `key` defaults to its `output_type`.
-- `notify` sends a notification to a person.
+- `notify` sends a notification to a person, as `self.notify` does: only `title` is required. `severity` is `info` (the default), `warning` or `error`; `icon` a name of the list in `fact.core.notices`; `chat` a `label` and a `message`, for a button that starts a planning chat.
 - `progress` is a line of the step's log. The last one becomes a passed step's summary.
 - `usage` says what one call of a model used ([below](#the-models-a-script-calls)).
 

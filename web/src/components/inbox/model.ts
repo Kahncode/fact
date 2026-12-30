@@ -41,11 +41,44 @@ export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, { icon: IconName;
   task_held: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
   chat_open: { icon: "ai", tone: "bg-status-waiting/15 text-status-waiting" },
   task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
-  run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
   secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
   budget_warning: { icon: "info", tone: "bg-status-waiting/15 text-status-waiting" },
 };
+
+type NoticeIcon = NonNullable<Schemas["NotificationCreate"]["icon"]>;
+
+/** The icon a workflow may name for its own notification (`step_notice`): the design system's, by its public name. */
+const NOTICE_ICONS: Record<NoticeIcon, IconName> = {
+  info: "info",
+  warning: "error",
+  error: "failed",
+  done: "done",
+  pull_request: "pr",
+  tasks: "tasks",
+  idea: "idea",
+  experiment: "improve",
+  cost: "cost",
+  time: "time",
+  checks: "checks",
+  secret: "secret",
+};
+
+/** A workflow's own notification by its severity: the tint always, the icon unless the workflow named one. */
+const NOTICE_LOOKS: Record<Schemas["NotificationSeverity"], { icon: IconName; tone: string }> = {
+  info: NOTIFICATION_TYPE_ICONS.step_notice,
+  warning: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
+  error: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
+};
+
+function noticeLook({ severity, icon }: Looked): { icon: IconName; tone: string } {
+  const look = severity === "warning" || severity === "error" ? severity : "info";
+  const { icon: own, tone } = NOTICE_LOOKS[look];
+  return {
+    icon: icon && Object.hasOwn(NOTICE_ICONS, icon) ? NOTICE_ICONS[icon as NoticeIcon] : own,
+    tone,
+  };
+}
 
 /** An unknown notification type's icon. */
 export const OTHER_NOTIFICATION_TYPE = {
@@ -94,8 +127,12 @@ function isKnownType(notificationType: string): notificationType is Notification
   return Object.hasOwn(NOTIFICATION_TYPE_ICONS, notificationType);
 }
 
+/** What an item's look is read from; a workflow's own notification (`step_notice`) has a severity and an icon too. */
+export type Looked = Pick<Notification, "notification_type" | "human_need" | "run_id"> &
+  Partial<Pick<Notification, "severity" | "icon">>;
+
 /** The item's icon, tint and name: its need's, else its notification type's. */
-export function lookOf(item: Pick<Notification, "notification_type" | "human_need" | "run_id">): {
+export function lookOf(item: Looked): {
   icon: IconName;
   tone: string;
   label: string;
@@ -107,7 +144,9 @@ export function lookOf(item: Pick<Notification, "notification_type" | "human_nee
     return { ...OTHER_NOTIFICATION_TYPE, label: notification_type };
   }
   return {
-    ...NOTIFICATION_TYPE_ICONS[notification_type],
+    ...(notification_type === "step_notice"
+      ? noticeLook(item)
+      : NOTIFICATION_TYPE_ICONS[notification_type]),
     label: NOTIFICATION_TYPE_LABELS[notification_type],
   };
 }
@@ -161,7 +200,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   task_held: "Held",
   chat_open: "Chat open",
   task_filed: "Idea",
-  run_finished: "Run finished",
   step_notice: "Notice",
   secret_scrubbed: "Secret scrubbed",
   budget_warning: "Budget warning",

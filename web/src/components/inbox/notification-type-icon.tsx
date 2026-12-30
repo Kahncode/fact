@@ -1,13 +1,11 @@
 import { Icon } from "@/components/icons";
-import { lookOf, type Notification } from "@/components/inbox/model";
+import { lookOf, type Looked } from "@/components/inbox/model";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 // What an inbox item is, at a glance: its need's icon (Needs human action, Needs instruction), else its notification
-// type's, on a tinted square (`lookOf`), the same in the inbox, on Home and on the Needs you card. Its name is the label
+// type's (a workflow's own: the icon it named, its severity's tint), on a tinted square (`lookOf`), the same in the inbox, on Home and on the Needs you card. Its name is the label
 // beside it, so the icon is decoration for a screen reader.
-
-type Looked = Pick<Notification, "notification_type" | "human_need" | "run_id">;
 
 /** An icon on its tinted square, `label` naming it on hover. */
 export function IconTile({

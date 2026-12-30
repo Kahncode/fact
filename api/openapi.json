@@ -5908,12 +5908,45 @@
         "title": "NotCounted",
         "type": "string"
       },
+      "NotificationChat": {
+        "description": "A chat a notification offers to start: its button's name, and the first message, sent with the click.\n\nThe message is sent as the person's own: write in it keys and fixed words, never text an agent wrote.",
+        "properties": {
+          "label": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "message"
+        ],
+        "title": "NotificationChat",
+        "type": "object"
+      },
       "NotificationCreate": {
         "properties": {
           "body": {
             "default": "",
             "title": "Body",
             "type": "string"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dedupe_key": {
             "maxLength": 300,
@@ -5931,6 +5964,31 @@
               }
             ],
             "title": "Held Reason"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "enum": [
+                  "info",
+                  "warning",
+                  "error",
+                  "done",
+                  "pull_request",
+                  "tasks",
+                  "idea",
+                  "experiment",
+                  "cost",
+                  "time",
+                  "checks",
+                  "secret"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
           },
           "link": {
             "anyOf": [
@@ -6079,6 +6137,16 @@
             "title": "Body",
             "type": "string"
           },
+          "chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -6130,6 +6198,17 @@
                 "type": "null"
               }
             ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
           },
           "id": {
             "title": "Id",
@@ -6304,7 +6383,6 @@
           "prs_ready",
           "deployment_approval",
           "run_failed",
-          "run_finished",
           "task_held",
           "chat_open",
           "task_filed",
@@ -13850,7 +13928,7 @@
         "type": "string"
       },
       "StartedBy": {
-        "description": "Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).",
+        "description": "Who started a run (`runs.started_by`): a workflow may tell a person of what they started.",
         "enum": [
           "person",
           "scheduler"

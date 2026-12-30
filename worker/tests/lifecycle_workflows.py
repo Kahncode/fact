@@ -7,6 +7,7 @@ from fact.sdk import (
     Agent,
     ChangeSet,
     Harness,
+    NotificationChat,
     RunMachine,
     RunnerConfigurationError,
     Workflow,
@@ -32,6 +33,19 @@ class Idle(Workflow):
 
     async def steps(self) -> None:
         return None
+
+
+CHAT = NotificationChat(label="Plan it", message="Plan gh:acme/widget#9.")
+PREVIEW = "https://preview.example/widget"
+
+
+@workflow("tells")
+class Tells(Workflow):
+    """Tells a person two things."""
+
+    async def steps(self) -> None:
+        await self.notify("Slow", "It took **40 min**.", severity="warning", icon="time", chat=CHAT)
+        await self.notify("Up", link=PREVIEW)
 
 
 @workflow("two_gates")

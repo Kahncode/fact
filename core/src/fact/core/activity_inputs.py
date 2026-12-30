@@ -18,6 +18,7 @@ from fact.core.enums import (
     StepOutcome,
 )
 from fact.core.gates import GateDecision
+from fact.core.notices import NotificationChat, NotificationIcon
 from fact.core.run_end import RunEnd
 from fact.core.types import (
     PRRef,
@@ -176,6 +177,8 @@ class NotifyInput(_Input):
     held_reason: str | None = None  # a `task_held`'s: why its task is held
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
     step_id: str | None = None  # a `secret_scrubbed`'s: the step that posted or pushed, when it has a row
+    icon: NotificationIcon | None = None  # a `step_notice`'s: the icon its workflow chose
+    chat: NotificationChat | None = None  # a `step_notice`'s: the chat it offers to start
 
 
 class HandoffStep(_Input):

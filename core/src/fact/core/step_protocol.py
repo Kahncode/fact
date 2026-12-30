@@ -19,7 +19,8 @@ PASSED_EXIT = 0
 NEEDS_HUMAN_EXIT = 2  # any other exit code: the step failed
 # `{"output": {"output_type": "deployment", "url": "..."}}`: a run output, `key` defaults to `output_type`
 OUTPUT_EVENT = "output"
-NOTIFY_EVENT = "notify"  # `{"notify": {"title": "...", "body": "...", "link": "..."}}`: a notification
+# `{"notify": {"title": "...", "body": "...", "severity": "warning"}}`: a notification (`StepNotice`)
+NOTIFY_EVENT = "notify"
 PROGRESS_EVENT = "progress"  # `{"progress": "..."}`: a line for the step's log
 USAGE_EVENT = "usage"  # `{"usage": {"model": "...", "tokens_in": 1200, "cost_usd": 0.0004}}`: one model call's usage
 

@@ -29,11 +29,13 @@ from temporalio.testing import ActivityEnvironment
 GREET = """
 import json, os, sys
 data = json.load(open(os.environ["FACT_INPUT"]))
+NOTICE = {"title": "Preview is up", "severity": "warning", "icon": "time"}
+NOTICE["chat"] = {"label": "Plan it", "message": "Plan the preview."}
 print("greeting", data["name"])
 print("a warning", file=sys.stderr)
 with open(os.environ["FACT_EVENTS"], "a") as events:
     events.write(json.dumps({"output": {"output_type": "deployment", "url": "https://preview.example/" + data["name"]}}) + "\\n")
-    events.write(json.dumps({"notify": {"title": "Preview is up"}}) + "\\n")
+    events.write(json.dumps({"notify": NOTICE}) + "\\n")
 text = "hello " + data["name"]
 json.dump({"text": text, "length": len(text)}, open(os.environ["FACT_RESULT"], "w"))
 """
@@ -113,8 +115,9 @@ async def test_a_script_gets_its_input_returns_its_output_and_records_outputs(
         "https://preview.example/widget",
     )
     assert [o.key for o in result.outputs] == ["deployment"]
-    notices = [n.title for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.STEP_NOTICE]
-    assert notices == ["Preview is up"]
+    (notice,) = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.STEP_NOTICE]
+    assert (notice.title, notice.severity, notice.icon) == ("Preview is up", "warning", "time")
+    assert notice.chat.model_dump() == {"label": "Plan it", "message": "Plan the preview."}
     log = await _log(client, run_id, "greet")
     assert "greeting widget" in log
     assert "a warning" in log

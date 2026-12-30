@@ -6343,6 +6343,18 @@ export interface components {
          * @enum {string}
          */
         NotCounted: "stopped" | "task_left_out";
+        /**
+         * NotificationChat
+         * @description A chat a notification offers to start: its button's name, and the first message, sent with the click.
+         *
+         *     The message is sent as the person's own: write in it keys and fixed words, never text an agent wrote.
+         */
+        NotificationChat: {
+            /** Label */
+            label: string;
+            /** Message */
+            message: string;
+        };
         /** NotificationCreate */
         NotificationCreate: {
             /**
@@ -6350,10 +6362,13 @@ export interface components {
              * @default
              */
             body: string;
+            chat?: components["schemas"]["NotificationChat"] | null;
             /** Dedupe Key */
             dedupe_key: string;
             /** Held Reason */
             held_reason?: string | null;
+            /** Icon */
+            icon?: ("info" | "warning" | "error" | "done" | "pull_request" | "tasks" | "idea" | "experiment" | "cost" | "time" | "checks" | "secret") | null;
             /** Link */
             link?: string | null;
             notification_type: components["schemas"]["NotificationType"];
@@ -6388,6 +6403,7 @@ export interface components {
             approve_label?: string | null;
             /** Body */
             body: string;
+            chat?: components["schemas"]["NotificationChat"] | null;
             /**
              * Created At
              * Format: date-time
@@ -6402,6 +6418,8 @@ export interface components {
             /** Held Reason */
             held_reason?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;
+            /** Icon */
+            icon?: string | null;
             /** Id */
             id: number;
             /**
@@ -6444,7 +6462,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "sign_ins_differ" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "sign_ins_differ" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -9278,7 +9296,7 @@ export interface components {
         StagePlace: "main_path" | "alternative_path" | "any_agent_step" | "folded";
         /**
          * StartedBy
-         * @description Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).
+         * @description Who started a run (`runs.started_by`): a workflow may tell a person of what they started.
          * @enum {string}
          */
         StartedBy: "person" | "scheduler";

@@ -10,9 +10,9 @@ its key as `tasks.created`, which the step panel lists), the ideas it appended t
 follow-ups an open task covers (`covered`: title to the task's key and why) and the answers that were not valid
 follow-ups (`rejected`) in its outputs; with nothing to write it only lists them. The `dedupe` session's problem
 (`dedupe_warning`: it failed, or some of its decisions were refused) is part of the step's warning.
-Once created, the idea sends one `task_filed` notification, as an unattended Apply does (`apply_proposal`'s
-`_notify_filed`: same title, body, link and dedupe key `<run id>:task_filed:<task key>`, so a retry sends no second
-one), always, since no person files a follow-up; best effort, a failure logs and never changes the step.
+Once created, the idea sends one `task_filed` notification (`POST /api/v1/notifications`), since no person files a
+follow-up: about that task, keyed `<run id>:task_filed:<task key>`, so a retry sends no second one; best effort, a
+failure logs and never changes the step.
 An append sends nothing.
 The same proposal holds a human task per new human action (`human`: `type:human`, `fact:needs-human`, blocked by the
 run's task, idempotent by its marker): listed in the outputs' `human_actions` (title to key), with those an open task
@@ -31,11 +31,13 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.activity_contract import FILE_FOLLOW_UPS, READ_OPEN_TASKS
+from fact.core.activity_inputs import NotifyInput
 from fact.core.api_paths import api_path
-from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.enums import NotificationType, StepExecutor, StepOutcome
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, FollowUpAppend, OpenTasks, OpenTasksInput
 from fact.core.github import GitHubAccess
 from fact.core.logging import bind_run, get_logger
+from fact.core.proposal import ProposedTask
 from fact.core.proposal_apply import TaskWriter, apply
 from fact.core.settings import Settings, get_settings
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
@@ -46,6 +48,25 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
+
+
+BODY_LINES = 3  # a `task_filed`'s body: the first lines of the task's own
+TEXT_MAX_CHARS = 300  # `NotifyInput`'s title and key limit
+
+
+def filed_notification(run_id: str, project: str, task: ProposedTask, key: str) -> NotifyInput:
+    """Return the `task_filed` notification of the task `key` run `run_id` created from `task` in `project`."""
+    lines = [line.strip() for line in task.body.splitlines()]
+    lead = [line for line in lines if line and not line.startswith("#")][:BODY_LINES]
+    return NotifyInput(
+        run_id=run_id,
+        notification_type=NotificationType.TASK_FILED,
+        title=task.title[:TEXT_MAX_CHARS],
+        body="\n".join(lead),
+        link=f"/projects/{quote(project, safe='')}/tasks/{quote(key, safe='')}",
+        dedupe_key=f"{run_id}:task_filed:{key}"[:TEXT_MAX_CHARS],
+        task_key=key,
+    )
 
 
 class FollowUpActivities(ApplyProposalActivities):
@@ -144,6 +165,32 @@ class FollowUpActivities(ApplyProposalActivities):
             await self._hydrate(key)
         problem = f"{len(failed)} follow-ups could not be appended: " + "; ".join(failed) if failed else None
         return appended, problem
+
+    async def _notify_filed(
+        self, run_id: str, project: str, tasks: list[ProposedTask], created: dict[str, str]
+    ) -> None:
+        """Send one `task_filed` per task `created` (its key by ref) from `tasks`; best effort, as `notify` is."""
+        by_ref = {task.ref: task for task in tasks}
+        for ref, key in created.items():
+            await self._send_filed(filed_notification(run_id, project, by_ref[ref], key))
+
+    async def _send_filed(self, notification: NotifyInput) -> None:
+        """Send one `task_filed`; a failure logs: the tasks are written whatever happens to it."""
+        if self._http is None:
+            return
+        url = api_path((self._settings or get_settings()).api_url, "/notifications")
+        try:
+            response = await self._http.post(url, json=notification.model_dump(mode="json"))
+        except httpx.HTTPError as exc:
+            log.warning("task_filed_notify_failed", dedupe_key=notification.dedupe_key, error=str(exc))
+            return
+        if response.is_error:
+            log.warning(
+                "task_filed_notify_failed",
+                dedupe_key=notification.dedupe_key,
+                status=response.status_code,
+                error=response.text[:300],
+            )
 
 
 async def _append_section(writer: TaskWriter, append: FollowUpAppend) -> None:

@@ -167,7 +167,7 @@ class PlanningSteps(Component):
             msg = f"nothing landed: {problem}"
             raise CommitError(msg)
 
-    async def write(self, proposal: Proposal, *, notify: bool = False, task_key: str | None = None) -> ApplyResult:
+    async def write(self, proposal: Proposal, *, task_key: str | None = None) -> ApplyResult:
         """
         Write `proposal` through the task source and record what it wrote: the run's `tasks` output and its step's.
 
@@ -184,7 +184,6 @@ class PlanningSteps(Component):
             run_id=run.input.run_id,
             project=run.input.project,
             proposal=proposal,
-            notify=notify,
             task_key=task_key,
             idea=task_key is not None and self._idea(),
             human=task_key is not None and self._human(),

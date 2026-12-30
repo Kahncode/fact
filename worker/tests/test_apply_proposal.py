@@ -163,52 +163,19 @@ REPORTED = Proposal(
 )
 
 
-async def _apply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput) -> list[dict[str, object]]:
-    """Apply `spec` twice (a retried Apply); return the bodies posted to the notifications API."""
+async def test_an_apply_tells_no_one_what_it_filed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: NumberingWriter())
-    sent: list[dict[str, object]] = []
+    posted: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/notifications"):
-            sent.append(json.loads(request.content))
+        posted.append(request.url.path)
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
-        await activities.apply_proposal(spec)
-        await activities.apply_proposal(spec)
-    return sent
+        await activities.apply_proposal(ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED))
 
-
-async def test_an_unattended_apply_files_one_notification_per_task_created(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sent = await _apply(
-        tmp_path, monkeypatch, ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED, notify=True)
-    )
-
-    first = {(n["task_key"], n["dedupe_key"], n["link"]) for n in sent}
-    assert first == {
-        ("gh:acme/widget#2", "r1:task_filed:gh:acme/widget#2", "/projects/acme/tasks/gh%3Aacme%2Fwidget%232"),
-        ("gh:acme/widget#3", "r1:task_filed:gh:acme/widget#3", "/projects/acme/tasks/gh%3Aacme%2Fwidget%233"),
-    }  # the retry sends the same keys again, which the API keeps once; the edit sends none
-    assert len(sent) == 2 * len(first)  # each attempt sent both
-    assert {n["notification_type"] for n in sent} == {"task_filed"}
-    assert sent[0]["title"] == "fix(api): check the origin"
-    assert sent[0]["body"] == "Check it.\nAlways.\nMore."
-
-
-@pytest.mark.parametrize(
-    "spec",
-    [
-        ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED),  # a person's Apply
-        ApplyProposalInput(run_id="r1", project="acme", proposal=Proposal(), notify=True),  # a clean report
-    ],
-)
-async def test_a_persons_apply_or_an_empty_proposal_files_none(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput
-) -> None:
-    assert await _apply(tmp_path, monkeypatch, spec) == []
+    assert not [path for path in posted if path.endswith("/notifications")]  # whoever committed knows; `report` says it
 
 
 GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up

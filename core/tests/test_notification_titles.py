@@ -1,7 +1,7 @@
 import pytest
 from fact.core.enums import HumanNeed
 from fact.core.gate_details import GateDetails
-from fact.core.notification_titles import gate_title, merge_refused_title, prs_ready_title, run_end_title, task_name
+from fact.core.notification_titles import gate_title, merge_refused_title, prs_ready_title, run_failed_title, task_name
 from fact.core.types import PRRef
 
 PRS = [PRRef(repo="acme/app", number=n, url=f"https://github.com/acme/app/pull/{n}", head_sha="abc") for n in (7, 8)]
@@ -21,13 +21,8 @@ PRS = [PRRef(repo="acme/app", number=n, url=f"https://github.com/acme/app/pull/{
         (prs_ready_title("Export runs", PRS), "Export runs: 2 PRs are ready for your review"),
         (prs_ready_title("Export runs", []), "Export runs is ready for your review"),
         (merge_refused_title("Export runs", PRS[0]), "Export runs: PR #7 is approved, but GitHub refused the merge"),
-        (run_end_title("Export runs", "needs_human", None), "Export runs stopped and needs you"),
-        (run_end_title("Export runs", "failed", None), "Export runs: the run failed"),
-        (run_end_title("Export runs", "stopped", None), "Export runs: the run was stopped"),
-        (run_end_title("Export runs", "nothing_to_do", None), "Export runs: there was nothing to do"),
-        (run_end_title("Export runs", "succeeded", None), "Export runs: the run succeeded"),
-        (run_end_title("Export runs", "succeeded", "merged"), "Export runs: the change was merged"),
-        (run_end_title("Export runs", "succeeded", "closed"), "Export runs: the change was closed without merging"),
+        (run_failed_title("Export runs", "needs_human"), "Export runs stopped and needs you"),
+        (run_failed_title("Export runs", "failed"), "Export runs: the run failed"),
     ],
 )
 def test_a_title_says_what_happened_or_what_is_needed(title: str, says: str) -> None:

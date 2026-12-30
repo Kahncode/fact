@@ -11,7 +11,7 @@ Plain functions of data only, so workflow code (`fact.sdk`) can import this modu
 
 from collections.abc import Sequence
 
-from fact.core.enums import ChangeSetState, HumanNeed, RunOutcome
+from fact.core.enums import HumanNeed, RunOutcome
 from fact.core.gate_details import GateDetails
 from fact.core.types import PRRef
 
@@ -22,16 +22,9 @@ _GATE_NEEDS: dict[HumanNeed | None, str] = {
     HumanNeed.INSTRUCTION: "needs your answer",
     HumanNeed.RETRY: "is stuck: the checks still fail",
 }
-_ENDS: dict[str, str] = {
-    RunOutcome.SUCCEEDED: ": the run succeeded",
-    RunOutcome.NOTHING_TO_DO: ": there was nothing to do",
+_BAD_ENDS: dict[str, str] = {
     RunOutcome.FAILED: ": the run failed",
     RunOutcome.NEEDS_HUMAN: " stopped and needs you",
-    RunOutcome.STOPPED: ": the run was stopped",
-}
-_CHANGE_SET_ENDS: dict[str, str] = {
-    ChangeSetState.MERGED: ": the change was merged",
-    ChangeSetState.CLOSED: ": the change was closed without merging",
 }
 
 
@@ -69,6 +62,6 @@ def merge_refused_title(name: str, pr: PRRef) -> str:
     return f"{name}: PR #{pr.number} is approved, but GitHub refused the merge"
 
 
-def run_end_title(name: str, outcome: str, change_set: str | None) -> str:
-    """Say how a run ended; `change_set` is the state of its change set, when it succeeded with one."""
-    return f"{name}{_CHANGE_SET_ENDS.get(change_set or '') or _ENDS[outcome]}"
+def run_failed_title(name: str, outcome: str) -> str:
+    """Say how a run ended badly: `failed` or `needs_human`."""
+    return f"{name}{_BAD_ENDS[outcome]}"

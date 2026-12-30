@@ -1,7 +1,14 @@
 """fact's `report` workflow (`.fact/workflows/report.py`): one read-only agent step, its proposal applied at once."""
 
-from fact.core.activity_contract import AGENT_STEP, APPLY_PROPOSAL, CHECKPOINT, PREPARE_WORKSPACE, RECORD_STEP_OUTCOME
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    APPLY_PROPOSAL,
+    CHECKPOINT,
+    NOTIFY,
+    PREPARE_WORKSPACE,
+    RECORD_STEP_OUTCOME,
+)
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
@@ -24,6 +31,7 @@ OVERREACH = {
     "edit": [{"key": "gh:acme/widget#1", "add_labels": ["bug"], "ready": True}],
 }
 CLEAN = {"create": [], "edit": []}
+NAME = run_input().task.title
 
 
 class Reporter:
@@ -69,7 +77,10 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     assert step.outputs["summary"] == "the report"  # next to what it already recorded
     [applied] = reporter.applied
     assert [t.ready for t in applied.proposal.create] == [False]  # a finding never starts by itself
-    assert applied.notify  # nobody watches: each task created is one `task_filed` (`test_apply_proposal.py`)
+    (told,) = fakes.of(NOTIFY)  # one for the report, none per task
+    assert (told.notification_type, told.title) == (NotificationType.STEP_NOTICE, f"{NAME}: 1 task to review")
+    assert told.body == "the report\n\n- gh:acme/widget#9 chore(sdk): drop the unused types module"
+    assert told.chat.label == "Plan this task"
     assert [s.prompt_name for s in reporter.steps] == ["report"]
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not fakes.of(CHECKPOINT)  # it only reads
@@ -77,13 +88,19 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
 
 async def test_a_report_only_files_tasks_and_only_ties_them_to_each_other() -> None:
     reporter = Reporter(OVERREACH)
-    result, _ = await _run(reporter, "run-report-overreach")
+    result, fakes = await _run(reporter, "run-report-overreach")
 
     assert result.outcome == RunOutcome.SUCCEEDED
     [applied] = reporter.applied
     assert applied.proposal.edit == []  # an injected agent cannot edit or ready another task
     a, b, c = applied.proposal.create
     assert (a.ready, b.parent, b.depends_on, c.parent) == (False, "a", ["a"], None)  # no reference outside the proposal
+    (told,) = fakes.of(NOTIFY)
+    assert (told.title, told.chat.label) == (f"{NAME}: 3 tasks to review", "Plan these tasks")
+    assert told.chat.message == (  # the person's own words to a chat: keys alone, no title or summary of the agent's
+        "Go through these tasks a report filed with me, and plan the ones worth doing: "
+        "gh:acme/widget#9, gh:acme/widget#10, gh:acme/widget#11."
+    )
 
 
 async def test_a_report_with_no_finding_still_succeeds() -> None:
@@ -93,6 +110,8 @@ async def test_a_report_with_no_finding_still_succeeds() -> None:
     assert result.outcome == RunOutcome.SUCCEEDED  # not `nothing_to_do`: that would hold the scheduled task
     assert [t for a in reporter.applied for t in a.proposal.create] == []
     assert not fakes.of(RECORD_STEP_OUTCOME)  # the step filed nothing: no `tasks` on it
+    (told,) = fakes.of(NOTIFY)  # silence would look like a report that never ran
+    assert (told.title, told.body, told.chat) == (f"{NAME}: nothing worth a task", "the report", None)
 
 
 def test_a_report_never_waits_for_a_person() -> None:

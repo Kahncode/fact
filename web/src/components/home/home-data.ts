@@ -7,7 +7,7 @@ import { groupRows, type InboxRow, type Notification } from "@/components/inbox/
 import { pauseWords } from "@/lib/run-wait";
 
 // What Home's Needs you, Running and Paused read of the notifications and the runs (docs/spec/ui-home.md,
-// Home). What only informs (a run finished or failed, a step's notice) is not asked of you.
+// Home). What only informs (a failed run, what a workflow tells) is not asked of you.
 
 type Run = Schemas["RunRow"];
 

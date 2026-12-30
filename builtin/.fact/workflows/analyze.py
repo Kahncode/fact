@@ -15,8 +15,8 @@ its home, which the agent reads to see what a variant changes. Its task says wha
   ranking of every setup, one line, the report, and the next step (none for a comparison of runner pools alone, but to
   run more).
 
-Each is one read-only `Agent` session whose answer is recorded as the run's `report` output, which the page shows. A
-person decides.
+Each is one read-only `Agent` session whose answer is recorded as the run's `report` output, which the page shows, and
+one notification says what it recommends and why, whoever started it. A person decides.
 """
 
 from fact.sdk import (
@@ -35,6 +35,14 @@ from fact.sdk import (
 )
 
 AGENT_TOOLS = ("Read", "Glob", "Grep")  # reads the home's `.fact/`: no edit, no shell
+# what a report recommends, in words, for the notification's title
+EXPERIMENT_ADVICE = {"continue": "keep it running", "ship": "ship it", "drop": "drop it"}
+COMPARISON_ADVICE = {
+    "ship": "ship it",
+    "try_live": "try it on live runs",
+    "run_more": "run more to be sure",
+    "drop": "drop the experiment",
+}
 RANKINGS = 2  # sessions a comparison's report gets to rank every setup
 
 
@@ -69,7 +77,10 @@ class Analyze(Workflow):
         data = await self.analysed_experiment()
         result = await self.analyze(analysis_context(data))
         if result.answer is not None:
-            await self.record_report(result.answer)
+            report = result.answer
+            await self.record_report(report)
+            advice = EXPERIMENT_ADVICE[report.recommendation]
+            await self.notify(f"Experiment {data.experiment}: {advice}", report.summary)
         return None
 
     async def report_comparison(self, data: ComparisonData) -> RunResult | None:
@@ -83,5 +94,12 @@ class Analyze(Workflow):
             problem = ranking_problem(result.answer, data)
             if problem is None:
                 await self.record_report(result.answer)
+                await self._tell_comparison(data, result.answer)
                 return None
         return RunResult(outcome=RunOutcome.FAILED, summary=f"The report did not fit the comparison: {problem}")
+
+    async def _tell_comparison(self, data: ComparisonData, report: ComparisonReport) -> None:
+        """Say which setup came first and what to do next."""
+        compared = f"Comparison {data.comparison}" + (f" of {data.experiment}" if data.experiment else "")
+        advice = f", {COMPARISON_ADVICE[report.next_step]}" if report.next_step else ""
+        await self.notify(f"{compared}: {report.best_setup} came first{advice}", report.summary)

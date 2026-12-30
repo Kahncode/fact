@@ -153,9 +153,9 @@ def test_a_methods_keyword_parameters_with_defaults_extend_it_compatibly(
     published: dict, after: str, needs: str | None
 ) -> None:
     published = copy.deepcopy(published)
-    published["sdk"]["Workflow"]["members"]["apply_proposal"] = "async def (self, proposal: Proposal) -> ApplyResult"
+    published["sdk"]["Workflow"]["members"]["write_tasks"] = "async def (self, proposal: Proposal) -> ApplyResult"
     live = copy.deepcopy(published) | {"version": "0.1.1"}
-    live["sdk"]["Workflow"]["members"]["apply_proposal"] = after
+    live["sdk"]["Workflow"]["members"]["write_tasks"] = after
 
     problems = refusal(published, live)
 

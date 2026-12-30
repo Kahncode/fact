@@ -52,6 +52,12 @@
     return `<section class="fx-itask" aria-label="Task"><div class="stack" style="gap:4px"><h3>${task.title}</h3>${taskRef(key)}</div><div class="cols one">${main}${about}</div></section>`;
   }
 
+  /** `NoticeMessage`: what a workflow tells, formatted, and the chat it offers. */
+  function notice(p, o) {
+    const chat = p.chat ? `<div class="row" style="gap:8px">${split(p.chat, { size: "sm", variant: "secondary", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] })}</div>` : "";
+    return `<div class="fx-callout" style="flex-direction:column;align-items:stretch;gap:12px;padding:12px"><div class="fx-prose stack" style="gap:8px;font-size:14px;line-height:22px">${p.told}</div>${chat}</div>`;
+  }
+
   /**
    * The pane of `item` (an entry of INBOX.ITEMS). o: { phone, keys, readOnly, resolved, dropping, admin, note,
    * stopping }: a resolved item shows no card, and an item that asked something says it is done.
@@ -59,10 +65,11 @@
   INBOX.pane = (item, o = {}) => {
     const p = item.pane;
     const message = p.message ? `<div class="fx-callout"><p class="fx-reading">${code(p.message)}</p></div>` : "";
+    const told = p.told || p.chat ? notice(p, o) : "";
     const filed = p.filed && !o.resolved ? INBOX.cards.idea(o) : "";
     const asks = p.card && !o.resolved ? p.card(o) : "";
     const done = p.card && o.resolved ? `<p class="fx-idone">Done: it left the inbox by itself.</p>` : "";
-    const asked = `<section class="fx-iasked" aria-label="What is asked">${meta(item)}<h2 class="fx-ititle">${code(o.phone && item.row.key ? TASKS[item.row.key].title : p.title)}</h2>${links(item, o.phone)}${filed}${message}${asks}${done}</section>`;
+    const asked = `<section class="fx-iasked" aria-label="What is asked">${meta(item)}<h2 class="fx-ititle">${code(o.phone && item.row.key ? TASKS[item.row.key].title : p.title)}</h2>${links(item, o.phone)}${filed}${message}${told}${asks}${done}</section>`;
     const task = item.row.key ? (o.phone ? taskFolds : taskPart)(item.row.key) : "";
     return `<aside class="fx-ipane${o.phone ? " page" : ""}" aria-label="Inbox item">${asked}${task}</aside>`;
   };

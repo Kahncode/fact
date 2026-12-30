@@ -124,7 +124,7 @@ async def test_reading_an_item_that_only_informs_resolves_it_read_by_its_reader(
     app: FastAPI, github: MirrorGitHub, posthog: StubPostHog
 ) -> None:
     ada, user_id, project_id = await _member(app, github)
-    item = await _notification(app, project_id, "run_finished", "r1:finished")
+    item = await _notification(app, project_id, "step_notice", "r1:finished")
     posthog.sent.clear()
 
     async with ada:
@@ -133,7 +133,7 @@ async def test_reading_an_item_that_only_informs_resolves_it_read_by_its_reader(
     assert response.status_code == HTTPStatus.OK, response.text
     sent = posthog.one(AnalyticsEvent.INBOX_ITEM_RESOLVED)
     assert (sent.person, sent.project) == (str(user_id), project_id)
-    assert sent.properties["notification_type"] == "run_finished"
+    assert sent.properties["notification_type"] == "step_notice"
     assert sent.properties["how"] == "read"
     assert isinstance(sent.properties["seconds_open"], int)
 

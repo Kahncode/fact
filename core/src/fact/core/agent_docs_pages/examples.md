@@ -86,7 +86,7 @@ def route(task: TaskInfo) -> type[Workflow]:
 ````yaml
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: ">=0.31"
+fact: ">=0.40"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -158,6 +158,8 @@ class Quick(Workflow):
         await self.implement()
         await self.checks()
         await self.ship()
+        if (reason := self.nothing_to_change) is not None:  # the agent found nothing to do: a person may disagree
+            await self.notify(f"{self.task_name}: nothing to change", reason, severity="warning")
         return None
 
     async def rework(self, context: str) -> None:

@@ -77,6 +77,12 @@ When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.
 
 `inbox/filed-card`. A filed idea's card: the same layout in a `Callout` `success`, opening with "Idea.", with **Plan** (secondary, `ai`) and **Drop** (`drop`). The tone differs because it is news and no request. Any other news item's message is in a `neutral` `Callout`.
 
+### NoticeMessage
+
+`inbox/notice-message`. What a workflow tells (`step_notice`), in a `neutral` `Callout`: its body as `Markdown` and, when it offers a chat, an `AgentSplitButton` (secondary, `sm`) under it, named as the workflow named it. It stays on a read item.
+
+Its tile shows the icon the workflow named, else its severity's: `info`, `error` for a warning, `failed` for an error, as the Inbox's filters. The tint is always the severity's: muted, waiting or failed.
+
 ## Tasks and runs
 
 ### TaskLink and PullRequestLink

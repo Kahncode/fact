@@ -261,8 +261,8 @@ class PullRequestSteps(Component):
         Merge the PRs (each at its pushed head SHA) without a person: `merged`, or why GitHub refused one.
 
         `out_of_date`: the PR conflicts with or is behind its base, which `sync_with_base` fixes; `refused`: anything
-        else (branch protection, the head moved on), so wait for a person. Once merged, `merged_by_fact` is set and
-        the run's end notifies no one. Each call is the next attempt of the stage `merge`, whose step did not pass
+        else (branch protection, the head moved on), so wait for a person. What it merged is in
+        `Run.fact_merged`. Each call is the next attempt of the stage `merge`, whose step did not pass
         unless every PR merged; its outcome decides nothing here, the result does.
         """
         if not prs:
@@ -276,7 +276,6 @@ class PullRequestSteps(Component):
         run.human.note_outcome(
             MERGE_STAGE, attempt, StepOutcome.PASSED if merged == "merged" else StepOutcome.FAILED_ERROR
         )
-        run.merged_by_fact = run.merged_by_fact or merged == "merged"
         if merged == "merged":
             run.fact_merged |= {(pr.repo, pr.number) for pr in prs}
         if merged == "merged" and {(pr.repo, pr.number) for pr in run.prs} <= {(pr.repo, pr.number) for pr in prs}:

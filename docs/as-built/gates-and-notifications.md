@@ -79,7 +79,7 @@ An update or a query needs a worker of the workflow, so each call gives up after
 
 ## Sending notifications
 
-Workflow code notifies with `self.notify(notification_type, title, body, link, key)`, through the `notify` control activity. It is best effort: a failed notification logs a warning and never fails or holds a run. It is not recorded as a step, since it is bookkeeping no reviewer inspects.
+A run notifies through the `notify` control activity (`fact.sdk.notifications`): the framework for its own types, and a workflow with `self.notify(title, body, ...)`, always a `step_notice` ([Workflows](workflows.md#notifications)). It is best effort: a failed notification logs a warning and never fails or holds a run. It is not recorded as a step, since it is bookkeeping no reviewer inspects.
 
 `POST /api/v1/notifications` is idempotent on `dedupe_key`: 201 for a new key, 200 with the existing notification unchanged for a known one, also when another request wins the race. A run's key is `<run id>:<state>`, such as `<run id>:gate:<gate id>`, or the notification type when no key is given.
 
@@ -97,17 +97,18 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `prs_ready` | info | a change set needs a review, once per review round; also when a run ends `succeeded` with its change set open |
 | `deployment_approval` | warning | an approval is held until a person approves a deployment ([change sets](change-sets.md#deployment-approvals)) |
 | `run_failed` | error | a run ends `failed` or `needs_human` |
-| `run_finished` | info | a run a person started ends another way; `nothing_to_do` always sends it, as a warning |
 | `task_held` | warning | a task is held for a person (below) |
 | `chat_open` | warning | a chat nobody wrote in for 24 hours keeps a ready task from starting |
 | `task_filed` | info | a run filed a task on its own ([Planning](planning.md)) |
-| `step_notice` | info | a `Script` step's `notify` event |
+| `step_notice` | info | a workflow tells a person something: `self.notify`, or a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
 | `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `sign_ins_differ`, `default_branch_red` | by case | [project problems](project-problems.md), kept from state and in no Inbox |
 | `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
 
-The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.
+The framework's lifecycle sends `run_failed` and the `prs_ready` of a change set left open ([Run lifecycle](run-lifecycle.md#the-run-end-notification)). A good end sends nothing unless its workflow does.
+
+A `step_notice` alone may carry an `icon` and a `chat` (`fact.core.notices`), stored beside its severity; the API refuses them on any other type (422).
 
 The wait for a review is not a gate, so it sends `prs_ready` and no `gate_waiting`.
 
@@ -187,7 +188,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 | `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created (a planning run's start resolves none); one without a run also once a run of the task sends its own |
 | `chat_open` | a message is recorded in a run of the task, a run of it is created, its planning run succeeds, its draft is discarded or settled by an answer on the task, or the sweep finds the chat settled or the task no longer ready |
 | `task_filed` | read, its task turns `fact:ready` or closes, or a run of it is created |
-| `run_finished`, `step_notice`, `secret_scrubbed`, `budget_warning` | read |
+| `step_notice`, `secret_scrubbed`, `budget_warning` | read |
 | `error` | the worker that sent it sees its cause pass, or a newer refusal of the same project arrives |
 | project problems | their cause passes |
 

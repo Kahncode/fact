@@ -110,7 +110,6 @@ class Run(RunWorkspace, RunMachine):
             set()
         )  # every commit fact pushed (PR pushes, checkpoints); with `heads.start`, the run's own commits
         self.pushed: dict[str, str] = {}  # full name -> the last commit pushed there, for the handoff note
-        self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
         self.fact_merged: set[tuple[str, int]] = set()  # the PRs (repo, number) `merge_change_set` merged
         # a maintainer's approval was acted on (`merge_approved`), or a person merged a PR: the merged change set had a
         # human review; else fact merged it with no one's review, auto merged (`MergeReview`)

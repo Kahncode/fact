@@ -109,7 +109,7 @@ async def test_an_auto_merge_change_set_is_merged_with_the_steps_method_and_no_o
     (merged,) = fakes.of(MERGE_CHANGE_SET)
     assert (merged.prs, merged.method) == ([PR], "rebase")
     assert not fakes.of(WAIT_FOR_REVIEW)
-    assert not fakes.of(NOTIFY)  # neither `prs_ready` nor `run_finished`
+    assert not _prs_ready(fakes)
     assert not fakes.of(REQUEST_REVIEW)
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
 

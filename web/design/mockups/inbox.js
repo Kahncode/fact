@@ -13,6 +13,9 @@ const INBOX = (() => {
     chat_open: { icon: "ai", tone: "waiting", label: "Chat open" },
     task_filed: { icon: "planned", tone: "sage", label: "Idea" },
     secret_scrubbed: { icon: "secret", tone: "waiting", label: "Secret scrubbed" },
+    // a workflow's own (`step_notice`), by its severity
+    notice: { icon: "info", tone: "muted", label: "Notice" },
+    notice_warning: { icon: "error", tone: "waiting", label: "Notice" },
   };
 
   /** `NotificationTypeIcon`: 24 px in a row, 20 px (`sm`) in the pane and on the card. */

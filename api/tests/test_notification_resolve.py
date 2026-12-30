@@ -132,7 +132,7 @@ async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
     run_id = await _run(client)
     read = [
         await _notify(client, run_id, notification_type, notification_type)
-        for notification_type in ("run_finished", "run_failed", "task_held")
+        for notification_type in ("step_notice", "run_failed", "task_held")
     ]
 
     for notification in read:

@@ -96,4 +96,4 @@ A project extending `stock` gets it too, on its own key.
 | `failed` | A session errored or gave no valid answer, or the wait for review ran out. |
 | `stopped` | A person stopped it. |
 
-A run whose change fact merged itself sends no run-end notification. `run_failed` goes out for `failed` and `needs_human`, and `run_finished` for `nothing_to_do` and for a run a person started. Everything else that happens at a run's end, the handoff note included, is in [run lifecycle](run-lifecycle.md).
+The framework sends `run_failed` for `failed` and `needs_human`. The workflow itself sends two, at the end of `steps()` (`_tell`): a warning with the agent's reason when there was nothing to change, whoever started the run, and an info linking the PR when fact merged every PR of a run a person started. Everything else that happens at a run's end, the handoff note included, is in [run lifecycle](run-lifecycle.md).

@@ -19,6 +19,10 @@
     "#250": { title: "Scrub database text off the event loop", state: ["queued", "Idea"], priority: "low", labels: ["type:chore"], text: ["Scrubbing a long transcript blocks the API's event loop for up to a second. Move it to a thread."], runs: [] },
     "#214": { title: "Retry flaky checks once", state: ["passed", "Done"], priority: "medium", labels: ["type:feature", "complexity:standard"], text: ["A check that fails once and passes on its rerun is flaky: rerun it once before a fix session starts."], runs: [["passed", "run_01JF1A9C", "Merged", "yesterday"]] },
     "#231": { title: "Wire the settings form to the API", state: ["running", "Implement"], priority: "medium", labels: ["type:feature", "complexity:standard"], text: ["Save the settings form through `PATCH /api/v1/projects/<name>` and show each field's error under it."], runs: [["running", "run_01JF3Q8Z", "Implement", "6 min ago"]] },
+    "atlas/architecture-abstractions": { title: "Architecture report, abstractions", state: ["queued", "Scheduled"], priority: "low", labels: ["type:chore"], text: ["Look for abstractions that no longer earn their place, and for the same logic written twice."], runs: [["passed", "run_01JF4A2M", "Report", "10 min ago"]] },
+    "atlas/security-report": { title: "Security report", state: ["queued", "Scheduled"], priority: "low", labels: ["type:chore"], text: ["Review what changed since the last report for the usual holes: injection, access checks, secrets."], runs: [["passed", "run_01JF4B7P", "Report", "40 min ago"]] },
+    "#236": { title: "Show the project's name in the browser tab", state: ["passed", "Done"], priority: "medium", labels: ["type:feature", "complexity:trivial"], text: ["Every tab reads the same. Put the project's name first in the page's title."], runs: [["passed", "run_01JF4C1D", "Implement", "20 min ago"]] },
+    "#239": { title: "Sort the runs table by cost", state: ["passed", "Done"], priority: "medium", labels: ["type:feature", "complexity:trivial"], text: ["The cost column is the one people look for, and it cannot be sorted."], runs: [["passed", "run_01JF4D9E", "Merged", "30 min ago"]] },
   };
 
   const REASONS = "<ul><li>It changes the public API: <code>POST /hooks/retry</code>.</li><li>A path outside the safe globs: <code>api/src/fact/api/webhooks.py</code>.</li></ul>";
@@ -84,6 +88,31 @@
       state: "Secret scrubbed",
       row: { key: "#231", look: "secret_scrubbed", ask: "fact posted the PR body on acme/atlas#419 with `[scrubbed]` where a secret was.", priority: "medium", age: "50 min", quiet: true },
       pane: { stage: "Implement", attempt: 1, title: "A secret was scrubbed from the PR body on acme/atlas#419", run: run("running", "running at Checks", "run_01JF3Q8Z"), prs: [[419, "open"]], message: "fact posted the PR body on acme/atlas#419 with `[scrubbed]` where a secret was. Matched: generic-password (a token shape).\n\nIn the PR body on acme/atlas#419:\n… leaves `{\"name\":\"DB_PASSWORD\",\"value\":\"[scrubbed]\"}` untouched …\n\nAn example or a test value needs nothing. A real secret must be rotated; an agent or a step wrote it." },
+    },
+    {
+      state: "A report that filed tasks",
+      row: { key: "atlas/architecture-abstractions", look: "notice", ask: "Four findings are worth a task each.", priority: "low", age: "10 min", quiet: true },
+      pane: {
+        title: "Architecture report, abstractions: 4 tasks to review",
+        run: run("passed", "finished", "run_01JF4A2M"),
+        told: "<p>Four findings are worth a task each. The strongest: three retry loops each handle a rate limit differently, so one gives up after the first refusal.</p><ul><li><a href=\"#\">#261</a> One retry helper for the three polling loops</li><li><a href=\"#\">#262</a> The run's state decided in one place</li><li><a href=\"#\">#263</a> Drop the second cache of the repository list</li><li><a href=\"#\">#264</a> Merge the two date formatters</li></ul>",
+        chat: "Plan these tasks",
+      },
+    },
+    {
+      state: "A report that found nothing",
+      row: { key: "atlas/security-report", look: "notice", ask: "Nothing to fix since the last report.", priority: "low", age: "40 min", quiet: true },
+      pane: { title: "Security report: nothing worth a task", run: run("passed", "finished", "run_01JF4B7P"), told: "<p>Nothing to fix since the last report. Checked: the 14 merged changes, every new route's access check, and the queries that take text from a person.</p>" },
+    },
+    {
+      state: "Nothing to change",
+      row: { key: "#236", look: "notice_warning", ask: "Already done: each page's title starts with the project's name.", priority: "medium", age: "20 min", quiet: true },
+      pane: { title: "Show the project's name in the browser tab: nothing to change", run: run("passed", "finished", "run_01JF4C1D"), told: "<p>Already done: each page's title starts with the project's name since <code>web/src/lib/title.ts</code>, and its test passes.</p>" },
+    },
+    {
+      state: "Merged by fact",
+      row: { key: "#239", look: "notice", ask: "Sort the runs table by cost: fact merged PR #423", priority: "medium", age: "30 min", quiet: true },
+      pane: { title: "Sort the runs table by cost: fact merged PR #423", run: run("passed", "finished", "run_01JF4D9E"), prs: [[423, "merged"]] },
     },
   ];
 
