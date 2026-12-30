@@ -77,7 +77,7 @@ What fact counts as a secret is in [Secrets](secrets.md).
 
 Every `Agent` and `Script` step that writes (the default) ends with a checkpoint: it pushes each clone's task branch that has commits the run has not pushed. It runs whatever the step's outcome. A stop waits for it, since it is shielded from the cancellation, so a stopped run or a lost workspace loses no commit.
 
-A checkpoint is only a push. It records no output and touches no PR. It is recorded as a `checkpoint` step only when there was something to push.
+A checkpoint is only a push. It records no output and touches no PR. It is recorded as a `checkpoint` step only when there was something to push, or a [file too large for GitHub](#files-too-large-for-github) to warn of.
 
 A clone has new commits when its branch's head is not one the run pushed, not `origin/<branch>` as git last saw it, and not already on `origin/<default branch>`. The pushed heads alone would not do: a resumed branch nobody committed to would be pushed again after every step, and each would record a checkpoint. A retry drops the `origin/<branch>` test, so a clone an earlier attempt pushed is reported too.
 
@@ -92,7 +92,7 @@ Each checkpoint also reports the clones with uncommitted changes, and a clone wh
 
 A step declared `writes=False` never checkpoints. If it moved a branch's head, its step gets `outputs.warning`.
 
-Every commit fact makes leaves out files too large for GitHub ([below](#files-too-large-for-github)).
+When fact commits a clone's uncommitted work, it leaves out files too large for GitHub ([below](#files-too-large-for-github)).
 
 A dry run pushes nothing ([Experiments and benchmarks](experiments-and-benchmarks.md)).
 
@@ -113,11 +113,11 @@ A session paused at its step's time or turn limit is checkpointed the same way b
 
 ### Files too large for GitHub
 
-No commit fact makes holds a file over 100 MB (100 MiB, GitHub's limit): a lint step's fixes, a WIP commit, a planning checkpoint or a landing's commit. `commit_pending` stages everything, unstages the files whose staged blob is over the limit (`fact.worker.large_files`) and commits the rest, or nothing when nothing else is staged. It measures what git stores, so a file Git LFS tracks is committed as its pointer whatever its size on disk.
+No commit fact makes of a clone's uncommitted work holds a file over 100 MB (100 MiB, GitHub's limit): a lint step's fixes, a WIP commit, a planning checkpoint or a landing's commit. `commit_pending` stages everything, unstages the files whose staged blob is over the limit (`fact.worker.large_files`) and commits the rest, or nothing when nothing else is staged. It measures what git stores, so a file Git LFS tracks is committed as its pointer whatever its size on disk.
 
 The step warns, naming each file and its size; a WIP checkpoint with nothing to push records its step for the warning. The files stay in the clone until the workspace is torn down, and do not make it dirty, so they never end a run before a long wait.
 
-Why: GitHub refuses every push holding such a file, so one committed memory dump lost a run's work. A large file an agent commits itself is not covered. The stock workflows also turn crash dumps off ([Sandboxes](sandboxes.md#a-workflows-arguments)).
+Why: GitHub refuses every push holding such a file, so one committed memory dump lost a run's work. A large file an agent commits itself, or stages in a merge fact concludes, is not covered. The stock workflows also turn crash dumps off ([Sandboxes](sandboxes.md#a-workflows-arguments)).
 
 ### Planning checkpoints
 
