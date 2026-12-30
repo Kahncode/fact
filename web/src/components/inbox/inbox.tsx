@@ -11,10 +11,8 @@ import {
   type ProblemRow,
 } from "@/components/inbox/model";
 import { ProblemRows } from "@/components/inbox/problem-rows";
-import { StarvedProjectRows } from "@/components/inbox/starved-projects";
 import { useInbox, type InboxProps } from "@/components/inbox/use-inbox";
 import { useProblemsToFix, type ProblemsToFix } from "@/components/inbox/use-problems-to-fix";
-import { useStarvedProjects } from "@/components/inbox/use-starved-projects";
 import { PageTitle, SidebarSlot, WithSidebar } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { ProjectAccess } from "@/lib/access";
@@ -49,11 +47,10 @@ export function Inbox(props: InboxProps) {
   const { project, selected } = props;
   const inbox = useInbox(props);
   const { item, detail, narrow, found } = inbox;
-  const starved = useStarvedProjects(project);
   const toFix = useProblemsToFix(project);
   const { problems } = toFix;
   // a problem not read yet, or that could not be, may be there: the inbox is not empty
-  const none = starved.length + problems.length === 0 && !toFix.isPending && !toFix.error;
+  const none = problems.length === 0 && !toFix.isPending && !toFix.error;
   const title = <PageTitle title="Inbox" />;
   const pane = <Opened inbox={inbox} project={project} />;
 
@@ -77,8 +74,8 @@ export function Inbox(props: InboxProps) {
       </>
     );
   }
-  const sidebar = <Controls inbox={inbox} starved={starved.length} problems={problems} />;
-  const items = <Items {...{ inbox, project, selected, starved, toFix }} />;
+  const sidebar = <Controls inbox={inbox} problems={problems} />;
+  const items = <Items {...{ inbox, project, selected, toFix }} />;
   if (narrow) {
     return (
       <WithSidebar title={title} sidebar={sidebar}>
@@ -93,22 +90,17 @@ export function Inbox(props: InboxProps) {
   );
 }
 
-/**
- * The sidebar. A project with a problem to fix is a row too, which All and its severity count; so is a starved one, a
- * warning.
- */
+/** The sidebar. A project with a problem to fix is a row too, which All and its severity count. */
 function Controls({
   inbox: { controls, found },
-  starved,
   problems,
 }: {
   inbox: InboxState;
-  starved: number;
   problems: readonly ProblemRow[];
 }) {
   const { counts, total } = found;
   const errors = problems.filter((each) => filterOfProblem(each) === "error").length;
-  const warnings = problems.length - errors + starved;
+  const warnings = problems.length - errors;
   return (
     <InboxSideNav
       value={controls.notificationType}
@@ -117,7 +109,7 @@ function Controls({
           ? { ...counts, error: counts.error + errors, warning: counts.warning + warnings }
           : NO_COUNTS
       }
-      total={total === undefined ? undefined : total + problems.length + starved}
+      total={total === undefined ? undefined : total + problems.length}
       onChange={controls.setNotificationType}
       sort={controls.sort}
       onSort={controls.setSort}
@@ -155,25 +147,22 @@ function ProblemsNotRead({ toFix, loading }: { toFix: ProblemsToFix; loading: bo
   return toFix.isPending && loading ? <Loading label="Loading the inbox…" /> : null;
 }
 
-/** The list: the projects with a problem to fix, then every row, the starved projects (a warning) after the open ones; across projects each names its own. */
+/** The list: the projects with a problem to fix, then every row; across projects each names its own. */
 function Items({
   inbox: { controls, found, stored, cursor, open, nameOf },
   project,
   selected,
-  starved,
   toFix,
 }: {
   inbox: InboxState;
   project: string | undefined;
   selected: number | undefined;
-  starved: ReturnType<typeof useStarvedProjects>;
   toFix: ProblemsToFix;
 }) {
   const { notificationType, setNotificationType } = controls;
   const all = notificationType === "all";
-  const starvedShown = starved.length > 0 && (all || notificationType === "warning");
   const { problemsShown, unread } = problemsUnder(notificationType, toFix);
-  const nothingElse = found.list.isSuccess && found.rows.length === 0 && !starvedShown;
+  const nothingElse = found.list.isSuccess && found.rows.length === 0;
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
       <ProblemsNotRead toFix={toFix} loading={unread && nothingElse} />
@@ -184,11 +173,6 @@ function Items({
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
         hideEmpty={problemsShown.length > 0 || unread}
-        starved={
-          starvedShown ? (
-            <StarvedProjectRows projects={starved} showProject={project === undefined} />
-          ) : undefined
-        }
         onClear={
           all
             ? undefined

@@ -36,7 +36,7 @@ export function OpenInbox({ item, home = false }: { item?: number; home?: boolea
 export const reads: number[] = [];
 
 // An API holding `items`: lists and counts them by the filters the inbox sends, and records what is posted.
-export function serve(items: Item[], project: Partial<Schemas["ProjectOut"]> = {}) {
+export function serve(items: Item[]) {
   reads.length = 0;
   const posted: { path: string; body?: unknown }[] = [];
   const shown = (query: URLSearchParams) =>
@@ -88,8 +88,6 @@ export function serve(items: Item[], project: Partial<Schemas["ProjectOut"]> = {
           open_runs: 0,
           quiet: false,
           first_sync_requested: false,
-          starved: false,
-          ...project,
         },
       ]),
     ),

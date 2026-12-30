@@ -26,7 +26,6 @@ const ACME = {
   open_runs: 0,
   quiet: false,
   first_sync_requested: false,
-  starved: false,
 } satisfies Schemas["ProjectOut"];
 const NO_RUNNER = projectProblem({
   case: "no_runner",

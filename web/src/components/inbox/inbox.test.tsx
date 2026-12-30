@@ -145,28 +145,6 @@ test("an empty inbox shows only its sketch: no filters, no list, no pane", async
   expect(screen.queryByRole("region", { name: "Inbox items" })).not.toBeInTheDocument();
 });
 
-test("a starved project is a row that opens its queue", async () => {
-  serve([], { starved: true });
-  renderWithRouter(<OpenInbox />);
-
-  const link = await screen.findByRole("link", { name: /Nothing is running/ });
-  expect(link).toHaveAttribute("href", "/projects/demo/tasks");
-  expect(link).toHaveTextContent("The queue is empty.");
-  expect(screen.queryByText("Nothing in your inbox")).not.toBeInTheDocument();
-});
-
-test.each([
-  ["not starved", { starved: false }],
-  ["starved, which the viewer only reads", { starved: true, access: "read" as const }],
-  ["starved and fact's own", { starved: true, name: "_fact" }],
-])("a project %s has no row in Home's Inbox", async (_case, project) => {
-  serve([], project);
-  renderWithRouter(<OpenInbox home />);
-
-  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();
-});
-
 test("a public view's visitor reads a project's Inbox: every answer off, nothing marked read, no list of every project", async () => {
   const posted = serve([
     notification({ id: 1, human_need: "instruction", created_at: new Date().toISOString() }),
@@ -190,7 +168,6 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
   await expectReadOnly((await openMore(pane)).getByRole("button", { name: /Stop/ }));
   await expectReadOnly(within(pane).getByLabelText("Your answer"));
   fireEvent.keyDown(document, { key: "a" });
-  expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();
   expect(posted).toEqual([]);
   expect(reads).toEqual([]);
   expect(across).toEqual([]);

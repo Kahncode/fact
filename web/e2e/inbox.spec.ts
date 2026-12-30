@@ -57,10 +57,12 @@ test("a list shorter than the sidebar starts right under the title when nothing 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  // its one row is a starved project's, a link: there is no item to open
-  await page.goto("/projects/empty/inbox");
-  await expect(page.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Inbox" })).toBeVisible();
+  await page.goto("/projects/demo/inbox");
+  // no seeded item is a warning: the filter leaves one quiet line, and no item to open
+  const sidebar = page.getByRole("navigation", { name: "Inbox" });
+  await sidebar.getByRole("button", { name: /^Warnings 0$/ }).click();
+  await expect(page.getByText("No warnings")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Inbox item" })).toHaveCount(0);
 
   const title = await page.getByRole("heading", { level: 1, name: "Inbox" }).boundingBox();
   const list = await page.getByRole("region", { name: "Inbox items" }).boundingBox();
@@ -143,8 +145,7 @@ test.describe("at 390 px", () => {
     await page.setViewportSize({ width: 390, height: 420 });
     await page.goto("/inbox");
     const items = page.getByRole("region", { name: "Inbox items" });
-    // the list whole: the starved project after the items, and the tasks' titles and priorities, which order it
-    await expect(items.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
+    // the list whole: the tasks' titles and priorities, which order it, are read
     await expect(items.getByRole("button").first()).toContainText("Wire the settings form");
     const row = items.getByRole("button").last();
     await row.scrollIntoViewIfNeeded();

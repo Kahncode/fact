@@ -36,8 +36,8 @@ problem a person must fix (`has_row`):
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
 Each problem is stored as a notification no Inbox lists (`fact.api.project_problem_items`), which Home's rows
-(`fact.api.project_problem_rows`), the devices and `fact.api.starved` read; its title and severity are the ones computed
-here (`fact.api.project_problem_inbox`).
+(`fact.api.project_problem_rows`) and the devices read; its title and severity are the ones computed here
+(`fact.api.project_problem_inbox`).
 
 The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`,
 `sign_ins_differ` in `fact.api.project_problem_sign_ins`, case 11 in `fact.api.project_problem_branches`.

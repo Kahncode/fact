@@ -83,14 +83,14 @@ test("a run hint reads the open task's page only for a run of that task, and no 
 });
 
 test.each(["run", "notification"] as const)(
-  "a %s hint reads the list of projects, whose starved ones it may change, as fast as the inbox, and no project's own",
+  "a %s hint reads no list of projects and no project's own",
   async (type) => {
     const { reads } = await page([{ key: ["projects"], data: [] }, { key: ["projects", "demo"] }]);
 
     hint({ type, id: "1", run: "r1" });
-    await pass(WINDOW_MS.count);
+    await pass(WINDOW_MS.list);
 
-    expect(reads()).toEqual([1, 0]);
+    expect(reads()).toEqual([0, 0]);
   },
 );
 

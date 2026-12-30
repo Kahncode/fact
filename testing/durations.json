@@ -170,7 +170,6 @@
   "api/tests/test_start_next_scheduled.py": 5.8,
   "api/tests/test_start_next_scoring.py": 6.5,
   "api/tests/test_started_tasks.py": 0.2,
-  "api/tests/test_starved_projects.py": 7.2,
   "api/tests/test_stop.py": 1.4,
   "api/tests/test_stop_all.py": 0.9,
   "api/tests/test_stop_force.py": 1.1,

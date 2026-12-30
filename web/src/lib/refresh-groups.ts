@@ -44,8 +44,6 @@ export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
     case "notifications":
       return "count";
     case "projects":
-      // the list says which projects have nothing to start, a row of the inbox (`useStarvedProjects`)
-      if (second === undefined) return "count";
       return WATCHED.has(third) ? "open" : "list";
     case "insights":
       return "insights";
@@ -147,11 +145,6 @@ function staleByTask([, second, , view, , part]: QueryKey, task: string): boolea
   );
 }
 
-/** The list of projects, never one's own reads: whether each is starved follows its runs and its problems. */
-function isProjectList([root, second]: QueryKey): boolean {
-  return root === "projects" && second === undefined;
-}
-
 /** Whether the hint makes the query stale. */
 export function isStaleBy(client: QueryClient, query: Query, change: Change): boolean {
   const key = query.queryKey;
@@ -166,14 +159,14 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       const run = change.run ?? change.id;
       if (root === "runs") return staleByRun(query, run, false);
       if (root === "tasks") return key[2] !== "one" || aboutTask(client, query, run);
-      return root === "insights" || isProjectList(key);
+      return root === "insights";
     }
     case "task":
       if (root === "runs") return staleByTask(key, change.id);
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":
-      return root === "notifications" || isProjectList(key);
+      return root === "notifications";
     case "project":
       return root === "projects";
   }
