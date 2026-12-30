@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { useCommitPlan } from "@/api/planning-queries";
 import { resultsChatQuery, useTakeEnding, type ResultsChat } from "@/api/results-chat-queries";
-import { useStartedChat } from "@/api/started-chats";
+import { isSaid, startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { EditChanges, EditPrCard, PrLink } from "@/components/plan/edit-parts";
 import { prState } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
@@ -19,7 +19,7 @@ import { ANSWER_FIRST } from "@/lib/chat-questions";
 import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
-import { ENDING_ADMINS, ENDINGS } from "@/lib/results-chat";
+import { ENDING_ADMINS, ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
 import { openPrWhy } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
@@ -170,21 +170,40 @@ function Session({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => un
   );
 }
 
+/** A chat just started here, as far as it is known before it is read. */
+function startedResultsChat(
+  project: string,
+  key: string,
+  started: StartedChat | undefined,
+): ResultsChat | undefined {
+  const about = resultsOfChatKey(key);
+  if (!about || !isSaid(started)) return undefined;
+  const title = startedTitle(started);
+  return { project, ...about, title, key, state: "running", run_id: started.runId };
+}
+
 /** The chat on results of task `chatKey`, loaded: its session, else its loading or error state. */
 export function ResultsChatPage({ project, chatKey }: { project: string; chatKey: string }) {
   const chat = useQuery(resultsChatQuery(project, chatKey));
+  const started = useStartedChat(chatKey);
   const { refetch } = chat;
-  if (chat.isPending) return <Loading label="Loading the chat…" size="page" />;
-  if (!chat.data)
-    return (
-      <div className={cn("py-6", PAGE_CLASSES.wide)}>
-        <ErrorState
-          message="Could not load the chat"
-          error={chat.error}
-          onRetry={() => void refetch()}
-        />
-      </div>
-    );
-  // a new run is a new session: its composer and its reads start afresh
-  return <Session key={chat.data.run_id ?? "none"} chat={chat.data} onAnswered={refetch} />;
+  const shown = chat.data ?? startedResultsChat(project, chatKey, started);
+  return (
+    <>
+      {!shown && chat.isPending && <Loading label="Loading the chat…" size="page" />}
+      {!chat.data && chat.isError && (
+        <div className={cn("py-6", PAGE_CLASSES.wide)}>
+          <ErrorState
+            message="Could not load the chat"
+            error={chat.error}
+            onRetry={() => void refetch()}
+          />
+        </div>
+      )}
+      {shown && (
+        // a new run is a new session: its composer and its reads start afresh
+        <Session key={shown.run_id ?? "none"} chat={shown} onAnswered={refetch} />
+      )}
+    </>
+  );
 }

@@ -11,7 +11,7 @@ import {
   useSendMessage,
 } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
-import type { StartedChat } from "@/api/started-chats";
+import { isSaid, type StartedChat } from "@/api/started-chats";
 import type { SentMessage } from "@/components/plan/conversation";
 import { useAttachments } from "@/components/plan/use-attachments";
 import { useComposing } from "@/components/plan/use-composing";
@@ -66,7 +66,8 @@ export function useSession(
   const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>
-    started?.runId === runId && started && (started.message || started.files.length > 0)
+    // a task's body opens the conversation by itself, unless it came with files, which only the message has
+    isSaid(started) && started.runId === runId && (!started.isTaskBody || started.files.length > 0)
       ? [{ text: started.message, answers: [], files: started.files, after: 0, taken: true }]
       : [],
   );

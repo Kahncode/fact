@@ -109,8 +109,7 @@ export function useNewTask(
     mutationFn: ({ message, choice, files }: NewChatMessage) =>
       postSession(project, message, choice, files),
     onSuccess: (started, { message, files }) => {
-      // its text is the task's body, shown from there; its files are only in the conversation, once recorded
-      if (files?.length) keepStart(client, started.key, started.run.run_id, message, files);
+      keepStart(client, started.key, started.run.run_id, message, files, true);
       show(started);
       return refetch();
     },

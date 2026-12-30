@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/api/client";
 import { useCommitPlan } from "@/api/planning-queries";
-import { useStartedChat, type StartedChat } from "@/api/started-chats";
+import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
@@ -31,6 +31,7 @@ import { isDiscarded, isSettled } from "@/lib/planning-draft";
 import { asApplied, asProposal, onlyUpdates } from "@/lib/proposal";
 import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
+import { startedTask } from "@/lib/started-task";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,7 @@ import { cn } from "@/lib/utils";
 // `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
 // ended, a draft keeps its composer, Send resuming it (`PlanEnded`). A task with no planning run, or a tracker task
 // whose draft was discarded, opens its chat not started (`TaskFirstMessage`): Send starts its run. One just started
-// shows its run at once (`useStartedChat`), before the task, which names its runs, is read again.
+// shows its run and message at once (`useStartedChat`), before the task, which names its runs, is read.
 
 type Task = Schemas["TaskDetail"];
 type Session = Schemas["SessionStatus"];
@@ -140,7 +141,7 @@ function Planning({
       model={model}
       lead={<HeldRow task={task} />}
       opening={
-        isSessionTaskKey(task.key)
+        isSessionTaskKey(task.key) && task.body
           ? { body: task.body, author: task.body_author ?? undefined }
           : undefined
       }
@@ -236,11 +237,12 @@ function placeholder(live: Session | undefined, complete: boolean): string {
 export function PlanningChat({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   const first = useStartedChat(taskKey);
-  const unread =
-    first !== undefined && task.data?.runs.some((run) => run.id === first.runId) === false;
+  // one just started here shows at once, the same page taking the task once read
+  const shown = task.data ?? (isSaid(first) ? startedTask(taskKey, first) : undefined);
+  const unread = first !== undefined && shown?.runs.some((run) => run.id === first.runId) === false;
   return (
     <SessionVariantContext value="planning">
-      {task.isPending && <Loading label="Loading the planning session…" size="page" />}
+      {!shown && task.isPending && <Loading label="Loading the planning session…" size="page" />}
       {task.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
           <ErrorState
@@ -250,11 +252,11 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
           />
         </div>
       )}
-      {task.data &&
-        (opensEmpty(task.data) && !unread ? (
-          <TaskFirstMessage project={project} task={task.data} />
+      {shown &&
+        (opensEmpty(shown) && !unread ? (
+          <TaskFirstMessage project={project} task={shown} />
         ) : (
-          <Planning project={project} task={task.data} first={first} />
+          <Planning project={project} task={shown} first={first} />
         ))}
     </SessionVariantContext>
   );

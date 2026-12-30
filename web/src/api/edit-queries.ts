@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api } from "@/api/client";
@@ -52,12 +52,24 @@ export function useStartEdit(project: string) {
   const client = useQueryClient();
   const refetch = useRefetchEdit();
   return useMutation({
+    mutationKey: startEditKey(project),
     mutationFn: (sent: EditMessage) => postEdit(project, sent),
-    onSuccess: ({ key, run }, { message, files }) => {
-      if (files?.length) keepStart(client, key, run.run_id, message, files);
+    onSuccess: ({ key, run, resumed }, { message, files }) => {
+      keepStart(client, key, run.run_id, message, files, !resumed);
       return refetch();
     },
   });
+}
+
+const startEditKey = (project: string) => ["start-edit", project];
+
+/** The message `useStartEdit` is sending, until the edit it starts is read. */
+export function useSendingEdit(project: string): EditMessage | undefined {
+  const sending = useMutationState({
+    filters: { mutationKey: startEditKey(project), status: "pending" },
+    select: (mutation) => mutation.state.variables as EditMessage,
+  });
+  return sending.at(-1);
 }
 
 /** Discard the project's edit draft, as planning's Discard: its run cancelled, its work branch deleted. */
