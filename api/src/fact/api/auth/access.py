@@ -138,6 +138,12 @@ def listed_ids(viewer: Viewer) -> frozenset[int] | None:
     return frozenset(viewer.roles) | viewer.internal if viewer.principal is Principal.USER else frozenset()
 
 
+def acts_in(viewer: Viewer) -> frozenset[int]:
+    """Return the projects the person's pages list and they may act in."""
+    needed = RANK[NEEDS[Action.WRITE]]
+    return frozenset(p for p, role in viewer.roles.items() if RANK[role] >= needed) | viewer.internal
+
+
 def lists_unaddressed(viewer: Viewer) -> bool:
     """Whether the viewer's lists show what is about no project (a factory problem): a factory admin's do."""
     return is_factory_admin(viewer)

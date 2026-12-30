@@ -19,7 +19,7 @@ from typing import Annotated
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.auth import USER
-from fact.api.auth.access import Action, Viewer, can, listed_ids, lists_unaddressed
+from fact.api.auth.access import Action, Principal, Viewer, acts_in, can, listed_ids, lists_unaddressed
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -164,11 +164,14 @@ async def problems_to_fix(request: Request, session: Session) -> list[ProblemRow
     """
     Home's row of each project with a problem a person must fix: the most severe, and how many more the project has.
 
-    Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is left out.
+    Only of the projects the person may write (`acts_in`), as their devices are told; the service gets every one.
+    Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is
+    left out.
     """
     query = select(Project.id, Project.name)
-    if (ids := listed_ids(request.state.viewer)) is not None:
-        query = query.where(Project.id.in_(ids))
+    viewer: Viewer = request.state.viewer
+    if viewer.principal is not Principal.SERVICE:
+        query = query.where(Project.id.in_(acts_in(viewer)))
     names = dict((await session.execute(query)).all())
     return [each.row() for each in await to_fix(session, names)]
 

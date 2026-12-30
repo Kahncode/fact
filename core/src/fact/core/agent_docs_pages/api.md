@@ -113,7 +113,7 @@ project.
 | `POST /api/v1/projects/{project}/onboarding/check` | write | Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again). |
 | `POST /api/v1/projects/{project}/pause` | admin | Start nothing in the project by itself; runs already going continue, and Run now still starts. |
 | `POST /api/v1/projects/{project}/planning-sessions` | write | Start a planning session (New task): its session task, the person's first message as its body, and its run. |
-| `GET /api/v1/projects/{project}/problems` | read | List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order. |
+| `GET /api/v1/projects/{project}/problems` | write | List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order. |
 | `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` | admin | Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403. |
 | `GET /api/v1/projects/{project}/repository-confirmations` | admin | List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub. |
 | `GET /api/v1/projects/{project}/repository-setup` | admin | Each repository's setup checklist, advice only; reads GitHub, writes nothing. |

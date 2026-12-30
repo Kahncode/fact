@@ -23,7 +23,8 @@ import { LOGIN_PATH } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 // The banners at the top of every page of a project (docs/spec/project-problems.md, Project problems): its
-// problems', and a project seen read only: by an anonymous visitor of a public project, or by a signed-in viewer.
+// problems', for whoever may write it, and a project seen read only: by an anonymous visitor of a public project, or by
+// a signed-in viewer.
 
 type Problem = Schemas["ProjectProblem"];
 

@@ -22,7 +22,7 @@ held and why (`held`: paused); each also keeps its project's stored problem (`pr
 budget for the rest of the UTC day (`projects.budget_lifted_at`, `fact.api.budgets`): its held runs and tasks go on.
 
 `GET /projects/{project}/problems` lists what stops or weakens the whole project, most severe first
-(`fact.api.project_problems`): the UI's one banner shows the first.
+(`fact.api.project_problems`), to whoever may write it: the UI's one banner shows the first.
 """
 
 from typing import Annotated
@@ -143,7 +143,7 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
     return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), pools=pools, spend=spend)
 
 
-@router.get("/projects/{project}/problems", dependencies=[project("read", by_project(), anonymous=True)])
+@router.get("/projects/{project}/problems", dependencies=[project("write", by_project())])
 async def get_project_problems(project: str, request: Request, session: Session) -> list[ProjectProblem]:
     """List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order."""
     row = await project_or_404(session, project)

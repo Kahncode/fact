@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import quote
 
-from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
+from fact.api.auth.access import Viewer, acts_in, lists_unaddressed
 from fact.api.authors import author_name
 from fact.api.project_problem_items import is_problem
 from fact.api.project_problem_rows import to_fix
@@ -49,12 +49,6 @@ class Waiting:
     def keys(self) -> tuple[str, ...]:
         """What a device must know of to have heard of all of it."""
         return self.holds or (self.key,)
-
-
-def acts_in(viewer: Viewer) -> frozenset[int]:
-    """Return the projects the person's pages list and they may act in."""
-    needed = RANK[NEEDS[Action.WRITE]]
-    return frozenset(p for p, role in viewer.roles.items() if RANK[role] >= needed) | viewer.internal
 
 
 async def waiting_on(session: AsyncSession, user: User, viewer: Viewer) -> list[Waiting]:
