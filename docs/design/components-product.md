@@ -316,6 +316,15 @@ Any other image of a reply is a link, never loaded.
 
 **In a person's message** (`plan/person-files`) the files they attached follow its text, 8 px apart. A picture is drawn as in a reply, its name as its caption. Any other file, HTML and SVG included, is never drawn: the `download` icon and its name in `sage-ink`, then its size in `text-xs` muted (`fx-msgfile` in the mockup), a link that downloads it, 44 px high on a narrow window. Once the run's files are deleted, each is the "File deleted" box.
 
+### ChatPopup
+
+`chats/chat-popup` (`fx-chatpop` in the mockup). A chat over the page, from 1024 px ([spec](../spec/ui-chats.md#a-chat-over-any-page)). 400 px wide and 600 px high, less when the window is shorter, 20 px from the right edge under the tab row, on `card` with a border and the popover's shadow. It sits under dialogs, menus and [ReadyCards](#readycards). It is a dialog that is not modal: the page behind stays in use, and the focus moves to the message field when it opens and back to the icon when it closes.
+
+- **Its header**: the chat's title in medium weight with the `picker` icon, a button that opens the recent chats (a menu, each with its `StatusDot` and state, then All chats); project, state and cost under it in Small muted; then New chat (secondary, `sm`, `add`), Open the chat's page (`fullScreen`) and Close, both ghost icon buttons.
+- **Its body** is the narrow layout's chat, with 36 px controls in place of 44.
+
+**What a chat is about** (`fx-about`), in the popup and in a chat's page alike: a 36 px row over the conversation with the thing's icon and "About" with its name, a link. Before the first message it has × instead of the link.
+
 ### ReadyCards
 
 `chats/ready-cards` (`fx-readies` in the mockup). While fact is in front, a card for each other chat whose turn it is now ([notifications](../spec/notifications.md#while-fact-is-in-front)). They stack 8 px apart over the page, on the popover's surface and shadow: under the header at the right, 360 px wide, or across the top on a narrow window. A card has the `ai` icon, the chat's title in medium weight with its project in Small muted at the right, its state under it in `ink-muted` with its `StatusDot`, and Close; a long title is cut with an ellipsis. A press opens the chat, a swipe to either side dismisses it, and it leaves after 4 seconds unless it is touched or hovered. They are a polite live region and never take the focus.

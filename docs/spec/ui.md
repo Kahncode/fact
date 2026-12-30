@@ -93,7 +93,7 @@ On a window from 1024 px, the header is as tall on every page, its tab row empty
 **The tabs count one project; the header's icons count every project.** From every page:
 
 - **the inbox icon** opens Home's Inbox (`/inbox`), with how many tasks need you in every project. A project's own inbox is its Inbox tab.
-- **the chats icon** (`ai`) opens Home's Chats (`/chats`), with every project's Your turn count. A project's own chats are its Chats tab.
+- **the chats icon** (`ai`) opens [a chat over the page](ui-chats.md#a-chat-over-any-page), with every project's Your turn count. On the Chats pages it opens Home's Chats (`/chats`). A project's own chats are its Chats tab. The narrow header has this icon too.
 
 Each count is a `CountBadge`, gone at 0. A public visitor sees neither icon.
 
@@ -207,5 +207,4 @@ Why: a hint carries no data, so each one costs a read of the database for every 
 
 ## Still open
 
-- **A chat from any page.** A person should be able to start a chat about the page they are on, and keep the page in view. How it shows is not decided: a panel beside the page, a popup from the header or a bubble at the bottom right, and on a phone full screen or a sheet. Decided already: every button that opens a chat today stays, and a chat opened this way only knows which page it came from, so it never holds a task back from the scheduler.
-- The narrow layout shows what waits across projects only on Home: its header has no inbox or chats icon, and a project's bottom bar counts that project alone. Whether the narrow header gets the two icons, in its tight space, is not decided.
+- The narrow layout shows what waits in the Inbox across projects only on Home: its header has no inbox icon, and a project's bottom bar counts that project alone. Whether the narrow header gets it, in its tight space, is not decided.
