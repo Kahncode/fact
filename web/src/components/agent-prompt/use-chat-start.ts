@@ -107,8 +107,8 @@ async function onEdit(client: QueryClient, project: string, message: string) {
       return { project, key: edit.key, ...(message !== AI_EDIT && { prefill: message }) };
     },
     async () => {
-      const { key, run } = await postEdit(project, { message });
-      keepStart(client, key, run.run_id, message);
+      const { key, run, resumed } = await postEdit(project, { message });
+      keepStart(client, key, run.run_id, message, !resumed);
       return { project, key };
     },
   );
@@ -157,7 +157,11 @@ async function onMessage(client: QueryClient, project: string, message: string) 
       const found = tasks.find((task) => task.body.trim() === message.trim());
       return found && { project, key: found.key };
     },
-    async () => ({ project, key: (await postSession(project, message)).key }),
+    async () => {
+      const { key, run } = await postSession(project, message);
+      keepStart(client, key, run.run_id, message, true);
+      return { project, key };
+    },
   );
 }
 

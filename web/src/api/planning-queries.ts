@@ -86,12 +86,14 @@ export function useNewTask(
   project: string,
   onStarted: (started: Schemas["PlanningStarted"]) => void,
 ) {
+  const client = useQueryClient();
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: ({ message, choice }: { message: string; choice?: string | undefined }) =>
       postSession(project, message, choice),
-    onSuccess: (started) => {
+    onSuccess: (started, { message }) => {
+      keepStart(client, started.key, started.run.run_id, message, true);
       show(started);
       return refetch();
     },

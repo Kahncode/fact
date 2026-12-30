@@ -7,6 +7,8 @@ import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/r
 export interface StartedChat {
   runId: string;
   message: string;
+  /** The message is the new task's body, which opens its conversation: none of the messages the conversation records. */
+  isTaskBody: boolean;
 }
 
 const startedKey = (key: string) => ["started-chat", key];
@@ -19,12 +21,23 @@ function startedChatQuery(key: string) {
 }
 
 /** Keep that `message` ("": answers, whose words only the API has) started run `runId` of chat `key`. */
-export function keepStart(client: QueryClient, key: string, runId: string, message = "") {
-  const started: StartedChat = { runId, message };
+export function keepStart(
+  client: QueryClient,
+  key: string,
+  runId: string,
+  message = "",
+  isTaskBody = false,
+) {
+  const started: StartedChat = { runId, message, isTaskBody };
   client.setQueryData<StartedChat>(startedKey(key), started);
 }
 
 /** The run last started here on chat `key`, if any. */
 export function useStartedChat(key: string | null | undefined): StartedChat | undefined {
   return useQuery(startedChatQuery(key ?? "")).data;
+}
+
+/** A just-started chat's title until it is read: its first message's first line, as the API titles a session task. */
+export function startedTitle(message: string): string {
+  return message.trim().split("\n", 1)[0]?.trim() ?? "";
 }

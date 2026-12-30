@@ -1,7 +1,8 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
+import { keepStart } from "@/api/started-chats";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
@@ -46,11 +47,27 @@ export function postEdit(project: string, { message, answers = [] }: EditMessage
  * message is the first one, or the continued session's instruction.
  */
 export function useStartEdit(project: string) {
+  const client = useQueryClient();
   const refetch = useRefetchEdit();
   return useMutation({
+    mutationKey: startEditKey(project),
     mutationFn: (sent: EditMessage) => postEdit(project, sent),
-    onSuccess: refetch,
+    onSuccess: ({ key, run, resumed }, { message }) => {
+      keepStart(client, key, run.run_id, message, !resumed);
+      return refetch();
+    },
   });
+}
+
+const startEditKey = (project: string) => ["start-edit", project];
+
+/** The message `useStartEdit` is sending, until the edit it starts is read; "" with none. */
+export function useSendingEdit(project: string): string {
+  const sending = useMutationState({
+    filters: { mutationKey: startEditKey(project), status: "pending" },
+    select: (mutation) => (mutation.state.variables as EditMessage).message,
+  });
+  return sending.at(-1) ?? "";
 }
 
 /** Discard the project's edit draft, as planning's Discard: its run cancelled, its work branch deleted. */
