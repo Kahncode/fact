@@ -3,27 +3,33 @@ import {
   CHAT_STATES,
   outcomeWord,
   workflowTag,
-  type Chat,
   type EndedChat,
+  type ListedChat,
 } from "@/components/chats/model";
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
 import { StatusDot } from "@/components/ui/status-dot";
+import type { ChatState } from "@/lib/chat-state";
 import { useNarrow } from "@/lib/narrow";
+import { pauseText } from "@/lib/run-wait";
 import type { Status } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 // One row of the Chats list (docs/spec/ui-chats.md, Chats; DESIGN.md, Components: Chat row): its state's
-// dot, the title (bold while unread), the state's word, the last message's first lines, then its age and tags at the
+// dot, the title (bold while unread), the state's word, what paused it, the last message's first lines, then its age and tags at the
 // right: `plan` or `AI edit`, and on Home the project. The opened row is a soft sage, hover a light fill.
 // A row of the History is the same, never bold, with how the chat ended in place of its state, and what a search found in
 // place of the last message. On a narrow window the title is whole, and one line under the message holds the state, the tags and the age.
 
-const STATE_TEXT: Record<Chat["state"], string> = {
+const STATE_TEXT: Record<ChatState, string> = {
   answering: "text-status-running",
   your_turn: "text-ink",
   ready_to_commit: "text-status-passed",
+  committing_plan: "text-status-running",
   ready_for_pr: "text-status-passed",
+  opening_pr: "text-status-running",
+  saving_draft: "text-status-running",
+  paused: "text-ink-muted",
   in_review: "text-ink",
   draft: "text-ink-muted",
 };
@@ -34,28 +40,35 @@ interface Shown {
   pulse: boolean;
   /** Its state's word, or how it ended. */
   word: string;
+  /** What paused it. */
+  why?: string | undefined;
   tone: string;
   text: string;
   at: string;
   unread: boolean;
 }
 
-function shownOf(chat: Chat | EndedChat): Shown {
+/** The tone of a chat that ended, by whether it came to something. */
+const endedTone = (reached: boolean) => (reached ? "text-status-passed" : "text-ink-muted");
+
+function shownOf(chat: ListedChat | EndedChat): Shown {
   if ("outcome" in chat) {
     const reached = cameToSomething(chat.outcome);
     return {
       status: reached ? "passed" : "queued",
       pulse: false,
       word: outcomeWord(chat),
-      tone: reached ? "text-status-passed" : "text-ink-muted",
+      tone: endedTone(reached),
       text: chat.passage ?? chat.last_message,
       at: chat.ended_at,
       unread: false,
     };
   }
-  const { status, word, pulse = false } = CHAT_STATES[chat.state];
+  const { status, word, pulse = false } = chat.ended ?? CHAT_STATES[chat.state];
+  const tone = chat.ended ? endedTone(status === "passed") : STATE_TEXT[chat.state];
+  const why = chat.paused ? pauseText(chat.paused) : undefined;
   const { last_message: text, last_at: at, unread } = chat;
-  return { status, pulse, word, tone: STATE_TEXT[chat.state], text, at, unread };
+  return { status, pulse, word, why, tone, text, at, unread };
 }
 
 function NarrowBody({
@@ -63,7 +76,7 @@ function NarrowBody({
   shown,
   showProject,
 }: {
-  chat: Chat | EndedChat;
+  chat: ListedChat | EndedChat;
   shown: Shown;
   showProject: boolean;
 }) {
@@ -75,6 +88,7 @@ function NarrowBody({
       <span className="line-clamp-2 text-xs wrap-anywhere text-ink-muted">{shown.text}</span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className={cn("font-medium", shown.tone)}>{shown.word}</span>
+        {shown.why && <span className="wrap-anywhere">{shown.why}</span>}
         {showProject && <Tag muted>{chat.project}</Tag>}
         <Tag muted>{workflowTag(chat)}</Tag>
         <RelativeTime value={shown.at} />
@@ -89,7 +103,7 @@ export function ChatRow({
   opened,
   onOpen,
 }: {
-  chat: Chat | EndedChat;
+  chat: ListedChat | EndedChat;
   /** Home's list spans projects: each row names its project. */
   showProject: boolean;
   opened: boolean;
@@ -120,6 +134,9 @@ export function ChatRow({
                 {chat.title}
               </span>
               <span className={cn("text-xs font-medium", shown.tone)}>{shown.word}</span>
+              {shown.why && (
+                <span className="text-xs wrap-anywhere text-muted-foreground">{shown.why}</span>
+              )}
               <span className="line-clamp-2 text-xs text-ink-muted">{shown.text}</span>
               {showProject && (
                 <span className="mt-0.5 flex gap-1">

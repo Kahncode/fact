@@ -21,12 +21,12 @@ export interface SessionCopy {
   commit: string;
   commitIcon: IconName;
   /** The commit's row in the conversation (docs/spec/ui-chats.md, Actions in the conversation): running, failed,
-   * done; the header's chip says the first and the last too. */
+   * done. */
   committing: string;
   commitFailed: string;
   committed: string;
-  /** The header's chip once the commit ended the run. */
-  done: string;
+  /** The header's word once the commit ended the run; none where that opened a PR: it is then In review. */
+  done?: string;
   /** The panel's name beside Chat, on a narrow window. */
   panel: string;
   /** What the panel holds, and its empty state. */
@@ -58,7 +58,6 @@ const OPEN_PR = {
   committing: "Opening the PR",
   commitFailed: "The PR was not opened",
   committed: "PR opened",
-  done: "In review",
   panel: "Changes",
   changes: ".fact/ changes",
   noChange: "No change yet",

@@ -66,7 +66,7 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByText("Draft saved", { selector: "span" })).toBeInTheDocument();
+  expect(await screen.findByText("Draft", { selector: "span" })).toBeInTheDocument();
   expect(
     await screen.findByRole("listitem", { name: "feat(api): the CSV route" }),
   ).toBeInTheDocument();
@@ -105,13 +105,14 @@ test("a message to a draft shows the run it started before the task is read agai
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByText("Draft saved", { selector: "span" })).toBeInTheDocument();
+  expect(await screen.findByText("Draft", { selector: "span" })).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Skip empty rows" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  expect(await screen.findByText("Waiting for you", { selector: "span" })).toBeInTheDocument();
+  // nobody spoke in the new run yet
+  expect(await screen.findByText("Answering…", { selector: "span" })).toBeInTheDocument();
 });
 
 test("a discarded session task keeps its composer, where a message continues it, with no Discard draft", async () => {

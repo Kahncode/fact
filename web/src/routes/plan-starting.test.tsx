@@ -68,7 +68,7 @@ test("a chat Plan started shows its message at once, and takes what the person a
 
   expect(await screen.findByText("Getting ready…")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Conversation" })).toHaveTextContent("Plan this task.");
-  expect(screen.getByRole("status")).toHaveTextContent("Getting ready");
+  expect(screen.getByRole("status")).toHaveTextContent("Answering");
   const field = screen.getByRole("textbox", { name: "Message" });
   expect(field).toHaveFocus();
   expect(field).toHaveAttribute("placeholder", "Add anything it should know…");

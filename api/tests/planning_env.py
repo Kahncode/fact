@@ -53,6 +53,7 @@ class FakeTemporal(FakeRoute):
         self.ending: asyncio.Event | None = None
         self.cancelling = asyncio.Event()
         self.statuses: dict[str, WorkflowStatus] = {}  # what each workflow's status query answers; others fail
+        self.queried: list[str] = []  # each workflow whose status was asked, in order
 
     async def start_workflow(
         self,
@@ -87,6 +88,7 @@ class FakeTemporal(FakeRoute):
             return SessionAck()
 
         async def query(self, _name: str, **_kwargs: object) -> WorkflowStatus:
+            self.fake.queried.append(self.workflow_id)
             if self.workflow_id not in self.fake.statuses:
                 msg = f"no status for {self.workflow_id}"
                 raise RuntimeError(msg)

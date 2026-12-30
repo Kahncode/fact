@@ -68,6 +68,7 @@ export function FirstMessage({
           crumbs={crumbs}
           run={undefined}
           session={undefined}
+          state={pending ? "answering" : undefined}
         />
       }
       conversation={

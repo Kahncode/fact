@@ -11,6 +11,7 @@ import {
   useSendMessage,
 } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
+import { Refusal } from "@/api/refusal";
 import { isSaid, type StartedChat } from "@/api/started-chats";
 import type { SentMessage } from "@/components/plan/conversation";
 import { useAttachments } from "@/components/plan/use-attachments";
@@ -21,6 +22,7 @@ import {
   type ChatQuestion,
   type QuestionAnswer,
 } from "@/lib/chat-questions";
+import { chatState } from "@/lib/chat-state";
 
 // What a session page holds of its run, whatever its variant (planning, AI edit): the run, its interactive step's live
 // state, the conversation, the composer's text and model pick, and Send (a message shown at once, pending, until the conversation or
@@ -30,6 +32,8 @@ import {
 type Message = Schemas["MessageOut"];
 
 const NO_QUESTIONS: readonly ChatQuestion[] = [];
+/** The status of `GET /runs/{id}/session` when the run is in no interactive step. */
+const IN_NO_SESSION = 409;
 
 interface Pending extends SentMessage {
   /** How many messages the conversation held when it was sent: it lands among the ones after. */
@@ -102,6 +106,14 @@ export function useSession(
   // a message clears what the last turn said (the plan complete, the check passed, what it asked): until the session is
   // read again, the last read is stale
   const stale = session.dataUpdatedAt < sentAt || send.isPending;
+  // a run in no session any more answers 409, whatever was read before
+  const inNoSession = session.error instanceof Refusal && session.error.status === IN_NO_SESSION;
+  const state = chatState({
+    run: run.data,
+    session: inNoSession ? "none" : (session.data ?? (session.isError ? "unknown" : undefined)),
+    messages: conversation.data,
+    sent: stale || waited.length > 0,
+  });
   /** Send a message, or the answers to what the agent asked, whose words the card keeps (`useQuestions`). */
   const sendMessage = (text: string, answers: QuestionAnswer[]) => {
     setSentAt(Date.now()); // before the request: the session read after it answers is fresh again
@@ -141,6 +153,8 @@ export function useSession(
     canSend: waiting || live?.state === "thinking" || starting,
     /** The chat was started and its agent has not replied yet: a message joins its first turn. */
     starting,
+    /** Where the chat stands, as its header and its row say it; none before it starts, and until it is read. */
+    state,
     messages,
     pending: waited,
     /** The last message sent replaced the one queued before it. */

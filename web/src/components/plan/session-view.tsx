@@ -3,12 +3,13 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
 import { Conversation, type OpeningMessage, type TimedRow } from "@/components/plan/conversation";
-import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
+import { PlanHeader } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { useActionRows, type ActionOptions } from "@/components/plan/use-action-rows";
 import { ActionError } from "@/components/ui/action-error";
+import type { ChatWord } from "@/lib/chat-state";
 import { withoutActionMessages } from "@/lib/session-action";
 import { useSessionCopy } from "@/lib/session-variant";
 
@@ -52,7 +53,7 @@ export function SessionView({
   discardKey,
   discard = true,
   ended,
-  endedState,
+  endedWord,
   empty,
   onPaused,
   actions = {},
@@ -72,8 +73,8 @@ export function SessionView({
   /** Whether the session keeps a draft Discard deletes: a gate's chat has none, and ends with its gate. */
   discard?: boolean;
   ended: ReactNode;
-  /** The header's state once the run ended, when the run alone does not say it (an AI edit's PR). */
-  endedState?: SessionState | undefined;
+  /** How the chat ended, when the run alone does not say it (an AI edit's PR). */
+  endedWord?: ChatWord | undefined;
   /** What a conversation without a message says. */
   empty?: ReactNode;
   onPaused?: () => void;
@@ -106,8 +107,9 @@ export function SessionView({
           crumbs={crumbs}
           run={model.run}
           session={live}
-          starting={starting}
-          ended={model.going ? undefined : endedState}
+          started={model.runId !== ""}
+          state={model.state}
+          ended={model.going ? undefined : endedWord}
         />
       }
       conversation={
@@ -121,6 +123,7 @@ export function SessionView({
           pending={model.pending}
           sentFiles={model.attached.sent}
           starting={starting}
+          paused={model.state === "paused" ? model.run?.paused : undefined}
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
           empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}

@@ -1,0 +1,87 @@
+"""
+A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, its conversation and its session say.
+
+`chat_state` is the one rule, the first match first, which the open chat's header applies too (`web/src/lib/chat-state.ts`):
+
+- its run opened its PR: `in_review`; its run ended, however it ended: `draft`;
+- nobody spoke yet in this run, or the person spoke last: `answering`;
+- the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
+  `committing_plan`, or `opening_pr` for a chat that opens its own PR; it saves its draft: `saving_draft`;
+- the run is in no session any more, its step ended: it finishes its commit, `committing_plan` or `opening_pr`;
+- the session waits and may commit: `ready_to_commit` or `ready_for_pr`, unless its last commit failed (`commit_error`,
+  until the agent says the plan is complete again);
+- else `your_turn`, also when the status cannot be read.
+
+Only the workflow knows what its session does, so `read_statuses` asks it, for the open runs where the agent or fact spoke
+last alone. A chat going on by itself (`WORKING`) whose run is paused (`fact.api.run_holds.paused_runs`) is `paused`;
+one that waits on the person stays so.
+"""
+
+import asyncio
+from typing import Any
+
+from fact.api.chat_schemas import ChatState
+from fact.api.temporal import run_client
+from fact.core.enums import RunOutcome, RunStatus
+from fact.core.gates import STATUS, SessionState, WorkflowStatus
+from fact.core.logging import get_logger
+from fact.core.models import Run
+from fact.core.tasks import opens_own_pr
+from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession
+from temporalio.client import WorkflowHandle
+
+log = get_logger(__name__)
+
+STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `your_turn`
+WORKING: frozenset[ChatState] = frozenset({"answering", "committing_plan", "opening_pr", "saving_draft"})
+
+
+async def read_statuses(request: Request, session: AsyncSession, runs: list[Run]) -> dict[str, WorkflowStatus]:
+    """Return the workflow status of each of `runs`, by run id, asked at once; one that cannot be read is left out."""
+    handles = []
+    for run in runs:
+        try:
+            client = await run_client(request.app.state.temporal, session, run)
+        except Exception as exc:  # noqa: BLE001 - Temporal out of reach: the chat reads `your_turn`
+            log.debug("chat_status_unreachable", run_id=run.id, error=str(exc))
+            continue
+        handles.append((run.id, client.get_workflow_handle(run.workflow_id)))
+
+    async def read(run_id: str, handle: WorkflowHandle[Any, Any]) -> WorkflowStatus | None:
+        try:
+            return await asyncio.wait_for(handle.query(STATUS, result_type=WorkflowStatus), STATUS_TIMEOUT)
+        except Exception as exc:  # noqa: BLE001 - a status that cannot be read: the chat reads `your_turn`
+            log.debug("chat_status_failed", run_id=run_id, error=str(exc))
+            return None
+
+    found = await asyncio.gather(*(read(run_id, handle) for run_id, handle in handles))
+    return {run_id: status for (run_id, _), status in zip(handles, found, strict=True) if status is not None}
+
+
+def _session_state(status: WorkflowStatus | None, *, own_pr: bool) -> ChatState:
+    """Return the state of an open chat where the agent or fact spoke last, from its workflow's status."""
+    if status is None:
+        return "your_turn"
+    live = status.session
+    if live is None or live.state == SessionState.COMMITTING:
+        return "opening_pr" if own_pr else "committing_plan"
+    if live.state in {SessionState.THINKING, SessionState.APPLYING}:
+        return "answering"
+    if live.state == SessionState.STOPPING:
+        return "saving_draft"
+    if live.can_commit and live.commit_error is None:
+        return "ready_for_pr" if own_pr else "ready_to_commit"
+    return "your_turn"
+
+
+def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) -> ChatState:
+    """
+    Return the state of the chat whose last run is `run`, pauses aside.
+
+    `agent_spoke`: the agent or fact spoke last in it. `status`: its workflow's, None when it was not or cannot be read.
+    """
+    own_pr = opens_own_pr(run.task_key)
+    if run.status == RunStatus.FINISHED:
+        return "in_review" if own_pr and run.outcome == RunOutcome.SUCCEEDED else "draft"
+    return _session_state(status, own_pr=own_pr) if agent_spoke else "answering"

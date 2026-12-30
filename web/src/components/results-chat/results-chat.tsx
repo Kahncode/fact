@@ -5,7 +5,7 @@ import { useCommitPlan } from "@/api/planning-queries";
 import { resultsChatQuery, useTakeEnding, type ResultsChat } from "@/api/results-chat-queries";
 import { isSaid, startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { EditChanges, EditPrCard, PrLink } from "@/components/plan/edit-parts";
-import { prState } from "@/components/plan/edit-state";
+import { prEnded } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession, type SessionModel } from "@/components/plan/use-session";
@@ -93,8 +93,8 @@ function Discussing({ chat, model }: { chat: ResultsChat; model: SessionModel })
           refused={take.error}
         />
       }
-      endedState={
-        chat.state === "ended" && chat.taken ? { status: "passed", words: "Answered" } : undefined
+      endedWord={
+        chat.state === "ended" && chat.taken ? { status: "passed", word: "Answered" } : undefined
       }
       panel={
         offer ? (
@@ -132,7 +132,7 @@ function Changing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
         keepDone: false,
       }}
       tail={!model.going && <EditPrCard edit={chat} run={run} />}
-      endedState={prState(chat)}
+      endedWord={prEnded(chat)}
       commit={
         <CommitButton why={why} count={undefined} pending={commit.isPending} onCommit={open} />
       }

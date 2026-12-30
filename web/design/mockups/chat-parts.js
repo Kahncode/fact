@@ -2,7 +2,7 @@
 // background-list, action-row, pr-card): a person's message, the agent's turn with its folded work, the live turn, the
 // background work, a notice, the actions a person asked for and an AI edit's PR card.
 (() => {
-  const small = (status, pulse = false) => `<i class="fx-dot ${status}${pulse ? " pulse" : ""}" style="width:8px;height:8px"></i>`;
+  const small = (status, pulse = false) => (status === "paused" ? `<i class="fx-dot paused">${icon("held")}</i>` : `<i class="fx-dot ${status}${pulse ? " pulse" : ""}" style="width:8px;height:8px"></i>`);
 
   /** A person's message; `note` marks one not taken yet (Sending, Queued), `act` its Cancel, `files` what it attaches (chat-attach.js). */
   const user = (text, { who = "You", note, act, files } = {}) =>
@@ -33,6 +33,8 @@
   /** The live turn: who, the pulsing dot, where it is ("Thinking", a real wait) and its seconds; then what it does. */
   const live = (doing, seconds, { who = "Planner", work = "", reply = "" } = {}) =>
     `<li class="fx-live" aria-live="polite"><b>${who}</b><span class="now">${small("running", true)}${doing}…<span class="t">${seconds}</span></span>${work}${reply ? `<div class="fx-prose">${reply}</div>` : ""}</li>`;
+  /** A paused chat's live turn: what paused it, nothing counting. */
+  const pausedTurn = (why, { who = "Planner" } = {}) => `<li class="fx-live" aria-live="polite"><b>${who}</b><span class="now">${small("paused")}Paused<span class="why">${why}</span></span></li>`;
   /** The call a live turn waits on, under its folded line. */
   const waitOn = (call) => `<p class="fx-waiton">${call}</p>`;
 
@@ -69,5 +71,5 @@
   /** The conversation: its rows, oldest first; `empty` what it says before its first message. */
   const convo = (rows) => `<ol class="fx-convo" aria-label="Conversation">${rows.join("")}</ol>`;
 
-  Object.assign(MK_CHATS, { small, user, answers, queued, edited, fold, turn, failedTurn, live, waitOn, background, notice, action, made, prCard, convo });
+  Object.assign(MK_CHATS, { small, user, answers, queued, edited, fold, turn, failedTurn, live, pausedTurn, waitOn, background, notice, action, made, prCard, convo });
 })();

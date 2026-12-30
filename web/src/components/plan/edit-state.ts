@@ -1,17 +1,15 @@
 import type { Schemas } from "@/api/client";
-import type { SessionState } from "@/components/plan/plan-header";
+import type { ChatWord } from "@/lib/chat-state";
 
-// An AI edit's state in its header once no run goes (docs/spec/ui-chats.md, Once the PR is open): its PR in review,
-// merged or closed.
+// How an AI edit ended, in its header (docs/spec/ui-chats.md, Once the PR is open): its PR merged or closed.
 
 type Edit = Schemas["CurrentEdit"];
 
-/** The header's state once no run goes and the edit opened its PR: in review, merged or closed. */
-export function prState(edit: Pick<Edit, "pr">): SessionState | undefined {
-  if (!edit.pr) return undefined;
-  if (edit.pr.state === "merged") return { status: "passed", words: "Merged" };
-  if (edit.pr.state === "closed") return { status: "queued", words: "Closed" };
-  return { status: "waiting", words: "In review" };
+/** How the edit ended once its PR did, merged or closed; none before: the chat's state says it. */
+export function prEnded(edit: Pick<Edit, "pr">): ChatWord | undefined {
+  if (edit.pr?.state === "merged") return { status: "passed", word: "Merged" };
+  if (edit.pr?.state === "closed") return { status: "queued", word: "Closed" };
+  return undefined;
 }
 
 /** Whether Send starts a new edit: none started yet, or the last one was discarded (it ended without a PR). */

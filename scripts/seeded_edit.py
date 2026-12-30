@@ -77,8 +77,11 @@ def record_start(
         return
     session = _Session(run_id=start.run_id, home=home)
     SESSIONS[workflow_id] = session
+    message = start.resume_message  # a message to a draft: the person's, recorded before the agent's answer to it
 
     async def opening(api: httpx.AsyncClient) -> None:
+        if message is not None:
+            await say(api, session, "person", message.author, message.text, stage=session.stage, files=message.files)
         await say(api, session, "agent", "Edit", session.reply, stage=session.stage)
 
     keep(started(client, session.run_id, opening, MANIFEST))

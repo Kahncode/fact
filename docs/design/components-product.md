@@ -220,19 +220,20 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 `chats/`. The list has a heading with New chat (`ai`, primary, `sm`: the list's main action, beside the open chat's own; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts and History without one, in History a search field, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
-A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit`, `gate` or `improve`), with the project's `Tag` beside it on Home.
+A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone, with what paused the chat under it (`text-xs`, muted); the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit`, `gate` or `improve`), with the project's `Tag` beside it on Home.
 
 | State | Tone |
 | --- | --- |
-| Answering | `running`, pulsing |
+| Answering, Committing the plan, Opening the PR, Saving the draft | `running`, pulsing |
 | Your turn | `waiting` |
 | Ready to commit, Ready for PR | `passed` |
 | In review | `waiting` |
 | Draft | `queued` |
+| Paused | `paused`: the pause icon, its word muted |
 | History: a plan committed, answered, PR merged, Runs started | `passed` |
 | History: PR closed, Closed | `queued` |
 
-Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window the rows are one card: the title whole, the last message, then one line with the state, the tags and the age; no `Kbd` footer. What a chat does is in [chats](../spec/ui-chats.md).
+Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window the rows are one card: the title whole, the last message, then one line with the state, what paused it, the tags and the age; no `Kbd` footer. What a chat does is in [chats](../spec/ui-chats.md).
 
 ### Composer
 
@@ -291,7 +292,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### Live turn
 
-`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". A chat just started reads "Getting ready…" in place of "Thinking…" and "Preparing the workspace" until the agent has its request. How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
+`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". A chat just started reads "Getting ready…" in place of "Thinking…" and "Preparing the workspace" until the agent has its request. How the agent is started is never said. A paused chat reads "Paused" there, with the pause icon and what paused it in `text-xs` muted, no pulse and no seconds; with no turn, as while a commit runs, that line ends the conversation. Its calls follow under it as they happen (`Turn work`).
 
 ### Chat file
 

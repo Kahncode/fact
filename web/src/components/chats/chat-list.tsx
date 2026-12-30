@@ -6,8 +6,8 @@ import {
   filterChats,
   isYourTurn,
   sortChats,
-  type Chat,
   type ChatFilter,
+  type ListedChat,
 } from "@/components/chats/model";
 import { Kbd } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
@@ -33,13 +33,13 @@ export function ChatList({
   empty,
   history,
 }: {
-  chats: readonly Chat[];
+  chats: readonly ListedChat[];
   showProject: boolean;
   /** The opened chat's `chatId`. */
   opened: string | undefined;
   filter: ChatFilter;
   onFilter: (filter: ChatFilter) => void;
-  onOpen: (chat: Chat) => void;
+  onOpen: (chat: ListedChat) => void;
   /** New chat, its button (and on Home its project picker). */
   newChat: ReactNode;
   empty: ReactNode;

@@ -217,7 +217,7 @@ test("a message to a chat just paused waits for what its agent asked, and answer
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  await screen.findByText("Draft saved");
+  await screen.findByText("Draft");
   fireEvent.change(field(), { target: { value: "Only last year's" } });
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   read();

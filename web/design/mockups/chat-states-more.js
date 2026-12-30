@@ -21,7 +21,7 @@
 
   const editAnswering = () => ({
     opened: "c-9",
-    head: { ...editHead(["running", "Thinking", true]), facts: "1 turn · $0.10" },
+    head: { ...editHead(M.SAYS.answering), facts: "1 turn · $0.10" },
     rows: [E0, E1, E2, M.live("Thinking", "24s", { who: "Agent" })],
     composer: M.composer({ placeholder: "Message the agent…", pauseOff: true, model: "closed", sendPrimary: true, after: OPEN_PR(false) }),
     panel: "",
@@ -37,7 +37,7 @@
   };
   const editAsking = () => ({
     ...editAnswering(),
-    head: { ...editHead(["waiting", "Waiting for you"]), facts: "1 turn · $0.10" },
+    head: { ...editHead(M.SAYS.yourTurn), facts: "1 turn · $0.10" },
     rows: [E0, E1, E2, M.turn(["The deploy step goes after the merge, in <code>.fact/workflows/standard.py</code>."], { who: "Agent", age: "just now", work: M.fold("Worked 14s · read 3 files") })],
     composer: M.composer({ ask: EDIT_ASK, model: "closed", sendPrimary: true, sendOff: true, after: OPEN_PR(false) }),
     panel: "",
@@ -45,7 +45,7 @@
   });
   const editReady = () => ({
     opened: "c-9",
-    head: editHead(["waiting", "Waiting for you"]),
+    head: editHead(M.SAYS.readyForPr),
     rows: EDITED,
     composer: M.composer({ placeholder: "Ask for another change…", model: "closed", after: OPEN_PR(true) }),
     panel: M.edit({ live: "done" }),
@@ -53,14 +53,15 @@
   });
   const editOpening = () => ({
     ...editReady(),
-    head: editHead(["running", "Opening the PR", true]),
+    row: { last: "I added a deploy step after each merge, to staging.", age: "just now" },
+    head: editHead(M.SAYS.openingPr),
     rows: [...EDITED, M.action("running", "Opening the PR", [["ok", "Saved the changes"], ["now", "Open the PR", "6s"]])],
     composer: M.composer({ off: true, placeholder: "Ask for a change to this PR…", after: OPEN_PR(false) }),
     phone: { tabs: TABS, composer: M.phoneComposer({ off: true, placeholder: "Ask for a change to this PR…", commit: btn("Open PR", { size: "sm", icon: "pr", disabled: true }) }) },
   });
   /** Its PR open: the card ends the conversation, Review PR the main action; Send starts a session on the PR's branch. */
   const editReview = (state) => ({
-    head: editHead(state === "open" ? ["waiting", "In review"] : ["passed", "Merged"], true),
+    head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"], true),
     rows: [...EDITED, M.prCard(PR_TITLE, 419, state)],
     composer: state === "open" ? M.composer({ placeholder: "Ask for a change to this PR…", discard: false, pause: false }) : M.endedEdit(),
     panel: M.edit({}),
@@ -80,7 +81,7 @@
   });
   const PLAN = "Plan this task.";
   const WHY = M.user("Why is this held, and what should I do?");
-  const taskStarting = (key, rows, { held } = {}) => onTask(key, [...rows, M.live("Getting ready", "6s")], ["running", "Getting ready", true], { placeholder: M.BEFORE, held });
+  const taskStarting = (key, rows, { held } = {}) => onTask(key, [...rows, M.live("Getting ready", "6s")], M.SAYS.answering, { placeholder: M.BEFORE, held });
   const taskNotStarted = () =>
     onTask("#241", [`<li>${empty("cups", "What would you like to know?", "Ask anything about this task.")}</li>`], ["queued", "Not started"], { value: PLAN });
 
@@ -92,7 +93,7 @@
   const ANSWER_TABS = [["Chat"], ["Answer"]];
   const heldHead = (state) => ({ crumbs: M.taskCrumbs("#224"), title: DATA.tasks.find((t) => t.key === "#224").title, facts: "1 turn · $0.21", state });
   const heldAnswer = () => ({
-    head: heldHead(["waiting", "Waiting for you"]),
+    head: heldHead(M.SAYS.yourTurn),
     rows: [HELD, ...HELD_ROWS],
     composer: M.composer({ model: "closed", sendPrimary: false, after: btn("Reschedule", { variant: "default", icon: "retry" }) }),
     panel: M.taskAnswer({}),
@@ -100,7 +101,7 @@
   });
   // the planner proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
   const heldDrop = () => ({
-    head: heldHead(["waiting", "Waiting for you"]),
+    head: heldHead(M.SAYS.yourTurn),
     rows: [HELD, WHY, M.turn(["<code>test_login</code> covers the old login page, which is gone from <code>main</code>. There is nothing left to fix.", "I propose to drop the task."], { age: "just now", work: M.fold("Worked 28s · ran 2 commands · read 3 files") })],
     composer: M.composer({ model: "closed", sendPrimary: false, after: btn("Drop", { variant: "destructive", icon: "drop" }) }),
     panel: M.taskDrop(),

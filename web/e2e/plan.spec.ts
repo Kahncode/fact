@@ -72,13 +72,13 @@ test("Pause keeps the draft, answering its questions resumes it; Discard asks fi
 
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Draft")).toBeVisible();
   // The draft asks its two questions still: Send answers the one shown, and the last answer resumes the session.
   const card = page.getByRole("group", { name: "The agent asks" });
   await page.getByRole("textbox", { name: "Message" }).fill("Skip empty rows");
   await page.getByRole("button", { name: "Send" }).click();
   await card.getByRole("button", { name: /^Medium/ }).click();
-  await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Your turn")).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Conversation" }).getByText("Skip empty rows"),
   ).toBeVisible();

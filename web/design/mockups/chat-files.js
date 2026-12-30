@@ -54,7 +54,7 @@
   const reply = (before, file, after) => M.turn([before, file, after], { age: "just now", work: WORK });
 
   /** The chat with one reply; `row` takes whether it is drawn narrow. */
-  const chatWith = (row, { state = ["waiting", "Waiting for you"], facts = "1 turn · $0.19", overlay } = {}) => ({
+  const chatWith = (row, { state = M.SAYS.yourTurn, facts = "1 turn · $0.19", overlay } = {}) => ({
     opened: "c-11",
     head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts, state },
     rows: [ASKED, row(false)],
@@ -73,7 +73,7 @@
     "Shows a picture": () => chatWith(picture),
     "Shows a page": () => chatWith(page),
     "Page full screen": () => chatWith(page, { overlay: (narrow) => fullScreen(PAGE, drawnPage(narrow)) }),
-    "File uploading": () => chatWith(streaming, { state: ["running", "Thinking", true], facts: undefined }),
+    "File uploading": () => chatWith(streaming, { state: M.SAYS.answering, facts: undefined }),
     "File deleted": () => chatWith(() => reply(SHOW_PAGE, missing(PAGE, "delete", "File deleted"), "Should the groups start open or closed?")),
     "File not shown": () => chatWith(() => reply(SHOW_PICTURE, missing(PICTURE, "error", "Not shown: larger than 20 MB"), "Which view first?")),
   });
