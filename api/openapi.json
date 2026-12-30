@@ -1310,6 +1310,28 @@
         "title": "ChatFile",
         "type": "object"
       },
+      "ChatHistoryPage": {
+        "description": "A page of the History, newest ended first, and whether more chats follow it.",
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/EndedChatOut"
+            },
+            "title": "Chats",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chats",
+          "more"
+        ],
+        "title": "ChatHistoryPage",
+        "type": "object"
+      },
       "ChatOut": {
         "description": "One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.",
         "properties": {
@@ -3160,6 +3182,96 @@
           "resumed"
         ],
         "title": "EditStarted",
+        "type": "object"
+      },
+      "EndedChatOut": {
+        "description": "One chat of the History: its task, project and workflow, how it ended, and its last message or what a search found.",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_message": {
+            "title": "Last Message",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "planned",
+              "updated",
+              "committed",
+              "answered",
+              "pr_merged",
+              "pr_closed",
+              "runs_started",
+              "closed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "workflow": {
+            "enum": [
+              "plan",
+              "edit",
+              "gate",
+              "improve"
+            ],
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "workflow",
+          "run_id",
+          "outcome",
+          "count",
+          "last_message",
+          "passage",
+          "ended_at"
+        ],
+        "title": "EndedChatOut",
         "type": "object"
       },
       "EndedRun": {
@@ -18174,6 +18286,80 @@
         "summary": "Chat Count"
       }
     },
+    "/api/v1/chat-history": {
+      "get": {
+        "description": "List the chats that ended in every project the person's pages list, newest ended first.",
+        "operationId": "every_chat_history_api_v1_chat_history_get",
+        "parameters": [
+          {
+            "description": "Every word is in the chat's title or its messages.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Every word is in the chat's title or its messages.",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `run_id` of the last chat of the page before.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `run_id` of the last chat of the page before.",
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every Chat History"
+      }
+    },
     "/api/v1/chats": {
       "get": {
         "description": "List the unsettled chats of every project the person's pages list, newest message first.",
@@ -19728,6 +19914,89 @@
           }
         },
         "summary": "Project Chat Count"
+      }
+    },
+    "/api/v1/projects/{project}/chat-history": {
+      "get": {
+        "description": "List the project's chats that ended (its AI edits included), newest ended first.",
+        "operationId": "project_chat_history_api_v1_projects__project__chat_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Every word is in the chat's title or its messages.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Every word is in the chat's title or its messages.",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `run_id` of the last chat of the page before.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `run_id` of the last chat of the page before.",
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Chat History"
       }
     },
     "/api/v1/projects/{project}/chat/prepare": {
