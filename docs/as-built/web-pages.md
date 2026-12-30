@@ -26,8 +26,6 @@ The controls are in the left sidebar. The filters are the two needs (human actio
 
 In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
 
-A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. It is counted and shown under All and Warnings, after the open rows. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
-
 An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.

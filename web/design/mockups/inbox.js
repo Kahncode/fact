@@ -37,10 +37,6 @@ const INBOX = (() => {
   }
   const rows = (html) => `<ul class="fx-irows">${html}</ul>`;
 
-  /** `StarvedProjectRows`: a project with nothing to start, which opens its Queue. */
-  const starvedRow = (project) =>
-    `<li><div class="fx-irow"${go("tasks")}>${icon("queue", "idle")}<span class="x"><span class="t unread">Nothing is running</span><span class="a" style="color:var(--ink-muted)">The queue is empty.</span>${project ? tag(project, true) : ""}</span></div></li>`;
-
   /** A project's problem in Home's Inbox: its most severe one, how many more, and it opens the project, whose banner acts. `look` is its severity's. */
   const problemRow = (project, title, more, { look = "error", state = "Several problems" } = {}) =>
     `<li><div class="fx-irow"${go("project-home", state)}>${tile(look)}<span class="x"><span class="t unread">${code(title)}</span><span class="a"><b>Project problem</b> · ${more}</span>${tag(project, true)}</span><span class="end"><span>5 min</span></span></div></li>`;
@@ -114,5 +110,5 @@ const INBOX = (() => {
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 
-  return { LOOKS, tile, code, row, rows, starvedRow, problemRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
+  return { LOOKS, tile, code, row, rows, problemRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
 })();

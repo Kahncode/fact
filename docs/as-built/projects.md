@@ -80,18 +80,6 @@ With nothing open, a paused project is [quiet](scheduler.md#a-quiet-project): fa
 
 Pausing a pool is separate ([runner pools](runner-pools.md)).
 
-## A starved project
-
-`GET /api/v1/projects` says which projects are `starved`: active, not paused, and with nothing to start. `fact.api.starved` rules a project out by, in order:
-
-1. a run going, but one with an open Inbox item that asks a person something;
-2. an open [problem](project-problems.md) that holds its runs, read from the stored problem or from the factory refusal naming it;
-3. a ready task that nothing of its own holds.
-
-Each reads only the projects the ones before left, so the list costs a fixed number of queries.
-
-What holds runs is a stored problem that is an error, or any pause (`fact.api.project_problem_items.holds_runs`). A problem's severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
-
 ## Visibility
 
 A project is `private` by default. `PUT /api/v1/projects/{project}/visibility` changes it, for its admins.

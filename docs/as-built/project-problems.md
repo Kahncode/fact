@@ -51,7 +51,7 @@ A line's actions are an admin's, except a red branch's **Plan**, for whoever may
 
 ## Stored as notifications
 
-Each problem is also stored as a notification, so that what reads every project's problems does it in a query or two: Home's rows, the devices and [`starved`](projects.md#a-starved-project). No Inbox lists one, open or resolved, and no count holds it (`fact.api.project_problem_items.is_problem`): not the Inbox tab, a project's Home, `needs-you-counts` or Insights' human actions.
+Each problem is also stored as a notification, so that what reads every project's problems does it in a query or two: Home's rows and the devices. No Inbox lists one, open or resolved, and no count holds it (`fact.api.project_problem_items.is_problem`): not the Inbox tab, a project's Home, `needs-you-counts` or Insights' human actions.
 
 Why stored and not computed for each reader: computing one project's problems reads its config and its pools, so Home would cost more with each project.
 
