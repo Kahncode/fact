@@ -1003,6 +1003,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/runs/{run_id}/moves",
     "class": "user",
     "policy": "project(read, by_run(run_id), anonymous)"

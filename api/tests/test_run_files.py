@@ -10,6 +10,7 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.daily import run_daily
 from fact.api.sync.run_files import delete_old_files
 from fact.core.artifacts import handoff_key, step_key
+from fact.core.chat_files import chat_file_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.s3_artifacts import S3ArtifactStore
@@ -92,6 +93,23 @@ async def test_only_the_files_of_runs_ended_over_30_days_ago_go_and_a_marked_run
     changed = {"files_deleted_at": NOW.isoformat().replace("+00:00", "Z"), "handoff_ref": None}
     assert response.json() == before | changed
     assert await _clean(app) == []
+
+
+@pytest.mark.usefixtures("store")
+async def test_a_chats_files_go_with_their_run_and_its_conversation_says_so(app: FastAPI, client: AsyncClient) -> None:
+    await _run(app, "old", 31)
+    file = {"id": "a1", "name": "page.html", "media_type": "text/html", "size": 4}
+    app.state.artifacts.put_bytes(chat_file_key("old", "a1", "page.html"), b"page")
+    said = {"author_type": "agent", "author": "Plan", "source": "session", "body": "Look.", "at": NOW.isoformat()}
+    url = "/api/v1/runs/old/messages/m1"
+    await client.put(url, json={**said, "files": [file]})
+    assert (await client.get(f"{url}/files/a1")).content == b"page"
+
+    await _clean(app)
+
+    assert (await client.get(f"{url}/files/a1")).status_code == HTTPStatus.NOT_FOUND
+    (message,) = (await client.get("/api/v1/runs/old/conversation")).json()
+    assert (message["body"], message["files_deleted"], len(message["files"])) == ("Look.", True, 1)
 
 
 @pytest.mark.usefixtures("store")

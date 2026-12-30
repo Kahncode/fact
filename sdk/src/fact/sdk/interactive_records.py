@@ -22,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
         RESTORE_SESSION,
         SHELL_STEP,
     )
+    from fact.core.chat_files import ChatFile
     from fact.core.chat_questions import ChatQuestion, QuestionAnswer
     from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
     from fact.core.gates import SessionAction, SessionPhase, SessionState
@@ -119,8 +120,11 @@ class InteractiveRecords(Component):
         *,
         questions: Sequence[ChatQuestion] = (),
         answers: Sequence[QuestionAnswer] = (),
+        files: Sequence[ChatFile] = (),
     ) -> None:
-        await self._record_soon(session, author_type, author, body, source, questions=questions, answers=answers)
+        await self._record_soon(
+            session, author_type, author, body, source, questions=questions, answers=answers, files=files
+        )
 
     def _record_soon(  # noqa: PLR0913 - the message's parts
         self,
@@ -132,6 +136,7 @@ class InteractiveRecords(Component):
         *,
         questions: Sequence[ChatQuestion] = (),
         answers: Sequence[QuestionAnswer] = (),
+        files: Sequence[ChatFile] = (),
     ) -> asyncio.Task[None]:
         """
         Start recording a message now, at its time and key, and return its task: the caller goes on meanwhile.
@@ -150,6 +155,7 @@ class InteractiveRecords(Component):
             stage_id=session.step.id,
             questions=list(questions),
             answers=list(answers),
+            files=list(files),
             at=workflow.now(),
         )
         return asyncio.create_task(self.run.record(RECORD_MESSAGE, message))

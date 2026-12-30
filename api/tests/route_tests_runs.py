@@ -30,6 +30,10 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
         "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
     ],
+    ("/api/v1/runs/{run_id}/messages/{key}/files/{file_id}", "GET"): [
+        "test_chat_files.test_a_page_is_served_with_no_origin_and_no_network_and_a_picture_as_itself",
+        "test_chat_files.test_a_visitor_opens_the_files_of_a_public_project_alone",
+    ],
     ("/api/v1/runs/{run_id}/conversation", "GET"): [
         "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
     ],

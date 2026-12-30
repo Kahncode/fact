@@ -23,6 +23,7 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 | `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
 | `.../changes.json` | What a writing step's commits changed, each file with its diff. |
 | `runs/<run>/handoff.md` | The note a run leaves for the next run of its task. |
+| `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)). |
 | `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
 
 Steps attach other files beside these, such as CI logs.
@@ -52,7 +53,7 @@ Batch after batch, until none is left, it takes the runs that ended before the l
 
 `handoff.md` stays while the task's next run would read it: the task is open, and the run is its latest that ended, or its latest that ended and was no planning run. The run is then marked `runs.handoff_kept`. Each batch asks the database which of those runs alone no longer need their note, because the task closed, a later run ended or the draft was settled, and deletes it.
 
-What reads the files goes on without them. The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's or a comparison's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
+A chat's files are under their run, so they go with it, and with a deleted project's runs. What reads the files goes on without them. Each message of the conversation says `files_deleted`, and its files show "File deleted". The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's or a comparison's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
 
 The gate is the store, not a setting: a factory on the local store deletes nothing by itself.
 
@@ -73,6 +74,14 @@ A control activity's writes, such as the handoff note, go through `PUT /api/v1/a
 People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
 
 Artifacts are untrusted agent output: logs and transcripts are served as plain text and everything else as a download, never sniffed.
+
+### Files of a chat
+
+One route alone serves agent output for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), with its own media type and never sniffed. It serves only what the message's record names, as the media type recorded there.
+
+Every response carries `FILE_POLICY`: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, inline scripts and styles, and `data:` and `blob:` images and fonts. A page's scripts run, but it has no origin, no session and no network, in the conversation's frame or opened by its address.
+
+The policy cannot stop a frame from navigating to another site, so the app's own `index.html` is served with `frame-src 'self'` (`api/src/fact/api/ui.py`).
 
 ## Live output
 

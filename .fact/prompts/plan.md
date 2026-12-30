@@ -77,6 +77,8 @@ Interview the person until you share one understanding of the plan. Walk down ea
 
 A question the person skips comes back as not answered and stays open: ask it again in the next round, or say why it no longer matters. Stop grilling once no open question would change the plan.
 
+**Show a UI design, never describe it.** A new screen, state or layout goes into your reply as a page in `chat-files/` (your instructions say how), at phone and desktop width, for the person to approve or correct. Build it on the project's own design files where it has them (its tokens, its CSS, its components' markup, its mockups), copied inline into the page. The HTML the person approved goes into the body of the task that builds it, under `## Approved mockup` (`docs/guides/issues.md`, Approved mockups).
+
 ### 3. Write each decision into the spec as it is made
 
 In the same turn the person settles a question, write it down, where the project's conventions say (its rules for agents and its existing docs; without them, the documentation rules below):

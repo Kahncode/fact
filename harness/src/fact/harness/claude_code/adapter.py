@@ -142,6 +142,8 @@ def build_argv(
         "none",
     ]
     argv += ["--permission-mode", permission_mode(request), *request.arguments]
+    for folder in request.writable_folders:
+        argv += ["--add-dir", folder]  # takes several values: another flag follows, `--disallowedTools` at least
     if request.answer_schema is not None and not live:
         argv += ["--json-schema", json.dumps(request.answer_schema, separators=(",", ":"))]
     if request.model:

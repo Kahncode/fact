@@ -21,6 +21,9 @@ const said = (id: number, author: string, body: string): Schemas["MessageOut"] =
   source: "session",
   questions: [],
   answers: [],
+  key: `m${String(id)}`,
+  files: [],
+  files_deleted: false,
   body,
   at: `2026-11-29T08:0${String(id)}:00Z`,
 });

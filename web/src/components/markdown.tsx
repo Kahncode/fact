@@ -3,7 +3,9 @@ import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { TaskLink } from "@/components/links";
+import { MarkdownImage } from "@/components/plan/chat-file";
 import { CopyBox } from "@/components/ui/copy-button";
+import { InLinkContext } from "@/lib/chat-files";
 import { remarkTaskKeys } from "@/lib/remark-task-keys";
 import { useTaskTextScope } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
@@ -12,7 +14,7 @@ import { cn } from "@/lib/utils";
 // markup; links open in a new tab. Task keys in its text are task links (`remarkTaskKeys`), in the page's project
 // unless `project` names one. It keeps to a reading width (`.reading`) unless its column already bounds it. Its
 // headings keep to the type scale below the page's own (h1 18 px, h2 16 px, h3 14 px); code sits on the sunken paper,
-// so it themes with the tokens.
+// so it themes with the tokens. In an agent's reply (`ReplyContext`), an image is one of its files, or a link.
 
 const STYLES = cn(
   "flex flex-col gap-2 text-sm leading-relaxed",
@@ -65,9 +67,10 @@ const TaskKeySpan: Components["span"] = ({ node, children }) => {
 const COMPONENTS: Components = {
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer">
-      {children}
+      <InLinkContext value={true}>{children}</InLinkContext>
     </a>
   ),
+  img: MarkdownImage,
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   span: TaskKeySpan,
 };

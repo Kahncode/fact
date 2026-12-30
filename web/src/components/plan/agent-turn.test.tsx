@@ -37,6 +37,9 @@ const MESSAGE: Schemas["MessageOut"] = {
   source: "session",
   questions: [],
   answers: [],
+  key: "m1",
+  files: [],
+  files_deleted: false,
   body: "The turn ended failed_error: usage limit reached",
   at: "2026-11-29T08:01:00Z",
 };

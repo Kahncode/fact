@@ -177,3 +177,8 @@ def test_the_environment_sets_the_workspace_s_home_and_needs_a_key(tmp_path: Pat
 
     (tmp_path / "auth.json").write_text("{}", encoding="utf-8")  # a login: the key the runner gives empty is left out
     assert "CODEX_API_KEY" not in build_env(tmp_path, {"PATH": "/bin", "CODEX_API_KEY": ""})
+
+
+def test_the_folders_a_session_may_also_write_are_roots_of_its_sandbox() -> None:
+    argv = _argv(writable_folders=["/work space/chat-files"])
+    assert 'sandbox_workspace_write.writable_roots=["/work space/chat-files"]' in argv

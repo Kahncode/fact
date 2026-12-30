@@ -1,12 +1,13 @@
 // Chats: one chat in full (web/src/components/chats/open-chat.tsx, plan/session-view.tsx; docs/spec/ui-chats.md,
 // Planning view, AI edit; docs/spec/planning-sessions.md): a planning session with its plan, an AI edit ending with its
 // PR's card, a gate's chat, a chat on a task or on results. Its states are in chat-states.js,
-// chat-states-more.js, chat-gate.js and chat-results.js, by name.
+// chat-states-more.js, chat-files.js, chat-gate.js and chat-results.js, by name.
 (() => {
   const M = MK_CHATS;
   const ORDER = [
     "New chat", "New chat: model picker open", "New chat: no pool can run it", "First message sent", "Answering", "Background work", "Your turn with a question", "Your turn: several options", "Your turn: an open question",
     "Command menu", "Ready to commit", "Ready to update its task", "Plan: a task opened", "Committing", "Commit failed", "Plan committed", "Draft", "Turn failed",
+    "Shows a picture", "Shows a page", "Page full screen", "File uploading", "File deleted", "File not shown",
     "Discard confirm", "Viewer", "AI edit: Answering", "AI edit: a question", "AI edit: Ready for PR", "AI edit: Opening the PR", "AI edit: In review",
     "AI edit: Merged", "Gate's chat: starting", "Gate's chat: a message before its first turn", "Gate's chat: a question", "Gate's chat",
     "Gate's chat: editing the answer", "Gate's chat: a choice", "Gate's chat: stop", "Gate's chat: plan", "Gate's chat: answered", "Gate's chat: not started", "Plan on a task: starting",
@@ -37,7 +38,7 @@
     if (state === "Error") return errorBox(ERROR);
     const s = M.STATES[state]();
     const p = s.phone;
-    return M.phoneChat({ crumbs: s.head.crumbs, tabs: p.tabs, tab: p.tab, rows: s.rows, plan: p.plan, composer: p.composer, overlay: p.overlay ?? s.phoneOverlay ?? "" });
+    return M.phoneChat({ crumbs: s.head.crumbs, tabs: p.tabs, tab: p.tab, rows: p.rows ?? s.rows, plan: p.plan, composer: p.composer, overlay: p.overlay ?? s.phoneOverlay ?? "" });
   }
 
   screen({

@@ -111,6 +111,8 @@ class HarnessRequest(_Model):
     working_directory: str | None = None  # relative to the workspace root; None: the root
     instructions: str | None = None
     prepare: bool = False
+    # absolute folders outside `working_directory` the agent may write as it may that one: a chat's `chat-files/`
+    writable_folders: list[str] = Field(default_factory=list)
 
 
 class _Event(_Model):

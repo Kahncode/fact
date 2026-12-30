@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.39.4"
+version = "0.39.5"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -570,6 +570,7 @@ dependencies = [
     { name = "croniter" },
     { name = "filelock" },
     { name = "httpx" },
+    { name = "markdown-it-py" },
     { name = "psutil" },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -593,6 +594,7 @@ requires-dist = [
     { name = "croniter", specifier = ">=7.0.0" },
     { name = "filelock", specifier = ">=4.5.1" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "markdown-it-py", specifier = ">=4.3.0" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },

@@ -23,6 +23,7 @@ from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
+from fact.worker.activities.chat_files import ChatFileActivities
 from fact.worker.activities.ci import CIActivities
 from fact.worker.activities.ci_logs import CILogActivities
 from fact.worker.activities.ci_rerun import CIRerunActivities
@@ -186,6 +187,7 @@ def _workspace_activities(
         steering.steering_delivered,
         sessions.save_session,
         sessions.restore_session,
+        ChatFileActivities(runner, reporter).store_chat_files,
         prepared.prepare_chat,
         prepared.prepare_agent,
         prepared.discard_prepared,

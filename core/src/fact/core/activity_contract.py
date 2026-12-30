@@ -70,6 +70,7 @@ __all__ = [
     "SCRIPT_STEP",
     "SHELL_STEP",
     "STEERING_DELIVERED",
+    "STORE_CHAT_FILES",
     "STORE_RESULT",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
@@ -148,6 +149,7 @@ WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between
 WRITE_CI_LOGS = "write_ci_logs"
 # the runs a results chat is about and their transcripts, into its workspace (`fact.core.results_files`)
 WRITE_RESULTS = "write_results"
+STORE_CHAT_FILES = "store_chat_files"  # the files a chat's reply shows, before it is recorded (`fact.core.chat_files`)
 # the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
 RERUN_CI = "rerun_ci"
 DESCRIBE_CHANGE_SET = "describe_change_set"

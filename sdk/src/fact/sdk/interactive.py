@@ -75,6 +75,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.chat_files import with_rule
     from fact.sdk.commit_error import CommitError
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
@@ -173,6 +174,7 @@ class InteractiveSteps(InteractiveActionSteps):
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
+        context = with_rule(context)
         takes = takes_instructions(run, session)
         session.context, session.instructions = context, context if takes else None
         session.opening = opening_prompt(run.input, context, takes=False, restored=False)

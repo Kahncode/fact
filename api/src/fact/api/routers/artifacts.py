@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.policy import project, runner
@@ -85,7 +86,7 @@ def _live_key(key: str) -> str:
     return key
 
 
-def download_headers(key: str) -> tuple[str, str, dict[str, str]]:
+def download_headers(key: str) -> tuple[str, Literal["inline", "attachment"], dict[str, str]]:
     """Media type, disposition and headers of an artifact: only logs are text, anything else is a download."""
     text = key.endswith(TEXT_SUFFIXES)  # artifact content is untrusted agent output
     media = "text/plain; charset=utf-8" if text else "application/octet-stream"
@@ -99,6 +100,19 @@ def file_response(store: ArtifactStore, key: str, *, as_stored: bool = False) ->
     A compressed text is decompressed as it is sent, unless `as_stored` asks for its stored bytes.
     """
     media, disposition, headers = download_headers(key)
+    return stored_file(store, key, media, headers, disposition=disposition, as_stored=as_stored)
+
+
+def stored_file(  # noqa: PLR0913 - the response's parts
+    store: ArtifactStore,
+    key: str,
+    media: str,
+    headers: dict[str, str],
+    *,
+    disposition: Literal["inline", "attachment"] = "inline",
+    as_stored: bool = False,
+) -> Response:
+    """Return the artifact's content with this media type, disposition and headers; 404 when it does not exist."""
     if isinstance(store, LocalArtifactStore):
         path = store.path_for(key)
         if not path.is_file():
@@ -120,8 +134,8 @@ def file_response(store: ArtifactStore, key: str, *, as_stored: bool = False) ->
         finally:
             body.close()
 
-    name = PurePosixPath(key).name
-    headers = {**headers, "Content-Disposition": f'{disposition}; filename="{name}"'}
+    name = quote(PurePosixPath(key).name)  # a header holds no other character
+    headers = {**headers, "Content-Disposition": f"{disposition}; filename*=utf-8''{name}"}
     return StreamingResponse(chunks(), media_type=media, headers=headers)
 
 

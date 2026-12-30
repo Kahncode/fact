@@ -1,0 +1,55 @@
+"""
+The files a chat's agent shows (`docs/spec/chat-files.md`): what every interactive step tells its agent, and their upload.
+
+`RULE` joins the context of every interactive step (`fact.sdk.interactive`), so it reaches the agent on a harness with
+`instructions` and on one without, and no project's prompt says it. `store_files` has the files a reply names stored
+before the reply is recorded (`store_chat_files`, a workspace activity); a reply that names none runs nothing.
+"""
+
+from typing import TYPE_CHECKING
+
+from temporalio import workflow
+from temporalio.exceptions import ActivityError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import STORE_CHAT_FILES
+    from fact.core.chat_file_inputs import StoreChatFilesInput, StoredChatFiles
+    from fact.core.chat_files import CHAT_FILE_MAX_BYTES, CHAT_FILES_DIR, ChatFile, file_id, named_files
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
+RULE = f"""## Showing a picture or a page
+
+You can show the person a file inside your reply, and they can open it full screen. Show a design, a layout or a chart this way; never draw one with characters.
+
+- Write the file in `{CHAT_FILES_DIR}/`, the folder at the root of the workspace, beside the repositories' clones and in none of them (from inside a clone, `../{CHAT_FILES_DIR}/`). Nothing there is committed.
+- Place it in your reply, where you speak of it, as a markdown image: `![caption](chat-files/<name>)`, always with that path, wherever you are. Give it a caption that says what it shows, and a name without spaces.
+- A picture is a PNG, JPEG, GIF, WebP or SVG file. A page is one HTML file, UTF-8, that the person's browser draws. Each is at most {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB.
+- A page is self-contained: its styles, scripts, images and fonts are inline (`data:` for images and fonts). It has no network and cannot load another file, so a link to a stylesheet, a font or a script draws nothing.
+- Show a UI design as a page, at phone and at desktop width.
+- To show a changed file, write it again and place it again: each reply keeps the files it showed."""
+
+NOT_STORED = "it could not be stored"
+
+
+def with_rule(context: str) -> str:
+    """Return an interactive step's context with the rule on showing files."""
+    return f"{context}\n\n{RULE}".strip()
+
+
+async def store_files(run: Run, reply: str) -> list[ChatFile]:
+    """Store the files the reply names and return them; when they cannot be, the reply says so and is not lost."""
+    names = named_files(reply)
+    if not names:
+        return []
+    reply_id = workflow.uuid4()
+    try:
+        spec = StoreChatFilesInput(
+            run_id=run.input.run_id, handle=await run.workspace(), reply_id=reply_id, names=names
+        )
+        return (await run.activity(STORE_CHAT_FILES, spec, StoredChatFiles)).files
+    except ActivityError as exc:
+        run.raise_if_stopped()
+        workflow.logger.warning("storing the files a reply shows failed: %s", exc.cause or exc)
+        return [ChatFile(id=file_id(reply_id, name), name=name, problem=NOT_STORED) for name in names]
