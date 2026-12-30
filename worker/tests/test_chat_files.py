@@ -21,7 +21,7 @@ from agent_env import (
 from fact.core.activity_contract import STORE_CHAT_FILES
 from fact.core.artifacts import run_prefix
 from fact.core.chat_file_inputs import StoreChatFilesInput, StoredChatFiles
-from fact.core.chat_files import ChatFile, named_files
+from fact.core.chat_files import ChatFile, named_files, with_captions
 from fact.core.gates import SessionActionType
 from fact.worker.activities import chat_files
 from fact.worker.activities.chat_files import MISSING, NOT_TEXT, OUTSIDE, TOO_LARGE, UNSUPPORTED, ChatFileActivities
@@ -56,6 +56,10 @@ HELD = "held-secret-value-4711"
 )  # fmt: skip
 def test_a_reply_names_the_files_its_images_place(reply: str, names: list[str]) -> None:
     assert named_files(reply) == names
+
+
+def test_a_line_of_a_reply_says_its_files_captions() -> None:
+    assert with_captions("See ![The list](chat-files/a.html) now.") == "See The list now."
 
 
 def _activities(env: Env, client: httpx.AsyncClient) -> ChatFileActivities:

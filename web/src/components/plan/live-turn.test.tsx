@@ -23,6 +23,9 @@ const ASKED: Schemas["MessageOut"] = {
   source: "session",
   questions: [],
   answers: [],
+  key: "m1",
+  files: [],
+  files_deleted: false,
   body: "Export items as CSV",
   at: "2026-11-29T08:00:00Z",
 };

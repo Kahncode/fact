@@ -290,6 +290,18 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 `plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". A chat just started reads "Getting ready…" in place of "Thinking…" and "Preparing the workspace" until the agent has its request. How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
 
+### Chat file
+
+`plan/chat-file`. A picture or a page an agent's reply shows ([files in chats](../spec/chat-files.md)), where the reply places it, with its caption under it in `text-xs` muted. It is in a `rounded-md` 1 px border on `paper`, and one press anywhere on it opens it full screen.
+
+- **A picture** keeps its own size, at most the column's width.
+- **A page** is a still preview of its top, the column's width at 16:10. It takes no pointer, key or focus, so a drag or the wheel over it scrolls the conversation.
+- **Full screen** is a [Dialog](components.md#dialog) with `size="full"`, on `paper`: a bar on `card` with the caption as its title and Close, always in view, then the picture fitted to the window, or the page, which can be used. Escape closes it until the page itself has the focus: the browser then gives the page every key.
+- **Uploading**, while the reply is written: a dashed box keeping the place at 16:10 on `paper-sunken`, the caption and "Uploading…" under it.
+- **Not drawn**: a dashed box with an icon, the caption and why in muted ink: "File deleted" (`delete`) once its run's files are, "Not shown: larger than 20 MB" (`error`) with the reason.
+
+Any other image of a reply is a link, never loaded.
+
 ### ModelPicker
 
 `plan/model-picker`. The composer's model picker, after `⋯`, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default (the first a runner pool can run), and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "No runner pool has Codex", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.

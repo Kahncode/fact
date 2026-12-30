@@ -43,6 +43,9 @@ const forward: ProxyOptions = {
     : undefined,
 };
 const proxy = { "/api": forward, "/auth": forward, "/docs/agents": forward };
+// The policy the hosted API sends with the UI (`fact.api.ui.APP_POLICY`): a page an agent shows in a chat cannot send its
+// frame to another site. What is proxied keeps the API's own headers.
+const headers = { "Content-Security-Policy": "frame-src 'self'" };
 
 // The commit the UI is built (or served by the dev server) from, shown beside the API's when the two differ. An image
 // build has no `.git`: docker/api.Dockerfile passes the commit in FACT_FACTORY_SHA.
@@ -100,11 +103,12 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
+    headers,
     proxy: mode === HOSTED_MODE ? hostedProxy() : proxy,
     // the dev server serves no file outside web/ unless named: the rootless Docker steps (src/lib/runner-setup.ts)
     fs: { allow: [".", "../core/src/fact/core/rootless_docker"] },
   },
-  preview: { proxy },
+  preview: { headers, proxy },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

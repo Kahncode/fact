@@ -6,6 +6,7 @@ import { Markdown } from "@/components/markdown";
 import { StepLink, type TurnStep } from "@/components/plan/step-link";
 import { TurnWorkView } from "@/components/plan/turn-work";
 import { RelativeTime } from "@/components/relative-time";
+import { ReplyContext } from "@/lib/chat-files";
 import { useSessionCopy } from "@/lib/session-variant";
 import { endedTurn } from "@/lib/ended-turn";
 import { useTurn } from "@/lib/use-turn";
@@ -92,7 +93,9 @@ export function AgentTurn({
       {ended ? (
         <FailedTurn project={project} step={step} {...ended} />
       ) : (
-        <Markdown text={message.body} reading={false} project={project} />
+        <ReplyContext value={message}>
+          <Markdown text={message.body} reading={false} project={project} />
+        </ReplyContext>
       )}
     </li>
   );

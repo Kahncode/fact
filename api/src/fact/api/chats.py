@@ -34,6 +34,7 @@ from typing import Any
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
 from fact.api.counted_runs import open_or_started
 from fact.api.temporal import run_client
+from fact.core.chat_files import with_captions
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
@@ -228,9 +229,9 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
                 workflow=_workflow(run.task_key),
                 state=state,
                 run_id=run.id,
-                last_message=(last.body if last is not None else (task.body if task is not None else "") or "")[
-                    :LINE_CHARS
-                ],
+                last_message=(
+                    with_captions(last.body) if last is not None else (task.body if task is not None else "") or ""
+                )[:LINE_CHARS],
                 last_author_type=author,
                 last_at=at,
                 unread=reader is not None and author != AuthorType.PERSON and (read is None or read < at),

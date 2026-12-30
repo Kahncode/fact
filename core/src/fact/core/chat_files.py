@@ -34,7 +34,7 @@ _CODE = re.compile(
     r"^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.MULTILINE | re.DOTALL
 )
 _IMAGE = re.compile(
-    r"!\[(?:\\.|[^\[\]\\]|\[[^\[\]]*\])*\]\(\s*"
+    r"!\[(?P<caption>(?:\\.|[^\[\]\\]|\[[^\[\]]*\])*)\]\(\s*"
     rf"(?:<{CHAT_FILES_DIR}/(?P<quoted>[^<>\n]+)>|{CHAT_FILES_DIR}/(?P<plain>(?:[^\s()<>]|\([^\s()]*\))+))"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
 )
@@ -57,6 +57,11 @@ def named_files(reply: str) -> list[str]:
     text = _CODE.sub(" ", reply)
     names = (unquote(found["quoted"] or found["plain"]) for found in _IMAGE.finditer(text))
     return list(dict.fromkeys(names))
+
+
+def with_captions(reply: str) -> str:
+    """Return a reply with its files' captions in their place, for one line of it shown as plain text."""
+    return _IMAGE.sub(lambda found: found["caption"], reply)
 
 
 def file_id(reply_id: UUID, name: str) -> str:

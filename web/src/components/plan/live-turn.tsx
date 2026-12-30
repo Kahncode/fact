@@ -6,6 +6,7 @@ import type { TurnStep } from "@/components/plan/step-link";
 import { TurnWorkView } from "@/components/plan/turn-work";
 import { StatusDot } from "@/components/ui/status-dot";
 import { countTasks } from "@/lib/background-work";
+import { ReplyContext } from "@/lib/chat-files";
 import { formatDuration } from "@/lib/format";
 import { phaseLabel, type SessionPhase } from "@/lib/session-phase";
 import { useSessionCopy } from "@/lib/session-variant";
@@ -57,7 +58,11 @@ function Streamed({
     <>
       <Heading doing={work.waiting ? `Waiting for ${countTasks(running)}` : doing} since={since} />
       <TurnWorkView project={project} step={step} work={work} cwd={cwd} live />
-      {work.reply && <Markdown text={work.reply} reading={false} project={project} />}
+      {work.reply && (
+        <ReplyContext value="streaming">
+          <Markdown text={work.reply} reading={false} project={project} />
+        </ReplyContext>
+      )}
     </>
   );
 }

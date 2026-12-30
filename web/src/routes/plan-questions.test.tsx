@@ -38,6 +38,9 @@ const SAID = {
   source: "session" as const,
   questions: [],
   answers: [],
+  key: "m1",
+  files: [],
+  files_deleted: false,
   at: "2026-11-29T08:01:00Z",
 };
 const ASKED: Schemas["MessageOut"] = {

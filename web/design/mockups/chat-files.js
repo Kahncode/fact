@@ -16,7 +16,7 @@
     `<figure class="fx-file none uploading" aria-busy="true"><div class="place"><svg class="fx-icon fx-spin" aria-hidden="true"><use href="#i-spin"/></svg></div><figcaption>${caption}<span>Uploading…</span></figcaption></figure>`;
   /** A page or a picture filling the window. */
   const fullScreen = (caption, drawing) =>
-    `<div class="fx-fileview" role="dialog" aria-label="${caption}"><div class="caption"><b>${caption}</b>${btn("Close", { icon: "close", to: ["chat", "Shows a page"] })}</div><div class="shown">${drawing}</div></div>`;
+    `<div class="fx-fileview" role="dialog" aria-label="${caption}"><div class="caption"><b>${caption}</b>${btn("", { icon: "close", variant: "ghost", size: "icon-sm", aria: "Close", to: ["chat", "Shows a page"] })}</div><div class="shown">${drawing}</div></div>`;
 
   // the picture: a sketch of both views, as an image of the agent's
   function sketch() {

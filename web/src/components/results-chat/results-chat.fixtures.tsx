@@ -76,6 +76,9 @@ export function said(fields: Partial<Schemas["MessageOut"]>): Schemas["MessageOu
     stage_id: null,
     questions: [],
     answers: [],
+    key: "m1",
+    files: [],
+    files_deleted: false,
     ...fields,
   };
 }

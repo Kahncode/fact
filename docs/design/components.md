@@ -207,6 +207,8 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 
 `ui/dialog`. Modal, with `shadow-modal` and `p-6`, on the modal layer over a backdrop. Its title is a Section heading with the close button at its right. Escape and an outside click close it. It is drawn at the document's end (a portal), so it shows whatever holds the button that opened it, a closed sheet included.
 
+`size="full"` takes the whole window, on a phone too, for a [chat's file](components-product.md#chat-file): its title is a bar on `card` that stays in view, and its content has the rest.
+
 ### Sheet
 
 `ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views, a page's other actions, and an open step's tabs, attempts and downloads.
