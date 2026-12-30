@@ -63,6 +63,14 @@ export function formatCompactUsd(value: string | number): string {
   return `${Number(value) < 0 ? "-" : ""}$${formatCompact(cents / 100)}`;
 }
 
+/** A file's size: `812 B`, `12 KB`, `3.4 MB`, in units of 1,024 as the API counts its limits. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${String(bytes)} B`;
+  const kilobytes = Math.round(bytes / 1024);
+  if (kilobytes < 1024) return `${String(kilobytes)} KB`;
+  return `${String(Math.round((bytes / 1024 / 1024) * 10) / 10)} MB`;
+}
+
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [

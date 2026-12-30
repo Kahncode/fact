@@ -66,11 +66,13 @@ function Editing({
   onSent: () => void;
   onStarted: (key: string) => void;
 }) {
+  const first = useStartedChat(edit.key);
   const session = useSession(
+    project,
     edit.run_id ?? undefined,
     edit.state === "running" ? "running" : "finished",
     false,
-    undefined,
+    first?.files.length ? first : undefined, // else the task's body shows it, below
     message,
   );
   const model: SessionModel = {
@@ -87,8 +89,7 @@ function Editing({
   const { run, live, waiting, stale } = model;
   // the edit's first message is its task's body, not in the conversation
   const task = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data;
-  const first = useStartedChat(edit.key)?.message;
-  const body = task?.body ?? first;
+  const body = task?.body ?? first?.message;
   const commit = useCommitPlan(model.runId);
   const changes = latestChanges(run);
   const why = openPrWhy(live, stale);

@@ -80,6 +80,7 @@ function Planning({
   };
   const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
   const model = useSession(
+    project,
     ahead ? started : latest?.id,
     ahead ? "queued" : latest?.status,
     true,

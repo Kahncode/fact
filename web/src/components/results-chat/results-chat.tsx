@@ -151,6 +151,7 @@ function Changing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
 function Session({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
   const first = useStartedChat(chat.key);
   const model = useSession(
+    chat.project,
     chat.run_id ?? undefined,
     chat.state === "running" ? "running" : "finished",
     false,

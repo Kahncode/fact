@@ -84,6 +84,7 @@ function Session({
 }) {
   const first = useStartedChat(chat.key);
   const model = useSession(
+    project,
     chat.run_id ?? undefined,
     chat.running ? "running" : "finished",
     false,

@@ -104,13 +104,13 @@ test("with its PR open, the chat ends with its card, Review PR its main action, 
   expect(review).toHaveAttribute("href", PR.url);
   expect(review).toHaveAttribute("target", "_blank");
   expect(screen.getByRole("status")).toHaveTextContent("In review");
-  // the composer offers Send alone: no other way to start the agent
+  // the composer only attaches and sends: no other way to start the agent
   const composer = screen.getByRole("form", { name: "Message the agent" });
   expect(
     within(composer)
       .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["Send"]);
+      .map((b) => b.ariaLabel ?? b.textContent),
+  ).toEqual(["Attach files", "Send"]);
   fireEvent.change(within(composer).getByRole("textbox", { name: "Message" }), {
     target: { value: "Address the review" },
   });

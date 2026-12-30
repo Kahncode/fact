@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 import type { Schemas } from "@/api/client";
 
-// The files an agent's reply shows (docs/spec/chat-files.md): it places each as a markdown image,
+// The files of a chat's messages (docs/spec/chat-files.md): a person's message lists what they attached; an agent's reply places each as a markdown image,
 // `![caption](chat-files/<name>)`, and its message lists what became of it.
 
 export type ChatFile = Schemas["ChatFile"];
@@ -13,6 +13,13 @@ export const ReplyContext = createContext<Shown | "streaming" | undefined>(undef
 
 /** Whether what is shown is a link's own text, where another link cannot go. */
 export const InLinkContext = createContext(false);
+
+const PICTURES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+/** Whether a file a person attached is drawn: never an SVG, which can hold a script. */
+export function isPicture(mediaType: string | null | undefined): boolean {
+  return PICTURES.has(mediaType ?? "");
+}
 
 const FOLDER = "chat-files/";
 

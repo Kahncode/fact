@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
@@ -51,17 +52,18 @@ export interface ResultsMessage extends ResultsAbout {
   message: string;
   /** Instead of a message, the answers to what a draft's agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
 }
 
 /** Start the subject's chat, or go on with its draft or its open PR. */
 export function postResultsChat(
   project: string,
-  { subject, name, message, answers = [] }: ResultsMessage,
+  { subject, name, message, answers = [], files }: ResultsMessage,
 ) {
   return answered(
     api.POST("/api/v1/projects/{project}/results-chat", {
       params: { path: { project } },
-      body: { subject, name, message, answers, choice: null },
+      body: { subject, name, message, answers, choice: null, files: fileIds(files) },
     }),
   );
 }
@@ -70,8 +72,8 @@ export function useStartResultsChat(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (sent: ResultsMessage) => postResultsChat(project, sent),
-    onSuccess: ({ key, run_id: runId }, { message }) => {
-      keepStart(client, key, runId, message);
+    onSuccess: ({ key, run_id: runId }, { message, files }) => {
+      keepStart(client, key, runId, message, files);
       return client.invalidateQueries({ queryKey: ["runs"] });
     },
   });

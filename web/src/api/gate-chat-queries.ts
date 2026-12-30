@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
+import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
@@ -28,20 +29,26 @@ export interface GateMessage {
   message: string;
   /** Instead of a message, the answers to what the agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
 }
 
-export function postGateChat({ runId, gateId, message, answers = [] }: GateMessage) {
+export function postGateChat({ runId, gateId, message, answers = [], files }: GateMessage) {
   return answered(
     api.POST("/api/v1/runs/{run_id}/gates/{gate_id}/chat", {
       params: { path: { run_id: runId, gate_id: gateId } },
-      body: { message, answers, choice: null },
+      body: { message, answers, choice: null, files: fileIds(files) },
     }),
   );
 }
 
 /** Show the gate's chat as its start answered it, before it is read again. */
-export function keepGateChat(client: QueryClient, chat: Schemas["GateChat"], message: string) {
-  if (chat.run_id) keepStart(client, chat.key, chat.run_id, message);
+export function keepGateChat(
+  client: QueryClient,
+  chat: Schemas["GateChat"],
+  message: string,
+  files?: readonly SentFile[],
+) {
+  if (chat.run_id) keepStart(client, chat.key, chat.run_id, message, files);
   client.setQueryData(gateChatQuery(chat.gate_run_id, chat.gate_id).queryKey, chat);
 }
 
@@ -50,8 +57,8 @@ export function useStartGateChat() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: postGateChat,
-    onSuccess: (chat, { message }) => {
-      keepGateChat(client, chat, message);
+    onSuccess: (chat, { message, files }) => {
+      keepGateChat(client, chat, message, files);
       return client.invalidateQueries({ queryKey: ["runs"] });
     },
   });

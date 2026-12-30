@@ -1,3 +1,4 @@
+import type { SentFile } from "@/api/chat-uploads";
 import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 
 // The chat a first message just started: the run it started and what it said, kept in memory from the start's answer,
@@ -7,6 +8,7 @@ import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/r
 export interface StartedChat {
   runId: string;
   message: string;
+  files: readonly SentFile[];
 }
 
 const startedKey = (key: string) => ["started-chat", key];
@@ -18,9 +20,15 @@ function startedChatQuery(key: string) {
   });
 }
 
-/** Keep that `message` ("": answers, whose words only the API has) started run `runId` of chat `key`. */
-export function keepStart(client: QueryClient, key: string, runId: string, message = "") {
-  const started: StartedChat = { runId, message };
+/** Keep that `message` ("": answers, whose words only the API has) and its `files` started run `runId` of chat `key`. */
+export function keepStart(
+  client: QueryClient,
+  key: string,
+  runId: string,
+  message = "",
+  files: readonly SentFile[] = [],
+) {
+  const started: StartedChat = { runId, message, files };
   client.setQueryData<StartedChat>(startedKey(key), started);
 }
 

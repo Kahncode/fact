@@ -26,9 +26,9 @@ export function OpenChat({
     >
       <ShowProjectContext value={showProject}>
         {chatKey === NEW_CHAT ? (
-          <NewPlanningChat project={project} />
+          <NewPlanningChat key={project} project={project} />
         ) : chatKey === EDIT_CHAT || isEditKey(chatKey) ? (
-          <EditChat project={project} chatKey={chatKey} />
+          <EditChat key={project} project={project} chatKey={chatKey} />
         ) : gateOfChatKey(chatKey) ? (
           <GateChat key={chatKey} project={project} taskKey={chatKey} />
         ) : resultsOfChatKey(chatKey) ? (

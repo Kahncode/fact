@@ -1,7 +1,9 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
+import { keepStart } from "@/api/started-chats";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
@@ -30,13 +32,14 @@ export interface EditMessage {
   message: string;
   /** Instead of a message, the answers to what a draft's agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
 }
 
-export function postEdit(project: string, { message, answers = [] }: EditMessage) {
+export function postEdit(project: string, { message, answers = [], files }: EditMessage) {
   return answered(
     api.POST("/api/v1/projects/{project}/edit", {
       params: { path: { project } },
-      body: { message, answers },
+      body: { message, answers, files: fileIds(files) },
     }),
   );
 }
@@ -46,10 +49,14 @@ export function postEdit(project: string, { message, answers = [] }: EditMessage
  * message is the first one, or the continued session's instruction.
  */
 export function useStartEdit(project: string) {
+  const client = useQueryClient();
   const refetch = useRefetchEdit();
   return useMutation({
     mutationFn: (sent: EditMessage) => postEdit(project, sent),
-    onSuccess: refetch,
+    onSuccess: ({ key, run }, { message, files }) => {
+      if (files?.length) keepStart(client, key, run.run_id, message, files);
+      return refetch();
+    },
   });
 }
 

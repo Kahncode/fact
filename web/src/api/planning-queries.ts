@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
@@ -51,11 +52,16 @@ function useRefetchRuns() {
 }
 
 /** `choice`: the model picker's pick, else the step's default. */
-export function postSession(project: string, message: string, choice?: string) {
+export function postSession(
+  project: string,
+  message: string,
+  choice?: string,
+  files?: readonly SentFile[],
+) {
   return answered(
     api.POST("/api/v1/projects/{project}/planning-sessions", {
       params: { path: { project } },
-      body: { message, choice: choice ?? null },
+      body: { message, choice: choice ?? null, files: fileIds(files) },
     }),
   );
 }
@@ -65,17 +71,27 @@ export interface PlanMessage {
   message?: string;
   /** Instead of a message, the answers to what the draft's agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
   /** The model picker's pick, else the draft's own. */
   choice?: string | undefined;
 }
 
-export function postPlan(project: string, { key, message = "", answers, choice }: PlanMessage) {
+export function postPlan(
+  project: string,
+  { key, message = "", answers, choice, files }: PlanMessage,
+) {
   return answered(
     api.POST("/api/v1/projects/{project}/tasks/{key}/plan", {
       params: { path: { project, key } },
-      body: { message, answers: answers ?? [], choice: choice ?? null },
+      body: { message, answers: answers ?? [], choice: choice ?? null, files: fileIds(files) },
     }),
   );
+}
+
+export interface NewChatMessage {
+  message: string;
+  files?: readonly SentFile[] | undefined;
+  choice?: string | undefined;
 }
 
 /**
@@ -86,12 +102,15 @@ export function useNewTask(
   project: string,
   onStarted: (started: Schemas["PlanningStarted"]) => void,
 ) {
+  const client = useQueryClient();
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: ({ message, choice }: { message: string; choice?: string | undefined }) =>
-      postSession(project, message, choice),
-    onSuccess: (started) => {
+    mutationFn: ({ message, choice, files }: NewChatMessage) =>
+      postSession(project, message, choice, files),
+    onSuccess: (started, { message, files }) => {
+      // its text is the task's body, shown from there; its files are only in the conversation, once recorded
+      if (files?.length) keepStart(client, started.key, started.run.run_id, message, files);
       show(started);
       return refetch();
     },
@@ -113,8 +132,8 @@ export function usePlanTask(
   const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: (sent: PlanMessage) => postPlan(project, sent),
-    onSuccess: (started, { message }) => {
-      keepStart(client, started.key, started.run.run_id, message);
+    onSuccess: (started, { message, files }) => {
+      keepStart(client, started.key, started.run.run_id, message, files);
       show(started);
       return refetch();
     },
@@ -125,15 +144,16 @@ export interface SessionMessage {
   text: string;
   /** Instead of a text, the answers to what the agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
   choice?: string | undefined;
 }
 
 /** Send a message to the session of run `runId`. */
-export function postMessage(runId: string, { text, answers = [], choice }: SessionMessage) {
+export function postMessage(runId: string, { text, answers = [], choice, files }: SessionMessage) {
   return answered(
     api.POST("/api/v1/runs/{run_id}/session/messages", {
       params: { path: { run_id: runId } },
-      body: { text, answers, choice: choice ?? null },
+      body: { text, answers, choice: choice ?? null, files: fileIds(files) },
     }),
   );
 }
