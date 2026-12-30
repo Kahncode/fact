@@ -64,7 +64,7 @@ A fresh workspace (after a long wait, or a resumed draft) has an empty folder. F
 
 ### Files a person attaches
 
-A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed.
+A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
 
 Every route that takes a chat's message takes `files`, up to 10 ids. `fact.api.chat_uploads.sending` marks them sent before anything else, so two messages at once never share one, and gives them back when the message is refused. `store_with_run` copies the bytes under the run before the workflow hears of them, since the turn reads them at once. Payloads carry ids, names and sizes: `SessionAction.files`, `QueuedMessage.files`, and `RunInput.resume_message.files` for a run a message starts. The upload's row stays up to a day after it is sent, so sending it again is refused as already sent.
 

@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
@@ -89,6 +90,8 @@ async def upload_file(
     )
     session.add(upload)
     try:
+        detail = {"media_type": upload.media_type, "size": upload.size}
+        await audit.record(session, request, "chat_file.upload", file, detail=detail)
         await session.commit()
     except Exception:
         await forget_upload(store, file)  # no row would ever name it
@@ -110,5 +113,6 @@ async def delete_file(project: str, file_id: str, request: Request, store: Store
     if upload is None or not mine or upload.sent_at is not None:
         raise HTTPException(HTTPStatus.NOT_FOUND, "File not found")
     await session.delete(upload)
+    await audit.record(session, request, "chat_file.delete", file_id)
     await session.commit()
     await forget_upload(store, file_id)
