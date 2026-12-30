@@ -99,9 +99,11 @@ Each count is a `CountBadge`, gone at 0. A public visitor sees neither icon.
 
 Why two icons: a chat waits on you as an Inbox item does, and can hold a ready task while it is open, so a reply waiting in another project is shown from every page, not only from Home. Folding both into one count would hide which of the two waits.
 
-**The project switcher** names where you are: Home on `/`, else the project with how many of its tasks need you.
+**The project switcher** names where you are: Home on `/`, else the project. Its button carries no count, at any width.
 
-- It opens a menu of Home, then one row per project, with a search field. A row shows the project's name, that it is paused when it is, how many of its tasks need you, its runs and its merges of the last 7 days. It has neither state nor cost: it is for going to a project, not for comparing them.
+Why no count there: the Inbox, in view beside it as a tab or in the bottom bar, already shows that number.
+
+- It opens a menu of Home, then one row per project, with a search field. Home's row has no count. A project's row shows the project's name, that it is paused when it is, how many of its tasks need you, its runs and its merges of the last 7 days. It has neither state nor cost: it is for going to a project, not for comparing them.
 - Picking a project keeps the tab you are on.
 - Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
 
