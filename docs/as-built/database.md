@@ -2,7 +2,7 @@
 
 The factory database: how fact connects to it, what each table is for, the fields whose meaning is not obvious, and how migrations work.
 
-fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. The API, the foreman and `fact cleanup` open it; workers report through the API.
+fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. On Postgres they create the `pg_trgm` extension when the database lacks it, so their role must be allowed to. The API, the foreman and `fact cleanup` open it; workers report through the API.
 
 ## Engine
 
