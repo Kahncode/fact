@@ -80,6 +80,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_commits import InteractiveCommitSteps
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_early import EarlyMessages
+    from fact.sdk.interactive_fact import resumed_prompt
     from fact.sdk.interactive_harness import takes_instructions
     from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
@@ -180,7 +181,8 @@ class InteractiveSteps(InteractiveCommitSteps):
         takes = takes_instructions(run, session)
         session.context, session.instructions = context, context if takes else None
         session.opening = opening_prompt(run.input, context, takes=False, restored=False)
-        return opening_prompt(run.input, context, takes=takes, restored=restored)
+        prompt = opening_prompt(run.input, context, takes=takes, restored=restored)
+        return resumed_prompt(session, prompt) if restored else prompt
 
     def status(self) -> SessionStatus | None:
         if self._session is None:

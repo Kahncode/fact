@@ -10,6 +10,7 @@ the last check of `.fact/` passed, and what the change needs is worded: the spec
 
 from typing import TYPE_CHECKING
 
+from fact.core.harness_commands import command_name
 from fact.core.proposal import Proposal
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RepoCheckout, RunInput
@@ -36,6 +37,22 @@ PLAN_WRITTEN = (
     "The plan was committed: its spec landed and its tasks are written. Only the PR of your `.fact/` change is left to "
     "open. Your proposal now holds that alone: never propose again what was written."
 )
+
+ONLY_PR_LEFT = (
+    "Your current proposal holds the PR of your `.fact/` change alone. Any plan you proposed before was committed and "
+    "its tasks are written: never propose them again."
+)
+
+
+def resumed_prompt(session: Session, prompt: str) -> str:
+    """
+    Return a resumed draft's opening prompt, saying first when only its `.fact/` PR is left to commit.
+
+    A new run would write the tasks its restored agent remembers a second time. A command stays as written, to run.
+    """
+    output = session.output
+    only_pr = isinstance(output, Proposal) and output.fact_pr is not None and not output.has_plan
+    return f"{ONLY_PR_LEFT}\n\n{prompt}" if only_pr and command_name(prompt) is None else prompt
 
 
 def home_of(run: RunInput) -> RepoCheckout:

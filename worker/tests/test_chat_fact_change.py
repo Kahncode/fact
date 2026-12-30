@@ -4,16 +4,21 @@ The stock `chat` workflow with a change of `.fact/` (`docs/as-built/planning.md`
 The check runs on each `.fact/` it has not seen; the commit lands the spec, writes the tasks, then opens the PR.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from fact.core.activity_contract import CHECKPOINT, OPEN_CHANGE_SET, RECORD_OUTPUT, SCRIPT_STEP
+from fact.core.artifacts import session_key
 from fact.core.change_set_inputs import OpenChangeSetInput
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
 from fact.core.gates import SessionActionType
 from fact.core.git_inputs import CheckpointResult
 from fact.core.plan_inputs import LandPlanResult
 from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.saved_sessions import SavedSession
 from fact.core.step_inputs import ScriptStepInput
-from fact.core.types import PRRef, StepResult
+from fact.core.types import PRRef, RunInstruction, StepResult
+from fact.sdk.interactive_fact import ONLY_PR_LEFT
 from plan_env import PROPOSAL, PUSHED, Chat, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
@@ -133,3 +138,20 @@ async def test_a_commit_is_refused_before_anything_lands_while_the_fact_check_fa
     assert (status.check_passed, status.can_commit) == (False, False)
     assert "did not pass" in str(refused.value.cause)
     assert planner.order == []
+
+
+async def test_a_draft_resumed_with_only_its_pr_left_tells_its_agent_the_plan_was_written() -> None:
+    planner, fakes = FactPlanner([{"reply": "Open the PR.", "plan_complete": True}]), FakeActivities()
+    fakes.sessions[session_key("run-chat-old", "s-0")] = "s-0"
+    said = RunInstruction(author="bea", at=datetime(2026, 12, 9, tzinfo=UTC), text="Where were we?")
+    resumed = SavedSession(run_id="run-chat-old", stage_id="chat", session_id="s-0")
+    update = {"proposal": {"fact_pr": FACT_PR}, "resumed_session": resumed, "resume_message": said}
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Chat, real=planner.real()):
+        handle = await _start(env, run_input().model_copy(update=update), "run-chat-resumed")
+        try:
+            await _waiting(handle, 1)
+        finally:
+            await terminate_if_running(handle)
+
+    assert planner.turns[0].context == f"{ONLY_PR_LEFT}\n\n{said.text}"

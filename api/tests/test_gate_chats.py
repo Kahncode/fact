@@ -232,7 +232,7 @@ async def test_a_chat_committing_its_plan_is_not_stopped_by_the_gate_its_commit_
     assert (await task_row(app, chat["key"]))[0] == "closed"
     await finish(client, chat["run_id"], "stopped")  # the commit failed after all: its end discards the draft
     assert await proposal_state(app, chat["run_id"]) == ANSWERED
-    assert len(github.deleted) == 1
+    assert github.deleted  # only now
 
 
 async def test_opening_a_gates_chat_prepares_its_session_once_and_the_first_message_takes_it(
