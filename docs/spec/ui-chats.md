@@ -16,14 +16,18 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 
 | State | Means |
 | --- | --- |
-| **Answering** | A turn is running |
+| **Answering** | A turn is running, its preparation and one the agent starts by itself included |
 | **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
 | **Ready to commit** | The plan is complete |
+| **Committing the plan** | Commit plan is running |
 | **Ready for PR** | The AI edit may open its PR |
+| **Opening the PR** | Open PR is running |
+| **Saving the draft** | Its run is ending, idle or paused by its person |
 | **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
 - The filters are **All** and **Your turn**, with their counts, then **[History](chat-history.md)**, without one: nothing in it waits. All is every chat not settled. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
+- The open chat's header says its state in the same words, and its row follows the header at once, with nothing more read. The other rows are as fresh as the list of runs ([30 seconds](ui.md#how-fresh-a-page-is)).
 - `j` and `k` move in the list, `c` opens a new chat.
 - Unread is per person.
 
@@ -120,7 +124,7 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
-**The header** holds the title (a gate's chat has the title of the run's task) and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
+**The header** holds the title (a gate's chat has the title of the run's task) and key, the chat's [state](#the-list), or how it ended once settled (committed, answered, discarded), its cost and its turns. It has no action.
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages, with the [files](chat-files.md) either side shows. Answered questions show as the person's message, each question with its answer.
 
