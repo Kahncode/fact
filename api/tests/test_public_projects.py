@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
+from chat_reads_env import ChatTemporal, shown_page
 from fact.api.auth import USER, UnclassedRouteError, mount
 from fact.api.auth.mounting import route_policies
 from fact.api.auth.policy import project
@@ -23,7 +24,6 @@ from fact.core.benchmarks import BenchmarkTask
 from fact.core.comparisons import Comparison
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.exposures import RunExposure
-from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Notification, Project, Run, RunOutputRow, Step
 from fact.core.scorers import ScorerRow
 from fact.core.task_mirror_models import MirroredTask
@@ -39,24 +39,6 @@ NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox
 COMPARISON_IDS = {"pub": 1, "priv": 2, "inner": 3}
 
 
-class _Handle:
-    async def query(self, *_args: object, **_kwargs: object) -> WorkflowStatus:
-        session = SessionStatus(stage_id="implement", state=SessionState.WAITING)  # a chat's session, for its reads
-        return WorkflowStatus(stage="implement", attempt=1, session=session)
-
-
-class _Client:
-    def get_workflow_handle(self, _workflow_id: str) -> _Handle:
-        return _Handle()
-
-
-class _Temporal:
-    """A Temporal whose every workflow answers the status query: the run page's live view and a chat's session."""
-
-    async def client(self, namespace: str | None = None) -> _Client:  # noqa: ARG002 - every namespace alike
-        return _Client()
-
-
 @pytest.fixture
 async def seeded(app: FastAPI) -> FastAPI:
     """
@@ -67,7 +49,7 @@ async def seeded(app: FastAPI) -> FastAPI:
     Each task is also a benchmark task, each run is exposed to an experiment, and each project has a scorer, for the
     Improve tab's reads.
     """
-    app.state.temporal = _Temporal()
+    app.state.temporal = ChatTemporal()
     now = datetime.now(UTC)
     async with app.state.sessions() as session, session.begin():
         for name, visibility, internal in [
@@ -121,6 +103,7 @@ async def seeded(app: FastAPI) -> FastAPI:
                     dedupe_key=f"{run_id}:gate:needs_human-1",
                 )
             )
+            session.add(shown_page(app, run_id, row.id, _task(name)))  # `_url` names its key and its file
             for file in ["output.log", "events.jsonl", "transcript.jsonl"]:
                 app.state.artifacts.put_bytes(step_key(run_id, "implement", 1, file), LOG.encode())
     return app
@@ -155,6 +138,7 @@ def _url(path: str, name: str) -> str:
         "run_id": f"r-{name}",
         "key:path": _task(name).replace("#", "%23"),
         "key": "k",  # an output's or a message's key, which holds no slash
+        "file_id": "a1",
         "workflow_type": "standard",
         "stage_id": "implement",
         "attempt": "1",

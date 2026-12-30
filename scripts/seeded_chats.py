@@ -5,7 +5,7 @@ Each is a planning session task (`fact:demo/plan-<n>`, made as New task makes on
 conversation, seeded through the API's own routes: `answering` (the run open, the person spoke last), `your_turn` (the
 agent spoke last), `ready_to_commit` (the same, and the stand-in for Temporal answers its status query with a complete
 plan, `status`) and `draft` (the run ended `stopped`, its proposal kept). None was opened, so those the agent spoke
-last in are unread. Their messages are on days before Insights' 30 days, newest first Archive old runs (answering), then
+last in are unread. The draft's last message shows a page (`PAGE`), which a scenario opens. Their messages are on days before Insights' 30 days, newest first Archive old runs (answering), then
 Rename the queue states, Retry flaky checks once and Group runs by workflow (the draft), so a chat a scenario starts is
 the newest.
 """
@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 import httpx
 from fact.api.planning_sessions import create_session_task
+from fact.core.chat_files import PAGE_TYPE, ChatFile, chat_file_key
 from fact.core.chat_questions import ChatQuestion
 from fact.core.gates import SessionState, SessionStatus
 from fact.core.models import Run
@@ -55,6 +56,30 @@ ASKED = tuple(
     )
 )
 
+PAGE_FILE = "runs.html"
+PAGE = """<!doctype html>
+<html lang="en">
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 16px; }
+  section { border: 1px solid #ccc; border-radius: 6px; margin-top: 12px; padding: 12px; min-height: 160px; }
+</style>
+<h1>Runs by workflow</h1>
+<button type="button">Show failed</button>
+<p id="state">All runs</p>
+<section>implement: 12 runs</section>
+<section>plan: 4 runs</section>
+<section>ci-fix: 3 runs</section>
+<script>
+  document.querySelector("button").addEventListener("click", () => {
+    document.getElementById("state").textContent = "Failed runs";
+  });
+</script>
+</html>
+"""
+DRAFT_REPLY = (
+    f"Which view first?\n\n![The runs grouped by workflow](chat-files/{PAGE_FILE})\n\nEach group opens on its own."
+)
+
 
 @dataclass(frozen=True)
 class _Chat:
@@ -63,10 +88,17 @@ class _Chat:
     said: tuple[tuple[str, str], ...]  # (author type, body) in order
     day: int  # days after DAY of its last message
     questions: tuple[ChatQuestion, ...] = ()  # what its last message asks
+    files: tuple[ChatFile, ...] = ()  # what its last message shows, each holding `PAGE`
 
 
 CHATS = [
-    _Chat("draft", "Group runs by workflow", (("person", "Group runs by workflow"), ("agent", "Which view first?")), 0),
+    _Chat(
+        "draft",
+        "Group runs by workflow",
+        (("person", "Group runs by workflow"), ("agent", DRAFT_REPLY)),
+        0,
+        files=(ChatFile(id="5eed", name=PAGE_FILE, media_type=PAGE_TYPE, size=len(PAGE)),),
+    ),
     _Chat(
         "ready_to_commit",
         "Retry flaky checks once",
@@ -138,6 +170,9 @@ async def _seed(client: httpx.AsyncClient, project: str, key: str, chat: _Chat) 
     first = last - timedelta(minutes=len(chat.said))
     update = {"status": "running", "manifest": MANIFEST, "started_at": first.isoformat()}
     await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+    for file in chat.files:
+        key = chat_file_key(run["id"], file.id, file.name)
+        (await client.put(f"/api/v1/artifacts/{key}", content=PAGE.encode())).raise_for_status()
     for n, (author_type, text) in enumerate(chat.said, start=1):
         message = {
             "author_type": author_type,
@@ -146,6 +181,7 @@ async def _seed(client: httpx.AsyncClient, project: str, key: str, chat: _Chat) 
             "body": text,
             "stage_id": STAGE,
             "questions": [each.model_dump() for each in chat.questions] if n == len(chat.said) else [],
+            "files": [each.model_dump() for each in chat.files] if n == len(chat.said) else [],
             "at": (first + timedelta(minutes=n)).isoformat(),
         }
         await _send(client, "PUT", f"/api/v1/runs/{run['id']}/messages/m{n}", message)

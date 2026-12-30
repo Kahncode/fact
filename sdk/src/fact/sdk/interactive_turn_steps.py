@@ -11,6 +11,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.chat_files import not_shown_note
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionPhase, SessionState
@@ -18,6 +19,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.chat_files import store_files
     from fact.sdk.interactive_early import STARTED_OVER, StartOver
     from fact.sdk.interactive_harness import anew, turn_harness
     from fact.sdk.interactive_prompts import early_heading, turn_message
@@ -144,7 +146,7 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
 
     async def _take(self, session: Session, result: StepResult, notes: list[str]) -> None:
         """
-        Record a turn's reply (its answer's `reply`) and keep its output if valid; a failed turn is said.
+        Record a turn's reply (its answer's `reply`, the files it shows stored first) and keep its output if valid; a failed turn is said.
 
         A turn in which the agent ran a command of its own (`/compact`) is a notice: the output, whether the plan is
         complete, and the open questions stay as they were. No model read that turn's `notes` (moved into its instructions), so they go with the
@@ -166,7 +168,10 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         session.plan_complete = outputs.get("plan_complete") is True
         asked, refused = turns.turn_questions(outputs)
         session.questions = asked or session.questions  # a turn of the agent's own leaves what it asked before open
-        await self._message(session, AuthorType.AGENT, session.step.label, reply, questions=asked)
+        files = await store_files(self.run, reply)
+        await self._message(session, AuthorType.AGENT, session.step.label, reply, questions=asked, files=files)
+        if (unseen := not_shown_note(files)) is not None:
+            session.notes.append(unseen)  # the person reads it on the file's place in the reply
         if refused is not None:
             session.notes.append(refused)
             await self._message(session, AuthorType.FACT, "fact", refused)

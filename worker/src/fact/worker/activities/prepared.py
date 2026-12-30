@@ -24,6 +24,7 @@ from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
 from fact.worker.activities.agent import AgentActivities
+from fact.worker.activities.chat_files import make_folder
 from fact.worker.agent_requests import harness_request
 from fact.worker.harness_logins import signed_in
 from fact.worker.light_sessions import held_runs
@@ -104,6 +105,7 @@ class PreparedActivities:
             return False  # the turn says so
         request = harness_request(spec, self._runner, prepare=True)
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
+        await make_folder(self._runner, spec.handle)  # the agent starts with it as a folder it may write
         try:
             await harness_files.prepare(self._runner, spec.handle, folder, request.model_dump_json())
             argv = await self._agent.harness_argv(spec)

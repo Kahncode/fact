@@ -115,3 +115,10 @@ def test_batch_wrapper_rejects_cmd_special_characters(tmp_path: Path, tools: lis
 def test_native_binary_allows_any_argument(tmp_path: Path) -> None:
     argv = build_argv(HarnessRequest(prompt="x", tools=["Bash(a&b)"]), [str(tmp_path / "claude.exe")])
     assert argv[-1] == "Bash(a&b)"
+
+
+def test_the_folders_a_session_may_also_write_are_added_to_its_own() -> None:
+    argv = _argv(writable_folders=["/work space/chat-files"])
+    at = argv.index("--add-dir")
+    assert argv[at + 1] == "/work space/chat-files"
+    assert argv[at + 2].startswith("--")  # the flag takes several values

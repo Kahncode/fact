@@ -33,6 +33,8 @@ class TaskMessage(Base):
     # (`QuestionAnswer`), which `body` says too
     questions: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     answers: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
+    # what it shows (`fact.core.chat_files.ChatFile`): the bytes are in the artifact store, under its run
+    files: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     at: Mapped[datetime] = mapped_column(UTCDateTime())  # when it was said
 
 

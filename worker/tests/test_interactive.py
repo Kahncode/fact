@@ -11,6 +11,7 @@ from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, Sess
 from fact.core.git_inputs import CheckpointResult
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
+from fact.sdk.chat_files import RULE
 from fact.sdk.interactive_prompts import OPENING
 from gate_harness import until_status
 from interactive_env import Turns, _act, _waiting
@@ -29,6 +30,7 @@ def _assert_same_instructions(specs: list[AgentStepInput], context: str) -> None
     """Claude Code takes the step's context as its instructions, the same on every turn."""
     (rules,) = {spec.instructions_context or "" for spec in specs}
     assert context in rules
+    assert RULE in rules  # how the agent shows a file, which no project's prompt says
 
 
 async def test_an_interactive_step_converses_applies_and_returns_the_last_output_at_finish() -> None:
@@ -202,5 +204,5 @@ async def test_a_harness_that_keeps_no_session_alive_runs_each_turn_as_a_batch_s
     ]
     # it declares no `instructions`: the prompt holds the step's context, then each message alone
     assert [t.instructions_context for t in turns.specs] == [None, None]
-    assert turns.specs[0].context == "an idea"
+    assert turns.specs[0].context == f"an idea\n\n{RULE}"
     assert turns.specs[1].context == "Plan the widget"

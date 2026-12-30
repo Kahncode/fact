@@ -1255,6 +1255,61 @@
         "title": "ChatCount",
         "type": "object"
       },
+      "ChatFile": {
+        "description": "One file a message shows; with `problem`, one it names that is not shown, and why.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ChatFile",
+        "type": "object"
+      },
       "ChatOut": {
         "description": "One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.",
         "properties": {
@@ -5292,9 +5347,24 @@
             "title": "Body",
             "type": "string"
           },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "files_deleted": {
+            "title": "Files Deleted",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
           },
           "questions": {
             "items": {
@@ -5325,6 +5395,7 @@
         "required": [
           "id",
           "run_id",
+          "key",
           "stage_id",
           "author_type",
           "author",
@@ -5332,6 +5403,8 @@
           "body",
           "questions",
           "answers",
+          "files",
+          "files_deleted",
           "at"
         ],
         "title": "MessageOut",
@@ -8996,6 +9069,13 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFile"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "questions": {
             "items": {
@@ -26140,6 +26220,61 @@
           }
         },
         "summary": "Record Message"
+      }
+    },
+    "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}": {
+      "get": {
+        "description": "Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML.\n\n404 for a file its message does not show, and once its run's files are deleted.",
+        "operationId": "message_file_api_v1_runs__run_id__messages__key__files__file_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "The file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Message File"
       }
     },
     "/api/v1/runs/{run_id}/moves": {

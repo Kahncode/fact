@@ -71,3 +71,17 @@
 .fx-pchat .panel h3 { font-size: 16px; line-height: 24px; }
 .fx-pchat .fx-prcard { flex-wrap: wrap; } .fx-sheet .it[aria-disabled] { color: var(--muted-foreground); }
 .fx-act a { text-decoration: none; } .fx-act a:hover { text-decoration: underline; }
+
+/* a file the agent shows in its reply: a picture or a page, still and clipped, pressed to open it full screen */
+.fx-file { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; } .fx-file figcaption { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-file .frame { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); } .fx-file .frame.page { aspect-ratio: 16 / 10; }
+.fx-file .frame svg[role="img"] { display: block; width: 100%; height: auto; }
+.fx-file .frame > button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; } .fx-file .frame > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* nothing to draw: uploading (its place kept), deleted, not shown */
+.fx-file.none { flex-direction: row; align-items: flex-start; gap: 8px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius); } .fx-file.none > .fx-icon { flex: none; color: var(--muted-foreground); }
+.fx-file.none figcaption { color: var(--foreground); } .fx-file.none figcaption span { display: block; color: var(--muted-foreground); }
+.fx-file.uploading { flex-direction: column; align-items: stretch; } .fx-file .place { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: var(--radius); background: var(--paper-sunken); color: var(--muted-foreground); }
+/* full screen: it fills the window (here, the frame), its caption and Close over it */
+.fx-fileview { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--background); }
+.fx-fileview .caption { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--card); } .fx-fileview .caption b { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.fx-fileview .shown { flex: 1; min-height: 0; overflow: auto; }

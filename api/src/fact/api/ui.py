@@ -4,7 +4,7 @@ The built UI (`web/dist`, which `fact use` builds in a pinned checkout), served 
 A path the UI routes itself (`/runs/<id>`) gets `index.html`, so a reload or a shared link opens the app there; a path
 under `/api` never does, so an unknown API path still answers 404 JSON. `index.html` is sent with `Cache-Control:
 no-cache`, so a reload after a deploy always asks for it again and gets the new bundles it names; so are the service
-worker and the app manifest, whose names never change. The bundles keep their headers, as their names change with their
+worker and the app manifest, whose names never change. `index.html` also carries the app's `Content-Security-Policy` (`APP_POLICY`). The bundles keep their headers, as their names change with their
 content.
 """
 
@@ -20,6 +20,7 @@ from starlette.types import Scope
 
 UI_DIST = REPO_ROOT / "web" / "dist"
 INDEX = "index.html"
+APP_POLICY = "frame-src 'self'"  # a page an agent shows in a chat cannot send its frame to another site
 MANIFEST = "manifest.webmanifest"
 ALWAYS_ASKED = frozenset({INDEX, MANIFEST, "sw.js"})  # the files whose names never change
 API_PREFIX = "api"
@@ -33,6 +34,8 @@ class SinglePageApp(StaticFiles):
         name = Path(response.path).name if isinstance(response, FileResponse) else None
         if name in ALWAYS_ASKED:
             response.headers["Cache-Control"] = "no-cache"
+        if name == INDEX:
+            response.headers["Content-Security-Policy"] = APP_POLICY
         if name == MANIFEST:  # no system's list of types is sure to have it
             response.headers["Content-Type"] = "application/manifest+json"
         return response

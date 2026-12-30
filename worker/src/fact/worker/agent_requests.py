@@ -7,9 +7,11 @@ One builder for a turn (`fact.worker.activities.agent`) and for a chat's agent s
 
 from pathlib import PurePosixPath
 
+from fact.core.chat_files import CHAT_FILES_DIR
 from fact.core.harness_protocol import HarnessRequest
 from fact.core.step_inputs import AgentStepInput
 from fact.worker.runners import Runner
+from fact.worker.step_protocol import root_path
 
 
 def session_folder(spec: AgentStepInput) -> str | None:
@@ -56,4 +58,5 @@ def harness_request(  # noqa: PLR0913 - the request's parts
         working_directory=session_folder(spec),
         instructions=instructions,
         prepare=prepare,
+        writable_folders=[root_path(runner, spec.handle, CHAT_FILES_DIR)] if spec.chats else [],
     )

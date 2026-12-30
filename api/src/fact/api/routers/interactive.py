@@ -1,36 +1,28 @@
 """
-An interactive step, for the UI: send, edit, commit, pause (apply, finish another step); the conversation.
+An interactive step, for the UI: send, edit, commit, pause (apply, finish another step).
 
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
 turn runs after the response (a message sent while a turn runs is queued as the next turn's, and Cancel drops it), and the UI follows it through the session's state and the step's live transcript. A
-person's message carries who sent it, from their sign-in. Each message joins the task's conversation, which the
-workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, `runner(run)`: a run token of that run).
+person's message carries who sent it, from their sign-in. Each message joins the task's conversation
+(`fact.api.routers.conversation`).
 
 Discard, which ends a planning session and deletes its draft, is a task's route (`fact.api.routers.planning_drafts`).
 """
 
-from datetime import datetime
 from typing import Annotated, Any
 
 from fact.api import analytics_tasks, audit
-from fact.api.auth import RUNNER, USER
-from fact.api.auth.policy import project, runner
+from fact.api.auth import USER
+from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_run
-from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
-from fact.api.events import ChangeType, changed
 from fact.api.human_touches import Touched, touch
-from fact.api.lookups import run_or_404
-from fact.api.notification_resolve import message_recorded
-from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
 from fact.api.routers.human import WORKER_TIMEOUT, run_handle
 from fact.api.session_phase import with_agent_phase
 from fact.api.temporal import no_worker, rpc_error
-from fact.core.chat_questions import ChatQuestion, QuestionAnswer
-from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
-from fact.core.conversation_models import TaskMessage
+from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
@@ -42,10 +34,8 @@ from fact.core.gates import (
 )
 from fact.core.logging import get_logger
 from fact.core.models import Run
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, status
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import (
     WorkflowQueryFailedError,
@@ -71,34 +61,6 @@ class MessageIn(BaseModel):
 
 class OutputIn(BaseModel):
     output: dict[str, Any]  # the whole new output, as the step's output model takes it
-
-
-class RecordedMessageIn(BaseModel):
-    author_type: AuthorType
-    author: str = Field(max_length=AUTHOR_MAX_CHARS)
-    source: MessageSource
-    body: str
-    stage_id: str | None = Field(default=None, max_length=100)
-    questions: list[ChatQuestion] = Field(default_factory=list)
-    answers: list[QuestionAnswer] = Field(default_factory=list)
-    at: datetime
-
-
-class MessageOut(BaseModel):
-    """One message of a task's conversation, with its author and source."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    run_id: str
-    stage_id: str | None
-    author_type: AuthorType
-    author: str
-    source: MessageSource
-    body: str
-    questions: list[ChatQuestion]  # what the agent asks with this reply
-    answers: list[QuestionAnswer]  # a person's, each to its question; `body` says them too
-    at: datetime
 
 
 class Sent(Touched):
@@ -239,54 +201,3 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
     if live.session is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not in an interactive step")
     return await with_agent_phase(handle, live.session, WORKER_TIMEOUT)
-
-
-@router.put("/runs/{run_id}/messages/{key}", dependencies=[RUNNER, runner(run=True)])
-async def record_message(  # noqa: PLR0913 - the route's parameters
-    run_id: str, key: Key, body: RecordedMessageIn, *, request: Request, session: Session, background: BackgroundTasks
-) -> MessageOut:
-    """
-    Add a message to the run's task's conversation, once per key: recording it again returns the first.
-
-    A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
-    once the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).
-    """
-    run = await run_or_404(session, run_id)
-    await require_run_pool(request, session, run)
-    row = await _message(session, run_id, key)
-    if row is None:
-        row = TaskMessage(project_id=run.project_id, task_key=run.task_key, run_id=run_id, key=key, **body.model_dump())
-        session.add(row)
-        try:
-            await session.flush()  # before any other query; no savepoint: its release would publish the hints early
-        except IntegrityError:  # the same message recorded at the same moment: the first one stands
-            await session.rollback()
-            row = await _message(session, run_id, key)
-            if row is None:
-                raise
-            return _out(row)
-        changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
-        await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
-        await session.commit()
-        background.add_task(deliver_soon, request.app.state)
-    return _out(row)
-
-
-@router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def conversation(run_id: str, session: Session) -> list[MessageOut]:
-    """Read the run's task's whole conversation, across all its runs, oldest first."""
-    run = await run_or_404(session, run_id)
-    query = (
-        select(TaskMessage)
-        .where(TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
-        .order_by(TaskMessage.at, TaskMessage.id)
-    )
-    return [_out(row) for row in (await session.scalars(query)).all()]
-
-
-async def _message(session: AsyncSession, run_id: str, key: str) -> TaskMessage | None:
-    return await session.scalar(select(TaskMessage).where(TaskMessage.run_id == run_id, TaskMessage.key == key))
-
-
-def _out(row: TaskMessage) -> MessageOut:
-    return MessageOut.model_validate(row)

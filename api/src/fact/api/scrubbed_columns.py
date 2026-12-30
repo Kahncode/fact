@@ -31,6 +31,7 @@ SCRUBBED = frozenset({
     "task_messages.body",  # the conversation
     "task_messages.questions",  # what the agent asks in it
     "task_messages.answers",  # a person's, in their own words too
+    "task_messages.files",  # their names, an agent's words
     "tasks.title",  # the tracker's text, a person's
     "tasks.body",
     "tasks.route_held_for",  # a routing error, from the project's code

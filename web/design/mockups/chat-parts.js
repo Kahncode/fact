@@ -22,9 +22,9 @@
     return `<details class="fx-disc" open><summary>${line}${bad}</summary><div class="fx-did" role="group" aria-label="What it did">${rows.join("")}</div></details>`;
   }
 
-  /** A turn the agent ended: who, when, its folded work, then its reply (paragraphs). */
+  /** A turn the agent ended: who, when, its folded work, then its reply: paragraphs, and the files it shows (chat-files.js). */
   const turn = (paras, { who = "Planner", age = "2 h ago", work = "" } = {}) =>
-    `<li class="fx-turn"><span class="who"><b>${who}</b><span>${age}</span></span>${work}<div class="reply fx-prose">${paras.map((p) => `<p>${p}</p>`).join("")}</div></li>`;
+    `<li class="fx-turn"><span class="who"><b>${who}</b><span>${age}</span></span>${work}<div class="reply fx-prose">${paras.map((p) => (p.startsWith("<figure") ? p : `<p>${p}</p>`)).join("")}</div></li>`;
 
   /** A turn that ended without a reply: a red row saying how, with Open the step. */
   const failedTurn = (how, { who = "Planner", age = "4 min ago" } = {}) =>

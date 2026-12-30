@@ -68,6 +68,7 @@ from fact.core.activity_contract import (
     SCRIPT_STEP,
     SHELL_STEP,
     STEERING_DELIVERED,
+    STORE_CHAT_FILES,
     STORE_RESULT,
     SYNC_BASE,
     TEARDOWN_WORKSPACE,
@@ -188,6 +189,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
     WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WRITE_RESULTS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the API, then writes through the runner
+    STORE_CHAT_FILES: ActivitySpec("workspace", CONTROL_DURATION),  # reads through the runner, then uploads
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),

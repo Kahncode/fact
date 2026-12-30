@@ -69,6 +69,11 @@ class AgentStepInput(_Input):
     # message as they wrote it, the whole prompt. None: the prompt holds everything, as for any other step
     instructions_context: str | None = None
 
+    @property
+    def chats(self) -> bool:
+        """Whether a person talks with the session: an interactive step's turn, or its agent started ahead of one."""
+        return self.output_schema is not None or self.keep_alive_s is not None
+
 
 class HasSecretInput(_Input):
     """Whether the machine holding `handle` holds the secret `name` (`has_secret`): yes or no, never its value."""

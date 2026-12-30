@@ -139,6 +139,8 @@ def build_argv(
         argv.append("resume")
     argv += ["--json", "--skip-git-repo-check"]
     argv += ["-c", f"sandbox_mode={_toml(sandbox_mode(request))}", "-c", 'approval_policy="never"']
+    if request.writable_folders:  # read by the `workspace-write` mode alone
+        argv += ["-c", f"sandbox_workspace_write.writable_roots={json.dumps(request.writable_folders)}"]
     if request.tools and WEB_SEARCH not in request.tools:
         argv += ["-c", 'web_search="disabled"']
     if schema_path is not None:

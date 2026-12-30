@@ -48,6 +48,18 @@ A turn that fails is said in the conversation and the step waits again. A `write
 
 An edit lives in workflow state as the current output, so what a person edited is what an apply or a commit writes. The agent hears of it with the next message. It is not a message of the conversation.
 
+### Files a reply shows
+
+A reply places a picture or a page in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
+
+The agent step makes `chat-files/` at the workspace's root at each turn, beside the clones and in none of them, and names it in the harness request (`writable_folders`), so an agent whose own sandbox holds it to its clone may write there too. How to use it is `RULE` in `sdk/src/fact/sdk/chat_files.py`, added to every interactive step's context: the instructions on a harness that takes them, the opening prompt on any other.
+
+Before the reply is recorded, the workflow reads the names in it (`named_files`, code blocks left out) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its format, first bytes and size (PNG, JPEG, GIF, WebP, SVG or HTML, 20 MB), scrubs a page or an SVG with the secrets the runner holds, and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A text that is not UTF-8 is refused, since the scan would not find a secret in it.
+
+Each file is an entry of the message's `files`, with its id, name, media type and size. The id comes from a UUID the workflow drew for the reply and the file's name, so a retry writes the same object. A file that is not shown is an entry too, with only its `problem`: the conversation shows why in its place, and the agent reads it before the next message. When the upload fails for good, every file says it could not be stored, and the reply is recorded all the same.
+
+A fresh workspace (after a long wait, or a resumed draft) has an empty folder. Files shown before are in the store and stay in their messages.
+
 ### Questions
 
 What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
@@ -171,6 +183,8 @@ Each message is a row of `task_messages`, by run and key, with its author and so
 Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
 
 A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.
+
+`GET /api/v1/runs/{id}/messages/{key}/files/{file id}` serves one file of a message to whoever may read the conversation ([Files of a chat](artifacts-and-streams.md#files-of-a-chat)).
 
 ## Commands
 

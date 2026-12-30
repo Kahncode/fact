@@ -6,7 +6,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from fact.api.routers import interactive, notifications
+from fact.api.routers import conversation, notifications
 from fact.core.models import Notification, Run
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
@@ -71,7 +71,7 @@ async def test_a_message_recorded_twice_at_once_returns_the_first(
         won.append(await client.put(url, json={**MESSAGE, "body": "first"}))
         await _reopen_resolved(app, CHAT_OPEN["dedupe_key"])
 
-    _between_read_and_insert(monkeypatch, interactive, "_message", winner)
+    _between_read_and_insert(monkeypatch, conversation, "_message", winner)
     second = await client.put(url, json={**MESSAGE, "body": "second"})
 
     assert (second.status_code, second.json()) == (HTTPStatus.OK, won[0].json())
@@ -107,7 +107,7 @@ async def test_a_message_refused_for_another_reason_than_its_key_fails(
             await session.execute(delete(Run).where(Run.id == run_id))
             await session.commit()
 
-    _between_read_and_insert(monkeypatch, interactive, "_message", run_gone)
+    _between_read_and_insert(monkeypatch, conversation, "_message", run_gone)
     response = await client.put(f"/api/v1/runs/{run_id}/messages/m1", json={**MESSAGE, "body": "first"})
 
     assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR

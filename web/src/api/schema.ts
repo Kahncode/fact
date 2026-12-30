@@ -3020,6 +3020,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message File
+         * @description Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML.
+         *
+         *     404 for a file its message does not show, and once its run's files are deleted.
+         */
+        get: operations["message_file_api_v1_runs__run_id__messages__key__files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/moves": {
         parameters: {
             query?: never;
@@ -4400,6 +4422,22 @@ export interface components {
         ChatCount: {
             /** Your Turn */
             your_turn: number;
+        };
+        /**
+         * ChatFile
+         * @description One file a message shows; with `problem`, one it names that is not shown, and why.
+         */
+        ChatFile: {
+            /** Id */
+            id: string;
+            /** Media Type */
+            media_type?: string | null;
+            /** Name */
+            name: string;
+            /** Problem */
+            problem?: string | null;
+            /** Size */
+            size?: number | null;
         };
         /**
          * ChatOut
@@ -6044,8 +6082,14 @@ export interface components {
             author_type: components["schemas"]["AuthorType"];
             /** Body */
             body: string;
+            /** Files */
+            files: components["schemas"]["ChatFile"][];
+            /** Files Deleted */
+            files_deleted: boolean;
             /** Id */
             id: number;
+            /** Key */
+            key: string;
             /** Questions */
             questions: components["schemas"]["ChatQuestion"][];
             /** Run Id */
@@ -7436,6 +7480,8 @@ export interface components {
             author_type: components["schemas"]["AuthorType"];
             /** Body */
             body: string;
+            /** Files */
+            files?: components["schemas"]["ChatFile"][];
             /** Questions */
             questions?: components["schemas"]["ChatQuestion"][];
             source: components["schemas"]["MessageSource"];
@@ -15633,6 +15679,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_file_api_v1_runs__run_id__messages__key__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                key: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

@@ -10,6 +10,7 @@ retried attempt records it once.
 from datetime import datetime
 from enum import StrEnum
 
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,6 +49,7 @@ class RecordMessageInput(BaseModel):
     stage_id: str | None = None  # the step it was said in, if any
     questions: list[ChatQuestion] = Field(default_factory=list)  # what the agent asks with its reply
     answers: list[QuestionAnswer] = Field(default_factory=list)  # a person's, to those questions: `body` says them too
+    files: list[ChatFile] = Field(default_factory=list)  # what it shows, stored before it is recorded
     at: datetime  # when it was said, the workflow's clock
 
 

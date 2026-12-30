@@ -42,6 +42,7 @@ async def test_ui_paths_get_index_html(built: AsyncClient, path: str) -> None:
     assert response.status_code == HTTPStatus.OK
     assert response.text == INDEX
     assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["content-security-policy"] == "frame-src 'self'"  # a page in a chat stays in its frame
 
 
 async def test_built_files_are_served(built: AsyncClient) -> None:
