@@ -71,6 +71,7 @@ export const PROPOSAL = {
     },
   ],
   edit: [],
+  close: [],
 };
 export const SESSION: Schemas["SessionStatus"] = {
   stage_id: "plan",

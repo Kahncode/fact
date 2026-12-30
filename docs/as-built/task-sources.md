@@ -163,6 +163,8 @@ Tasks are created in dependency order: each after its parent and its blockers, w
 
 Edits add parent and blocked-by links and never remove one. An edited body replaces the old one as given.
 
+The tasks a planning session's proposal closes come next: each gets one comment with its reason, then is closed as not planned or completed ([Planning](planning.md#closing-tasks)).
+
 A proposal that replaces its session's own task closes that task last, as not planned, after a comment linking the tasks created; one that makes it wait links it to each task created as blocked by it ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 
 ### Applying twice creates nothing twice

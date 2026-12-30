@@ -72,8 +72,8 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("button", { name: /acme.*2\s*need you/ });
-  expect(read).toEqual([]); // closed, it reads its count alone
+  const button = await screen.findByRole("button", { name: "acme" });
+  expect(read).toEqual([]); // closed, it reads neither the projects nor their activity
 
   act(() => {
     openProjectSwitcher();
@@ -91,6 +91,10 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
   );
   expect(within(menu).queryByText(/New project/)).toBeNull();
   await within(menu).findByText(/0 merged this week/);
+  // what needs you is on the project's row alone, never on the button or Home's row
+  expect(await within(menu).findByRole("menuitem", { name: /^acme.*2 need you/ })).toBeVisible();
+  expect(button).toHaveAccessibleName("acme");
+  expect(within(menu).getByRole("menuitem", { name: /^Home/ })).not.toHaveTextContent(/\d/);
   // the switcher stays compact: no state and no cost
   expect(menu).not.toHaveTextContent(/Active|\$/);
 });

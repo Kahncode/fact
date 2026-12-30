@@ -19,7 +19,7 @@ import { foldKeys, KEYS_ON_LINE } from "@/lib/task-waits";
 import { cn } from "@/lib/utils";
 
 // One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
-// task is `EditCard`. Each has the planned/ready toggle (a human task, a step only a person can take, says so instead:
+// task is `EditCard`, a task to close `CloseCard`. Each of the first two has the planned/ready toggle (a human task, a step only a person can take, says so instead:
 // it is never ready), its labels, priority and dependencies as chips, and a Details row at its foot that opens to its
 // body and acceptance criteria with Edit, Ask the planner about this and Remove. A change sends the whole proposal at
 // once; the planner hears of it on its next turn.
@@ -33,13 +33,13 @@ export interface CardProps {
   onAsk: (about: string) => void;
 }
 
-function Body({
+export function CardBody({
   body,
   bodyDiff,
   criteria,
 }: {
   body: string;
-  bodyDiff: ReactNode;
+  bodyDiff?: ReactNode;
   criteria: string[];
 }) {
   return (
@@ -123,7 +123,7 @@ export function Opened({
   }
   return (
     <>
-      <Body body={text.body} bodyDiff={bodyDiff} criteria={text.criteria} />
+      <CardBody body={text.body} bodyDiff={bodyDiff} criteria={text.criteria} />
       <CardActions
         disabled={!editable}
         editDisabled={!canEdit}

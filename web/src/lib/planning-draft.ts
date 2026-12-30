@@ -32,7 +32,7 @@ export function isSettled(run: Pick<Run, "outputs"> | undefined): boolean {
 }
 
 /**
- * Whether the task's chat holds a plan not committed: its last run is a planning run with tasks or edits proposed,
+ * Whether the task's chat holds a plan not committed: its last run is a planning run with tasks to create, edit or close proposed,
  * or a `commit_title`, the subject its spec changes land under, which an answer on the card discards (docs/spec/planning-sessions.md, An answer).
  */
 export function chatHoldsPlan(task: { runs: Schemas["RunOut"][] }): boolean {
@@ -40,7 +40,12 @@ export function chatHoldsPlan(task: { runs: Schemas["RunOut"][] }): boolean {
   if (!chatStarted(task) || !last) return false;
   const data = (last.outputs ?? []).find((output) => output.key === "proposal")?.data;
   const planned = (list: unknown) => Array.isArray(list) && list.length > 0;
-  return planned(data?.create) || planned(data?.edit) || Boolean(data?.commit_title);
+  return (
+    planned(data?.create) ||
+    planned(data?.edit) ||
+    planned(data?.close) ||
+    Boolean(data?.commit_title)
+  );
 }
 
 /** The task's last run that counts: open, or one that started. */

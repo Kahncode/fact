@@ -164,7 +164,7 @@ Every step attempt has a log, and an agent step also has its transcript. The out
 | **Transcript** | An agent step's, the tab shown first |
 | **Log** | The step's log |
 | **Files edited** | One row per file the step changed in git, with the lines added and removed, opening to its diff |
-| **Tasks** | The tasks the step filed, **Created** and **Edited** apart |
+| **Tasks** | The tasks the step wrote, **Created**, **Edited** and **Closed** apart |
 | **Answer** | The agent's final answer, or another step's outputs |
 
 Files edited is read from git at the step's checkpoint, whatever tool or command made the change, so every harness shows it alike.

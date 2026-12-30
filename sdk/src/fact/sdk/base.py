@@ -159,7 +159,7 @@ class FactWorkflow(WorkflowNotices):
 
         Lands the session's spec work through a PR (its files under the planning paths, as GitHub lists them,
         squash-merged as soon as GitHub's rules allow it), then writes the tasks, the
-        session's own tracker task edited or superseded as the proposal says; what it wrote is the run's `tasks`
+        session's own tracker task edited or superseded and others closed as the proposal says; what it wrote is the run's `tasks`
         output. A failure raises `fact.sdk.planning.CommitError`, which the interactive step says and survives:
         committing again retries, landing nothing and creating nothing twice.
         """

@@ -13,13 +13,15 @@ from chat_endings_env import (
     PR,
     TASK_PATH,
     add_run,
+    chat,
     gate_chat,
     gated,
     hold,
     open_change_set,
+    proposal_state,
 )
 from fact.core.gates import GateAnswer
-from fact.core.models import Repository
+from fact.core.models import Notification, Repository, RunOutputRow
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
@@ -27,7 +29,8 @@ from httpx import AsyncClient
 from mirror_github import MirrorGitHub
 from planning_env import FakeTemporal, planner_settings, planning_app
 from run_start_env import finish, start
-from task_repo import LATER
+from sqlalchemy import select
+from task_repo import LATER, PROJECT
 
 ENDING = f"{TASK_PATH}/plan-ending"
 
@@ -195,3 +198,36 @@ async def test_drop_with_a_plan_is_refused_while_the_change_set_is_open(
     assert refused.status_code == HTTPStatus.CONFLICT
     assert "change set is open" in refused.text
     assert acme_github.issues[LATER].state == "open"
+
+
+async def test_a_task_the_plan_closes_has_its_chat_settled_and_leaves_the_inbox(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    open_chat = await chat(app, client, {"create": [{"ref": "a", "title": "A"}]})
+    session_key = f"fact:{PROJECT}/plan-1"
+    plan, other = [await add_run(client, w, "plan", "running", session_key) for w in ("plan-1", "plan-2")]
+    closes = [{"key": HELD.upper().replace("GH:", "gh:"), "action": "drop", "reason": "Repeats another."}]
+    async with app.state.sessions() as session:
+        session.add(RunOutputRow(run_id=plan["id"], key="proposal", output_type="proposal", data={"close": closes}))
+        session.add(
+            Notification(
+                project_id=plan["project_id"],
+                notification_type="task_filed",
+                title="Filed",
+                dedupe_key="f",
+                task_key=HELD,
+            )
+        )
+        await session.commit()
+
+    refused = await client.post(ENDING, json={"run_id": other["id"], "closes": True})  # its proposal closes nothing
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert temporal.cancelled == []
+    closed = await client.post(ENDING, json={"run_id": plan["id"], "closes": True})
+    again = await client.post(ENDING, json={"run_id": plan["id"], "closes": True})  # the activity's retry
+
+    assert (closed.status_code, again.status_code) == (HTTPStatus.OK, HTTPStatus.OK), closed.text + again.text
+    assert temporal.cancelled == [(open_chat["workflow_id"], "answered")]
+    assert await proposal_state(app, open_chat["id"]) == "answered"
+    async with app.state.sessions() as session:
+        assert (await session.scalars(select(Notification.resolved_at))).one() is not None

@@ -51,10 +51,10 @@ Members:
 ## `ApplyResult`
 
 ```python
-class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None) -> None
+class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>) -> None
 ```
 
-What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited.
+What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
 
 `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
 a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
@@ -312,10 +312,10 @@ A PR's title and body, as the `describe` slot wrote them; the framework adds its
 ## `Proposal`
 
 ```python
-class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None) -> None
+class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>) -> None
 ```
 
-The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle.
+The tasks to create, edit and close; every ref it names is one of its tasks, with no cycle.
 
 Members:
 

@@ -27,6 +27,6 @@ A change merged to `main` loads in the running workers within about 30 seconds, 
 
 `report` runs one read-only session that cannot ask a person; a blocked agent ends the run `needs_human`. Its summary is the report. The tasks it proposes are filed at once as `fact:planned`, and the run sends one notification: the summary, a link to each task, and a chat to plan them. One that found nothing says so.
 
-It files nothing as ready and edits no existing task, and a filed task may only name another one of the same report as its parent or dependency. The code enforces this whatever the agent answers, since an injected agent must not touch tasks it did not file.
+It files nothing as ready and edits or closes no existing task, and a filed task may only name another one of the same report as its parent or dependency. The code enforces this whatever the agent answers, since an injected agent must not touch tasks it did not file.
 
 A report with no finding ends `succeeded`, so a clean report never holds its scheduled task.

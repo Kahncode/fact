@@ -72,6 +72,7 @@ test("the planned/ready toggle stores the whole proposal, what becomes of the se
   expect(edits[0]).toEqual({
     create: [{ ...PROPOSAL.create[0], ready: true }, PROPOSAL.create[1]],
     edit: [],
+    close: [],
     subject: "replaced",
     commit_title: PROPOSAL.commit_title,
   });
@@ -120,6 +121,7 @@ test("editing an existing task's title leaves its body and criteria to its track
   expect(edits[0]).toEqual({
     create: [],
     edit: [{ key: "gh:acme/app#4", title: "Export items as CSV and JSON" }],
+    close: [],
   });
 });
 

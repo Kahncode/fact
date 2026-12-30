@@ -128,7 +128,7 @@ An output (`RunOutput`) is one thing the run produced: an `output_type`, a `key`
 
 A step records an output with `record_output`. The run keeps them by key and sends only one that changed.
 
-Tasks the run created or edited, through Apply or its follow-ups, are its `tasks` output, so such a run ends `succeeded`. Each Apply also records its tasks on the step that proposed them.
+Tasks the run created, edited or closed, through Apply or its follow-ups, are its `tasks` output, so such a run ends `succeeded`. Each Apply also records its tasks on the step that proposed them.
 
 ## Stopping a run
 

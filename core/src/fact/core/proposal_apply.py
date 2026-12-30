@@ -7,7 +7,8 @@ created with its labels, then made its parent's sub-issue, linked to its blocker
 alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
 same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
-and writes each link and status only if still missing. Last comes the session's own task: one the proposal replaces
+and writes each link and status only if still missing. Then come the tasks the proposal closes (`fact.core.plan_closes`),
+each after one comment with its reason, found by its marker; one already closed is left as it is. Last comes the session's own task: one the proposal replaces
 closes as not planned, after a comment linking the tasks created (once, by its own marker); one that waits is blocked
 by each task created. What else its subject asks (its hold released, a gated run ended, an answer) is the API's
 (`fact.api.routers.plan_endings`).
@@ -22,6 +23,7 @@ import re
 from typing import Protocol, runtime_checkable
 
 from fact.core.holds import NEEDS_HUMAN
+from fact.core.plan_closes import CloseAction, close_refusal, closed_comment, closed_marker
 from fact.core.plan_subjects import SubjectFate
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
 from fact.core.subject_refusal import subject_refusal
@@ -60,7 +62,9 @@ class TaskWriter(Protocol):
 
     async def advance_status(self, key: str, status: TaskStatus) -> None: ...
 
-    async def supersede(self, key: str, comment: str, marker: str) -> None: ...
+    async def tracks(self, key: str) -> bool: ...
+
+    async def close_with(self, key: str, comment: str, marker: str, *, completed: bool = False) -> None: ...
 
 
 def marker(run_id: str, ref: str) -> str:
@@ -225,7 +229,18 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> lis
     return dropped
 
 
-async def apply(  # noqa: PLR0913 - the session's task and what it is
+async def _end_subject(writer: TaskWriter, proposal: Proposal, run_id: str, key: str, created: list[str]) -> str | None:
+    """Write what the proposal's subject says of the session's tracker task `key`; return it when it was replaced."""
+    if proposal.subject == SubjectFate.WAITS:
+        for blocker in created:
+            await writer.add_blocker(key, blocker)
+    if proposal.subject != SubjectFate.REPLACED:
+        return None
+    await writer.close_with(key, superseded_comment(run_id, created), superseded_marker(run_id))
+    return key
+
+
+async def apply(  # noqa: PLR0913 - the session's task and what it is, who committed
     writer: TaskWriter,
     proposal: Proposal,
     run_id: str,
@@ -234,18 +249,23 @@ async def apply(  # noqa: PLR0913 - the session's task and what it is
     idea: bool = False,
     human: bool = False,
     gate: bool = False,
+    author: str = "",
+    session_url: str = "",
 ) -> ApplyResult:
     """
-    Write `proposal` through `writer`: the tasks to create in dependency order, then the edits, then its subject.
+    Write `proposal` through `writer`: the tasks to create in dependency order, the edits, the closes, then its subject.
 
     `task_key` is the planning session's own task (`idea`, `human`: it is one; `gate`: a gate's chat's,
     the gated run's): a proposal whose subject does not fit it is refused (`ValueError`, `subject_refusal`) before
     anything is written; one that replaces it closes it last, one that makes it wait links it to each task created.
+    `author` and `session_url` are who committed it and where, for the comment on each task it closes.
     """
-    if task_key is not None:
+    if task_key is None:
+        problem = close_refusal(proposal.close, None)
+    else:
         problem = subject_refusal(proposal, task_key, idea=idea, human=human, gate=gate)
-        if problem is not None:
-            raise ValueError(problem)
+    if problem is not None:
+        raise ValueError(problem)
     keys: dict[str, str] = {}
     dropped: dict[str, list[str]] = {}
     ordered = proposal.ordered()
@@ -257,13 +277,17 @@ async def apply(  # noqa: PLR0913 - the session's task and what it is
     for edit in proposal.edit:
         if labels := await _edit(writer, edit, keys):
             dropped[edit.key] = list(dict.fromkeys([*dropped.get(edit.key, []), *labels]))
+    for close in proposal.close:
+        comment = closed_comment(close, run_id, author, session_url)
+        completed = close.action == CloseAction.DONE
+        await writer.close_with(close.key, comment, closed_marker(run_id, close.key), completed=completed)
     replaced = None
-    created = list(dict.fromkeys(keys.values()))
-    if task_key is not None and not is_internal(task_key) and proposal.subject == SubjectFate.WAITS:
-        for key in created:
-            await writer.add_blocker(task_key, key)
-    if task_key is not None and not is_internal(task_key) and proposal.subject == SubjectFate.REPLACED:
-        await writer.supersede(task_key, superseded_comment(run_id, created), superseded_marker(run_id))
-        replaced = task_key
-    edited = [edit.key for edit in proposal.edit]
-    return ApplyResult(created=keys, edited=edited, dropped_labels=dropped, replaced=replaced)
+    if task_key is not None and not is_internal(task_key):
+        replaced = await _end_subject(writer, proposal, run_id, task_key, list(dict.fromkeys(keys.values())))
+    return ApplyResult(
+        created=keys,
+        edited=[edit.key for edit in proposal.edit],
+        closed=[close.key for close in proposal.close],
+        dropped_labels=dropped,
+        replaced=replaced,
+    )

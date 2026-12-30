@@ -8,8 +8,8 @@ scheduler never starts those; a person promotes the ones worth doing, or presses
 is the report itself, shown on the run page. The run tells a person once, whatever it found: the summary, a link to each
 task filed, and a chat that goes through them all, since a report's findings are weighed against each other. A run with no finding applies an empty proposal, so it ends
 `succeeded` and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at
-once). Only `create` is applied, and a task may only name another task of the proposal as its parent or dependency: its
-`edit` list and its references to any other task are dropped in code, whatever the prompt says, since an injected agent
+once). Only `create` is applied: its `edit` and `close` lists are dropped in code. A task may only name another task of the proposal as its parent or dependency: its
+references to any other task are dropped too, whatever the prompt says, since an injected agent
 must not touch tasks it did not file. The step
 cannot ask a person (`ask=False`: no `needs_human` gate, no `answer` session in the manifest): an agent that is blocked
 ends the run `needs_human`, which holds the scheduled task and notifies.
@@ -48,7 +48,7 @@ class Report(Workflow):
             )
             for task in proposal.create
         ]
-        # `edit` is dropped: a report only files tasks
+        # `edit` and `close` are dropped: a report only files tasks
         created = (await self.write_tasks(Proposal(create=filed))).created
         await self._tell(result.summary, [(created[task.ref], task.title) for task in filed if task.ref in created])
 

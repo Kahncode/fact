@@ -5,7 +5,8 @@ A required step that does not pass raises it, so a project never checks every st
 (`fact.sdk.lifecycle`) catches it and ends the run as it says. Project code never raises or catches it.
 """
 
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
 from temporalio.exceptions import FailureError
@@ -78,10 +79,33 @@ def raised_end(run: Run) -> RunEnd | None:
     return folded_end(run, stage_id)
 
 
+def run_tasks(
+    earlier: dict[str, Any] | None, created: dict[str, str], edited: Sequence[str], closed: Sequence[str]
+) -> dict[str, Any]:
+    """Return the run's `tasks` output: what it held `earlier`, with the tasks just created (key by ref), edited and closed."""
+    data = earlier or {"created": {}, "edited": [], "closed": []}
+    return {
+        "created": {**data["created"], **created},
+        "edited": sorted({*data["edited"], *edited}),
+        "closed": sorted({*data["closed"], *closed}),
+    }
+
+
+def step_tasks(
+    earlier: object, created: Sequence[str], edited: Sequence[str], closed: Sequence[str]
+) -> dict[str, list[str]]:
+    """Return a step's `tasks` output, the same with its created tasks as a list of keys."""
+    data = earlier if isinstance(earlier, dict) else {}
+    written = {"created": created, "edited": edited, "closed": closed}
+    return {name: list(dict.fromkeys([*data.get(name, []), *keys])) for name, keys in written.items()}
+
+
 def filed_tasks(result: RunResult) -> str:
-    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
+    """Name the tasks the run created, edited and closed (its `tasks` output), for the comment closing its task; "" for none."""
     tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
-    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
+    return ", ".join(
+        dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", []), *tasks.get("closed", [])])
+    )
 
 
 def failure_summary(exc: FailureError) -> str:

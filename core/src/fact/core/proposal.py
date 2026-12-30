@@ -10,6 +10,8 @@ complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` al
 person can take (`type:human` and `fact:needs-human`, status Todo): never ready, an idea, nor given a work type or a
 complexity.
 
+`close` are the existing tasks to close, each as dropped or done with its reason (`fact.core.plan_closes`).
+
 A planning session on a tracker task (its *subject*) says what becomes of it in `subject` (`SubjectFate`,
 `docs/spec/planning-sessions.md`, A plan): it stays as it is, goes on with the proposal's `answer` given in the same
 click, waits for the tasks created (it depends on them, its hold released), is updated (an edit of its key marking it
@@ -32,6 +34,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fact.core.gates import ProposedAnswer
+from fact.core.plan_closes import TaskClose, closes_problem
 from fact.core.plan_subjects import SubjectFate, TaskAnswer
 from fact.core.tasks.base import parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
@@ -110,7 +113,7 @@ class TaskEdit(BaseModel):
 
 
 class Proposal(BaseModel):
-    """The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle."""
+    """The tasks to create, edit and close; every ref it names is one of its tasks, with no cycle."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -155,11 +158,18 @@ class Proposal(BaseModel):
             "plan, it goes with subject goes_on."
         ),
     )
+    close: list[TaskClose] = Field(
+        default_factory=list,
+        description=(
+            "A planning session only: existing tasks to close, each agreed in the conversation. Never the session's own "
+            "task, one also edited, nor, dropped, one a task created or edited has as parent or blocker."
+        ),
+    )
 
-    @field_validator("decisions", mode="before")
+    @field_validator("decisions", "close", mode="before")
     @classmethod
-    def _no_decisions(cls, value: object) -> object:
-        # an agent's answer that leaves `decisions` out reads as null (`Agent.parse`), as a report's always does
+    def _left_out(cls, value: object) -> object:
+        # an agent's answer that leaves one out reads as null (`Agent.parse`), as a report's always does
         return [] if value is None else value
 
     @model_validator(mode="after")
@@ -168,13 +178,18 @@ class Proposal(BaseModel):
         if len(set(refs)) != len(refs):
             msg = "each task to create needs its own ref"
             raise ValueError(msg)
-        for task in self.create:
-            for name in [*([task.parent] if task.parent else []), *task.depends_on]:
-                _check_reference(name, refs)
         for edit in self.edit:
             parse_key(edit.key)
-            for name in [*([edit.parent] if edit.parent else []), *edit.depends_on]:
-                _check_reference(name, refs)
+        needed = [
+            (name, task.ref if isinstance(task, ProposedTask) else task.key)
+            for task in [*self.create, *self.edit]
+            for name in [*([task.parent] if task.parent else []), *task.depends_on]
+        ]
+        for name, _ in needed:
+            _check_reference(name, refs)
+        problem = closes_problem(self.close, [edit.key for edit in self.edit], needed)
+        if problem is not None:
+            raise ValueError(problem)
         self.ordered()  # raises on a cycle
         return self
 
@@ -225,6 +240,8 @@ class ApplyProposalInput(BaseModel):
     project: str  # the project whose `.fact/project.yaml` names the task source
     proposal: Proposal
     task_key: str | None = None
+    author: str = ""  # who committed it, named in the comment on each task it closes
+    session_url: str = ""  # the session's run page, linked there; empty without `ui.url`
     idea: bool = False  # `task_key` is an idea (`fact:idea`)
     human: bool = False  # `task_key` is a human task (`type:human`)
     gate: bool = False  # the session is a gate's chat, `task_key` the task whose run waits at the gate
@@ -235,7 +252,7 @@ class ApplyProposalInput(BaseModel):
 
 class ApplyResult(BaseModel):
     """
-    What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited.
+    What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
 
     `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
     a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
@@ -248,6 +265,7 @@ class ApplyResult(BaseModel):
     edited: list[str] = Field(default_factory=list)
     dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
     replaced: str | None = None  # the session's task, closed as not planned in favour of the tasks created
+    closed: list[str] = Field(default_factory=list)  # the proposal's `close`, one already closed too
 
     def dropped_text(self) -> str | None:
         """Say which labels were not written and why, for a person and the agent; None when none was dropped."""
