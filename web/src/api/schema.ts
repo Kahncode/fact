@@ -6451,6 +6451,14 @@ export interface components {
          * @enum {string}
          */
         PauseCause: "usage_reserve" | "person" | "misconfigured" | "daily_budget" | "no_runner" | "runner_disconnected";
+        /**
+         * PauseEnd
+         * @description A pool's pause that holds it now.
+         */
+        PauseEnd: {
+            /** Until */
+            until: string | null;
+        };
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -6784,6 +6792,14 @@ export interface components {
             type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
+        };
+        /** PoolStanding */
+        PoolStanding: {
+            pause?: components["schemas"]["PauseEnd"] | null;
+            /** Pool */
+            pool: string;
+            /** Runs */
+            runs?: components["schemas"]["RunStanding"][];
         };
         /** PoolTokenCreate */
         PoolTokenCreate: {
@@ -8067,6 +8083,20 @@ export interface components {
          * @enum {string}
          */
         RunSort: "newest" | "cost" | "duration";
+        /**
+         * RunStanding
+         * @description Where an open run stands, as the runs list shows it.
+         */
+        RunStanding: {
+            /** Id */
+            id: string;
+            /** Stage */
+            stage?: string | null;
+            /** Status */
+            status: components["schemas"]["RunStatus"] | "paused";
+            /** Task */
+            task: string;
+        };
         /** RunStart */
         RunStart: {
             /**
@@ -8188,6 +8218,8 @@ export interface components {
         };
         /** RunnerHeartbeatOut */
         RunnerHeartbeatOut: {
+            /** Pools */
+            pools?: components["schemas"]["PoolStanding"][];
             /** Woke */
             woke?: string[];
         };

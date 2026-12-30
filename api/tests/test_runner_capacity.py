@@ -153,7 +153,7 @@ async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_wh
     held = {"pool": POOL, "slots": 2, "free": 2, "hold": "Docker is not available on this runner"}
     beat = {"machine_id": "kryopc", "pools": [held]}
     runner = await _runner(app, "kryopc")
-    assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=runner)).json() == {"woke": []}
+    assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=runner)).json()["woke"] == []
 
     preview = (await client.get("/api/v1/scheduler/preview")).json()
 

@@ -122,7 +122,7 @@ A pool on hold advertises no free slot, with the reason. Its slots then poll for
 
 The heartbeat carries no usage. A runner whose Claude or Codex account reaches its reserve pauses its pools instead ([usage watch](runner-pools.md#usage-watch)).
 
-Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads, with whether the API took it and, on a 401 or 403, why it refused it (`refused`). A runner left with no pool sends no heartbeat and removes the file. That file alone also names, per pool, the secrets the `Script` steps of the project's versions running here need and the machine lacks (`script_secrets_missing`, `VersionWorkers.scripts_missing`), read at each heartbeat. Only the generation advertising the machine writes one ([runner pools](runner-pools.md#capacity)).
+Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads, with whether the API took it and, on a 401 or 403, why it refused it (`refused`), and with what the API last answered of the pools' pauses and runs (`answer`, kept while the API does not answer). A runner left with no pool sends no heartbeat and removes the file. That file alone also names, per pool, the secrets the `Script` steps of the project's versions running here need and the machine lacks (`script_secrets_missing`, `VersionWorkers.scripts_missing`), read at each heartbeat. Only the generation advertising the machine writes one ([runner pools](runner-pools.md#capacity)).
 
 ## Git in a clone
 

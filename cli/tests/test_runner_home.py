@@ -97,7 +97,7 @@ def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token(
     finally:
         lock.release()
     assert started == []
-    assert "acme/docker: connected, docker, 0 run(s)" in output.splitlines()  # waited for it, then its status
+    assert "acme/docker: connected, docker" in output.splitlines()  # waited for it, then its status
     assert "Saved. The runner applies it now." in configured.output
 
     monkeypatch.setenv(CONFIG_VAR, str(home / "fact.yaml"))  # as the runner reads it (`runner_home.use_home`)
@@ -129,7 +129,7 @@ def test_join_with_a_runner_running_that_does_not_connect_the_pool_names_the_ser
     finally:
         lock.release()
     assert started == []
-    assert "acme/docker: not connected, docker, 0 run(s)" in output.splitlines()
+    assert "acme/docker: not connected, docker" in output.splitlines()
     assert f"Not connected yet. See {home / SERVICE_LOG}" in output
 
 
@@ -178,8 +178,9 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     assert "Runner: running" in lines
-    assert "acme/docker: connected, docker, 1 run(s): r-1" in lines
-    assert "beta/box: not connected, docker, 0 run(s)" in lines
+    at = lines.index("acme/docker: connected, docker")
+    assert "r-1" in lines[at + 1]  # a record with no answer of the API: the run's id, its state unknown
+    assert "beta/box: not connected, docker" in lines
     assert "Claude Code: subscription" in lines
     missing = next(line for line in lines if line.startswith("Codex: missing"))
     assert "fact runner configure" in missing
@@ -211,10 +212,10 @@ def test_status_says_once_what_pools_share_and_under_a_pool_only_what_is_its_own
     assert lines[lines.index("Claude Code: subscription") :][:6] == [
         "Claude Code: subscription",
         "Codex: subscription",
-        "acme/docker: connected, docker, 0 run(s)",
+        "acme/docker: connected, docker",
         "  Claude Code: api key",
-        "beta/box: connected, docker, 0 run(s)",
-        "gamma/box: connected, docker, 0 run(s)",
+        "beta/box: connected, docker",
+        "gamma/box: connected, docker",
     ]
 
 

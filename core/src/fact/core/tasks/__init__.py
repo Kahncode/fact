@@ -29,6 +29,7 @@ from fact.core.tasks.base import (
     parse_key,
     safe_key,
     session_task_number,
+    short_key,
 )
 from fact.core.tasks.github_issues import GitHubIssuesSource
 from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSource
@@ -88,5 +89,6 @@ __all__ = [
     "results_chats_prefix",
     "safe_key",
     "session_task_number",
+    "short_key",
     "source_for",
 ]
