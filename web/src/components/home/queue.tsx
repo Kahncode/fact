@@ -1,31 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { firstTasksQuery, queueQuery } from "@/api/task-list-queries";
+import { firstTasksQuery } from "@/api/task-list-queries";
 import { HomeRow } from "@/components/home/home-row";
 import { useRunning } from "@/components/home/home-data";
 import { RunningRows } from "@/components/home/running";
-import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
+import { HomeSection, More } from "@/components/home/section";
 import { Icon } from "@/components/icons";
 import { TaskLink } from "@/components/links";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import type { IconName } from "@/lib/icons";
-import { HELD_TITLES, isHeldGroup } from "@/lib/queue-groups";
 import { cn } from "@/lib/utils";
-import type { Status } from "@/lib/status";
-import { StatusDot } from "@/components/ui/status-dot";
 import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 
-// A project Home's Queue (docs/spec/ui-home.md, Home), one card: what runs (one row per task, with
-// what its run does), those whose run is paused, what is up next in the scheduler's order (a task waiting only on tasks running or up next is
-// there too, "after" them), and how many tasks are held, by why. Its heading opens the Tasks page's Queue. No pool, cap
-// or slot detail: a run asking for its slot back is running, and a task waiting for a slot is simply next.
+// A project Home's Queue (docs/spec/ui-home.md, Home), one card: what runs (one row per task, with what its run does),
+// those whose run is paused, and what is up next in the scheduler's order (a task waiting only on tasks running or up
+// next is there too, "after" them). They share a few rows, what runs first (`shareRows`). What is held is not here, so
+// an empty queue shows as one. Its heading opens the Tasks page's Queue. No pool, cap or slot detail: a run asking for
+// its slot back is running, and a task waiting for a slot is simply next.
 
 type Task = Schemas["TaskOut"];
-type QueueGroup = Schemas["QueueGroup"];
 
 /** A part of the card; nothing when it is empty. */
 function Part({
@@ -87,38 +83,30 @@ function NextRow({ task, index, project }: { task: Task; index: number; project:
   );
 }
 
-const HELD_STATUS: Partial<Record<QueueGroup, Status>> = { needs_you: "waiting" };
+/** How many rows the whole card shows, shared by its parts. */
+const QUEUE_SHOWN = 8;
 
-function Held({ project, groups }: { project: string; groups: Schemas["QueueGroupCount"][] }) {
-  const total = groups.reduce((sum, { count }) => sum + count, 0);
-  if (total === 0) return null;
-  return (
-    <p className="mt-auto flex flex-wrap items-center gap-1.5 px-3 pt-2 pb-1.5 text-xs not-first:border-t">
-      <span className="text-muted-foreground">
-        Held <span className="font-mono">{total}</span>:
-      </span>
-      {groups.map(({ group, count }) => (
-        <Link
-          key={group}
-          to="/projects/$project/tasks"
-          params={{ project }}
-          className="inline-flex items-center gap-1.5 rounded-md bg-paper-sunken px-2 py-px hover:text-sage-ink"
-        >
-          <StatusDot status={HELD_STATUS[group] ?? "queued"} size={8} />
-          {count} {isHeldGroup(group) && HELD_TITLES[group].toLowerCase()}
-        </Link>
-      ))}
-    </p>
-  );
+/**
+ * How many rows each part shows, given how many it has, in order of priority: one each, so no part's count goes
+ * without a row, then the rest to the first part that still has some.
+ */
+function shareRows(totals: readonly number[]): number[] {
+  const shares = totals.map((total) => Math.min(total, 1));
+  let left = QUEUE_SHOWN - shares.reduce((sum, share) => sum + share, 0);
+  return totals.map((total, index) => {
+    const share = shares[index] ?? 0;
+    const extra = Math.min(left, total - share);
+    left -= extra;
+    return share + extra;
+  });
 }
 
-/** The project's Queue: Running, Paused, Next up and Held, in one card, each only when it has something. */
+/** The project's Queue: Running, Paused and Next up, in one card, each only when it has something. */
 export function Queue({ project }: { project: string }) {
-  const queue = useQuery(queueQuery(project));
-  const next = useQuery(firstTasksQuery(project, { queue_group: "next" }, HOME_SHOWN));
+  const next = useQuery(firstTasksQuery(project, { queue_group: "next" }, QUEUE_SHOWN));
   const { runs, running, paused } = useRunning(project);
   const link = { to: "/projects/$project/tasks", params: { project } } as const;
-  const reads = [queue, next, runs];
+  const reads = [next, runs];
   const pending = reads.some((read) => read.isPending);
   const failed = reads.find((read) => read.isError);
   const upNext = next.data?.total ?? 0;
@@ -127,16 +115,14 @@ export function Queue({ project }: { project: string }) {
     params: { project },
     search: { status: "paused" },
   } as const;
-  const held = (queue.data?.groups ?? []).filter(({ group }) => isHeldGroup(group));
-  const empty =
-    running.length + paused.length + upNext === 0 && held.every(({ count }) => count === 0);
+  const total = running.length + paused.length + upNext;
+  const [shownRunning = 0, shownPaused = 0, shownNext = 0] = shareRows([
+    running.length,
+    paused.length,
+    upNext,
+  ]);
   return (
-    <HomeSection
-      id="home-queue"
-      title="Queue"
-      count={pending ? undefined : running.length + paused.length + upNext}
-      link={link}
-    >
+    <HomeSection id="home-queue" title="Queue" count={pending ? undefined : total} link={link}>
       {pending && <Loading label="Loading the queue…" />}
       {failed && (
         <ErrorState
@@ -147,28 +133,27 @@ export function Queue({ project }: { project: string }) {
           }}
         />
       )}
-      {!pending && !failed && empty && (
+      {!pending && !failed && total === 0 && (
         <Empty title="The queue is empty" sketch="ticked" size="small" />
       )}
-      {!pending && !failed && !empty && (
+      {!pending && !failed && total > 0 && (
         <Surface padding="none" className="flex grow flex-col py-1">
           <Part icon="runs" title="Running" count={running.length}>
-            <RunningRows rows={running} project={project} label="Running" />
-            <More hidden={running.length - HOME_SHOWN} link={link} />
+            <RunningRows rows={running.slice(0, shownRunning)} project={project} label="Running" />
+            <More hidden={running.length - shownRunning} link={link} />
           </Part>
           <Part icon="held" title="Paused" count={paused.length}>
-            <RunningRows rows={paused} project={project} label="Paused" />
-            <More hidden={paused.length - HOME_SHOWN} link={pausedRuns} />
+            <RunningRows rows={paused.slice(0, shownPaused)} project={project} label="Paused" />
+            <More hidden={paused.length - shownPaused} link={pausedRuns} />
           </Part>
           <Part icon="queue" title="Next up" count={upNext}>
             <ol aria-label="Next up" className="flex flex-col">
-              {next.data?.tasks.map((task, index) => (
+              {next.data?.tasks.slice(0, shownNext).map((task, index) => (
                 <NextRow key={task.key} task={task} index={index} project={project} />
               ))}
             </ol>
-            <More hidden={upNext - HOME_SHOWN} link={link} />
+            <More hidden={upNext - shownNext} link={link} />
           </Part>
-          <Held project={project} groups={held} />
         </Surface>
       )}
     </HomeSection>

@@ -27,6 +27,7 @@ export function NeedsRow({
   priority,
   at,
   unread,
+  unseen = false,
 }: {
   link: LinkProps;
   icon: ReactNode;
@@ -40,10 +41,12 @@ export function NeedsRow({
   priority?: string | undefined;
   at: string;
   unread: boolean;
+  /** Laid out but not shown, nor reachable: a row past those that fit (`useFitRows`). */
+  unseen?: boolean;
 }) {
   const narrow = useNarrow();
   return (
-    <li>
+    <li style={unseen ? { visibility: "hidden" } : undefined}>
       <Link
         {...link}
         className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-paper-sunken/50"
@@ -94,11 +97,13 @@ export function InboxNeedsRow({
   task,
   project,
   linkTo,
+  unseen,
 }: {
   row: InboxRow;
   task: Task | undefined;
   project?: string | undefined;
   linkTo: (item: number) => LinkProps;
+  unseen?: boolean;
 }) {
   const [item] = row.items;
   if (!item) return null;
@@ -114,6 +119,7 @@ export function InboxNeedsRow({
       priority={task?.priority}
       at={item.created_at}
       unread={row.items.some((each) => each.read_at === null)}
+      unseen={unseen ?? false}
     />
   );
 }
