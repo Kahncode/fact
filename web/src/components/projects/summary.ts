@@ -4,8 +4,9 @@ import { useMemo } from "react";
 import type { Schemas } from "@/api/client";
 import { needsYouCountsQuery, projectActivityQuery, projectsQuery } from "@/api/queries";
 import type { ProjectsSearch } from "@/lib/projects-search";
+import type { Status } from "@/lib/status";
 
-// One project's summary (docs/spec/ui-home.md, Home): what the user home's cards,
+// One project's summary (docs/spec/ui-home.md, What a project shows): what the user home's cards,
 // the open project switcher's rows and the Projects page show of it. How many tasks need you is counted by the API, one
 // per task as the inbox groups its items; the rest is the project's activity, read for every project at once.
 
@@ -67,4 +68,18 @@ export type ProjectState = "Active" | "Onboarding" | "Paused";
 export function projectState(project: ProjectSummary["project"]): ProjectState {
   if (project.status === "onboarding") return "Onboarding";
   return project.paused ? "Paused" : "Active";
+}
+
+export const PROJECT_STATE_STATUS: Record<ProjectState, Status> = {
+  Active: "passed",
+  Onboarding: "running",
+  Paused: "waiting",
+};
+
+/** Where a project's card or row leads: its Home, or its setup until it is live. */
+export function projectLink(project: ProjectSummary["project"]) {
+  return {
+    to: project.status === "onboarding" ? "/projects/$project/onboarding" : "/projects/$project",
+    params: { project: project.name },
+  } as const;
 }

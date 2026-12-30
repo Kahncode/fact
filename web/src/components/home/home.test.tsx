@@ -23,7 +23,7 @@ test("the user home: project cards lead to their project, those needing you firs
   // only the question needs you
   await within(projects).findByText(/2 running · 1 paused · 1 next/);
   expect(cards[0]).toHaveTextContent(
-    /^acme→1 need you · 2 running · 1 paused · 1 next3 merged this week/,
+    /^acmeActive→1 need you · 2 running · 1 paused · 1 next3 merged/,
   );
   expect(within(projects).getByRole("link", { name: "Your projects" })).toHaveAttribute(
     "href",

@@ -42,7 +42,7 @@ test("Home at / shows your projects, each a link to it, then what needs you", as
 
   const projects = page.getByRole("region", { name: "Your projects" });
   const demo = projects.getByRole("link", { name: /^demo/ });
-  await expect(demo).toContainText("paused");
+  await expect(demo).toContainText("Paused");
   await expect(projects.getByRole("link", { name: "Your projects" })).toHaveAttribute(
     "href",
     "/projects",

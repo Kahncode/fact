@@ -55,7 +55,10 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
     ),
     http.get("/api/v1/project-activity", ({ response }) => {
       read.push("activity");
-      return response(200).json([]);
+      const idle = { running: 0, paused: 0, next_up: 0, failed_runs: 0, merged_days: [] };
+      return response(200).json([
+        { ...idle, project: "shop", cost_usd: "12.5", cost_unknown_steps: 0 },
+      ]);
     }),
   );
   const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });
@@ -87,4 +90,7 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
     "/projects",
   );
   expect(within(menu).queryByText(/New project/)).toBeNull();
+  await within(menu).findByText(/0 merged this week/);
+  // the switcher stays compact: no state and no cost
+  expect(menu).not.toHaveTextContent(/Active|\$/);
 });

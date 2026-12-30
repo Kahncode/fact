@@ -65,7 +65,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Remove State: Paused" }).click();
     await expect(items.filter({ hasText: "empty" })).toBeVisible();
 
-    await items.filter({ hasText: "demo" }).getByText("Paused").tap();
+    await items.filter({ hasText: "demo" }).getByRole("link").tap();
     await expect(page).toHaveURL(/\/projects\/demo$/);
   });
 });

@@ -1,13 +1,11 @@
 import { HomeSection } from "@/components/home/section";
-import { ProjectCard, ProjectListRow } from "@/components/projects/project-summary";
+import { ProjectCard, ProjectRows } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { CARD } from "@/components/ui/surface";
 import { useNarrow } from "@/lib/narrow";
-import { cn } from "@/lib/utils";
 
 // The user home's Your projects (docs/spec/ui-home.md, Home): its heading opens the list of every project, and each
-// card, a row of one list on a narrow window, goes to its project.
+// card, a row of one list on a narrow window, goes to its project or, until it is live, to its setup.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const narrow = useNarrow();
@@ -27,13 +25,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
           Room to grow.
         </Empty>
       )}
-      {yours.length > 0 && narrow && (
-        <ul aria-label="Projects" className={cn(CARD, "divide-y")}>
-          {yours.map((summary) => (
-            <ProjectListRow key={summary.project.id} summary={summary} />
-          ))}
-        </ul>
-      )}
+      {yours.length > 0 && narrow && <ProjectRows summaries={yours} />}
       {yours.length > 0 && !narrow && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
           {yours.map((summary) => (

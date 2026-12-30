@@ -8,7 +8,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 Needs you there is the first 5 rows of Home's Inbox, the projects with a [problem to fix](project-problems.md#homes-row) before the items by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
-Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`). The heading opens Projects.
+Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`), the same list Projects shows there (`ProjectRows`). A card and a row have the same three lines ([what a project shows](../spec/ui-home.md#what-a-project-shows), `projects/project-summary.tsx`); the project switcher's rows are compact ones of their own. The heading opens Projects.
 
 Deleting a project lands here with a notice.
 
@@ -235,7 +235,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 ## Projects and New project
 
-The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted by the API (`GET /needs-you-counts`), one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted by the API (`GET /needs-you-counts`), one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are the list Home shows, not the table; on a wide window a column header sorts instead. An onboarding project's cells after State are empty, and sort last.
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 
