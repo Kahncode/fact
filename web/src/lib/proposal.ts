@@ -1,6 +1,6 @@
 // A planning proposal as the planning view shows and edits it (docs/spec/planning-sessions.md, Proposal and commit):
 // the session's current `output`, stored as the run's `proposal` output (`fact.core.proposal.Proposal`, JSON data the
-// schema leaves untyped), the tasks to create named by `ref`, the edits to existing tasks by key, and what becomes of
+// schema leaves untyped), the tasks to create named by `ref`, the edits to existing tasks and the tasks to close by key, and what becomes of
 // the session's own tracker task (`subject`). The person's edits replace the whole output
 // (`PUT /runs/{id}/session/output`), so every change here returns a new proposal.
 
@@ -35,6 +35,13 @@ export interface TaskEdit {
   ready?: boolean | null;
 }
 
+/** An existing task to close, and why (`fact.core.plan_closes.TaskClose`): not planned (`drop`) or completed (`done`). */
+export interface TaskClose {
+  key: string;
+  action: "drop" | "done";
+  reason: string;
+}
+
 /**
  * What a commit does with the tracker task the session is on (`fact.core.plan_subjects.SubjectFate`;
  * docs/spec/planning-sessions.md, A plan): nothing, gives the answer, makes it wait for the tasks created, updates it,
@@ -56,6 +63,7 @@ export interface TaskAnswer {
 export interface Proposal {
   create: ProposedTask[];
   edit: TaskEdit[];
+  close: TaskClose[];
   subject?: SubjectFate | null;
   /** The answer for the task: alone, the person sends it; with a plan, it goes with `goes_on` or `waits`. */
   answer?: TaskAnswer | null;
@@ -66,10 +74,11 @@ export interface Proposal {
   gate_answer?: GateAnswer | null;
 }
 
-/** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited. */
+/** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
 export interface Applied {
   created: Record<string, string>;
   edited: string[];
+  closed: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,6 +90,7 @@ export function asProposal(output: unknown): Proposal | undefined {
   if (!isRecord(output)) return undefined;
   const create = Array.isArray(output.create) ? (output.create as ProposedTask[]) : [];
   const edit = Array.isArray(output.edit) ? (output.edit as TaskEdit[]) : [];
+  const close = Array.isArray(output.close) ? (output.close as TaskClose[]) : [];
   const subject = SUBJECTS.find((fate) => fate === output.subject);
   const title = typeof output.commit_title === "string" ? output.commit_title : undefined;
   const answer = asAnswer(output.answer);
@@ -90,6 +100,7 @@ export function asProposal(output: unknown): Proposal | undefined {
   return {
     create,
     edit,
+    close,
     ...(subject && { subject }),
     ...(answer && { answer }),
     ...(title && { commit_title: title }),
@@ -105,9 +116,14 @@ function asAnswer(value: unknown): TaskAnswer | undefined {
   return { action, instructions: typeof instructions === "string" ? instructions : "" };
 }
 
+/** How many tasks the proposal writes: created, edited and closed. */
+export function taskCount(proposal: Proposal | undefined): number {
+  return proposal ? proposal.create.length + proposal.edit.length + proposal.close.length : 0;
+}
+
 /** Whether there is a plan to commit: a task to write, or a spec change. */
 export function hasPlan(proposal: Proposal | undefined, specFiles: number): boolean {
-  return specFiles > 0 || (proposal?.create.length ?? 0) + (proposal?.edit.length ?? 0) > 0;
+  return specFiles > 0 || taskCount(proposal) > 0;
 }
 
 /**
@@ -128,23 +144,25 @@ export function onlyUpdates(
   taskKey: string,
   specFiles: number,
 ): boolean {
-  if (!proposal || specFiles > 0 || proposal.create.length > 0 || proposal.edit.length === 0)
-    return false;
+  if (!proposal || specFiles > 0 || proposal.edit.length === 0) return false;
+  if (proposal.create.length > 0 || proposal.close.length > 0) return false;
   return proposal.subject === "updated" && proposal.edit.every((edit) => edit.key === taskKey);
 }
 
 export function asApplied(value: unknown): Applied | undefined {
   if (!isRecord(value) || !isRecord(value.created)) return undefined;
   const edited = Array.isArray(value.edited) ? (value.edited as string[]) : [];
-  return { created: value.created as Record<string, string>, edited };
+  const closed = Array.isArray(value.closed) ? (value.closed as string[]) : [];
+  return { created: value.created as Record<string, string>, edited, closed };
 }
 
-/** One card of the tree: a task to create (with its depth under its parent) or an edit. */
+/** One card of the tree: a task to create (with its depth under its parent), an edit or a task to close. */
 export type ProposalRow =
   | { proposalRowType: "create"; task: ProposedTask; depth: number }
-  | { proposalRowType: "edit"; edit: TaskEdit; depth: number };
+  | { proposalRowType: "edit"; edit: TaskEdit; depth: number }
+  | { proposalRowType: "close"; close: TaskClose };
 
-/** The tasks to create as an indented tree, each under its parent of the proposal, then the edits. */
+/** The tasks to create as an indented tree, each under its parent of the proposal, then the edits, then the closes. */
 export function proposalRows(proposal: Proposal): ProposalRow[] {
   const refs = new Set(proposal.create.map((task) => task.ref));
   const children = new Map<string, ProposedTask[]>();
@@ -167,6 +185,7 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   return [
     ...rows,
     ...proposal.edit.map((edit) => ({ proposalRowType: "edit" as const, edit, depth: 0 })),
+    ...proposal.close.map((close) => ({ proposalRowType: "close" as const, close })),
   ];
 }
 
@@ -217,6 +236,10 @@ export function removeTask(proposal: Proposal, ref: string): Proposal {
 
 export function removeEdit(proposal: Proposal, key: string): Proposal {
   return { ...proposal, edit: proposal.edit.filter((edit) => edit.key !== key) };
+}
+
+export function removeClose(proposal: Proposal, key: string): Proposal {
+  return { ...proposal, close: proposal.close.filter((close) => close.key !== key) };
 }
 
 export interface DiffLine {

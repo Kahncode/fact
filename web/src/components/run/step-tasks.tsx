@@ -8,11 +8,11 @@ import type { Task } from "@/api/task-queries";
 import { TaskLink, TrackerIcon } from "@/components/links";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
-import { stepTasks } from "@/lib/step-tasks";
+import { stepTasks, stepTaskCount } from "@/lib/step-tasks";
 import { shortKey, trackerUrl } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// The tasks a step filed (`stepTasks`), the Tasks tab of its output (docs/spec/ui-runs.md, Step output). One row
+// The tasks a step created, edited and closed (`stepTasks`), the Tasks tab of its output (docs/spec/ui-runs.md, Step output). One row
 // per task, its title from the task mirror linking to its page, its key and the tracker icon; a key the mirror no
 // longer has shows the key alone. Nothing for a step that filed none.
 
@@ -84,11 +84,11 @@ function Group({
 }
 
 export function StepTasks({ step, project }: { step: Step; project: string | undefined }) {
-  const { created, edited } = stepTasks(step);
-  const any = created.length + edited.length > 0;
+  const { created, edited, closed } = stepTasks(step);
+  const any = stepTaskCount(step) > 0;
   // from the mirror, closed ones too: a filed task may be done since
   const tasks = useQuery({
-    ...tasksByKeyQuery(project ?? "", [...created, ...edited]),
+    ...tasksByKeyQuery(project ?? "", [...created, ...edited, ...closed]),
     enabled: any && project !== undefined,
   });
   if (!any) return null;
@@ -97,6 +97,7 @@ export function StepTasks({ step, project }: { step: Step; project: string | und
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <Group title="Created" project={project} taskKeys={created} mirror={mirror} />
       <Group title="Edited" project={project} taskKeys={edited} mirror={mirror} />
+      <Group title="Closed" project={project} taskKeys={closed} mirror={mirror} />
     </div>
   );
 }

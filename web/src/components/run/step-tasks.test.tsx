@@ -8,13 +8,17 @@ import { serveOutput } from "@/test/output";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A report step that created two tasks (one the mirror no longer has) and edited one.
+// A report step that created two tasks (one the mirror no longer has) edited one and closed one.
 
 const FILED = step({
   stage_id: "report",
   outputs: {
     summary: "the report",
-    tasks: { created: ["gh:acme/widget#9", "gh:acme/widget#10"], edited: ["gh:acme/widget#3"] },
+    tasks: {
+      created: ["gh:acme/widget#9", "gh:acme/widget#10"],
+      edited: ["gh:acme/widget#3"],
+      closed: ["gh:acme/widget#4"],
+    },
   },
 });
 
@@ -25,7 +29,7 @@ function show(shown: Schemas["StepOut"]) {
 
 // a report's agent step, and the follow-ups step any workflow ends with
 test.each(["agent", "shell"] as const)(
-  "an %s step's Tasks tab lists the tasks it created and edited, apart",
+  "an %s step's Tasks tab lists the tasks it created, edited and closed, apart",
   async (executor) => {
     server.use(
       http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
@@ -37,6 +41,7 @@ test.each(["agent", "shell"] as const)(
               url: "https://github.com/acme/widget/issues/9",
             }),
             task({ key: "gh:acme/widget#3", title: "Document the widget route", url: null }),
+            task({ key: "gh:acme/widget#4", title: "Repeat the widget route", url: null }),
           ]),
         ),
       ),
@@ -60,6 +65,10 @@ test.each(["agent", "shell"] as const)(
       within(edited).getByRole("link", { name: "Document the widget route" }),
     ).toBeInTheDocument();
     expect(within(edited).queryByText("Drop the unused types module")).not.toBeInTheDocument();
+    const closed = screen.getByRole("group", { name: "Closed" });
+    expect(
+      within(closed).getByRole("link", { name: "Repeat the widget route" }),
+    ).toBeInTheDocument();
   },
 );
 

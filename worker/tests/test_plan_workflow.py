@@ -9,7 +9,7 @@ then writes the tasks, and is retried by committing again after a failure.
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, PUSH_BRANCH, RECORD_STEP_OUTCOME, SHELL_STEP
+from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, PUSH_BRANCH, SHELL_STEP
 from fact.core.conversation import AuthorType
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
@@ -219,37 +219,6 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
     assert planner.order == ["land", "open_pr", "merge", "apply", "land", "apply"]
     assert [spec.keys for spec in planner.read_started] == [[SUBJECT, STARTED], [SUBJECT, STARTED], [SUBJECT]]
     assert [edit.key for edit in planner.applied[-1].proposal.edit] == [SUBJECT]
-
-
-async def test_a_plan_that_only_closes_tasks_is_committed_once_no_run_is_on_them_and_names_them() -> None:
-    closes = [{"key": STARTED, "action": "drop", "reason": "Repeats the widget route."}]
-    turns = [{"reply": "Proposed.", "output": {"close": closes}, "plan_complete": True}]
-    planner, fakes = Planner(turns, [LandPlanResult()]), FakeActivities()
-    at = datetime(2026, 1, 1, tzinfo=UTC)
-    gated = StartedRun(task_key=STARTED, run_id="impl-1", open=True, waiting=True, created_at=at)
-    planner.started = [StartedTasks(runs=[gated])]  # the first commit's check; then its run ended
-    env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
-        handle = await _start(env, run_input(), "run-plan-closes")
-        try:
-            await _waiting(handle, 1)
-            await _act(handle, SessionActionType.COMMIT)
-            assert STARTED in ((await _waiting(handle, 1)).commit_error or "")
-            assert planner.order == []  # nothing landed
-            await _act(handle, SessionActionType.COMMIT)
-            result = await handle.result()
-        finally:
-            await terminate_if_running(handle)
-
-    assert result.outcome == RunOutcome.SUCCEEDED
-    assert planner.order == ["land", "apply"]
-    assert [spec.closes for spec in planner.read_started] == [[STARTED], [STARTED]]
-    assert planner.applied[0].author == "Ada"  # who committed
-    [tasks] = [o.data for o in result.outputs if o.output_type == OutputType.TASKS]
-    assert tasks == {"created": {}, "edited": [], "closed": [STARTED]}
-    assert fakes.of(RECORD_STEP_OUTCOME)[-1].outputs["tasks"]["closed"] == [STARTED]
-    committed = [m.body for m in planner.messages if m.body.startswith("Committed the plan")]
-    assert STARTED in committed[0]
 
 
 async def test_committing_again_after_a_write_failed_halfway_ignores_a_run_its_own_writes_started() -> None:

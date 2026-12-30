@@ -61,11 +61,11 @@ The current proposal is the run's `proposal` output, stored after every turn and
 
 The person may commit once the planner's last answer said `plan_complete`, which any new message clears, once no [question](interactive-sessions.md#questions) of the planner's is open, and once the proposal says what becomes of the session's own task. A proposal whose session changed the spec also needs its `commit_title`: there is no default subject. Each planning checkpoint counts the files the work branch changes (`CheckpointResult.work_files`); a turn that called the plan complete with some and no subject is followed at once by a turn that asks the planner for it, with no message of the person's (`fact.sdk.interactive_turns.missing_commit_title`), and Commit plan stays off until a proposal has one. The commit is one operation, in this order. fact never pushes a default branch: the spec lands through a PR like any change, so the branch can carry a ruleset that no installation token bypasses.
 
-1. **`read_started_tasks`**, a control activity: reads which tasks the proposal edits, replaces or makes wait a run has started (below). A refusal lands nothing.
+1. **`read_started_tasks`**, a control activity: reads which tasks the proposal edits, closes, replaces or makes wait a run has started, and whether each it closes is in the tracker (below). A refusal lands nothing.
 2. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
 3. **`open_plan_pr`**, per repository: opens the work branch's PR, or reuses its open one, and checks its files. Its title is the proposal's `commit_title`; its body the decisions, the planning run's link and the tasks the commit writes (`fact.core.plan_message`).
 4. **`merge_plan_pr`**, in stage `merge_plan`, polled until it ends: squash-merges the PR as soon as GitHub's own rules allow it (below), at the head that was checked, and deletes the work branch. The commit's subject is the proposal's `commit_title`; its body the decisions, one line each, then the PR's link and the tasks it creates, edits or closes.
-5. **`apply_proposal`**: writes the tasks, then what the proposal's `subject` says of the session's own task ([below](#what-becomes-of-the-sessions-task)).
+5. **`apply_proposal`**: writes the tasks, [closes](#closing-tasks) those the proposal closes, then does what the proposal's `subject` says of the session's own task ([below](#what-becomes-of-the-sessions-task)).
 
 The run then ends `succeeded`, with the tasks as its `tasks` output.
 
@@ -104,11 +104,11 @@ A required check that failed, a merge GitHub refuses or a wait past 60 minutes s
 
 A task is started once a run that is not a planning run was started on it, whatever became of that run. fact reads it from its own runs, `GET /api/v1/projects/{project}/started-tasks` (`fact.api.routers.started_tasks`): the runs of each key whose trigger is not `plan`, of the project or run for it, each with its run page and whether it is still open. A control activity reads it with the run token it already holds. The issue's status is never read: fact only writes it.
 
-`fact.core.started_tasks.started_refusal` refuses a proposal that edits a started task, the session's own included, naming each with its open run, else the run that started it. It refuses replacing the session's task or making it wait while a run on it other than the committing run is working; a run waiting at a gate does not refuse it (`StartedRun.waiting`, its status `waiting`), since the commit stops that run. It refuses dropping the session's task (`goes_on` with Drop) while a run on it is open or left its change set open (`StartedRun.in_review`), as the card's Drop does. A new task may name a started one as its parent or blocker: only edits and the session's task when it is replaced, waits or is dropped are checked.
+`fact.core.started_tasks.started_refusal` refuses a proposal that edits a started task, the session's own included, naming each with its open run, else the run that started it. It refuses replacing the session's task or making it wait while a run on it other than the committing run is working; a run waiting at a gate does not refuse it (`StartedRun.waiting`, its status `waiting`), since the commit stops that run. It refuses dropping the session's task (`goes_on` with Drop) while a run on it is open or left its change set open (`StartedRun.in_review`), as the card's Drop does. A task the proposal closes is refused as Drop refuses it, for an open run (one at a gate included) or an open change set. A new task may name a started one as its parent or blocker: only edits, closes and the session's task when it is replaced, waits or is dropped are checked.
 
 The check runs twice. Commit plan runs it before `land_plan`, so nothing lands. `apply_proposal` runs it again before its first write, since a task may start while the spec lands: it writes nothing and fails with an `ApplicationError` of type `TaskStarted`, which the conversation says as "the spec landed, but no task was written". Once the edit is removed, committing again lands nothing new and writes the rest, finding any task already created by its marker. The moment between that second read and the write itself is not covered.
 
-Once a run began writing tasks, both checks ignore a run created since (`writing_since`, on `ApplyProposalInput`). Its own writes may have started that run: an edit marks the session's task ready and the scheduler starts it. A write that failed halfway, retried by Temporal or by committing again, would otherwise refuse what it wrote itself, with no way out, since the session's task could then be neither edited nor replaced. `PlanningSteps` keeps the time it first called `apply_proposal` in workflow state, so it survives a worker restart, and forgets it when that call was refused for a started task, which wrote nothing. A task the proposal edits that starts after the first write began is edited all the same, as in the moment above.
+Once a run began writing tasks, both checks ignore a run created since, but on a task to close (`writing_since`, on `ApplyProposalInput`). Its own writes may have started that run: an edit marks the session's task ready and the scheduler starts it. A write that failed halfway, retried by Temporal or by committing again, would otherwise refuse what it wrote itself, with no way out, since the session's task could then be neither edited nor replaced. `PlanningSteps` keeps the time it first called `apply_proposal` in workflow state, so it survives a worker restart, and forgets it when that call was refused for a started task, which wrote nothing. A task the proposal edits that starts after the first write began is edited all the same, as in the moment above.
 
 ### Committing again
 
@@ -120,7 +120,7 @@ Opening a PR for a person to review instead, with no merge by fact, is AI edit's
 
 ## Proposals
 
-A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: what becomes of the tracker task the session is on, and `answer`: the answer for that task agreed in the conversation. A planning session's also holds `commit_title`, the subject of the commit that lands the spec, and `decisions`, its body, one line each. `subject` and `answer` are `fact.core.plan_subjects`'. A gate's chat's holds `gate_answer`, the answer to its gate.
+A `Proposal` holds the tasks to create, the edits to existing ones, `close`, [the tasks to close](#closing-tasks), `subject`: what becomes of the tracker task the session is on, and `answer`: the answer for that task agreed in the conversation. A planning session's also holds `commit_title`, the subject of the commit that lands the spec, and `decisions`, its body, one line each. `subject` and `answer` are `fact.core.plan_subjects`'. A gate's chat's holds `gate_answer`, the answer to its gate.
 
 `fact.core.subject_refusal` checks the subject against the task before anything lands, and `apply_proposal` again. A session task needs no `subject`. A tracker task needs one, and:
 
@@ -142,7 +142,7 @@ A proposal that edits a [started task](#started-tasks) is refused too, whoever w
 
 `apply_proposal` is a control activity: the agent never holds a write token of the tracker. It writes through the project's [task source](task-sources.md), and only GitHub Issues can create tasks today.
 
-Tasks are created in dependency order, each after its parent and its blockers, with its links and its status: Backlog when planned, Todo when ready or human, none for an idea. Then come the edits, and last the session's task: a replaced one closes as not planned with one comment linking the tasks created, and one that waits is blocked by each of them. Each task written is read back into the mirror before the activity returns.
+Tasks are created in dependency order, each after its parent and its blockers, with its links and its status: Backlog when planned, Todo when ready or human, none for an idea. Then come the edits, the closes, and last the session's task: a replaced one closes as not planned with one comment linking the tasks created, and one that waits is blocked by each of them. Each task written is read back into the mirror before the activity returns.
 
 A task with `human` set is a [human task](task-holds.md#human-tasks). It gets `type:human` and `fact:needs-human`, and never `fact:ready`, `fact:planned` or `fact:idea`. The model refuses `human` with `ready`, `idea`, a `type:*` or a `complexity:*` label. A `type:human` named in `labels` is dropped and said, like any label fact decides. Its marker is found by listing `type:human` issues, beside the planned, ready and idea ones. The planning view shows its card as "for a person", with no planned/ready toggle.
 
@@ -152,7 +152,25 @@ The labels a proposal names are fact's to judge, since GitHub creates any label 
 
 Dropped labels are named by task in the result, the log and the conversation, never dropped silently.
 
-What an apply wrote joins the run's `tasks` output, and the outputs of the agent step that proposed it.
+What an apply wrote joins the run's `tasks` output (`created`, `edited`, `closed`), and the outputs of the agent step that proposed it.
+
+### Closing tasks
+
+`Proposal.close` lists the existing tasks to close (`fact.core.plan_closes.TaskClose`): a `key`, an `action` (`drop` or `done`) and a `reason`. Three places refuse one, each naming the task:
+
+| Where | Refuses |
+| --- | --- |
+| The model, when the proposal is read | a key named twice or also edited; a task to drop that a task it creates or edits has as parent or blocker |
+| `close_refusal`, with the `subject`'s check: Commit plan stays off, and `apply_proposal` checks again | the session's own task (a gate's chat's: the gated run's), an internal task; any close with no planning session, so a `report` or another unattended Apply closes nothing |
+| `started_refusal`, before anything lands and before the first write | a run going, one at a gate included; a change set left open; a key that is no issue of the tracker (`CheckedTasks.untracked`: another repository's, a PR, none) |
+
+A task whose runs all ended may be closed, and so may a held or a human one. Keys are compared whatever their case.
+
+After the tasks created and the edits, `apply` comments once on each, naming who pressed Commit plan (`ApplyProposalInput.author`) and linking the session's run, then closes the issue: `not_planned` for `drop`, `completed` for `done`. The comment ends with `<!-- fact:closed <run id>/<key> -->`, so a retry posts no second one. An issue closed already gets neither and counts as closed.
+
+Each is read back into the mirror. Then `apply_proposal` posts the task's `plan-ending` route with `closes`, which settles its open chat and resolves its `task_filed`, as Drop does; it answers 409 unless the committing run's stored proposal closes that task.
+
+`report.py` drops `close` as it drops `edit`, and `report.schema.json` does not offer it.
 
 ### What becomes of the session's task
 
@@ -178,7 +196,7 @@ A workflow may write a proposal with no person in the loop: `self.apply_proposal
 
 The planner proposes an answer in the proposal's `answer`, with no task and no spec change: the chat's panel shows it and the person edits its instructions; the composer's Reschedule, Done or Drop sends it through the routes the task's card uses (`POST .../release`, `POST .../drop` with `chat`, which a hold and the chat's own planning run then do not refuse; any other run going still does). With a plan, the answer goes with Commit plan instead (`goes_on`), its edited instructions stored in the proposal; Commit plan is off while they are too long, being stored or could not be stored (`use-answer.ts`). An edit the person made stays when the planner proposes another answer, until they take the agent's version; with a plan, it is stored again over the new proposal (`use-stored-answer.ts`).
 
-Release and Drop settle the task's open chat first, from the chat or the card alike (`fact.api.chat_answers.settle_chat`): when the task's newest counted run is a planning run not committed and not settled, it is ended as Discard ends a draft (`planning_drafts.end_draft`: the run cancelled and waited for, the work branch deleted), but its `proposal` output is marked `answered`, not `discarded`. `answered` and `discarded` are the settled states (`SETTLED_PROPOSALS`): the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts afresh. Its page still shows the conversation, its header reading Answered, and the task's next run reads the conversation as every one of its task. A session task's chat is never settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule ask to confirm first while the chat holds a proposed task or edit, or a `commit_title` for its spec changes, since it is discarded; a human task's Done and Drop do too.
+Release and Drop settle the task's open chat first, from the chat or the card alike (`fact.api.chat_answers.settle_chat`): when the task's newest counted run is a planning run not committed and not settled, it is ended as Discard ends a draft (`planning_drafts.end_draft`: the run cancelled and waited for, the work branch deleted), but its `proposal` output is marked `answered`, not `discarded`. `answered` and `discarded` are the settled states (`SETTLED_PROPOSALS`): the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts afresh. Its page still shows the conversation, its header reading Answered, and the task's next run reads the conversation as every one of its task. A session task's chat is never settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule ask to confirm first while the chat holds a proposed task, edit or close, or a `commit_title` for its spec changes, since it is discarded; a human task's Done and Drop do too.
 
 ## Follow-ups
 

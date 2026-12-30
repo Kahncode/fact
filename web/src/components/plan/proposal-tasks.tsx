@@ -1,13 +1,16 @@
 import { useEditProposal } from "@/api/planning-queries";
 import { TaskLink } from "@/components/links";
+import { CloseCard } from "@/components/plan/close-card";
 import { EditCard } from "@/components/plan/edit-card";
 import { CreateCard } from "@/components/plan/proposal-cards";
 import { Empty } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import {
   proposalRows,
+  removeClose,
   removeEdit,
   removeTask,
+  taskCount,
   updateEdit,
   updateTask,
   type Applied,
@@ -17,14 +20,15 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's Tasks tab (docs/spec/ui-chats.md, Planning view): the proposed tasks as cards
 // (DESIGN.md, Components: `ProposalCard`), indented under their parent, each new or edited, with its planned/ready
-// toggle, chips, and its body with Edit, Ask the agent about this and Remove. Every change stores the whole proposal
+// toggle, chips, and its body with Edit, Ask the agent about this and Remove, then a card per task to close. Every change stores the whole proposal
 // through the `edit` action; the planner hears of it on its next turn. Once committed, the cards link the tasks created.
 
-/** A committed session's Tasks tab with no proposal at hand: the tasks its commit created and edited. */
+/** A committed session's Tasks tab with no proposal at hand: the tasks its commit created, edited and closed. */
 function CommittedTasks({ project, written }: { project: string; written: Applied }) {
   const groups = [
     { label: "Created", keys: Object.values(written.created) },
     { label: "Edited", keys: written.edited },
+    { label: "Closed", keys: written.closed },
   ].filter((group) => group.keys.length > 0);
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -112,7 +116,7 @@ export function ProposalTasks({
 }) {
   const edit = useEditProposal(runId);
   const agent = useSessionCopy().agent.toLowerCase();
-  if (!proposal || proposal.create.length + proposal.edit.length === 0) {
+  if (!proposal || taskCount(proposal) === 0) {
     if (written) return <CommittedTasks project={project} written={written} />;
     return (
       <Empty title="No proposal yet" sketch="seedling" size="section">
@@ -148,6 +152,19 @@ export function ProposalTasks({
               }}
               onRemove={() => {
                 save(removeTask(proposal, row.task.ref));
+              }}
+            />
+          ) : row.proposalRowType === "close" ? (
+            <CloseCard
+              key={row.close.key}
+              project={project}
+              close={row.close}
+              committed={written?.closed.includes(row.close.key) ?? false}
+              editable={editable}
+              pending={edit.isPending}
+              onAsk={onAsk}
+              onRemove={() => {
+                save(removeClose(proposal, row.close.key));
               }}
             />
           ) : (
