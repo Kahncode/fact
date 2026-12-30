@@ -101,7 +101,7 @@ Why two icons: a chat waits on you as an Inbox item does, and can hold a ready t
 
 **The project switcher** names where you are: Home on `/`, else the project with how many of its tasks need you.
 
-- It opens a menu of Home, then one row per project, the same content as Home's project cards, with a search field.
+- It opens a menu of Home, then one row per project, with a search field. A row shows the project's name, that it is paused when it is, how many of its tasks need you, its runs and its merges of the last 7 days. It has neither state nor cost: it is for going to a project, not for comparing them.
 - Picking a project keeps the tab you are on.
 - Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
 

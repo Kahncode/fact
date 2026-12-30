@@ -47,6 +47,8 @@ A design a person has looked at and approved is not described again in a task: t
 
 The issue gets an `## Approved mockup` section after `## Do`: each screen and state it builds, by its address (`web/design/mockups.html#run/waiting-at-a-gate`), and for each the HTML to build, copied from the drawn page (a fenced block, trimmed to what the task builds). The HTML goes into the issue because the mockup keeps changing after the issue is frozen.
 
+A planning session in fact cannot change `web/design/`. It shows the design as a [page in the chat](../spec/chat-files.md), at both widths, where the person approves it. The issue carries that HTML in the same way, and the task that builds it draws it in the master mockup.
+
 The task reproduces the markup, classes, styles and approved copy, translated into the project's components. A difference needs a reason in the PR, and goes into the master mockup in the same PR, so the mockup and the app agree once it merges. **Nothing is deleted once built**: the mockup stays the reference.
 
 **A page of the site** is drawn on its own: one self-contained file, `docs/spec/mockups/<name>/index.html`, that opens from the disk, following [the site's design](../spec/site.md); fonts from Google Fonts are its only outside load, and figures in it are placeholders. An approved element carries `data-approved="<what is approved>"` (`layout`, `copy` or "copy not final", `behaviour`); nothing else in the file is binding. The issue carries each approved element's literal HTML. A revised mockup replaces the file; git keeps the old one. It is temporary: the task that finishes building it deletes it, so write that deletion into the last task.
