@@ -52,9 +52,9 @@ The factory database is the record: it is the one store backed up for recovery. 
 
 | Store | Holds | Backup | Losing it |
 | --- | --- | --- | --- |
-| Factory database (Supabase) | The registry, roles, pool tokens, pending instructions, planning drafts, the audit log, runs, steps, costs and outputs | Supabase Pro's daily backups, kept 7 days | Up to 24 h of changes |
+| Factory database (Supabase) | The registry, roles, pool tokens, pending instructions, planning drafts, the audit log, runs and their handoff notes, steps, costs and outputs | Supabase Pro's daily backups, kept 7 days | Up to 24 h of changes |
 | Temporal's database (`temporal-db`) | Open runs' histories, closed workflows for 14 days, the scheduled tasks' Temporal Schedules, worker deployment versions | Railway's daily backups, kept about a week; recovery never depends on them | The runs in flight, which restart |
-| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, handoff notes, deleted 30 days after their run ended (the note an open task's next run reads stays) | None: Storage is durable | History. A run whose saved session is missing opens a new one; its work is on its task branch |
+| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, deleted 30 days after their run ended | None: Storage is durable | History. A run whose saved session is missing opens a new one; its work is on its task branch |
 | The `api` volume | Only caches and tools, with artifacts in Storage | None | Nothing |
 
 Secrets are in Railway and in your password manager, and the Railway project is `.railway/railway.py`.

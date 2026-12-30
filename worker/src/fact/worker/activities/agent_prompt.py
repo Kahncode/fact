@@ -58,10 +58,11 @@ class Prompts:
 
     async def handoff(self, spec: AgentStepInput, step: StepContext) -> str:
         """Return the handoff note of the task's last run for the task block; "" if there is none or it is unreadable."""
-        if not spec.handoff_ref:
+        if not spec.handoff_run_id:
             return ""
-        note = await self._reporter.download_text(spec.handoff_ref)
-        step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in the task block'}")
+        note = await self._reporter.handoff_note(spec.handoff_run_id)
+        found = "unavailable, left out" if note is None else "in the task block"
+        step.log(f"handoff note of run {spec.handoff_run_id}: {found}")
         return note or ""
 
     async def prompt(self, spec: AgentStepInput, handoff: str = "") -> Rendered:

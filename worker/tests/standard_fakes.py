@@ -177,9 +177,8 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps, FakeClassif
         self._call(REPORT_STATUS, spec)
 
     @activity.defn(name=WRITE_HANDOFF)
-    async def write_handoff(self, spec: HandoffInput) -> str:
+    async def write_handoff(self, spec: HandoffInput) -> None:
         self._call(WRITE_HANDOFF, spec)
-        return f"runs/{spec.run_id}/handoff.md"
 
     @activity.defn(name=PREPARE_WORKSPACE)
     async def prepare_workspace(self, spec: WorkspaceSpec) -> WorkspaceHandle:

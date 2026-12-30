@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { PHONE, sheet } from "./phone";
-import { runOf, sideways, writeArtifact } from "./run-steps";
+import { runOf, sideways, writeHandoffNote } from "./run-steps";
 import { THEMES, withSystemTheme } from "./theme-helpers";
 
 // The run page on a phone (docs/spec/ui-runs.md, On a narrow window) against the seeded API: one column that never
@@ -21,7 +21,7 @@ for (const theme of THEMES) {
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     const errors = await withSystemTheme(page, theme);
     const finished = await runOf(page, "task:seed-loop");
-    await writeArtifact(request, `runs/${finished}/handoff.md`, `Read from ${"x".repeat(200)}`);
+    await writeHandoffNote(request, finished, `Read from ${"x".repeat(200)}`);
     for (const id of [
       await runOf(page, "task:seed-live"),
       await runOf(page, "task:seed-failed"),
@@ -36,7 +36,7 @@ for (const theme of THEMES) {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
     await expect(page.getByText(/^Read from x+$/)).toBeVisible();
-    expect(await sideways(page)).toBeLessThanOrEqual(0); // the note is its own request, drawn after the rest
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
     await request.dispose();
   });

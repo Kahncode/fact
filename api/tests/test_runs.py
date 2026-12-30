@@ -167,7 +167,7 @@ async def test_unknown_ids_return_404(client: AsyncClient) -> None:
 async def test_a_step_refs_only_files_of_its_own_run(client: AsyncClient) -> None:
     run, other = await _make_run(client), await _make_run(client, workflow_id="wf-2")
     step = await _make_step(client, run["id"])
-    for ref in (f"runs/{other['id']}/transcript.jsonl", f"runs/{other['id']}/handoff.md", f"runs/{run['id']}x/a.log"):
+    for ref in (f"runs/{other['id']}/transcript.jsonl", f"runs/{other['id']}/notes.md", f"runs/{run['id']}x/a.log"):
         for field in ("log_ref", "transcript_ref", "changes_ref"):
             response = await client.patch(f"/api/v1/steps/{step['id']}", json={field: ref})
             assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT, (field, ref)

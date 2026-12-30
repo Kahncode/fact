@@ -91,9 +91,8 @@ class Build:
             return 1
 
         @activity.defn(name=WRITE_HANDOFF)
-        async def write_handoff(note: HandoffInput) -> str:  # noqa: ARG001
+        async def write_handoff(note: HandoffInput) -> None:  # noqa: ARG001
             self._record(WRITE_HANDOFF, self.name)
-            return ""
 
         return [record_started, record_finished, report_status, notify, write_handoff]
 

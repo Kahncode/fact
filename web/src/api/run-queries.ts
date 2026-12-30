@@ -120,7 +120,7 @@ export function taskRunsQuery(taskKey: string, project: string | undefined) {
   });
 }
 
-/** An artifact as text, such as a run's handoff note. */
+/** An artifact as text, such as a step's changes. */
 export function artifactTextQuery(key: string) {
   return queryOptions({
     queryKey: ["runs", "artifact", key],
@@ -132,6 +132,6 @@ export function artifactTextQuery(key: string) {
         }),
         `could not load ${key}`,
       ),
-    staleTime: Infinity, // a note never changes once written
+    staleTime: Infinity, // never changes once written
   });
 }

@@ -148,7 +148,8 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the steps that ran a model and whose cost is unknown.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
-- `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept`: its handoff note alone was left, for its task's next run ([retention](artifacts-and-streams.md#retention)).
+- `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept` is unused: dropping it would be a breaking migration.
+- `handoff_note`: the note it left its task's next run at its end ([handoff note](run-lifecycle.md#handoff-note)); null when it left none. Deferred, so a query names it to read it.
 - `task_id`: its task's mirror row. The foreign key keeps that row for as long as the run exists.
 
 ### Step

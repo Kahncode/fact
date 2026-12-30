@@ -15,7 +15,6 @@ chat's holds all its repositories on the chat's own work branch, and reads the g
 `fact.api.run_start_internal`).
 """
 
-import asyncio
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -24,7 +23,6 @@ from urllib.parse import quote
 from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck
-from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.benchmarks import Forced
 from fact.core.enums import OPEN_RUN_STATUSES, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
@@ -103,9 +101,9 @@ async def next_run_number(session: AsyncSession, task_key: str) -> int:
     return max(used, default=0) + 1
 
 
-async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id: int, task_key: str) -> str | None:
+async def latest_handoff(session: AsyncSession, project_id: int, task_key: str) -> str | None:
     """
-    Key of the handoff note the task's latest finished run left, whatever its outcome; else None.
+    Id of the task's latest finished run, whatever its outcome, when it left a handoff note to read; else None.
 
     A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
 
@@ -114,20 +112,19 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     none when it is a planning run whose draft was discarded (Plan starts afresh), or when it left no note: written
     before every end wrote one, writing it failed, or no workflow code ran at its end (a forced stop, or a run recorded
     from Temporal, `fact.api.stopped_run` and `fact.api.foreman.closed_runs`). An older run's note is never used: it
-    would describe an older state of the branch. `fact.api.sync.run_files` keeps that note past its run's other files:
-    change its rule with this one.
+    would describe an older state of the branch.
     """
     query = (
-        select(Run.id)
+        select(Run.id, Run.handoff_note.is_not(None))
         .where(Run.project_id == project_id, Run.task_key == task_key, Run.status == RunStatus.FINISHED)
         .where(Run.started_at.is_not(None))
         .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
-    run_id = await session.scalar(query)
-    if run_id is None or await proposal_settled(session, run_id):
+    run_id, noted = (await session.execute(query)).first() or (None, False)
+    if run_id is None or not noted or await proposal_settled(session, run_id):
         return None
-    return key if await asyncio.to_thread(store.exists, key := handoff_key(run_id)) else None
+    return run_id
 
 
 async def active_run_id(session: AsyncSession, project: str, task_key: str) -> str | None:
@@ -181,7 +178,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     run_id: str,
     pool: RunnerPoolSettings,
     run_url: str = "",
-    handoff_ref: str | None = None,
+    handoff_run_id: str | None = None,
     *,
     started_by: StartedBy = StartedBy.PERSON,
     number: int | None = None,
@@ -224,7 +221,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
-        handoff_ref=handoff_ref,
+        handoff_run_id=handoff_run_id,
         task_branch=found.gated.branch if found.gated is not None else task_branch,
         plan_task=found.gated.task_key if found.gated is not None else None,
         experiments=run_experiments(found, run_id),

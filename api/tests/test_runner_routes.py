@@ -37,6 +37,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
     return [
         ("POST", f"/api/v1/runs/{run_id}/steps", STEP),
         ("PATCH", f"/api/v1/steps/{step_id}", {"status": "running"}),
+        ("GET", f"/api/v1/runs/{run_id}/handoff-note", None),
         ("PUT", log, None),
         ("POST", "/api/v1/artifact-urls", {"key": log.removeprefix("/api/v1/artifacts/"), "method": "PUT"}),
         ("POST", "/api/v1/artifact-writes", {"key": log.removeprefix("/api/v1/artifacts/")}),
@@ -92,6 +93,16 @@ async def test_another_pools_token_is_refused_on_each_route_about_a_run_or_proje
     listed = await client.get("/api/v1/runner/projects", headers=other)
     assert [p["name"] for p in listed.json()] == ["remote"]  # none but its own pool's
     assert (await client.get("/api/v1/runner/active-runs", headers=other)).json() == {"active": 0}
+
+
+async def test_a_runner_reads_the_handoff_note_of_its_projects_runs(
+    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]
+) -> None:
+    run_id, _ = run_and_step
+    own, url = await _runner(app, OWN), f"/api/v1/runs/{run_id}/handoff-note"
+    assert (await client.get(url, headers=own)).json() == {"note": None}
+    await client.patch(f"/api/v1/runs/{run_id}", json={"handoff_note": "## Handoff"})
+    assert (await client.get(url, headers=own)).json() == {"note": "## Handoff"}
 
 
 async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(

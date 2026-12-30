@@ -51,7 +51,7 @@ async def test_a_benchmark_run_is_dry_fresh_and_starts_only_when_no_ready_task_w
     for run in runs:
         assert run.dry
         assert [(repo.full_name, repo.base_sha) for repo in run.repos] == [("acme/home", BASE)]
-        assert (run.handoff_ref, run.instructions, run.resume_message) == (None, [], None)
+        assert (run.handoff_run_id, run.instructions, run.resume_message) == (None, [], None)
     async with app.state.sessions() as session:
         rows = list(await session.scalars(select(Run).where(Run.id.in_([r.run_id for r in runs]))))
     assert {(row.trigger, row.dry, row.started_by) for row in rows} == {(RunTrigger.BENCHMARK, True, "scheduler")}

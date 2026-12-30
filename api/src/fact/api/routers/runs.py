@@ -6,7 +6,7 @@ from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
-from fact.api.deps import get_artifacts, get_session
+from fact.api.deps import get_session
 from fact.api.gate_chat_ends import answered_gate_chats, closing_chats, end_chats
 from fact.api.insight_schemas import StageMove
 from fact.api.lookups import project_or_404, run_or_404
@@ -18,6 +18,7 @@ from fact.api.run_holds import paused_runs
 from fact.api.run_outputs import outputs_by_run
 from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, list_page
 from fact.api.run_schemas import (
+    HandoffNoteOut,
     RunCreate,
     RunDetail,
     RunOut,
@@ -32,7 +33,6 @@ from fact.api.step_schemas import StepCreate, StepOut, StepUpdate
 from fact.api.step_writes import existing_step, initial_status, require_own_refs, step_fields
 from fact.api.task_needs import run_needs
 from fact.api.waiting_starts import reached
-from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -44,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-Store = Annotated[ArtifactStore, Depends(get_artifacts)]
 
 
 async def _step_or_404(session: AsyncSession, step_id: str) -> Step:
@@ -181,8 +180,8 @@ async def list_project_runs(  # noqa: PLR0913 - the route's parameters
 
 
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
-    """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
+async def get_run(run_id: str, request: Request, session: Session) -> RunDetail:
+    """Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links."""
     run = await run_or_404(session, run_id)
     order = (Step.queued_at, Step.started_at, Step.stage_id, Step.attempt)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
@@ -190,16 +189,26 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     paused = await paused_runs(request.app.state.settings, session, Run.id == run_id)
     out = RunOut.model_validate(run).model_copy(update={"outputs": outputs, "paused": paused.get(run_id)})
     viewer = request.state.viewer  # the route's policy read it
-    await session.refresh(run, ["manifest"])
-    extras = await run_extras(session, request.app.state.settings, store, run, outputs, viewer=viewer)
+    await session.refresh(run, ["manifest", "handoff_note"])
+    extras = await run_extras(session, request.app.state.settings, run, outputs, viewer=viewer)
     return RunDetail(
         **out.model_dump(),
         **extras.model_dump(),
         manifest=run.manifest,
         end=run.end,
+        handoff_note=run.handoff_note,
         steps=[StepOut.model_validate(s) for s in steps],
         needs=await run_needs(session, run_id),
     )
+
+
+@router.get("/runs/{run_id}/handoff-note", dependencies=[RUNNER, runner()])
+async def get_handoff_note(run_id: str, request: Request, session: Session) -> HandoffNoteOut:
+    """Return the note the run left, for the agent steps of its task's next run (`RunInput.handoff_run_id`)."""
+    run = await run_or_404(session, run_id)
+    await require_run_pool(request, session, run)
+    await session.refresh(run, ["handoff_note"])
+    return HandoffNoteOut(note=run.handoff_note)
 
 
 @router.get("/runs/{run_id}/moves", dependencies=[USER, project("read", by_run(), anonymous=True)])
