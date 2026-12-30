@@ -22,6 +22,7 @@ A start of an edit whose task exists takes the session prepared while the person
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Annotated
 
 from fact.api import audit, prepared_sessions
@@ -38,16 +39,18 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
+from fact.api.chat_uploads import FileIds, sending
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.planning_drafts import DraftDiscarded
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
-from fact.api.question_answers import Answers, message_text
+from fact.api.question_answers import Answers, message_text, refuse_blank
 from fact.api.routers.planning_drafts import discard
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.api.start_pools import Prepared
 from fact.api.start_task import RunStart, RunStarted, start_task
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
@@ -66,6 +69,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 class EditIn(BaseModel):
     message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; may be empty to resume a draft
     answers: Answers  # instead of a message, to what a draft's agent asked
+    files: FileIds
 
 
 class EditPR(BaseModel):
@@ -111,6 +115,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     opening_context: str = "",
     message: str = "",
     answers: Sequence[QuestionAnswer] = (),
+    files: Sequence[ChatFile] = (),
     prepared: Prepared | None = None,
 ) -> RunStarted:
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
@@ -128,8 +133,66 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
         opening_context=opening_context,
         message=message,
         answers=answers,
+        files=files,
         prepared=prepared,
     )
+
+
+@dataclass(frozen=True)
+class Said:
+    """The person's message: its text, what it answers and its files."""
+
+    text: str
+    answers: Sequence[QuestionAnswer]
+    files: Sequence[ChatFile]
+
+
+async def _start(  # noqa: PLR0913, PLR0917 - the start's own parts
+    request: Request, session: AsyncSession, project: str, edit: Edit, said: Said, prepared: Prepared | None
+) -> EditStarted:
+    """Start the next run of the project's `edit` on what the person said, or its first (module docstring)."""
+    message, files = said.text, said.files
+    if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
+        run = await start_session(
+            request,
+            session,
+            edit.task.key,
+            message=message.strip(),
+            answers=said.answers,
+            files=files,
+            prepared=prepared,
+        )
+        return EditStarted(key=edit.task.key, run=run, resumed=True)
+    if edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
+        # the task's body stays the person's first message; the new message joins the conversation as an instruction,
+        # or as the run's first message when it has files, which an instruction does not carry
+        context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
+        run = await start_session(
+            request,
+            session,
+            edit.task.key,
+            instructions="" if files else message,
+            message=message if files else "",
+            files=files,
+            opening_context=context,
+            prepared=prepared,
+        )
+        return EditStarted(key=edit.task.key, run=run, resumed=True)
+    refuse_blank(message, [each.id for each in files])
+    task = edit.task or await create_task(session, project, message)
+    if edit.task is not None:  # an open edit task that never ran: it takes this message
+        task.body = message
+        await session.commit()
+    key = task.key  # read now: a refusal's rollback expires the row
+    try:  # a task's body holds no file: a message with some is also the run's first
+        run = await start_session(
+            request, session, key, message=message if files else "", files=files, prepared=prepared
+        )
+    except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
+        await session.rollback()
+        await session_not_started(session, key)
+        raise
+    return EditStarted(key=key, run=run, resumed=False)
 
 
 @router.post(
@@ -151,33 +214,8 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     user, key = request.state.viewer.user_id, edit.task.key if edit.task is not None else None
     prepared = await prepared_sessions.take(session, row.name, user, "edit", key) if key is not None else None
-    if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
-        run = await start_session(
-            request, session, edit.task.key, message=message.strip(), answers=body.answers, prepared=prepared
-        )
-        started = EditStarted(key=edit.task.key, run=run, resumed=True)
-    elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
-        # the task's body stays the person's first message; the new message joins the conversation as an instruction
-        context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
-        run = await start_session(
-            request, session, edit.task.key, instructions=message, opening_context=context, prepared=prepared
-        )
-        started = EditStarted(key=edit.task.key, run=run, resumed=True)
-    elif not message.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    else:
-        task = edit.task or await create_task(session, row.name, message)
-        if edit.task is not None:  # an open edit task that never ran: it takes this message
-            task.body = message
-            await session.commit()
-        key = task.key  # read now: a refusal's rollback expires the row
-        try:
-            run = await start_session(request, session, key, prepared=prepared)
-        except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
-            await session.rollback()
-            await session_not_started(session, key)
-            raise
-        started = EditStarted(key=key, run=run, resumed=False)
+    async with sending(request, session, row.name, body.files) as files:
+        started = await _start(request, session, row.name, edit, Said(message, body.answers, files), prepared)
     detail = {"run_id": started.run.run_id, "resumed": started.resumed, "state": edit.state}
     await audit.record(session, request, "edit.start", started.key, project=row, detail=detail)
     await session.commit()

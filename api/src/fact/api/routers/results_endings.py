@@ -209,7 +209,9 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
             await _tell(request, session, run_id, action)
         else:  # a draft: its next run changes files from its first turn
             chat = chat_of(key)
-            message = ResultsChatIn(subject=chat.subject, name=chat.name, message=worked.instruction, answers=[])
+            message = ResultsChatIn(
+                subject=chat.subject, name=chat.name, message=worked.instruction, answers=[], files=[]
+            )
             goes_on = (await start_chat_run(request, session, project, task, now, message)).run_id
     except Exception as exc:
         await session.rollback()

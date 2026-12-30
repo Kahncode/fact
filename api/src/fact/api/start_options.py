@@ -9,6 +9,7 @@ from fact.api.run_start import FoundTask
 from fact.api.start_pools import Prepared
 from fact.api.waiting_starts import WaitingStart
 from fact.core.benchmarks import Forced
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QuestionAnswer
 from temporalio.client import Client
 
@@ -33,6 +34,7 @@ class StartOptions:
     # a chat's message that resumes its draft: its first turn's prompt (`RunInput.resume_message`)
     message: str
     answers: Sequence[QuestionAnswer]  # what `message` answers
+    files: Sequence[ChatFile]  # attached to `message`: uploads its run takes (`fact.api.chat_uploads`)
     # a dry run from its base SHAs (`fact.api.dry_start`): it gets no handoff note and is never restarted
     dry: DryStart | None
     # with `dry`, a scoring run of those runs: trigger `score`, `RunInput.scores_runs` (`fact.api.scoring_starts`)

@@ -177,7 +177,7 @@ async def delete_project(
     for token_id in deleted.token_ids:
         state.auth.seen_pool_tokens.drop(token_id)
     publish(state.broker, deleted)
-    background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
+    background.add_task(forget_files, state.artifacts, state.settings, deleted)
     background.add_task(delete_namespace, state.temporal, project)
 
 

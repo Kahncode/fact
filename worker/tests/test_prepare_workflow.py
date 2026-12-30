@@ -18,9 +18,10 @@ from fact.core.activity_contract import (
     past_cap_queue,
 )
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARE_WORKFLOW, PREPARED_TTL, PrepareInput
+from fact.core.saved_sessions import SavedSession
 from fact.core.session_inputs import SessionFileInput
 from fact.core.step_inputs import AgentStepInput, CanUseHarnessInput
-from fact.core.types import SavedSession, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.loader import sandbox_runner
 from fact.worker.prepare_workflow import chat_step, prepare_workflow
 from interactive_workflows import Planning, PreparedEither, PreparedPlanning

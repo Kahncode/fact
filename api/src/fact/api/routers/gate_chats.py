@@ -23,13 +23,14 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate
 from fact.api.authors import author_of
+from fact.api.chat_uploads import FileIds, sending
 from fact.api.counted_runs import last_open_or_started
 from fact.api.deps import get_session
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, project_of
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import reopen_session_task, session_not_started
-from fact.api.question_answers import Answers, message_text
+from fact.api.question_answers import Answers, message_text, refuse_blank
 from fact.api.start_task import RunStart, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
@@ -50,6 +51,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 class GateChatIn(BaseModel):
     message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the person's message: the run's first prompt
     answers: Answers  # instead of a message, to what the agent asked in the chat's last run
+    files: FileIds
     choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
 
 
@@ -122,8 +124,7 @@ async def read_gate_chat(run_id: str, gate_id: str, session: Session) -> GateCha
 async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: Request, session: Session) -> GateChat:
     """Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open."""
     message = message_text(body.message, body.answers).strip()
-    if not message:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
+    refuse_blank(message, body.files)
     gate = await find_gate(session, run_id, gate_id)
     if not gate.is_open:
         raise HTTPException(status.HTTP_409_CONFLICT, "The gate is closed: it has no chat now")
@@ -140,19 +141,21 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
     key = task.key  # read now: a refusal's rollback expires the row
     start = RunStart(task_key=key, project=task.project, override_deps=True, handoff=False)
     try:
-        started = await start_task(
-            request.app.state,
-            start,
-            session,
-            plan=True,
-            user=viewer,
-            author=await author_of(request, session),
-            opening_context=context,
-            message=message,
-            answers=body.answers,
-            choice=body.choice,
-            prepared=prepared,
-        )
+        async with sending(request, session, task.project or "", body.files) as files:
+            started = await start_task(
+                request.app.state,
+                start,
+                session,
+                plan=True,
+                user=viewer,
+                author=await author_of(request, session),
+                opening_context=context,
+                message=message,
+                answers=body.answers,
+                files=files,
+                choice=body.choice,
+                prepared=prepared,
+            )
     except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
         await session.rollback()
         await session_not_started(session, key)

@@ -15,7 +15,7 @@ from typing import Any
 from fact.api.chat_history_search import Titled, matches, passages, words_of
 from fact.api.chat_rule import ended_chat, same_task
 from fact.api.chat_schemas import ChatHistoryPage, ChatOutcome, EndedChatOut
-from fact.api.chats import LINE_CHARS, chat_workflow
+from fact.api.chats import LINE_CHARS, chat_workflow, message_line
 from fact.core.chat_files import with_captions
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
@@ -61,7 +61,7 @@ async def chat_history(
                 run_id=row.id,
                 outcome=outcome,
                 count=count,
-                last_message=with_captions(said.get(row.id, row.first or ""))[:LINE_CHARS],
+                last_message=said.get(row.id, with_captions(row.first or ""))[:LINE_CHARS],
                 passage=found.get((row.project_id, row.key.lower())),
                 ended_at=row.ended_at,
             )
@@ -152,7 +152,7 @@ def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, in
 
 
 async def _last_said(session: AsyncSession, runs: list[str]) -> dict[str, str]:
-    """Return the start of each chat's last message, said in its last session run or one before it."""
+    """Return the start of each chat's last message (its files' names when it has no text), said in its last session run or one before it."""
     if not runs:
         return {}
     chat = aliased(Run)
@@ -166,8 +166,8 @@ async def _last_said(session: AsyncSession, runs: list[str]) -> dict[str, str]:
         .scalar_subquery()
     )
     query = (
-        select(chat.id, func.substr(TaskMessage.body, 1, RAW_CHARS))
+        select(chat.id, func.substr(TaskMessage.body, 1, RAW_CHARS), TaskMessage.files)
         .join(TaskMessage, TaskMessage.id == last)
         .where(chat.id.in_(runs))
     )
-    return {run_id: text for run_id, text in await session.execute(query)}  # noqa: C416 - rows, not pairs
+    return {run_id: message_line(text, files) for run_id, text, files in await session.execute(query)}

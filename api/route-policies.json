@@ -361,6 +361,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/chat/files",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/projects/{project}/chat/files/{file_id}",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/chat/prepare",
     "class": "user",
     "policy": "project(write, by_project(project))"

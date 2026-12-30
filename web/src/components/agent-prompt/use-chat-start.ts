@@ -108,7 +108,7 @@ async function onEdit(client: QueryClient, project: string, message: string) {
     },
     async () => {
       const { key, run, resumed } = await postEdit(project, { message });
-      keepStart(client, key, run.run_id, message, !resumed);
+      keepStart(client, key, run.run_id, message, [], !resumed);
       return { project, key };
     },
   );
@@ -159,7 +159,7 @@ async function onMessage(client: QueryClient, project: string, message: string) 
     },
     async () => {
       const { key, run } = await postSession(project, message);
-      keepStart(client, key, run.run_id, message, true);
+      keepStart(client, key, run.run_id, message, [], true);
       return { project, key };
     },
   );

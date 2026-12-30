@@ -71,6 +71,12 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/commands", "GET"): [
         "test_reported_commands.test_a_report_replaces_the_last_list_of_its_repository_and_another_projects_is_refused"
     ],
+    ("/api/v1/projects/{project}/chat/files", "POST"): [
+        "test_chat_uploads.test_a_file_over_the_limit_is_refused_as_it_is_read_and_leaves_nothing",
+    ],
+    ("/api/v1/projects/{project}/chat/files/{file_id}", "DELETE"): [
+        "test_chat_uploads.test_a_message_sends_only_files_its_sender_attached_in_its_project_once_and_at_most_ten",
+    ],
     ("/api/v1/projects/{project}/chats", "GET"): [
         "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",

@@ -18,7 +18,7 @@ from fact.core.artifacts import session_key
 from fact.core.conversation import RunInstruction
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
-from fact.core.types import SavedSession
+from fact.core.saved_sessions import SavedSession
 from plan_env import PROPOSAL, Plan, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
@@ -49,7 +49,7 @@ async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one(
     assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # the turn's, then before saving the session
     assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
     ran_on = {"choice": "Opus", "harness": "claude-code"}
-    saved = {"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1", **ran_on}
+    saved = {"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1", **ran_on, "files": []}
     assert _session_outputs(fakes) == [saved]
     assert fakes.of(NOTIFY) == []  # the draft waits in Chats: nothing is sent
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]  # no hold, no comment on the task

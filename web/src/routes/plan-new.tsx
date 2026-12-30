@@ -10,7 +10,8 @@ import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
-import { FirstMessage } from "@/components/plan/session-view";
+import { FirstMessage } from "@/components/plan/first-message";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { Empty } from "@/components/states";
 import { notComplete } from "@/lib/commit-why";
 import { SessionVariantContext } from "@/lib/session-variant";
@@ -28,6 +29,7 @@ export function NewPlanningChat({ project }: { project: string }) {
     });
   });
   const [composing, setComposing] = useState("");
+  const attached = useAttachments(project);
   const [tab, setTab] = useState<PlanTab>("tasks");
   const choices = useQuery(newChatChoicesQuery(project));
   const [picked, setPicked] = useState<string>(); // a new chat starts on the default, never the last pick
@@ -40,10 +42,19 @@ export function NewPlanningChat({ project }: { project: string }) {
         title="New chat"
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
         value={composing}
+        attached={attached}
         max={LIMITS.SessionIn.message}
         onChange={type}
         onSend={(text) => {
-          create.mutate({ message: text, choice: picked });
+          const files = attached.take();
+          create.mutate(
+            { message: text, choice: picked, files },
+            {
+              onError: () => {
+                attached.putBack(files);
+              },
+            },
+          );
         }}
         pending={create.isPending}
         error={create.error}

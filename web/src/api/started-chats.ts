@@ -1,5 +1,7 @@
 import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 
+import type { SentFile } from "@/api/chat-uploads";
+
 // The chat a first message just started: the run it started and what it said, kept in memory from the start's answer,
 // so the chat's page shows both at once, before the task, the run or the conversation is read again. Losing it changes
 // nothing but that moment.
@@ -7,7 +9,11 @@ import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/r
 export interface StartedChat {
   runId: string;
   message: string;
-  /** The message is the new task's body, which opens its conversation: none of the messages the conversation records. */
+  files: readonly SentFile[];
+  /**
+   * The message is the new task's body, which opens its conversation: none of the messages the conversation records,
+   * unless it has files, which only a recorded message holds.
+   */
   isTaskBody: boolean;
 }
 
@@ -20,15 +26,16 @@ function startedChatQuery(key: string) {
   });
 }
 
-/** Keep that `message` ("": answers, whose words only the API has) started run `runId` of chat `key`. */
+/** Keep that `message` ("": answers, whose words only the API has) and its `files` started run `runId` of chat `key`. */
 export function keepStart(
   client: QueryClient,
   key: string,
   runId: string,
   message = "",
+  files: readonly SentFile[] = [],
   isTaskBody = false,
 ) {
-  const started: StartedChat = { runId, message, isTaskBody };
+  const started: StartedChat = { runId, message, files, isTaskBody };
   client.setQueryData<StartedChat>(startedKey(key), started);
 }
 
@@ -37,7 +44,17 @@ export function useStartedChat(key: string | null | undefined): StartedChat | un
   return useQuery(startedChatQuery(key ?? "")).data;
 }
 
-/** A just-started chat's title until it is read: its first message's first line, as the API titles a session task. */
-export function startedTitle(message: string): string {
-  return message.trim().split("\n", 1)[0]?.trim() ?? "";
+/** Whether what the person sent is known here, a text or files: the chat's page can show it before it is read. */
+export function isSaid(started: StartedChat | undefined): started is StartedChat {
+  return started !== undefined && (started.message !== "" || started.files.length > 0);
+}
+
+/**
+ * A just-started chat's title until it is read: its first message's first line, or its files' names with no text, as the
+ * API titles a session task.
+ */
+export function startedTitle({ message, files }: StartedChat): string {
+  const text = message.trim();
+  if (!text) return files.map((file) => file.name).join(", ");
+  return text.split("\n", 1)[0]?.trim() ?? "";
 }

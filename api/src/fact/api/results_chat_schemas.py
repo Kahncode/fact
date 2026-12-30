@@ -1,6 +1,7 @@
 """The bodies of a results chat's routes (`fact.api.routers.results_chats`, `fact.api.routers.results_endings`)."""
 
 from fact.api.ai_edit import EditState
+from fact.api.chat_uploads import FileIds
 from fact.api.question_answers import Answers
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
@@ -18,6 +19,7 @@ class ResultsChatIn(BaseModel):
     )  # a comparison's id, an experiment's name, a benchmark's `bench-<n>`
     message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)
     answers: Answers  # instead of a message, to what the agent asked in the chat's last run
+    files: FileIds
     choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
 
 

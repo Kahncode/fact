@@ -8,7 +8,8 @@ import { HELP_ANSWER } from "@/components/agent-prompt/default-messages";
 import { AskedRow } from "@/components/gate-chat/asked-row";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
-import { FirstMessage } from "@/components/plan/session-view";
+import { FirstMessage } from "@/components/plan/first-message";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { Empty } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
@@ -25,6 +26,7 @@ const PLACEHOLDER = "Message the agent…";
 /** Send's request, ready for a composer: the text is kept until the chat's run takes over the page. */
 function useStart(chat: GateChatOut, first = "") {
   const start = useStartGateChat();
+  const attached = useAttachments(chat.project);
   const [composing, setComposing] = useState(first);
   const type = usePrepareOnType(
     chat.project,
@@ -33,9 +35,17 @@ function useStart(chat: GateChatOut, first = "") {
   );
   const send = (text: string, answers: QuestionAnswer[] = []) => {
     setComposing(text);
-    start.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id, message: text, answers });
+    const files = attached.take();
+    start.mutate(
+      { runId: chat.gate_run_id, gateId: chat.gate_id, message: text, answers, files },
+      {
+        onError: () => {
+          attached.putBack(files);
+        },
+      },
+    );
   };
-  return { start, composing, type, send };
+  return { start, composing, attached, type, send };
 }
 
 /** The gate's chat with no run yet: what the gate asks, and the composer whose Send starts it. */
@@ -48,13 +58,14 @@ export function GateFirstMessage({
   title: string;
   crumbs: ReactNode;
 }) {
-  const { start, composing, type, send } = useStart(chat, HELP_ANSWER);
+  const { start, composing, attached, type, send } = useStart(chat, HELP_ANSWER);
   return (
     <FirstMessage
       project={chat.project}
       title={title}
       crumbs={crumbs}
       value={composing}
+      attached={attached}
       max={LIMITS.GateChatIn.message}
       onChange={type}
       onSend={send}
@@ -97,12 +108,13 @@ export function GateEnded({
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
 }) {
-  const { start, composing, type, send } = useStart(chat, discarded ? HELP_ANSWER : "");
+  const { start, composing, attached, type, send } = useStart(chat, discarded ? HELP_ANSWER : "");
   if (!chat.gate_open) return null;
   return (
     <Composer
       project={chat.project}
       value={composing}
+      attached={attached}
       max={LIMITS.GateChatIn.message}
       onChange={type}
       onSend={send}

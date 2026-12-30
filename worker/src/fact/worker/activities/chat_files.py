@@ -2,7 +2,7 @@
 `store_chat_files`: the files a chat's reply places in the conversation, from its workspace to the artifact store.
 
 The agent writes them in `chat-files/` of its workspace, beside the clones (`fact.core.chat_files`), a folder each
-interactive turn finds there (`make_folder`). Between the agent step and the reply's record, the workflow has this
+interactive turn finds there (`make_folders`). Between the agent step and the reply's record, the workflow has this
 activity take the files the reply names: each is read where the workspace is, never through a link, checked (its
 format, its size, its first bytes), scrubbed when it is a text (a page, an SVG) with the secrets the runner holds, and
 uploaded under the run. One that cannot be shown comes back with why. The ids and keys are the reply's, so a retry
@@ -18,6 +18,7 @@ from pathlib import Path
 
 from fact.core.activity_contract import STORE_CHAT_FILES
 from fact.core.artifacts import InvalidArtifactKeyError, scrubbed
+from fact.core.attached_files import CHAT_FOLDERS
 from fact.core.chat_file_inputs import StoreChatFilesInput, StoredChatFiles
 from fact.core.chat_files import (
     CHAT_FILE_MAX_BYTES,
@@ -61,18 +62,19 @@ class _NotShownError(Exception):
     """A file the conversation does not show; the message says why, for the person and the agent."""
 
 
-async def make_folder(runner: Runner, handle: WorkspaceHandle) -> None:
-    """Make the workspace's `chat-files/`, where a chat's agent writes what it shows; best effort: the turn goes on."""
-    path = root_path(runner, handle, CHAT_FILES_DIR)
+async def make_folders(runner: Runner, handle: WorkspaceHandle) -> None:
+    """Make the workspace's folders of a chat's files, shown and attached; best effort: the turn goes on."""
+    paths = [root_path(runner, handle, each) for each in CHAT_FOLDERS]
     try:
         if local(runner):
-            await asyncio.to_thread(os.makedirs, path, exist_ok=True)
+            for path in paths:
+                await asyncio.to_thread(os.makedirs, path, exist_ok=True)
             return
-        code, output = await _exec(runner, handle, ["mkdir", "-p", path])
+        code, output = await _exec(runner, handle, ["mkdir", "-p", *paths])
     except (OSError, RunnerError) as exc:
         code, output = -1, str(exc)
     if code != 0:
-        log.warning("chat_files_folder_failed", path=path, code=code, error=output[-500:])
+        log.warning("chat_files_folders_failed", paths=paths, code=code, error=output[-500:])
 
 
 async def _exec(runner: Runner, handle: WorkspaceHandle, argv: list[str]) -> tuple[int, str]:

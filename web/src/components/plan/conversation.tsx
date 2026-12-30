@@ -4,9 +4,11 @@ import type { Schemas } from "@/api/client";
 import { AgentTurn } from "@/components/plan/agent-turn";
 import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
+import type { PersonFile } from "@/components/plan/person-files";
 import { PersonMessage, QueuedMessage } from "@/components/plan/person-message";
 import { NoticeRow } from "@/components/output/notice-row";
 import type { QuestionAnswer } from "@/lib/chat-questions";
+import { chatFileAddress } from "@/lib/chat-files";
 import {
   changedSince,
   checkpointChanges,
@@ -28,6 +30,7 @@ type Session = Schemas["SessionStatus"];
 type Run = Schemas["RunDetail"];
 
 const NO_ROWS: readonly TimedRow[] = [];
+const NO_FILES: readonly PersonFile[] = [];
 const NO_MESSAGES: readonly SentMessage[] = [];
 
 type Item =
@@ -52,6 +55,7 @@ export interface OpeningMessage {
 export interface SentMessage {
   text: string;
   answers: readonly QuestionAnswer[];
+  files: readonly PersonFile[];
   /** The API took it: the chat it starts records it once it is ready, so it shows as said. */
   taken?: boolean;
 }
@@ -99,15 +103,36 @@ function items(
   return all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
+/**
+ * What opens the conversation: the task's body, unless the first message says it again, as one sent with files does. A
+ * message of files alone leaves the body blank.
+ */
+function openingOf(
+  opening: OpeningMessage | undefined,
+  messages: readonly Message[],
+  pending: readonly SentMessage[],
+): OpeningMessage | undefined {
+  const text = opening?.body.trim();
+  if (!text) return undefined;
+  const [recorded] = messages;
+  const again = recorded
+    ? recorded.author_type === "person" &&
+      recorded.files.length > 0 &&
+      recorded.body.trim() === text
+    : pending[0] && pending[0].files.length > 0 && pending[0].text.trim() === text;
+  return again ? undefined : opening;
+}
+
 export function Conversation({
   project,
   run,
   session,
   messages,
-  opening,
+  opening: body,
   lead,
   empty,
   pending = NO_MESSAGES,
+  sentFiles = NO_FILES,
   starting = false,
   onCancel,
   cancelling = false,
@@ -126,6 +151,8 @@ export function Conversation({
   empty?: ReactNode;
   /** The person's messages sent and not recorded yet: shown at once. */
   pending?: readonly SentMessage[] | undefined;
+  /** The files last sent from this page, drawn while their message is queued. */
+  sentFiles?: readonly PersonFile[];
   /** The chat is being started: what is sent goes into its first turn, above it. */
   starting?: boolean;
   /** Cancel the message queued behind the running turn (`session.queued`). */
@@ -137,6 +164,7 @@ export function Conversation({
   tail?: ReactNode;
 }) {
   const listed = useMemo(() => items(messages, run, rows), [messages, run, rows]);
+  const opening = openingOf(body, messages, pending);
   const waiting = session?.state === "waiting";
   const thinking = session?.state === "thinking";
   // a message sent shows its turn at once, before the API answers (not behind a turn running or an action)
@@ -147,6 +175,7 @@ export function Conversation({
       author={undefined}
       body={each.text}
       answers={each.answers}
+      files={each.files}
       note={each.taken ? undefined : "Sending"}
     />
   ));
@@ -169,6 +198,9 @@ export function Conversation({
               author={item.message.author}
               body={item.message.body}
               answers={item.message.answers}
+              files={item.message.files}
+              addressOf={(file) => chatFileAddress(item.message, file)}
+              deleted={item.message.files_deleted}
             />
           ) : item.message.source === "command" ? (
             <li key={item.message.id}>
@@ -197,6 +229,9 @@ export function Conversation({
         {session?.queued && (
           <QueuedMessage
             queued={session.queued}
+            files={session.queued.files?.map(
+              (file) => sentFiles.find((sent) => sent.id === file.id) ?? file,
+            )}
             cancelling={cancelling}
             onCancel={() => onCancel?.()}
           />

@@ -37,6 +37,7 @@ import {
   MessageSquareDot,
   MessageCircleQuestionMark,
   MessageSquareWarning,
+  Paperclip,
   Pause,
   Pencil,
   PencilSparkles,
@@ -154,6 +155,7 @@ export const Icons = {
   compare: GitCompareArrows, // a comparison of an experiment's variants
   delete: Trash, // every discard or delete (Discard a planning draft)
   drop: Ban, // Drop: a task closed as not planned, nothing deleted
+  attach: Paperclip, // attaches files to a chat's message
   send: SendHorizontal, // sends a message (the planning composer's Send)
   confirm: UserCheck, // Confirm a repository a project names: an admin of it vouches for it
   makePublic: Globe, // Make public: anyone reads the project

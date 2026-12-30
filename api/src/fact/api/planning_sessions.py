@@ -33,6 +33,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
+from fact.core.saved_sessions import SavedSession
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     DROPPED,
@@ -43,7 +44,6 @@ from fact.core.tasks import (
     opens_own_pr,
     session_task_number,
 )
-from fact.core.types import SavedSession
 from fastapi import HTTPException, status
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -248,8 +248,9 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         "",
         "## Its conversation",
         "",
-        f"**person**: {row.body or ''}",
     ]
+    if not messages or messages[0].body != (row.body or ""):  # a first message with files is recorded too
+        lines.append(f"**person**: {row.body or ''}")
     for message in messages:
         lines += ["", f"**{message.author_type}** ({message.author}): {said_in(message)}"]
     return "\n".join(lines)

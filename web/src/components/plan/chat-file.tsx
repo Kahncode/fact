@@ -23,7 +23,7 @@ const FRAME = "overflow-hidden rounded-md border bg-paper";
 const PRESSED = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
 /** A file with nothing to draw: its caption and why. */
-function NotDrawn({ caption, why, icon }: { caption: string; why: string; icon: IconName }) {
+export function NotDrawn({ caption, why, icon }: { caption: string; why: string; icon: IconName }) {
   const id = useId();
   return (
     <span
@@ -109,7 +109,15 @@ function FullScreen({
   );
 }
 
-function Drawn({ address, caption, page }: { address: string; caption: string; page: boolean }) {
+export function Drawn({
+  address,
+  caption,
+  page,
+}: {
+  address: string;
+  caption: string;
+  page: boolean;
+}) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const label = `Open ${caption}`;

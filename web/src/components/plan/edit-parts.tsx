@@ -9,6 +9,7 @@ import { PlanPanel } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { useComposing } from "@/components/plan/use-composing";
 import { EditButton } from "@/components/settings/edit-button";
 import { ActionError } from "@/components/ui/action-error";
@@ -100,24 +101,29 @@ export function EditEnded({
   const start = useStartEdit(project);
   const draft = edit.state === "draft";
   const starts = startsAfresh(edit);
+  const attached = useAttachments(project);
   const [composing, setComposing] = useComposing(message, starts ? AI_EDIT : "");
   const type = usePrepareOnType(project, { chat: "edit" }, setComposing);
   // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
   const onPr = edit.state === "open_pr";
   const go = (text: string, answers: QuestionAnswer[] = []) => {
     onSent();
+    const files = attached.take();
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
-    start.mutateAsync({ message: text, answers }).then(
+    start.mutateAsync({ message: text, answers, files }).then(
       (started) => {
         onStarted(started.key);
       },
-      () => undefined,
+      () => {
+        attached.putBack(files);
+      },
     );
   };
   if (onPr || draft || starts) {
     return (
       <Composer
         value={composing}
+        attached={attached}
         max={onPr ? LIMITS.RunStart.instructions : LIMITS.EditIn.message}
         onChange={type}
         onSend={go}

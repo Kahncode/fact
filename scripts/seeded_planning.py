@@ -19,6 +19,7 @@ from http import HTTPStatus
 from typing import Any, Protocol
 
 import httpx
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
@@ -132,7 +133,9 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
 
     async def opening(api: httpx.AsyncClient) -> None:
         if message is not None:
-            await say(api, session, "person", message.author, message.text, answers=message.answers)
+            await say(
+                api, session, "person", message.author, message.text, answers=message.answers, files=message.files
+            )
         await say(api, session, "agent", "Plan", OPENING, questions=QUESTIONS)
 
     keep(started(client, session.run_id, opening, MANIFEST))
@@ -176,6 +179,7 @@ async def say(  # noqa: PLR0913 - a message's fields
     stage: str = STAGE,
     questions: Sequence[ChatQuestion] = (),
     answers: Sequence[QuestionAnswer] = (),
+    files: Sequence[ChatFile] = (),
 ) -> None:
     """Record a message in the task's conversation, as the workflow's `record_message` would."""
     session.messages += 1
@@ -187,6 +191,7 @@ async def say(  # noqa: PLR0913 - a message's fields
         "stage_id": stage,
         "questions": [each.model_dump() for each in questions],
         "answers": [each.model_dump() for each in answers],
+        "files": [each.model_dump() for each in files],
         "at": datetime.now(UTC).isoformat(),
     }
     ok(await api.put(f"/api/v1/runs/{session.run_id}/messages/m{session.messages}", json=message))
@@ -203,7 +208,9 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")
     if action.action == SessionActionType.SEND:
-        await say(api, session, "person", action.author or "you", action.text, answers=action.answers)
+        await say(
+            api, session, "person", action.author or "you", action.text, answers=action.answers, files=action.files
+        )
         session.questions = []
         session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
         session.plan_complete = True

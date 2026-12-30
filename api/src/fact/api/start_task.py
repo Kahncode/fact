@@ -36,6 +36,7 @@ from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held, refuse_if_unserved
 from fact.api.waiting_starts import wait
 from fact.core.benchmarks import Forced
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QuestionAnswer
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -90,6 +91,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     workflow: str | None = None,
     message: str = "",
     answers: Sequence[QuestionAnswer] = (),
+    files: Sequence[ChatFile] = (),
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
@@ -110,6 +112,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         workflow=workflow,
         message=message,
         answers=answers,
+        files=files,
         dry=dry,
         scores_runs=scores_runs,
         benchmark=benchmark,

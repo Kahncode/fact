@@ -11,8 +11,8 @@ from fact.api.mirror.compute import is_ready
 from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run
+from fact.core.saved_sessions import SavedSession
 from fact.core.settings import Settings, reset_settings
-from fact.core.types import SavedSession
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import (

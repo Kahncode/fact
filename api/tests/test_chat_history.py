@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from chat_history_env import ANSWERED, DISCARDED, add_session, add_task, planned
+from fact.core.conversation_models import TaskMessage
 from fact.core.models import Project
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
@@ -181,3 +182,18 @@ async def test_history_is_given_to_the_lists_readers_alone_searched_or_not(app: 
         assert after.status_code == HTTPStatus.NOT_FOUND
         assert (await visitor.get(HISTORY)).status_code == HTTPStatus.NOT_FOUND
         assert (await visitor.get("/api/v1/chat-history")).status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_a_chat_that_ended_on_a_message_of_files_alone_shows_their_names(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    key = f"fact:{PROJECT}/plan-1"
+    await add_task(app, key, body="The first message")
+    await add_session(app, "r1", key, 5, "stopped", said=(("person", ""),))
+    async with app.state.sessions() as session, session.begin():
+        message = await session.scalar(select(TaskMessage).where(TaskMessage.run_id == "r1"))
+        message.files = [{"id": "a1", "name": "one.png"}, {"id": "a2", "name": "two.pdf"}]
+
+    [chat] = await _history(client)
+
+    assert chat["last_message"] == "one.png, two.pdf"

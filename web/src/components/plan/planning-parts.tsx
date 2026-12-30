@@ -11,6 +11,7 @@ import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import { holdsDraft, lastRun } from "@/lib/planning-draft";
@@ -76,6 +77,7 @@ function EndedComposer({
   // the run read by itself says it ended before the task's copy does: its questions are asked at once
   const draft = holdsDraft(last?.id === run.id ? run : last);
   const navigate = useNavigate();
+  const attached = useAttachments(project);
   const [composing, setComposing] = useState("");
   const plan = usePlanTask(project, (started) => {
     setComposing("");
@@ -99,12 +101,21 @@ function EndedComposer({
     setComposing,
   );
   const send = (text: string, answers: QuestionAnswer[] = []) => {
-    plan.mutate({ key: task.key, message: text, answers, choice: picked });
+    const files = attached.take();
+    plan.mutate(
+      { key: task.key, message: text, answers, choice: picked, files },
+      {
+        onError: () => {
+          attached.putBack(files);
+        },
+      },
+    );
   };
   return (
     <Composer
       project={project}
       value={composing}
+      attached={attached}
       max={LIMITS.PlanIn.message}
       onChange={type}
       onSend={send}

@@ -8,6 +8,7 @@ not take keeps its row, finished and failed, and so its workflow id; one that wa
 from dataclasses import dataclass
 
 from fact.api import run_instructions
+from fact.api.chat_uploads import attached_before, store_with_run
 from fact.api.dry_start import dry_input
 from fact.api.planning_sessions import latest_draft
 from fact.api.results_rights import changes_files
@@ -24,6 +25,7 @@ from fact.core.enums import StartedBy
 from fact.core.model_columns import utcnow
 from fact.core.models import Run
 from fact.core.run_links import run_link
+from fact.core.saved_sessions import SavedSession
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from fastapi import HTTPException, status
@@ -51,7 +53,7 @@ async def launch(state: State, session: AsyncSession, options: StartOptions, sta
         spec = await _build_input(state, session, options, start, run)
         spec = spec.model_copy(update={"instructions": [each.instruction for each in given]})
         # an id taken by an earlier try that timed out here and did reach Temporal is this run's workflow
-        if await _start_in_temporal(session, options, start, run, spec) or maybe_started:
+        if await _start_in_temporal(state, session, options, start, run, spec) or maybe_started:
             return Launched(run=run, given=given, handoff=spec.handoff_ref)
         await _mark_start_failed(session, run, start.found)  # the id is taken in Temporal only: keep it used
     key = start.found.check.task.key
@@ -106,7 +108,7 @@ async def _build_input(
         number=run_number(run.workflow_id),
         idle_stop=settings.interactive.idle_stop,
         proposal=draft.proposal if draft else None,
-        resumed_session=draft.saved if draft else None,
+        resumed_session=await _with_files(session, run, draft.saved) if draft and draft.saved else None,
         task_branch=task_branch,
     ).model_copy(
         update={
@@ -121,24 +123,36 @@ async def _build_input(
     return dry_input(spec, start.bases, options.dry)
 
 
+async def _with_files(session: AsyncSession, run: Run, saved: SavedSession) -> SavedSession:
+    """Return the draft's session with the files people attached in its conversation, for the run's fresh workspace."""
+    return saved.model_copy(update={"files": await attached_before(session, run.project_id, run.task_key)})
+
+
 def _resume_message(options: StartOptions) -> RunInstruction | None:
     """Return the chat's message that resumes its draft, said now; None without one."""
-    if not options.message:
+    if not options.message and not options.files:
         return None
-    return RunInstruction(author=options.author, at=utcnow(), text=options.message, answers=list(options.answers))
+    return RunInstruction(
+        author=options.author,
+        at=utcnow(),
+        text=options.message,
+        answers=list(options.answers),
+        files=list(options.files),
+    )
 
 
-async def _start_in_temporal(
-    session: AsyncSession, options: StartOptions, start: RoutedStart, run: Run, spec: RunInput
+async def _start_in_temporal(  # noqa: PLR0913, PLR0917 - the start's parts
+    state: State, session: AsyncSession, options: StartOptions, start: RoutedStart, run: Run, spec: RunInput
 ) -> bool:
     """
-    Start the run's workflow; False when its id is taken in Temporal.
+    Store its message's files with the run, then start its workflow; False when its id is taken in Temporal.
 
     When Temporal does not take it for another reason (502 for a refusal), its run failed, or waits again when it waited.
     """
     found = start.found
     queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
     try:
+        await store_with_run(state.artifacts, run.id, options.files)
         await start.client.start_workflow(start.workflow_type, spec, id=run.workflow_id, task_queue=queue, **start.pin)
     except WorkflowAlreadyStartedError:
         return False

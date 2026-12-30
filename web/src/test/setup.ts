@@ -12,6 +12,9 @@ configure({ asyncUtilTimeout: 10_000 });
 globalThis.EventSource = EventSource;
 // jsdom has no scrolling; the router restores the scroll position on each navigation.
 window.scrollTo = () => undefined;
+// jsdom has no object URLs, which a picture the person just attached is drawn from.
+URL.createObjectURL = () => "blob:test";
+URL.revokeObjectURL = () => undefined;
 // jsdom has no ResizeObserver, which React Flow (the run graph) watches its pane with; nothing resizes in a test.
 globalThis.ResizeObserver = class {
   observe() {

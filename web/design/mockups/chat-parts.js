@@ -4,9 +4,9 @@
 (() => {
   const small = (status, pulse = false) => `<i class="fx-dot ${status}${pulse ? " pulse" : ""}" style="width:8px;height:8px"></i>`;
 
-  /** A person's message; `note` marks one not taken yet (Sending, Queued), `act` its Cancel. */
-  const user = (text, { who = "You", note, act } = {}) =>
-    `<li class="fx-msg-user${note ? " pending" : ""}"><span class="who">${who}${note ? ` <span>· ${note}</span>` : ""}</span><div class="text">${text}</div>${act ? `<div class="act">${act}</div>` : ""}</li>`;
+  /** A person's message; `note` marks one not taken yet (Sending, Queued), `act` its Cancel, `files` what it attaches (chat-attach.js). */
+  const user = (text, { who = "You", note, act, files } = {}) =>
+    `<li class="fx-msg-user${note ? " pending" : ""}"><span class="who">${who}${note ? ` <span>· ${note}</span>` : ""}</span><div class="text">${text}</div>${files ? `<ul class="files" aria-label="Files">${files.map((file) => `<li>${file}</li>`).join("")}</ul>` : ""}${act ? `<div class="act">${act}</div>` : ""}</li>`;
   /** The person's answers to what the agent asked, as one message: each question with its answer. */
   const answers = (pairs, o) => user(pairs.map(([q, a]) => `<span class="q">${q}</span>${a}`).join("\n"), o);
   const queued = (text) => user(text, { note: "Queued", act: btn("Cancel", { size: "sm", icon: "close" }) });

@@ -1,9 +1,11 @@
 import { useContext, useState, type ReactNode, type RefObject } from "react";
 
 import { useChatCommands } from "@/api/command-queries";
+import { AttachedFiles } from "@/components/plan/attached-files";
 import { CommandMenu } from "@/components/plan/command-menu";
 import { ComposerBar, type ComposerActions } from "@/components/plan/composer-bar";
 import { QuestionCard } from "@/components/plan/question-card";
+import type { Attachments } from "@/components/plan/use-attachments";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
 import { useQuestions, type Asking } from "@/components/plan/use-questions";
 import { Writes } from "@/components/read-only";
@@ -12,6 +14,7 @@ import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useReadOnly } from "@/lib/access";
 import { enterSubmits } from "@/lib/enter-submits";
+import { droppedFiles, pastedFiles } from "@/lib/given-files";
 import { ToEndContext } from "@/lib/follow-end";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import { overLimit } from "@/lib/limits";
@@ -22,7 +25,8 @@ import { useSessionCopy } from "@/lib/session-variant";
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
 // the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
 // (`ComposerBar`). While a question shows, Send answers it. An error that stops a
-// message shows under the bar. While an action runs, the field and Send are off (`disabled`). Enter sends,
+// message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
+// field (`AttachedFiles`); a message may be files alone. While an action runs, the field and Send are off (`disabled`). Enter sends,
 // but on a touch screen (`enterSubmits`), and Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
 // On a narrow window the field starts as one row, in 16 px so that iOS does not zoom into it, and has no handle.
@@ -36,6 +40,7 @@ const OWN_WORDS = "Or answer in your own words…";
 
 export function Composer({
   value,
+  attached,
   max,
   onChange,
   onSend,
@@ -51,6 +56,8 @@ export function Composer({
   ...actions
 }: ComposerActions & {
   value: string;
+  /** The files that go with the message, which may be files alone. */
+  attached: Attachments;
   /** The API's longest message here (`LIMITS`): Send waits past it. */
   max: number;
   onChange: (text: string) => void;
@@ -89,7 +96,12 @@ export function Composer({
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
   const unread = asking?.reading === true && asking.questions.length === 0;
   const sendable =
-    canSend && !unread && !disabled && Boolean(value.trim()) && !overLimit(value, max);
+    canSend &&
+    !unread &&
+    !disabled &&
+    (Boolean(value.trim()) || attached.files.length > 0) &&
+    attached.ready &&
+    !overLimit(value, max);
   const send = () => {
     if (!sendable) return;
     if (questions) questions.next();
@@ -106,8 +118,21 @@ export function Composer({
         event.preventDefault();
         send();
       }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault(); // takes the drop
+      }}
+      onDrop={(event) => {
+        const files = droppedFiles(event.dataTransfer);
+        if (!files) return;
+        event.preventDefault(); // the browser would open the file in the page's place
+        if (!readOnlyPage && !disabled) attached.add(files);
+      }}
     >
-      {questions && <QuestionCard questions={questions} disabled={disabled || !canSend} />}
+      {/* an option picked may send the answers, which wait for the files as Send does */}
+      {questions && (
+        <QuestionCard questions={questions} disabled={disabled || !canSend || !attached.ready} />
+      )}
+      <AttachedFiles attached={attached} disabled={disabled} />
       <div className="relative">
         <Field label="Message" hideLabel limit={{ value, max }}>
           <Writes className="flex w-full flex-col">
@@ -132,6 +157,12 @@ export function Composer({
                 onChange={(event) => {
                   menu.onChange(event.target.value);
                   onChange(event.target.value);
+                }}
+                onPaste={(event) => {
+                  const files = pastedFiles(event.clipboardData);
+                  if (files.length === 0) return;
+                  event.preventDefault();
+                  attached.add(files);
                 }}
                 onKeyDown={(event) => {
                   if (menu.onKeyDown(event)) return;
@@ -163,7 +194,19 @@ export function Composer({
           />
         )}
       </div>
-      <ComposerBar {...actions} sendable={sendable} sending={sending} sendPrimary={sendPrimary} />
+      <ComposerBar
+        {...actions}
+        sendable={sendable}
+        sending={sending}
+        sendPrimary={sendPrimary}
+        onAttach={attached.add}
+        disabled={disabled}
+      />
+      {attached.refused.map((why, index) => (
+        <p key={index} role="alert" className="text-sm wrap-anywhere text-status-failed">
+          {why}
+        </p>
+      ))}
       {error}
     </form>
   );

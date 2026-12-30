@@ -49,7 +49,9 @@ class RecordMessageInput(BaseModel):
     stage_id: str | None = None  # the step it was said in, if any
     questions: list[ChatQuestion] = Field(default_factory=list)  # what the agent asks with its reply
     answers: list[QuestionAnswer] = Field(default_factory=list)  # a person's, to those questions: `body` says them too
-    files: list[ChatFile] = Field(default_factory=list)  # what it shows, stored before it is recorded
+    files: list[ChatFile] = Field(
+        default_factory=list
+    )  # what it shows or its person attached, stored before it is recorded
     at: datetime  # when it was said, the workflow's clock
 
 
@@ -67,6 +69,7 @@ class RunInstruction(BaseModel):
     at: datetime
     text: str
     answers: list[QuestionAnswer] = Field(default_factory=list)  # a chat's message that answers its draft's questions
+    files: list[ChatFile] = Field(default_factory=list)  # a chat's message's (`fact.core.attached_files`)
 
 
 class InstructionSource(StrEnum):

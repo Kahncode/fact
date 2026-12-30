@@ -97,7 +97,8 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     """Take a person's action as the `edit` workflow's interactive step would, its turn answered at once."""
     session = SESSIONS[workflow_id]
     if action.action == SessionActionType.SEND:
-        await say(api, session, "person", action.author or "you", action.text, stage=session.stage)
+        author = action.author or "you"
+        await say(api, session, "person", author, action.text, stage=session.stage, files=action.files)
         session.turns, session.reply, session.output, session.check_passed = session.turns + 1, REPLY, OUTPUT, True
         await _checkpoint(api, session)
         await say(api, session, "agent", "Edit", REPLY, stage=session.stage)

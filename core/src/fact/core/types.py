@@ -15,6 +15,7 @@ from fact.core.experiments import RunExperiments
 from fact.core.payload_text import limit_text
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.run_end import RunEnd
+from fact.core.saved_sessions import SavedSession
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -179,22 +180,6 @@ class PRRef(_Model):
 
 
 MergeMethod = Literal["squash", "merge", "rebase"]
-
-
-class SavedSession(_Model):
-    """
-    An agent session a run saved to the artifact store when it ended: its id, the stage that ran it, and its run.
-
-    A planning run records it as its `session` output when it stops (`fact.sdk.interactive`), and Resume planning hands
-    it to the next run (`RunInput.resumed_session`), which restores the file (`artifacts.session_key(run_id,
-    session_id)`) and resumes the session.
-    """
-
-    run_id: str
-    stage_id: str
-    session_id: str
-    choice: str | None = None  # the step's choice it ran on (`Interactive(choices=...)`): the resumed draft's pick
-    harness: str | None = None  # the harness that ran it (`Harness.name`), which alone can resume it
 
 
 class RunInput(_Model):

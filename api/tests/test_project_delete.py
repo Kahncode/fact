@@ -7,6 +7,7 @@ from fact.api.events import Topic
 from fact.core.access_models import User
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, run_prefix
+from fact.core.attached_files import upload_key
 from fact.core.audit_models import AuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
@@ -90,6 +91,12 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         return run.id
 
 
+async def _upload(client: AsyncClient, project: str) -> str:
+    """Attach a file no message sends; return its key."""
+    answer = await client.post(f"/api/v1/projects/{project}/chat/files", params={"name": "a.png"}, content=b"x")
+    return upload_key(answer.json()["id"], "a.png")
+
+
 def _files(settings: Settings, run_id: str) -> list[bool]:
     return [(settings.artifacts_dir / run_prefix(run_id)).exists(), (settings.data_dir / STEP_LOGS / run_id).exists()]
 
@@ -128,6 +135,7 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
     for run_id in (gone, kept):
         app.state.artifacts.put_bytes(f"{run_prefix(run_id)}/implement/1/output.log", b"x")
         (settings.data_dir / STEP_LOGS / run_id / "implement").mkdir(parents=True)
+    uploads = [await _upload(client, project) for project in (GONE, KEPT)]
     before = await _counts(app, KEPT)
     async with app.state.sessions() as session:  # an unlabelled issue, kept in the mirror for the run alone
         unlabelled = MirroredTask(key="gh:acme/lib#9", repo="acme/lib", minimal=True, labels=[])
@@ -145,6 +153,7 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
     assert await _counts(app, KEPT) == before
     async with app.state.sessions() as session:
         assert await session.scalar(select(MirroredTask.id).where(MirroredTask.minimal.is_(True))) is None
+    assert [app.state.artifacts.exists(each) for each in uploads] == [False, True]
     assert (_files(settings, gone), _files(settings, kept)) == ([False, False], [True, True])
     published = set()
     while not hints.queue.empty():

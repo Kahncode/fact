@@ -4,6 +4,7 @@ import { LIMITS } from "@/api/limits";
 import { useStartResultsChat, type ResultsChat } from "@/api/results-chat-queries";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 
@@ -29,15 +30,25 @@ export function ResultsEnded({
 }) {
   const start = useStartResultsChat(chat.project);
   const [composing, setComposing] = useState("");
+  const attached = useAttachments(chat.project);
   if (chat.state === "ended") return null;
   const onPr = chat.state === "open_pr";
   const send = (message: string, answers: QuestionAnswer[] = []) => {
-    start.mutate({ subject: chat.subject, name: chat.name, message, answers });
+    const files = attached.take();
+    start.mutate(
+      { subject: chat.subject, name: chat.name, message, answers, files },
+      {
+        onError: () => {
+          attached.putBack(files);
+        },
+      },
+    );
   };
   return (
     <Composer
       project={chat.project}
       value={composing}
+      attached={attached}
       max={onPr ? LIMITS.RunStart.instructions : LIMITS.ResultsChatIn.message}
       onChange={setComposing}
       onSend={send}

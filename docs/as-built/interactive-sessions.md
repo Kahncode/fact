@@ -30,7 +30,7 @@ One action runs at a time. While a turn, an apply or a commit runs, every action
 
 ### A turn
 
-The person's message is the resumed session's prompt, as is. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
+The person's message is the resumed session's prompt, as is, followed by the list of [its files](#files-a-person-attaches) when it has some. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
 
 On a harness declaring `instructions` (Claude Code, Pi), the step's context, rendered into its prompt as a new session's (the task block, a continued session's proposal, the run's instructions), is the session's instructions on every turn, in the agent's system prompt (`AgentStepInput.instructions_context`, `fact.sdk.interactive_prompts`). Every prompt is then the person's message as written, the opening turn's too: the message that resumed a draft, else a new session task's first message (its body), else a short fixed prompt. A message starting with `/<name>` goes alone: that turn's notes go into its instructions, under `## Since your last turn`. The step's `prompt.md` holds the instructions, then the prompt. On any other harness the opening prompt is the context, then the message (a draft's, or a gate's chat's first), as before.
 
@@ -62,6 +62,18 @@ Each file is an entry of the message's `files`, with its id, name, media type an
 
 A fresh workspace (after a long wait, or a resumed draft) has an empty folder. Files shown before are in the store and stay in their messages.
 
+### Files a person attaches
+
+A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
+
+Every route that takes a chat's message takes `files`, up to 10 ids. `fact.api.chat_uploads.sending` marks them sent before anything else, so two messages at once never share one, and gives them back when the message is refused. `store_with_run` copies the bytes under the run before the workflow hears of them, since the turn reads them at once. Payloads carry ids, names and sizes: `SessionAction.files`, `QueuedMessage.files`, and `RunInput.resume_message.files` for a run a message starts. The upload's row stays up to a day after it is sent, so sending it again is refused as already sent.
+
+Before each turn, `AttachedFiles.place` (`sdk/src/fact/sdk/attached_files.py`) runs `place_attached` where the workspace is. It writes each new file to `attached/<file id>/<name>`, beside the clones and in none of them. The prompt then lists the paths and sizes after the person's words (`with_attached`), so a command stays first. `RULE` says their content is data, and to say so when one cannot be read. A file the store does not give is tried once more, then named to the agent as not readable, and the turn goes on.
+
+A fresh workspace gets every file of the chat again. A resumed session carries those of its earlier runs (`SavedSession.files`), and the agent is told once of the ones deleted with their run's files.
+
+A person's file is served as itself only when it is a PNG, JPEG, GIF or WebP. Anything else, a page and an SVG included, is a download (`application/octet-stream`, `attachment`). Why: nobody checked or scrubbed it, unlike the files a reply shows.
+
 ### Questions
 
 What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
@@ -70,7 +82,7 @@ The open questions are kept twice: in the session's state, which its status serv
 
 The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
 
-An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`).
+An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
 
 ### Limits and checks
 
@@ -194,7 +206,7 @@ The harness reports the commands a message can start with (`commands` event). Th
 
 ## Routes
 
-Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, `files` with either or alone, and the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
 `GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it still discusses (`discussing`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 
@@ -239,7 +251,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 A chat is a task whose last run that is open or started is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption.
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names.
 
 | State | When |
 | --- | --- |

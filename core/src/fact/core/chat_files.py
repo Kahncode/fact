@@ -51,6 +51,13 @@ class ChatFile(BaseModel):
     problem: str | None = None  # why it is not shown, in words a person reads
 
 
+class AttachedFile(ChatFile):
+    """A file a person attached to a chat's message (`fact.core.attached_files`), with the run it was said in: its bytes are that run's."""
+
+    run_id: str
+    deleted: bool = False  # its run's files were deleted: nothing is left to write
+
+
 def named_files(reply: str) -> list[str]:
     """Return the names of the files a reply's markdown images place, each once, in order; code is not read."""
     inline = (each for block in _MARKDOWN.parse(reply) for each in block.children or [])

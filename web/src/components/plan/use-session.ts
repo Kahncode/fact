@@ -11,8 +11,9 @@ import {
   useSendMessage,
 } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
-import type { StartedChat } from "@/api/started-chats";
+import { isSaid, type StartedChat } from "@/api/started-chats";
 import type { SentMessage } from "@/components/plan/conversation";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { useComposing } from "@/components/plan/use-composing";
 import {
   openQuestions,
@@ -26,6 +27,8 @@ import {
 // the session's queue holds it; a refused one is taken back into the composer, its reason shown), Cancel of a queued
 // message and Pause. The variant adds its panel and its commit.
 
+type Message = Schemas["MessageOut"];
+
 const NO_QUESTIONS: readonly ChatQuestion[] = [];
 
 interface Pending extends SentMessage {
@@ -34,12 +37,13 @@ interface Pending extends SentMessage {
 }
 
 /**
- * The session of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
+ * The session, in `project`, of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
  * until the run itself is read. `withChoices`: the chat may offer choices of model (planning's; AI edit and a gate's
  * chat offer none). `started`: the first message that just started the run, shown until the conversation records it.
  * `handed`: what a button asked, nothing sent: its composer takes it.
  */
 export function useSession(
+  project: string,
   runId: string | undefined,
   status: string | undefined,
   withChoices = false,
@@ -59,10 +63,12 @@ export function useSession(
   const cancel = useCancelQueued(id);
   const pause = usePause(id);
   const [composing, setComposing] = useComposing(handed);
+  const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>
-    started?.message && !started.isTaskBody && started.runId === runId
-      ? [{ text: started.message, answers: [], after: 0, taken: true }]
+    // a task's body opens the conversation by itself, unless it came with files, which only the message has
+    isSaid(started) && started.runId === runId && (!started.isTaskBody || started.files.length > 0)
+      ? [{ text: started.message, answers: [], files: started.files, after: 0, taken: true }]
       : [],
   );
   const field = useRef<HTMLTextAreaElement>(null);
@@ -76,15 +82,17 @@ export function useSession(
     !messages.some((m) => m.author_type === "agent" && m.run_id === id);
   // a message sent shows pending until the conversation records it or the session holds it queued
   const hasLanded = (sent: Pending) => {
-    const isIt = (text: string, answers: Schemas["QuestionAnswer"][] | undefined) =>
-      sent.answers.length > 0
-        ? sameAnswers(answers, sent.answers) // their text is the API's
-        : text.trim() === sent.text.trim();
+    const isIt = (text: string, { answers, files }: Pick<Partial<Message>, "answers" | "files">) =>
+      sent.files.length > 0
+        ? sent.files.every(({ id }) => files?.some((file) => file.id === id)) // sent once: they tell alone
+        : sent.answers.length > 0
+          ? sameAnswers(answers, sent.answers) // their text is the API's
+          : text.trim() === sent.text.trim();
     return (
-      (live?.queued != null && isIt(live.queued.text, live.queued.answers)) ||
+      (live?.queued != null && isIt(live.queued.text, live.queued)) ||
       messages
         .slice(sent.after)
-        .some((m) => m.author_type === "person" && m.run_id === id && isIt(m.body, m.answers))
+        .some((m) => m.author_type === "person" && m.run_id === id && isIt(m.body, m))
     );
   };
   const waited = pending.filter((sent) => !hasLanded(sent));
@@ -97,12 +105,13 @@ export function useSession(
   /** Send a message, or the answers to what the agent asked, whose words the card keeps (`useQuestions`). */
   const sendMessage = (text: string, answers: QuestionAnswer[]) => {
     setSentAt(Date.now()); // before the request: the session read after it answers is fresh again
-    const sent: Pending = { text, answers, after: messages.length };
+    const files = attached.take();
+    const sent: Pending = { text, answers, files, after: messages.length };
     // in the conversation at once; one queued behind a turn is replaced, one that joins the first turn is not
     setPending((before) => (starting ? [...before, sent] : [sent]));
     setComposing("");
     send.mutate(
-      { text, answers, choice: picked },
+      { text, answers, files, choice: picked },
       {
         onSuccess: ({ queued }) => {
           if (!starting) return;
@@ -116,6 +125,7 @@ export function useSession(
         onError: () => {
           setPending((before) => before.filter((each) => each !== sent)); // refused: out of the conversation, back in the composer, its reason shown
           if (answers.length === 0) setComposing(text);
+          attached.putBack(files);
           void session.refetch(); // what it asked is open still: the session read again says so
         },
       },
@@ -140,6 +150,7 @@ export function useSession(
     pause,
     composing,
     setComposing,
+    attached,
     choices: going && withChoices ? choices.data : undefined,
     picked,
     setPicked,

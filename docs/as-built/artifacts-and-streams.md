@@ -23,7 +23,8 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 | `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
 | `.../changes.json` | What a writing step's commits changed, each file with its diff. |
 | `runs/<run>/handoff.md` | The note a run leaves for the next run of its task. |
-| `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)). |
+| `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
+| `chat-uploads/<file id>/<name>` | A file attached to a message not sent yet ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
 
 Steps attach other files beside these, such as CI logs.
@@ -55,7 +56,9 @@ Batch after batch, until none is left, it takes the runs that ended before the l
 
 A chat's files are under their run, so they go with it, and with a deleted project's runs. What reads the files goes on without them. Each message of the conversation says `files_deleted`, and its files show "File deleted". The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's or a comparison's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
 
-The gate is the store, not a setting: a factory on the local store deletes nothing by itself.
+The gate is the store, not a setting: a factory on the local store deletes no run's files by itself.
+
+An upload no message sent is deleted after a day, on both stores (`fact.api.sync.chat_uploads`), by the same daily work, in batches of 200. A project's delete removes its own.
 
 On a machine running `fact dev`, `fact cleanup` deletes the artifacts and step logs of every ended run, or only of those ended before `--older-than`. The rows stay, so cost history survives and a deleted file reads 404.
 
@@ -77,7 +80,7 @@ Artifacts are untrusted agent output: logs and transcripts are served as plain t
 
 ### Files of a chat
 
-One route alone serves agent output for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), with its own media type and never sniffed. It serves only what the message's record names, as the media type recorded there.
+One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: an agent's file as the media type recorded there, a person's as a picture or a download ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
 
 Every response carries `FILE_POLICY`: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, inline scripts and styles, and `data:` and `blob:` images and fonts. A page's scripts run, but it has no origin, no session and no network, in the conversation's frame or opened by its address.
 
