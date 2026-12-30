@@ -122,7 +122,9 @@ Plan or Chat on a task opens the same page. The panel shows once the chat has a 
 
 **The header** holds the title (a gate's chat has the title of the run's task) and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
-**The conversation** shows the planner's replies, a note of what it edited, and the person's messages. Answered questions show as the person's message, each question with its answer.
+**The conversation** shows the planner's replies, a note of what it edited, and the person's messages, with the [files](chat-files.md) either side shows. Answered questions show as the person's message, each question with its answer.
+
+A message is headed **You** for the person reading, from the moment it is sent, and by the GitHub username of whoever wrote it for anyone else. Why not the username for everyone: one's own name read as somebody else's, and it changed once the message was recorded.
 
 **The panel** has two tabs:
 
@@ -133,7 +135,9 @@ The person's edits to a proposed task are stored in the proposal and reach the a
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Discard and Pause are behind `⋯`. Enter sends, and Shift+Enter starts a new line; no hint on the page says so. Its message field is resized from its top edge.
+The composer is docked at the bottom of the conversation, with every action in it. Discard and Pause are behind `⋯`. Its message field is resized from its top edge. [Files](chat-files.md) can be attached to a message.
+
+Enter sends, and Shift+Enter starts a new line; no hint on the page says so. On a touch screen Enter starts a new line and only Send sends: a phone's keyboard has no Shift+Enter. The same holds in every field where Enter submits a text of several lines, such as a drop's reason.
 
 | Action | Does |
 | --- | --- |

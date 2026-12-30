@@ -131,6 +131,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Interactive session**: a step in which a person and an agent converse, turn by turn, until its outcome is agreed.
 - **Chat**: the UI's word for an interactive session a person talks to, such as a planning session, an AI edit or the chat of a gate, until it is settled.
 - **Settled**: said of a chat that has ended for good: its plan is committed, its task or gate is answered, its AI edit's PR is merged or closed, its task is closed, or it is discarded.
+- **Page** (in a chat): one self-contained HTML file the agent shows in the conversation, such as a mockup, drawn by the person's browser ([files in chats](chat-files.md)).
 - **Planning run**: a run of the project's planning workflow.
 - **Command** (of a chat): what a person starts a message with, `/<name>`: one of the repository's skills, or `/compact`.
 - **Planning session**: a planning run as a person lives it: a conversation with a proposal growing beside it ([planning sessions](planning-sessions.md)).
