@@ -67,7 +67,7 @@ An interactive turn's timings record only the phases that applied. They are aggr
 
 ## Retention
 
-The hosted factory deletes a run's files 30 days after the run ended: logs, transcripts, prompts, diffs, CI logs, saved agent sessions and every other artifact. One rule covers every file and every project, with no setting per project.
+The hosted factory deletes a run's files 30 days after the run ended: logs, transcripts, prompts, diffs, CI logs, saved agent sessions, [files in chats](chat-files.md) and every other artifact. One rule covers every file and every project, with no setting per project.
 
 Rows stay forever: runs, steps, costs, scores, outputs and conversations. Insights keeps all its numbers, and an old run still opens. Where its output would be, it says the files were deleted.
 

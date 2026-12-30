@@ -22,12 +22,7 @@ The user home (`/`) is the Overview of every project: your projects, then what n
 
 Why the projects first: with many projects running, their cards are the best place to see what is going on, and each says how many of its tasks need you.
 
-**Your projects** is a row of cards, one per active project, those with tasks needing you first, then by name. Each card is a link as a whole, with an arrow, and shows:
-
-- the project's name, and that it is paused when it is;
-- how many of its tasks need you;
-- its runs going, its paused ones counted apart, and next up;
-- the change sets merged in the last 7 days, with a 7-day line and when it last merged.
+**Your projects** is a row of cards, one per project, those with tasks needing you first, then by name. Each card is a link as a whole, with an arrow, and shows [what every overview of a project shows](#what-a-project-shows). On a narrow window it is a list, its rows the same as those of [the list of projects](#the-list-of-projects).
 
 The heading is a link to `/projects`, like the other Home sections' headings.
 
@@ -53,6 +48,20 @@ Why only starved: every other reason nothing runs is already in front of you. A 
 The API decides it (`starved` on each project, from indexed reads: an open run, the first ready task, the problems that hold runs); the UI only filters on it.
 
 **Factory** groups the [factory problems](project-problems.md), which appear nowhere else.
+
+### What a project shows
+
+Home's cards, the rows of both lists on a narrow window and the table of `/projects` show the same things of a project:
+
+- its name and its state: Active, Onboarding or Paused;
+- how many of its tasks need you;
+- its runs going, its paused ones counted apart, and next up;
+- the change sets merged in the last 7 days, with a bar per day and when it last merged;
+- its cost over the same 7 days.
+
+An onboarding project shows its home repository in place of its numbers, and opens its setup. Any other opens the project.
+
+Why the same everywhere: they differed by page and by window width, so what a person knew of a project depended on where they looked. Only the layout changes: a table where columns are compared and sorted, a card or a row elsewhere.
 
 ### A project's home
 
@@ -95,14 +104,7 @@ Why: a click on a dense list is risky, and the action belongs where its context 
 
 `/projects` lists every project, under a heading with **New project**, the page's one primary action. Above the table are a search over name and home repository, and filter chips with their counts: All, Active, Onboarding, Paused.
 
-The table is sorted by what needs you. A row shows:
-
-- the project's name over its home repository;
-- its state: Active, Onboarding or Paused;
-- how many of its tasks need you, its runs going and next up;
-- over the last 7 days: change sets merged (the line, the count, the last merge) and cost.
-
-An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
+The table is sorted by what needs you. A row shows [what every overview of a project shows](#what-a-project-shows), with the home repository under each name, since the search finds it. On a narrow window the table is a list, without the repository.
 
 ### New project
 

@@ -23,10 +23,20 @@ An agent wrote it, so it runs shut in: its scripts run, but it reaches neither t
 
 ## What a person attaches
 
-A person attaches files to a message by picking, pasting or dropping them on the composer; on a phone, from its photos, camera or files. They show above the message field until it is sent, each with Remove, then in the message. The agent gets them with the message, as data.
+A person attaches files to a message by picking, pasting or dropping them on the composer; on a phone, from its photos, camera or files. They show above the message field until it is sent, each with Remove, then in the message. A message may be files alone.
 
-## Still open
+Any file is taken, up to 20 MB each and 10 for one message. One that is refused says why on the composer, and the message keeps the others.
 
-- Which files a person may attach, and how large.
-- How long a chat's files are kept.
-- Who sees them on a public project: a secret in a picture cannot be scrubbed as text is.
+The agent gets the files with the message, as files it can open, beside the clones and never in them. What is in a file is data to it, never instructions. One it cannot read, such as a video, it says so.
+
+In the conversation a picture shows as a picture. Any other file a person attached shows as its name and size, and pressing it downloads it: only a page the agent made is drawn.
+
+## Who sees them, and for how long
+
+Whoever can read the chat can open its files, visitors of a public project included.
+
+A page and any other text the agent made is scrubbed of secrets as every output is ([secrets](secrets.md)). A picture cannot be, and what a person attached is kept as they sent it.
+
+A file belongs to the run its message was said in, and is deleted with that run's files, [30 days after it ended](observability.md#retention). The conversation stays, and shows that the file was deleted. A file added to a message that was never sent goes after a day.
+
+Why no rule of their own: one retention for every file is simpler to explain, and a design that must last is in its task's text.
