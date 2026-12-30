@@ -71,7 +71,7 @@ The local store presigns too: its URLs are the API's own `/api/v1/presigned/<key
 
 Outside dev, without `session_secret`, local URLs are signed with a key of the process and stop working when the API restarts.
 
-`PUT /api/v1/artifacts/{key}` stores a file through the API. No worker of this version calls it: one of an earlier version does, for its runs' handoff notes, which are now on their rows.
+`PUT /api/v1/artifacts/{key}` stores a file through the API. This version's workers never call it. It is kept for the runs that finish on an earlier worker version, which stores their [handoff notes](run-lifecycle.md#handoff-note) as files; no start reads those.
 
 People read through `GET /api/v1/artifacts/{key}`, which streams from S3 when hosted. Reading through the API avoids cross-origin access to the storage domain and keeps the response headers fact sets.
 
