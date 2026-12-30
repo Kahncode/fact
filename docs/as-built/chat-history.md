@@ -13,7 +13,7 @@ What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`
 | `outcome` | Read from |
 | --- | --- |
 | `planned`, `updated`, with their `count` | the run's `tasks` output, once it succeeded: the tasks created, else those edited |
-| `committed` | a run that succeeded and wrote no task |
+| `committed` | a run that succeeded and created or edited no task, one whose plan only closed tasks included |
 | `answered` | its `proposal` output's state |
 | `pr_merged`, `pr_closed` | an AI edit's or a results chat's newest change set, which an earlier session of the chat may have opened |
 | `runs_started` | a results chat's `ending` output |
