@@ -155,6 +155,13 @@ const MESSAGES: Schemas["MessageOut"][] = [
     at: "2026-11-29T08:01:00Z",
   },
 ];
+/** Who is signed in, as `GET /auth/session` says. */
+export const ADA: Schemas["SessionOut"] = {
+  auth_class: "user",
+  author: "ada",
+  factory_admin: false,
+  can_invite: false,
+};
 export const OK = { run_id: "r1", human_touches: 1 };
 /** What Send answers: taken at once, not queued. */
 export const SENT = { ...OK, queued: false, replaced: false };
@@ -194,6 +201,7 @@ export function serve(
   const sent: string[] = [];
   const answered: unknown[] = [];
   server.use(
+    http.get("/api/v1/auth/session", ({ response }) => response(200).json(ADA)),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
     ),

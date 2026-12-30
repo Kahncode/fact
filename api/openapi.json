@@ -12810,6 +12810,10 @@
           "auth_class": {
             "$ref": "#/components/schemas/AuthClass"
           },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
           "avatar_url": {
             "anyOf": [
               {
@@ -12897,7 +12901,8 @@
           }
         },
         "required": [
-          "auth_class"
+          "auth_class",
+          "author"
         ],
         "title": "SessionOut",
         "type": "object"
@@ -14928,6 +14933,17 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "body_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Author"
           },
           "can_benchmark": {
             "default": false,

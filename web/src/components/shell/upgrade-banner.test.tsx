@@ -17,7 +17,13 @@ const UPGRADE: Schemas["UpgradeHoldOut"] = {
 function serve(upgrade: Schemas["UpgradeHoldOut"] | null) {
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", factory_admin: false, can_invite: false, upgrade }),
+      response(200).json({
+        auth_class: "user",
+        author: "ada",
+        factory_admin: false,
+        can_invite: false,
+        upgrade,
+      }),
     ),
   );
 }

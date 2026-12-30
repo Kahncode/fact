@@ -24,6 +24,7 @@ from fact.api.auth import USER
 from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
+from fact.api.authors import body_author
 from fact.api.benchmark_eligibility import can_add
 from fact.api.deps import get_session
 from fact.api.lookups import ref_or_404
@@ -240,6 +241,7 @@ async def get_task(
     return TaskDetail(
         **fields,
         body=body,
+        body_author=await body_author(session, task_key, found[-1] if found else None),
         acceptance_criteria=criteria,
         runs=runs,
         needs=needs,

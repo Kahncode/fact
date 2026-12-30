@@ -1,13 +1,12 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { Icon } from "@/components/icons";
 import { AgentTurn } from "@/components/plan/agent-turn";
 import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
+import { PersonMessage, QueuedMessage } from "@/components/plan/person-message";
 import { NoticeRow } from "@/components/output/notice-row";
-import { Button } from "@/components/ui/button";
-import { answerText, type QuestionAnswer } from "@/lib/chat-questions";
+import type { QuestionAnswer } from "@/lib/chat-questions";
 import {
   changedSince,
   checkpointChanges,
@@ -16,19 +15,17 @@ import {
   type FileChange,
 } from "@/lib/plan-changes";
 import type { Notice } from "@/lib/transcript-notices";
-import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
-// message then takes). What the agent
-// asks is on the composer; the person's answers show here, each under its question. A command the agent ran by itself (`/compact`) is a notice row. It scrolls (on a narrow window with
-// the pane it is in); the composer is docked under it.
+// message then takes). What the agent asks is on the composer; the person's answers show here, each under its question. A
+// command the agent ran by itself (`/compact`) is a notice row. What scrolls it, and follows its end, is the page's
+// layout (`PlanLayout`), the composer docked under it.
 
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
 type Run = Schemas["RunDetail"];
-type Queued = Schemas["QueuedMessage"];
 
 const NO_ROWS: readonly TimedRow[] = [];
 const NO_MESSAGES: readonly SentMessage[] = [];
@@ -45,17 +42,10 @@ export interface TimedRow {
   node: ReactNode;
 }
 
-function Answers({ answers }: { answers: readonly Schemas["QuestionAnswer"][] }) {
-  return (
-    <dl className="flex flex-col gap-1 text-sm whitespace-pre-wrap">
-      {answers.map((each, index) => (
-        <div key={index}>
-          <dt className="text-xs text-muted-foreground">{each.question}</dt>
-          <dd>{answerText(each) || <span className="text-muted-foreground">Not answered</span>}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** A chat's first message, kept as its task's body: `author` as `PersonMessage` takes it. */
+export interface OpeningMessage {
+  body: string;
+  author: string | undefined;
 }
 
 /** A message sent, as the conversation shows it before it is recorded. */
@@ -64,72 +54,6 @@ export interface SentMessage {
   answers: readonly QuestionAnswer[];
   /** The API took it: the chat it starts records it once it is ready, so it shows as said. */
   taken?: boolean;
-}
-
-/**
- * A person's message. `note` marks one not taken yet (dashed, as a queued instruction is): sent and not answered by
- * the API, or queued behind the running turn, with its `action` (Cancel).
- */
-export function PersonMessage({
-  author,
-  body,
-  answers = [],
-  note,
-  action,
-}: {
-  author: string;
-  body: string;
-  /** To what the agent asked: shown each under its question, instead of `body`, which says them too. */
-  answers?: readonly Schemas["QuestionAnswer"][] | undefined;
-  note?: string | undefined;
-  action?: ReactNode;
-}) {
-  return (
-    <li
-      aria-label={note && `${note}: ${body}`}
-      className={cn(
-        "flex max-w-[72ch] flex-col gap-1 self-end rounded-md border bg-sage-soft px-3 py-2",
-        note && "border-dashed",
-      )}
-    >
-      <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        {author}
-        {note && <span className="font-normal">· {note}</span>}
-      </span>
-      {answers.length > 0 ? (
-        <Answers answers={answers} />
-      ) : (
-        <div className="text-sm whitespace-pre-wrap">{body}</div>
-      )}
-      {action && <div className="flex justify-end">{action}</div>}
-    </li>
-  );
-}
-
-/** The message queued behind the running turn: it runs as the next one, unless Cancel drops it. */
-function QueuedMessage({
-  queued,
-  onCancel,
-  cancelling,
-}: {
-  queued: Queued;
-  onCancel: () => void;
-  cancelling: boolean;
-}) {
-  return (
-    <PersonMessage
-      author={queued.author || "You"}
-      body={queued.text}
-      answers={queued.answers}
-      note="Queued"
-      action={
-        <Button writes size="sm" variant="secondary" pending={cancelling} onClick={onCancel}>
-          <Icon name="close" />
-          Cancel
-        </Button>
-      }
-    />
-  );
 }
 
 /** A command the agent ran by itself (`/compact`), or one refused in a chat: a notice, never a failed turn. */
@@ -195,7 +119,7 @@ export function Conversation({
   session: Session | undefined;
   messages: readonly Message[];
   /** A session task's first message, its body: the conversation starts with it. */
-  opening?: string | undefined;
+  opening?: OpeningMessage | undefined;
   /** What the chat is about, its first row whatever comes after: what a gate's run asks. */
   lead?: ReactNode;
   /** What an empty conversation says (a new session, before its first message). */
@@ -220,7 +144,7 @@ export function Conversation({
   const sent = pending.map((each, index) => (
     <PersonMessage
       key={`sent:${String(index)}`}
-      author="You"
+      author={undefined}
       body={each.text}
       answers={each.answers}
       note={each.taken ? undefined : "Sending"}
@@ -229,14 +153,11 @@ export function Conversation({
   const queues = thinking && !starting; // behind the turn running, not in it
   const last = messages.at(-1);
   return (
-    <section
-      aria-label="Conversation"
-      className="flex min-h-0 flex-1 flex-col overflow-auto max-lg:flex-none max-lg:overflow-visible"
-    >
+    <section aria-label="Conversation">
       <ol className="flex flex-col gap-4 p-1 pb-4">
         {lead}
         {!opening && listed.length === 0 && pending.length === 0 && empty}
-        {opening && <PersonMessage author="You" body={opening} />}
+        {opening && <PersonMessage {...opening} />}
         {listed.map((item) =>
           "row" in item ? (
             <Fragment key={item.row.key}>{item.row.node}</Fragment>

@@ -10,6 +10,8 @@ sign-in, authored `factory admin`; the local sign-in (and `fact dev`'s token) na
 from fact.api.auth.authenticator import Caller
 from fact.core.access_models import LOCAL_USER, User
 from fact.core.conversation import AUTHOR_MAX_CHARS
+from fact.core.models import Run
+from fact.core.tasks import is_session_task
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +26,16 @@ async def author_of(request: Request, session: AsyncSession) -> str:
     if user_id is None:
         return LOCAL_AUTHOR
     user = await session.get(User, user_id)
+    return LOCAL_AUTHOR if user is None else author_name(user)
+
+
+async def body_author(session: AsyncSession, task_key: str, first: Run | None) -> str | None:
+    """Name who wrote a session task's body, its chat's first message: who started its `first` run; None for any other."""
+    if not is_session_task(task_key):
+        return None
+    if first is None or first.started_by_user is None:
+        return LOCAL_AUTHOR
+    user = await session.get(User, first.started_by_user)
     return LOCAL_AUTHOR if user is None else author_name(user)
 
 

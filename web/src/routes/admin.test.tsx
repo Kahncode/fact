@@ -12,6 +12,7 @@ function serve(factoryAdmin: boolean, canInvite = false) {
     http.get("/api/v1/auth/session", ({ response }) =>
       response(200).json({
         auth_class: "user",
+        author: "ada",
         factory_admin: factoryAdmin,
         can_invite: canInvite,
       }),

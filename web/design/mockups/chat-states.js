@@ -3,8 +3,8 @@
 // web/src/routes/plan.tsx, components/plan/; docs/spec/ui-chats.md, Planning view.
 (() => {
   const M = MK_CHATS;
-  const me = DATA.me.name;
-  const H1 = M.user("Blocked and Waiting mean the same thing to me. Can we keep one?", { who: me });
+  const FIRST = "Blocked and Waiting mean the same thing to me. Can we keep one?";
+  const H1 = M.user(FIRST);
   const EDITED = M.edited([["design/queue.md", "+6 −4"]]);
   const T1 = M.turn(
     [
@@ -37,7 +37,7 @@
     ],
   };
   const ASK_OPEN = { at: 3, of: 3, all: false, text: "What do you call it when you talk about it?" };
-  const H2 = M.answers([["Should Blocked become Waiting?", "Yes, with what it waits for"], ["Should the glossary keep Blocked?", "No, one word is enough"]], { who: me });
+  const H2 = M.answers([["Should Blocked become Waiting?", "Yes, with what it waits for"], ["Should the glossary keep Blocked?", "No, one word is enough"]]);
   const T2 = M.turn(["The plan is complete: two spec files and three tasks, the first one ready.", "The glossary keeps one word, Waiting: I edited its entry rather than adding one."], {
     work: M.fold("Worked 1m 02s · ran 5 commands · edited 2 files"),
     age: "12 min ago",
@@ -118,7 +118,7 @@
   });
 
   const DRAFT_ROWS = [
-    M.user("Group the Runs tab by workflow, with each group's count.", { who: me }),
+    M.user("Group the Runs tab by workflow, with each group's count."),
     M.turn(["Two views could do it: a group per workflow in the table, or a filter per workflow in the sidebar.", "Which view first?"], {
       age: "5 h ago",
       work: M.fold("Worked 18s · ran 2 commands · read 3 files", { open: ["Read web/src/routes/runs.tsx", "Read design/runs.md", { say: "The runs table has no grouping yet." }, "Bash: git grep -n workflow web/src/components/runs · done", "Read web/src/components/runs/runs-table.tsx", "Bash: git log -5 --oneline -- web/src/routes/runs.tsx · done"] }),
@@ -150,12 +150,12 @@
       rows: [M.user("Archive runs older than 90 days, but keep their costs on Insights.", { note: "Sending" }), M.live("Preparing the workspace", "3s")],
       composer: M.composer({ discardOff: true, pauseOff: true, model: "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
     }),
-    Answering: () => working([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens"), H2, M.live("Thinking", "12s")]),
+    Answering: () => working([...ASKED, M.user("/compact"), M.notice("Context compacted · 182K → 2.7K tokens"), H2, M.live("Thinking", "12s")]),
     "Background work": () => working([...ASKED, H2, BACKGROUND, M.queued("Also say it on the Inbox's cards.")], { line: REPLACED }),
     "Your turn with a question": () => waiting(ASKED, { ask: ASK }),
     "Your turn: several options": () => waiting(ASKED, { ask: ASK_SEVERAL }),
     "Your turn: an open question": () => waiting(ASKED, { ask: ASK_OPEN }),
-    "Command menu": () => waiting([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
+    "Command menu": () => waiting([...ASKED, M.user("/compact"), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
     "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", count: "", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
@@ -165,6 +165,6 @@
     Draft: draft,
     "Turn failed": () => waiting([...ASKED, H2, M.failedTurn("timed out · no answer in 10 minutes")]),
     "Discard confirm": () => ({ ...waiting(ASKED, { ask: ASK }), overlay: DISCARD, phoneOverlay: DISCARD }),
-    Viewer: () => waiting(ASKED, { ask: ASK, readOnly: true }),
+    Viewer: () => waiting([M.user(FIRST, { who: DATA.me.login }), EDITED, T1], { ask: ASK, readOnly: true }),
   });
 })();

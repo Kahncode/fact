@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { Writes } from "@/components/read-only";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { enterSubmits } from "@/lib/enter-submits";
 
 // Instructions for the next run (docs/spec/asking-a-person.md, Instructions): what a person did, found or wants, given
 // on Done, Reschedule (the held card) and Run now. Every agent session of the task's next run gets them, then no later
@@ -20,15 +21,14 @@ export function NextRunInstructions({
   /** The API's longest text for the action's body (`LIMITS`): its form disables its submit past it (`overLimit`). */
   max: number;
   onChange: (value: string) => void;
-  /** Enter submits (Shift+Enter is a new line), so an action with no text stays one key away. */
+  /** Enter submits (`enterSubmits`), so an action with no text stays one key away. */
   onEnter?: () => void;
   autoFocus?: boolean;
   /** The field's label: the held card's "Instructions (optional)" beside Done and Reschedule. */
   label?: string;
 }) {
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!onEnter || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
-      return;
+    if (!onEnter || !enterSubmits(event)) return;
     event.preventDefault();
     onEnter();
   };

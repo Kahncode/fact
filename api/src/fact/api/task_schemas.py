@@ -215,6 +215,7 @@ class TaskDetail(TaskOut):
     """A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first."""
 
     body: str
+    body_author: str | None = None  # who wrote a session task's body, its chat's first message; None for any other task
     acceptance_criteria: list[str]
     runs: list[RunOut]
     needs: TaskNeeds | None = None  # what it needs from a person, as far as fact knows; None when nothing asks
