@@ -61,7 +61,7 @@ export function useSession(
   const [composing, setComposing] = useComposing(handed);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>
-    started?.message && started.runId === runId
+    started?.message && !started.isTaskBody && started.runId === runId
       ? [{ text: started.message, answers: [], after: 0, taken: true }]
       : [],
   );

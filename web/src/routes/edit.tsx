@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-route
 import { useEffect } from "react";
 
 import type { Schemas } from "@/api/client";
-import { editQuery } from "@/api/edit-queries";
+import { editQuery, useSendingEdit } from "@/api/edit-queries";
 import { useCommitPlan } from "@/api/planning-queries";
 import { useStartedChat } from "@/api/started-chats";
 import { taskQuery } from "@/api/task-queries";
@@ -66,15 +66,20 @@ function Editing({
   onSent: () => void;
   onStarted: (key: string) => void;
 }) {
+  const started = useStartedChat(edit.key);
   const session = useSession(
     edit.run_id ?? undefined,
     edit.state === "running" ? "running" : "finished",
     false,
-    undefined,
+    started,
     message,
   );
+  const sending = useSendingEdit(project);
+  // the first message of an edit with no run yet: in the conversation while it starts
+  const unstarted = edit.run_id == null && sending !== "";
   const model: SessionModel = {
     ...session,
+    pending: unstarted ? [{ text: sending, answers: [], after: 0 }] : session.pending,
     onSend: (text) => {
       onSent();
       session.onSend(text);
@@ -87,8 +92,7 @@ function Editing({
   const { run, live, waiting, stale } = model;
   // the edit's first message is its task's body, not in the conversation
   const task = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data;
-  const first = useStartedChat(edit.key)?.message;
-  const body = task?.body ?? first;
+  const body = task?.body ?? (started?.isTaskBody ? started.message : undefined);
   const commit = useCommitPlan(model.runId);
   const changes = latestChanges(run);
   const why = openPrWhy(live, stale);
@@ -169,9 +173,16 @@ function EditSession({
   onStarted: (key: string) => void;
 }) {
   const edit = useQuery(editQuery(project, chatKey));
+  const started = useStartedChat(chatKey);
+  // one just started here shows at once, its session taking the edit once read
+  const shown: Edit | undefined =
+    edit.data ??
+    (chatKey !== undefined && started?.message
+      ? { state: "running", key: chatKey, run_id: started.runId }
+      : undefined);
   return (
     <>
-      {edit.isPending && <Loading label="Loading the edit session…" size="page" />}
+      {!shown && edit.isPending && <Loading label="Loading the edit session…" size="page" />}
       {edit.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
           <ErrorState
@@ -181,12 +192,12 @@ function EditSession({
           />
         </div>
       )}
-      {edit.data && (
+      {shown && (
         <Editing
           // a new run is a new session: its composer and its reads start afresh
-          key={edit.data.run_id ?? "none"}
+          key={shown.run_id ?? "none"}
           project={project}
-          edit={edit.data}
+          edit={shown}
           message={message}
           onSent={onSent}
           onStarted={onStarted}
