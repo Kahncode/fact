@@ -241,7 +241,7 @@ It works as a [chat on a task](planning-sessions.md#how-a-chat-on-a-task-ends) d
 
 - An ending that starts runs says how many on its button.
 - Ship, Try on live runs and Drop go on in the same chat: the agent changes `.fact/`, the panel shows the diff and the main button becomes **Open PR**. The page's own buttons open this chat, so there is one way to do each.
-- Anyone who can write to the project can chat, compare and run more. Ship, Try on live runs and Drop are an admin's, as every AI edit is.
+- Anyone who can write to the project can chat, compare, run more, Ship, Try on live runs and Drop, as anyone who can write may [change `.fact/`](ui-chats.md#ai-edit).
 - The report stays apart: it is written once, on the page, for everyone. The chat starts from it.
 
 ## The Improve tab

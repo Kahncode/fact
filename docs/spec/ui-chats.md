@@ -4,11 +4,19 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed and its `.fact/` PR, if it has one, is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 
 Why: many sessions run at once, and following and settling them all from one list is what makes an agent UI pleasant. The Inbox stays for what blocks runs.
+
+**Every chat can end in any way.** Whatever it was opened on, its agent may propose an answer, a plan (spec and tasks), a change of `.fact/`, or nothing, as the conversation goes. A button that opens a chat gives it its first message and what it is about, never a limit on how it ends.
+
+Why: an AI edit that found a missing CI check could only say so, and the person had to start again in another chat to file it. It is one page and one session, so it is one code path too.
+
+**A chat never changes code.** The only PR it opens is of `.fact/`. Any other change, however small, becomes a task, or is made [with the person's own agent](#in-fact-or-with-your-agent) in their own checkout. This holds in every project.
+
+Why: a chat's workspace is light. It installs nothing and runs no test, so nothing would have checked the code before its PR.
 
 ### The list
 
@@ -20,11 +28,11 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 | **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
 | **Ready to commit** | The plan is complete |
 | **Committing the plan** | Commit plan is running |
-| **Ready for PR** | The AI edit may open its PR |
+| **Ready for PR** | It may open its `.fact/` PR, and writes nothing else |
 | **Opening the PR** | Open PR is running |
 | **Saving the draft** | Its run is ending, idle or paused by its person |
 | **Paused** | It cannot go on until capacity comes back: its run is [paused](runs.md#a-paused-run). The reason is under it, in the [words of a paused run](ui-runs.md#runs) |
-| **In review** | The AI edit's PR is open on GitHub |
+| **In review** | Its `.fact/` PR is open on GitHub, whatever else it wrote |
 | **Draft** | Its run ended; a message resumes it |
 
 - The filters are **All** and **Your turn**, with their counts, then **[History](chat-history.md)**, without one: nothing in it waits. All is every chat not settled. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
@@ -45,7 +53,7 @@ Below 1024 px the tab opens on the list, which takes the whole page. A chat open
 
 - The open chat fills the window: its conversation scrolls and the composer stays at the bottom.
 - The bottom bar is hidden, so the composer has the bottom edge to itself. Back shows it again.
-- A **Chat | Plan** switch at the top shows the conversation or the panel, never one under the other. Plan carries the count of what it holds. In an AI edit it reads **Chat | Changes**.
+- A **Chat | Plan** switch at the top shows the conversation or the panel, never one under the other. Plan carries the number of tasks the plan writes, and no count when it writes none. When it changes only `.fact/` it reads **Chat | Changes**.
 
 Why: stacked, the conversation starts a screen down and the plan is below all of it, so the two things a person goes between are the furthest apart.
 
@@ -136,12 +144,14 @@ Why: what a person opens a chat for is the last reply, and in a long one it was 
 
 A message is headed **You** for the person reading, from the moment it is sent, and by the GitHub username of whoever wrote it for anyone else. Why not the username for everyone: one's own name read as somebody else's, and it changed once the message was recorded.
 
-**The panel** has two tabs:
+**The panel** has two tabs, and a third once the chat changed `.fact/`:
 
 - **Spec**: the commit's subject, then the files the session changed against the default branch, each with its diff.
 - **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the planner about this and Remove.
 
   A task the plan [closes](planning-sessions.md#closing-tasks) is a card too, after the others: marked **drop** or **done**, with its title and the reason, and no planned or ready toggle. Its Details row opens the task's text, with Ask the planner about this and Remove, which keeps the task open.
+
+- **.fact/**: the files of `.fact/` it changed, each with its diff.
 
 The person's edits to a proposed task are stored in the proposal and reach the agent on its next turn.
 
@@ -156,8 +166,23 @@ Enter sends, and Shift+Enter starts a new line; no hint on the page says so. On 
 | **Discard** | Asks to confirm, then drops the session's work |
 | **Pause** | Ends the run and keeps the draft |
 | **Send** | Sends the message |
-| **Commit plan** | Writes the plan, once the planner says it is complete. It reads **Update task** when the plan only updates the chat's own task |
+| **Commit plan** | Writes the plan, once the planner says it is complete. The button names [what it writes](#what-the-commit-button-says) |
 | **Reschedule**, **Done**, **Drop**, or a gate's [own button](#an-answer) | [Answers the task](planning-sessions.md#an-answer), once the agent proposes it |
+
+#### What the commit button says
+
+| The plan holds | The button |
+| --- | --- |
+| Tasks, with or without spec changes | **Commit 3 tasks** |
+| Spec changes alone | **Commit spec** |
+| Only the chat's own task | **Update task** |
+| Any of these and a `.fact/` change | The same with the PR: **Commit 3 tasks + PR** |
+| A `.fact/` change alone | **Open PR** |
+| Nothing yet | **Commit plan**, off |
+
+The tasks counted are those it creates, edits or closes. The spec changes that come with them are on the panel's Spec tab.
+
+Why: a count that added spec files to tasks (`1 + 3`) said nothing a person could check, and the tasks are what they look for.
 
 Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again. Once it is on, it is the main action instead of Send.
 
@@ -169,14 +194,16 @@ Why no dialog: it covered the plan being committed and repeated what the page al
 
 What the agent [asks](planning-sessions.md#what-the-agent-asks) shows on top of the message field, the same in every chat.
 
-- One question at a time, with its place ("1 of 2") and a way back when there are several.
-- Its options are numbered rows, the recommended one marked. A click, or its number while the message field is not focused, chooses it and shows the next question. The last answer sends them all. A question that takes several options has **Next**, or **Send** on the last.
-- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown.
+- One question at a time, with its place ("1 of 2") and arrows to the previous and the next when there are several. An arrow only looks: it answers nothing and changes no answer.
+- The card folds to one line, the question and how many are answered, and unfolds again from it. It starts open.
+- Its options are numbered rows, the recommended one marked. A click, or its number while the message field is not focused, chooses it and shows the next question without an answer. Once every question has one, or was skipped, they are all sent: no button sends them. A question that takes several options has **Next**, or **Send** on the last.
+- **Skip** leaves a question open, and the agent is told so. It shows when there are several.
+- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown with what the field holds. With an empty field, it shows the next question that is neither answered nor skipped, unfolding the card, and sends nothing.
 - **Take every recommendation** answers them all in one click, when there are several and each has one.
 
 The main button stays apart: a question is answered to the agent and the chat goes on, while Commit plan, Open PR or an answer act outside the chat. While a question is open, the main button is off, or absent when there is no answer to send.
 
-Why: clicking through questions is much faster than typing answers to a numbered list, and an agent that plans well asks many.
+Why: clicking through questions is much faster than typing answers to a numbered list, and an agent that plans well asks many. Why it folds: on a phone the open card hides half of the reply it asks about.
 
 ### An answer
 
@@ -198,10 +225,21 @@ On a narrow window the Answer tab has the button too, so the answer is read and 
 
 Why one word for the card and the chat: a person who saw Go on, Decline and Send answer side by side could not tell which of them used the text.
 
+### Dictation
+
+A **Dictate** button beside Attach files turns speech into text in the message field, in every chat. The words show in the field as the person speaks, after what it already holds, and are edited there before they are sent.
+
+While it listens, **Stop** takes Send's place, and the time counts beside Attach files. Nothing else moves, and the composer gets no taller. Stop keeps the words and sends nothing.
+
+It uses the browser's own speech recognition, and the button is absent in a browser without it. fact neither receives nor keeps the audio; the browser may send it to its maker's service.
+
+Why the browser's: it needs no key, no cost and no model to install, and it is expected to get better by itself.
+
 ### More of the composer
 
 **The model picker.** Beside `⋯`, a button shows the chat's model with its harness's icon, when the step offers [choices](harnesses.md#a-person-picks-among-the-choices-a-chat-offers). It opens a menu of them, grouped by harness, each row with its icon, the default marked and the chosen one ticked.
 
+- On a narrow window it is in `⋯`, and the bar does not show the model. Why: it is rarely changed, and the bar needs the room.
 - In a new chat every choice is open. Once the chat has started, those of another harness are disabled: "New chat only: this one runs on Claude Code".
 - A choice the runner lacks a secret for is disabled, naming it.
 - A change applies to the next message, a queued one included, and never to the turn that is running.
@@ -221,6 +259,12 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 - A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`.
 - After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
 - After a discard, a tracker task's page is its chat [not started](#a-chat-on-a-task-or-a-gate) again.
+
+### Opening a chat again
+
+The browser saves the last 20 chats the person opened, on the device. Opening one shows its saved conversation at once, also after the page was reloaded or the phone closed the app, and reads only the messages since. Signing out deletes them.
+
+Why: a person goes between three or four chats while their agents work, and each return loaded the whole conversation again.
 
 ### What a person always knows
 
@@ -249,18 +293,20 @@ Search, the error stepper, usage and a subagent's own transcript stay on the ste
 
 ## AI edit
 
-AI edit lets a project's admin change its `.fact/` (workflows, prompts, config) by talking to an agent, which opens a PR the admin reviews and merges on GitHub. It is a [built-in workflow](project-config.md#built-in-workflows), `edit`.
+Any chat can change the project's `.fact/` (workflows, prompts, config): the agent opens a PR that a person reviews and merges on GitHub. **AI edit** is the button that opens a chat for it.
 
-Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not. Being built in, it also works on a project whose own workflows are refused.
+Why: editing a workflow by hand needs the SDK in your head; an agent that has its reference does not.
 
-It runs on the project's runner, at the project's cost, like any of its runs. It is offered only while the project's `.fact/project.yaml` reads and a runner of its pool is connected.
+**Every member can do it**, as every chat. Why not admins alone: whoever is a member can push to the repository, so they can change `.fact/` there already, and the PR still follows its rules for merging.
 
-It opens as every chat does, In fact or [with your agent](#in-fact-or-with-your-agent). While fact cannot run it, because `.fact/project.yaml` does not read or no runner of its pool is connected, only With your agent is offered. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a readable `project.yaml` or a runner the project has none for it.
+It runs on the project's runner, at the project's cost, like any of its runs. As any chat, it needs a version of the project that fact can run and a connected runner of its pool.
 
-It opens in Chats, beside the list, at `chats/edit`. It is the same page as planning, a variant of it and never a copy, with these differences:
+It opens as every chat does, In fact or [with your agent](#in-fact-or-with-your-agent). While fact cannot run it, only With your agent is offered. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a version it can run or a runner the project has none for it.
 
-- Its panel shows the `.fact/` diff of the session's work branch and has no Tasks tab.
-- Its main action is **Open PR** instead of Commit plan, disabled with its reason until `.fact/` changed and is valid.
+It is a chat like any other, on the same page. What a `.fact/` change adds to it:
+
+- The panel shows the `.fact/` diff of the session's work branch.
+- With nothing else to write, the main action is **Open PR**, disabled with its reason until the change is valid. With a plan too, [one click commits both](planning-sessions.md#a-plan-with-a-fact-change).
 - Open PR pushes, opens the PR with the agent's title and summary, and ends the run `succeeded`. It holds no task and sends no notification: the chat itself waits for the person, In review.
 
 Discard, Pause, the idle stop and resuming a draft work as planning's, and a draft waits in Chats.
@@ -277,18 +323,20 @@ The composer stays, its field saying "Ask for a change to this PR…". Send star
 
 Why no button to address the review: it would do what Send does.
 
-Once the PR is merged or closed, the composer gives way to **New AI edit**.
+Once the PR is merged or closed, the composer stays as [after a commit](#more-of-the-composer).
 
 fact opens no tab by itself. Why: opening the PR takes several seconds after the click, and browsers block a tab opened that late.
 
 There is no Continue button. Why: it looked like the next step, when the next step is to merge the PR, and it did not say what it did.
 
-**Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip.
+**Where it starts.** Settings' header has **AI edit**. Asking for the change in any other chat does the same.
 
 - From the header, its [default message](planning-sessions.md#starting) asks what is out of date, and the agent's reply also asks what the person would like to change.
 - **Fix with AI** on a refusal sends the error, and updating deprecated uses sends their list.
 
-**One edit at a time per project.** While a draft or an edit's PR is open, the header shows **Draft edit** or **Edit in review: PR #n** beside the button, and AI edit continues it. A draft resumes. An open PR gets a new session on its work branch, with its conversation, the PR's link and its review comments as context.
+**A project may have several at once.** AI edit always starts a new chat, on a branch and with a PR of its own; a draft or one in review is continued from Chats. Two that change the same lines conflict on GitHub, as any two PRs do.
+
+Why: any chat may change `.fact/`, and a limit would make one chat wait for another.
 
 A new project's first `.fact/` is written by the person's own agent, from the prompt of its [onboarding](onboarding.md) page.
 

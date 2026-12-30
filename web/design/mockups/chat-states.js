@@ -46,17 +46,18 @@
 
   const crumbs = M.taskCrumbs("#245");
   const head = (state, facts = "1 turn · $0.38") => ({ crumbs, title: "Rename the queue states", facts, state });
-  const TABS = [["Chat"], ["Plan", 5]];
-  const phoneCommit = (ready, count, label = "Commit plan") => (ready ? btn(count ? `${label} ${mono(count)}` : label, { size: "sm", variant: "default", icon: "done" }) : undefined);
+  const TABS = [["Chat"], ["Plan", 3]];
+  const COMMIT = "Commit 3 tasks";
+  const phoneCommit = (ready, label = COMMIT, plain = false) => (ready ? btn(label, { size: "sm", variant: "default", icon: plain ? undefined : "done" }) : undefined);
 
   /** A planning chat waiting for the person: its composer, normal, or with what the options change. */
   const waiting = (rows, o = {}) => ({
     opened: "c-12",
     head: head(o.ready ? M.SAYS.readyToCommit : M.SAYS.yourTurn, o.facts),
     rows,
-    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.label, count: o.count ?? "2 + 3" }) }),
+    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, listening: o.listening, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.ready ? (o.label ?? COMMIT) : undefined }) }),
     panel: M.plan({ tab: o.tab ?? "Spec", live: "done", editable: !o.readOnly, open: o.open }),
-    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, readOnly: o.readOnly, commit: phoneCommit(o.ready, o.count ?? "2 + 3", o.label), sendPrimary: !o.ready }) },
+    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, listening: o.listening, readOnly: o.readOnly, commit: phoneCommit(o.ready, o.label, o.plain), sendPrimary: !o.ready }) },
   });
 
   const NEW_EMPTY = `<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`;
@@ -121,7 +122,7 @@
     rows: [...DONE, M.action("done", "Plan committed", [PUSHED, ["ok", `<a href="#">Merged #418</a>`], ["ok", "Created 2 tasks and edited 1", MADE]])],
     composer: M.composer({ discard: false, pause: false, placeholder: "Ask for a follow-up…", sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.plan({ tab: "Tasks", created: true }),
-    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: split("New chat", { size: "sm" }) }) },
+    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, commit: split("New chat", { size: "sm" }) }) },
   });
 
   // a plan that also closes tasks: a card each, after the new one
@@ -133,7 +134,7 @@
   ];
   const CLOSE_TABS = [["Chat"], ["Plan", 3]];
   function closing(open = false) {
-    const state = waiting(CLOSES, { ready: true, count: "0 + 3", facts: "2 turns · $0.52", placeholder: "Ask for a change to the plan…" });
+    const state = waiting(CLOSES, { ready: true, facts: "2 turns · $0.52", placeholder: "Ask for a change to the plan…" });
     return { ...state, panel: M.closesPlan({ open }), phone: { ...state.phone, tabs: CLOSE_TABS, tab: "Plan", plan: M.phoneClosesPlan({ open }) } };
   }
   function closed() {
@@ -165,6 +166,8 @@
     phone: { tabs: false, composer: M.phoneComposer({}) },
   });
 
+  M.planning = { waiting, committed, ASKED, DONE, ASK, head, PUSHED };
+
   const DISCARD = dialog(
     "Discard this draft?",
     `<div class="stack" style="gap:8px;font-size:14px"><p>The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.</p><p class="cap" style="font-size:14px">The conversation and the runs stay, as history. You can start a new session on the task afresh.</p></div>`,
@@ -189,7 +192,7 @@
     "Command menu": () => waiting([...ASKED, M.user("/compact"), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
-    "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", count: "", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
+    "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
     "Plan that closes tasks": () => closing(),
     "Plan that closes tasks: a closed task's details": () => closing(true),
     "Plan that closes tasks: committed": closed,

@@ -4,7 +4,7 @@ A planning session is the conversation in which a person and the planning agent 
 
 ## The planner
 
-A planning session is a planning run built on the *interactive session*: a durable, resumable conversation between a person and an agent working in a run's workspace. AI edit uses the same one, and so does any gate talked through.
+A planning session is a planning run built on the *interactive session*: a durable, resumable conversation between a person and an agent working in a run's workspace. It is the one session of every chat, whatever it was opened on.
 
 Why one primitive: every feature that waits on the planner needs the same thing, so it is built once.
 
@@ -207,6 +207,14 @@ Labels fact does not define, such as `type:security`, are dropped and said in th
 
 The key of a task never changes, so there is no relinking. Runs, messages and notifications address a task by its key and its row, and renaming it would mean rewriting history.
 
+### A plan with a `.fact/` change
+
+A chat may hold a plan and a [change of `.fact/`](ui-chats.md#ai-edit). One click commits both, as steps of their own: the spec lands, the tasks are written, then the `.fact/` change opens as a PR for a person to review. The `.fact/` files are never part of the commit that lands the spec.
+
+The chat then stays In review until that PR is merged or closed. A PR that could not be opened leaves the spec and the tasks as they landed, and committing again only opens the PR.
+
+Why one click: the person agreed to all of it in one conversation. Why the PR comes last: it is the only part that waits on a person.
+
 ### Closing tasks
 
 A plan may close existing tasks of the tracker, any number, each in one of the two ways a person can:
@@ -248,7 +256,7 @@ Why a PR: the default branch can then carry a ruleset that no installation token
 
 ## How a chat on a task ends
 
-A chat on a task, or on a gate of its run, starts as a discussion and has no modes to switch between. It ends in one of two ways, or both at once: an answer for the task, or a plan. The agent proposes the ending, and the person confirms it with one click in the chat. The agent never ends it by itself.
+A chat on a task, or on a gate of its run, starts as a discussion and has no modes to switch between. It ends as [any chat can](ui-chats.md#chats), most often with an answer for the task, a plan, or both at once. The agent proposes the ending, and the person confirms it with one click in the chat. The agent never ends it by itself.
 
 Why one chat for both: a person often finds out while talking that the task itself is wrong. Sending them to another page to plan would break the thought that got them there.
 

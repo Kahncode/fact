@@ -56,13 +56,15 @@
     return note + TASKS(o).map((t) => pcard({ ...t, agent: o.agent, badge: o.created && t.key ? "created" : t.badge, off: !o.editable })).join("");
   }
 
-  /** Planning's panel: Spec or Tasks. o: { tab, live, empty, open, created, editable }. */
+  /** Planning's panel: Spec or Tasks, and .fact/ once it changed. o: { tab, live, empty, open, created, editable, specAlone, changes (`diffCard`'s) }. */
   function plan(o = {}) {
     const answer = o.answer ?? "";
     const tab = o.tab ?? "Spec";
-    const head = o.empty ? seg([["Spec", 0], ["Tasks", 0]], tab) : seg([["Spec", 2], ["Tasks", 3]], tab);
+    const more = o.changes ? [[".fact/", 1]] : [];
+    const head = o.empty ? seg([["Spec", 0], ["Tasks", 0]], tab) : seg([["Spec", 2], ["Tasks", o.specAlone ? 0 : 3], ...more], tab);
     let body;
     if (o.empty) body = tab === "Spec" ? empty("folder", "No spec change yet", "Blank pages, for now.") : empty("seedling", "No proposal yet", "Questions first.");
+    else if (tab === ".fact/") body = diffCard(...o.changes);
     else body = tab === "Spec" ? specBody() : tasksBody(o);
     return panel("Plan", head, o.live, answer + body + (o.after ?? ""));
   }
@@ -107,7 +109,7 @@
       editable: true,
       agent: "agent",
       answer: `<h2>Your answer</h2>${answerText({ text })}`,
-      after: `<p class="cap" style="font-size:12px">Commit plan also sends your answer, and the run of ${taskRef("#228")} goes on.</p>`,
+      after: `<p class="cap" style="font-size:12px">Committing also sends your answer, and the run of ${taskRef("#228")} goes on.</p>`,
     });
 
   const INSTRUCTIONS = ["Raise <code>test_login</code>'s timeout to 30 s: the checks' runner is slower than a laptop.", "Then run the checks again."];
@@ -140,10 +142,10 @@
   const phoneClosesPlan = (o) => `<div class="panel"><h3>Tasks ${mono("3")}</h3>${closesBody(o)}</div>`;
 
   /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
-  function phonePlan() {
+  function phonePlan(changes) {
     const tasks = tasksBody({ editable: true });
     const spec = FILES.map(([p, s, l]) => fold(mono(p), mono(s), `<div class="fx-diff">${l.map((r) => `<div>${r}</div>`).join("")}</div>`)).join("");
-    return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
+    return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}${changes ? `<h3>.fact/ ${mono("1")}</h3>${diffCard(...changes)}` : ""}</div>`;
   }
 
   Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan, closesPlan, phoneClosesPlan });

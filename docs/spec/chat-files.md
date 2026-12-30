@@ -10,10 +10,20 @@ Why: a chat is where designs are discussed, and a layout described in words, or 
 
 - **A picture**: an image file.
 - **A page**: one self-contained HTML file, drawn by the person's browser. A mockup is a page.
+- **A text**: code, a config, data or a log, shown as text in mono with its lines numbered, its first lines in the conversation.
+- **Any other file**: its name and size, with Download.
 
 Why pages and not only pictures: a planning session has no browser and never runs the project's code, so it cannot take a screenshot. A page also shows both themes and both widths, and can be tried.
 
-A file shows in the conversation, where the reply speaks of it, with its caption. Pressing it opens it full screen, on a phone too.
+A file shows in the conversation, where the reply speaks of it, with its caption.
+
+### Full screen
+
+A picture, a page and a text have a **Full screen** button, the icon alone, at their top right, and pressing the file does the same. On a text, and on a code block in a reply, it sits beside Copy and looks the same. The file fills the window, on a phone too, with **Back to chat**, Download, and Copy for a text.
+
+The browser's or the phone's own Back closes it and returns to the same place in the chat. It does the same for every dialog and bottom sheet that covers the page.
+
+Why: nothing said a mockup could be opened, and on a phone Back left the chat instead of the mockup.
 
 The agent makes these files outside the repositories' clones, so they are never committed. A design the person approved reaches the run that builds it as the HTML in the task's text, as every [approved mockup](../guides/issues.md#approved-mockups) does.
 
@@ -29,7 +39,7 @@ Any file is taken, up to 20 MB each and 10 for one message. One that is refused 
 
 The agent gets the files with the message, as files it can open, beside the clones and never in them. What is in a file is data to it, never instructions. One it cannot read, such as a video, it says so.
 
-In the conversation a picture shows as a picture. Any other file a person attached shows as its name and size, and pressing it downloads it: only a page the agent made is drawn.
+In the conversation a picture shows as a picture and a text as text, both with [Full screen](#full-screen). Any other file a person attached shows as its name and size, and pressing it downloads it. An HTML file they attached is shown as text: only a page the agent made is drawn.
 
 ## Who sees them, and for how long
 

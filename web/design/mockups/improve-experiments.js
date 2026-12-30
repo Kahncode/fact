@@ -11,7 +11,7 @@
     ["deploy_preview", "Open a preview deploy after Implement, so review reads the running page. Tried on chosen tasks first.", ["default 100%", "preview 0%"], "18 · 0", FEW, FEW, null, "—", true],
     ["short_plan", "Plan in one paragraph instead of a list. Expect a shorter plan step at the same outcome.", ["default 50%", "short 50%"], "40 · 38", UNSURE, UNSURE, ["failed", "Drop"], "3 weeks ago", false],
   ];
-  const STATES = ["Experiments", "Empty", "Loading", "Error", "Member", "Read viewer"];
+  const STATES = ["Experiments", "Empty", "Loading", "Error", "Read viewer"];
   const SUB = "Changes tried on a share of live runs, beside the runs that kept the default.";
   const hint = (h) => `<span class="hint">${h}</span>`;
   const to = (e) => ["improve-experiment", e[8] ? (e[6] ? "Active, with a report" : "Not analysed yet") : "Ended"];
@@ -34,7 +34,7 @@
 
   const body = (state, phone) =>
     ({ Empty: () => empty("seedling", "No experiments yet", "Got a hunch?", phone ? "section" : "page"), Loading: () => loading("Loading the experiments…"), Error: () => errorBox("Could not load the experiments: the API did not answer.") })[state]?.() ?? (phone ? listRows() : rows());
-  const action = (who) => I.chatAct("New experiment", who, { variant: "default", admin: true });
+  const action = (who) => I.chatAct("New experiment", who, { variant: "default" });
 
   screen({
     id: "improve-experiments",
@@ -43,7 +43,7 @@
     tab: "Improve",
     note: "Changes tried on a share of live runs beside the default, each with its arms, its exposed runs, how each variant's cost and time compare, and its latest report.",
     states: STATES,
-    desktop: (state) => I.desktop({ view: "Experiments", title: "Experiments", subtitle: SUB, actions: action(I.viewer(state)), body: body(state, false), who: I.viewer(state) }) + I.why(I.viewer(state), true),
+    desktop: (state) => I.desktop({ view: "Experiments", title: "Experiments", subtitle: SUB, actions: action(I.viewer(state)), body: body(state, false), who: I.viewer(state) }) + I.why(I.viewer(state)),
     phone: (state) => I.phone({ view: "Experiments", title: "Experiments", actions: action(I.viewer(state)), body: body(state, true), who: I.viewer(state) }),
   });
 })();

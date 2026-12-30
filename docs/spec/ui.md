@@ -66,7 +66,7 @@ A project is `/projects/<project>`, whose default page is its Home. Under it:
 | Path | Page |
 | --- | --- |
 | `inbox` | Inbox; `?item=<id>` opens an item |
-| `chats`, `chats/<key>`, `chats/new`, `chats/edit` | Chats, one chat, a chat before its first message, the project's AI edit |
+| `chats`, `chats/<key>`, `chats/new` | Chats, one chat, a chat before its first message |
 | `tasks`, `tasks/<key>` | Tasks, a task's page; `tasks/<key>/plan` redirects to the task's chat |
 | `runs`, `runs/<id>` | Runs, a run's page |
 | `insights` | Insights, per project and per workflow |
@@ -207,4 +207,5 @@ Why: a hint carries no data, so each one costs a read of the database for every 
 
 ## Still open
 
+- **A chat from any page.** A person should be able to start a chat about the page they are on, and keep the page in view. How it shows is not decided: a panel beside the page, a popup from the header or a bubble at the bottom right, and on a phone full screen or a sheet. Decided already: every button that opens a chat today stays, and a chat opened this way only knows which page it came from, so it never holds a task back from the scheduler.
 - The narrow layout shows what waits across projects only on Home: its header has no inbox or chats icon, and a project's bottom bar counts that project alone. Whether the narrow header gets the two icons, in its tight space, is not decided.

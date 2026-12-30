@@ -99,7 +99,6 @@ Why the code lists them, and not the harness: each choice carries its own endpoi
 - **The pick belongs to the chat.** It is kept with the session, so it survives a pause and a resumed draft. A new chat starts on the default again: one expensive choice must not quietly become the norm.
 - **The model changes on any message, the harness never does.** A choice on the same harness as the session applies from the next turn. One on another harness is for a new chat only, because a harness cannot resume another's session.
 - **A choice no pool of the project can run is shown disabled**, naming what is missing. One that a single pool can run is offered, whatever the others lack. No choice's secret is [required](#required-inputs) for the project's version to load.
-- **AI edit and a gate's chat offer none.** They are fact's [built-in workflows](project-config.md#built-in-workflows) and run on Opus, else Astra, with the runner's credentials.
 
 A harness value says how it is shown: its label ("Claude Code") and its icon, which the harnesses fact ships set. A harness with no icon of its own gets a generic one. Nothing in the UI branches on which harness it is.
 

@@ -7,7 +7,7 @@
     ["code_quality", "4f2a9c1", 10, ["Code quality"], "Agent", ["verify_tool", "benchmarks"], "10%", 312, "$18.40"],
     ["tests_pass", "9a03f2e", 20, ["Tests added", "Tests pass"], "Script", ["benchmarks"], "0%", 96, "$0.00"],
   ];
-  const STATES = ["Scorers", "A scorer held", "Score past runs menu open", "Scoring started", "Empty", "Loading", "Error", "Member", "Read viewer"];
+  const STATES = ["Scorers", "A scorer held", "Score past runs menu open", "Scoring started", "Empty", "Loading", "Error", "Read viewer"];
   const SUB = `Project code in ${mono(".fact/scorers/")} that scores finished runs. Built-in measures need none.`;
   const hint = (h) => `<span class="hint">${h}</span>`;
   const score = (who) => I.act("Score past runs", who, { size: "sm", icon: "scorer", after: "picker" });
@@ -30,7 +30,7 @@
     return started + (phone ? listRows(who, held) : rows(who, held));
   }
   const ranges = menu([{ group: "Score the runs that ended in" }, { row: ["", "The last 7 days"] }, { row: ["", "The last 30 days"], active: true }, { row: ["", "The last 90 days"] }], 256);
-  const action = (who) => I.chatAct("New scorer", who, { variant: "default", admin: true });
+  const action = (who) => I.chatAct("New scorer", who, { variant: "default" });
 
   screen({
     id: "improve-scorers",
@@ -42,7 +42,7 @@
     desktop: (state) =>
       I.desktop({ view: "Scorers", title: "Scorers", subtitle: SUB, actions: action(I.viewer(state)), body: body(state, false), who: I.viewer(state) }) +
       (state === "Score past runs menu open" ? `<div class="mk-float" style="top:344px;right:44px">${ranges}</div>` : "") +
-      I.why(I.viewer(state), true),
+      I.why(I.viewer(state)),
     phone: (state) => {
       const sheetHtml = state === "Score past runs menu open" ? sheet([{ title: "Score the runs that ended in" }, { row: ["time", "The last 7 days"] }, { row: ["time", "The last 30 days"] }, { row: ["time", "The last 90 days"] }], "Score past runs") : "";
       return I.phone({ view: "Scorers", title: "Scorers", actions: action(I.viewer(state)), body: body(state, true), who: I.viewer(state) }) + sheetHtml;

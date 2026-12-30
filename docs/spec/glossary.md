@@ -17,7 +17,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Stock**: fact's own `.fact/`, offered as a base.
 - **Factory settings**: what a deployment of fact decides (its machine, processes and scheduler policy), in `fact.yaml`.
 - **Your agent**: the coding agent a person runs in their own checkout. fact gives it prompts and docs, and never runs it. Not one of fact's agents, which run in a sandbox on a runner.
-- **Built-in workflow**: a workflow that ships with fact and runs on any project, on the project's runner and at its cost: `edit`, `analyze`, `chat` and `fire_schedule` ([project config](project-config.md#built-in-workflows)).
+- **Built-in workflow**: a workflow that ships with fact and runs on any project, on the project's runner and at its cost: `analyze` and `fire_schedule` ([project config](project-config.md#built-in-workflows)).
 - **Project hook**: project code the factory calls outside a run to ask the project a decision. The first is `route`.
 - **Organization**: the owner of projects. There is one, `default`, until organizations have config of their own.
 - **Organization config**: what an organization would decide for all its projects. It is in the [backlog](backlog.md).
@@ -129,7 +129,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 - **Interactive session**: a step in which a person and an agent converse, turn by turn, until its outcome is agreed.
 - **Chat**: the UI's word for an interactive session a person talks to, such as a planning session, an AI edit or the chat of a gate, until it is settled.
-- **Settled**: said of a chat that has ended for good: its plan is committed, its task or gate is answered, its AI edit's PR is merged or closed, its task is closed, or it is discarded.
+- **Settled**: said of a chat that has ended for good: its plan is committed, its task or gate is answered, its `.fact/` PR is merged or closed, its task is closed, or it is discarded.
 - **History** (of chats): the settled chats that were not discarded, the last filter of the Chats list ([chat history](chat-history.md)). The UI says History, never Settled.
 - **Page** (in a chat): one self-contained HTML file the agent shows in the conversation, such as a mockup, drawn by the person's browser ([files in chats](chat-files.md)).
 - **Planning run**: a run of the project's planning workflow.
@@ -138,7 +138,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Proposal**: the spec changes and the tasks a planning session would create or edit.
 - **Draft**: what a session keeps between its runs: its proposal, conversation, work branch and the agent's saved session.
 - **Session task**: the internal task of a planning session started without a task.
-- **AI edit**: an interactive session that changes a project's `.fact/` and opens a PR.
+- **AI edit**: a chat opened to change the project's `.fact/`, which ends in a PR. Any chat can do the same.
 
 ### Compute
 

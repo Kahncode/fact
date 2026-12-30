@@ -31,7 +31,7 @@ The heading is a link to `/projects`, like the other Home sections' headings.
 - Its heading, with its count, opens Home's [Inbox](ui-inbox.md) (`/inbox`), and a row opens its item there; a project problem's row opens the project.
 - A chat's row opens the chat, and the line under the list that counts the chats opens Home's [Chats](ui-chats.md).
 
-Why chats here and not in the Inbox: it is the one place that holds everything a [device's notification](notifications.md#on-a-device) counted. The Inbox stays for what blocks runs.
+Why chats here and not in the Inbox: it is the one place that holds everything a [device's notifications](notifications.md#on-a-device) count. The Inbox stays for what blocks runs.
 
 Why a short list and not the inbox itself: with many projects, their cards and a full inbox push each other off the page, and answering several items in a row needs a page of its own. It is also how a project's home shows its inbox.
 
