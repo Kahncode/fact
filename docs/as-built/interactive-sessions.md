@@ -52,11 +52,13 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 A reply places a picture or a page in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
 
-The agent step makes `chat-files/` at the workspace's root at each turn, beside the clones and in none of them, and names it in the harness request (`writable_folders`), so an agent whose own sandbox holds it to its clone may write there too. How to use it is `RULE` in `sdk/src/fact/sdk/chat_files.py`, added to every interactive step's context: the instructions on a harness that takes them, the opening prompt on any other.
+Each turn, and an agent prepared ahead of one, makes `chat-files/` at the workspace's root, beside the clones and in none of them, and names it in the harness request (`writable_folders`), so an agent whose own sandbox holds it to its clone may write there too. How to use it is `RULE` in `sdk/src/fact/sdk/chat_files.py`, added to every interactive step's context: the instructions on a harness that takes them, the opening prompt on any other.
 
-Before the reply is recorded, the workflow reads the names in it (`named_files`, code blocks left out) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its format, first bytes and size (PNG, JPEG, GIF, WebP, SVG or HTML, 20 MB), scrubs a page or an SVG with the secrets the runner holds, and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A text that is not UTF-8 is refused, since the scan would not find a secret in it.
+Before the reply is recorded, the workflow reads the names in it (`named_files`) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its format, first bytes and size (PNG, JPEG, GIF, WebP, SVG or HTML, 20 MB), scrubs a page or an SVG with the secrets the runner holds, and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A text that is not UTF-8 is refused, since the scan would not find a secret in it.
 
-Each file is an entry of the message's `files`, with its id, name, media type and size. The id comes from a UUID the workflow drew for the reply and the file's name, so a retry writes the same object. A file that is not shown is an entry too, with only its `problem`: the conversation shows why in its place, and the agent reads it before the next message. When the upload fails for good, every file says it could not be stored, and the reply is recorded all the same.
+`named_files` parses the reply as markdown (`markdown-it-py`), as the conversation draws it. Why: an image the page draws and the workflow misses is never uploaded, and nobody is told, and only a parser agrees with the page on what is code.
+
+Each file is an entry of the message's `files`, with its id, name, media type and size. The id comes from a UUID the workflow drew for the reply and the file's name, so a retry writes the same object. A file that is not shown is an entry too, with its `problem` in place of a media type and size: the conversation shows why in its place, and the agent reads it before the next message. When the upload fails for good, every file says it could not be stored, and the reply is recorded all the same.
 
 A fresh workspace (after a long wait, or a resumed draft) has an empty folder. Files shown before are in the store and stay in their messages.
 
@@ -237,7 +239,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 A chat is a task whose last run is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results).
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption.
 
 | State | When |
 | --- | --- |
