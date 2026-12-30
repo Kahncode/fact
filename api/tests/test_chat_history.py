@@ -126,6 +126,7 @@ async def test_a_page_says_whether_more_follow_and_the_next_repeats_none(app: Fa
         ("STATES queue", ["r1"], None),  # its title
         ("retry flaky", ["r1"], "Retry the flaky checks once"),  # the person's
         ("backoff QUEUE", ["r1"], "exponential backoff"),  # the agent's, with a word of the title
+        ("jitter", ["r1"], "…jitter: full"),  # after an indent as long as what a passage shows before its word
         ("onboarding", ["r2"], "Rework the onboarding page"),  # the first message of a session task
         ("retry onboarding", [], None),  # no chat holds both
         ("100%", [], None),  # no wildcard
@@ -136,7 +137,10 @@ async def test_a_search_finds_every_word_in_the_title_or_the_messages(
     app: FastAPI, client: AsyncClient, q: str, found: list[str], passage: str | None
 ) -> None:
     long = "It waits. " * 40
-    said = (("person", "Retry the flaky checks once"), ("agent", f"{long}Up to exponential backoff, 1000. {long}"))
+    said = (
+        ("person", "Retry the flaky checks once"),
+        ("agent", f"{long}Up to exponential backoff, 1000. {long}\n{' ' * 34}jitter: full"),
+    )
     await add_task(app, ISSUE, title="Rename the queue states", body="An issue about onboarding", state="open")
     await add_session(app, "r1", ISSUE, 1, said=said)
     await add_session(app, "impl", ISSUE, 2, said=(("agent", "Not a chat: onboarding"),), trigger="scheduler")

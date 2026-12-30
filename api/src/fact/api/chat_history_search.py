@@ -134,9 +134,11 @@ def _around(
 def _shown(text: str, start: int) -> str:
     """Return the passage on one line, cut between words, with an ellipsis where it leaves text out."""
     before, after = start > 1, len(text) == PASSAGE_CHARS
-    line = " ".join(with_captions(text).split())
-    if before and " " in line[:LEAD]:
-        line = line[line.index(" ") + 1 :]
+    text = with_captions(text)
+    if before:  # cut before the spaces collapse: after a long indent, the line's first word is the one searched
+        gap = next((at for at, char in enumerate(text[:LEAD]) if char.isspace()), 0)
+        text = text[gap:]
+    line = " ".join(text.split())
     if after and " " in line[LEAD * 2 :]:
         line = line[: line.rindex(" ")]
     return f"{'…' if before else ''}{line}{'…' if after else ''}"

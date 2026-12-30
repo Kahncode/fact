@@ -5,7 +5,9 @@ import { HttpResponse, sse } from "msw";
 import { expect, test } from "vitest";
 
 import type { EndedChat } from "@/components/chats/model";
+import { NARROW_QUERY } from "@/lib/narrow";
 import { routeTree } from "@/router";
+import { stubMedia } from "@/test/media";
 import { http, server } from "@/test/server";
 
 // Chats' History (docs/spec/chat-history.md) at its real addresses, a project's and Home's.
@@ -138,4 +140,11 @@ test("a search that finds nothing is cleared in place", async () => {
 test("a history with no chat says so", async () => {
   openApp("/chats?filter=history", []);
   expect(await screen.findByText("No chats have ended yet.")).toBeInTheDocument();
+});
+
+test("on a narrow window, History is alone on its page with no chat open", async () => {
+  stubMedia(NARROW_QUERY);
+  openApp("/chats?filter=history");
+  expect(await screen.findByText("Planned 3 tasks")).toBeInTheDocument();
+  expect(screen.queryByText("Sit down for a chat")).not.toBeInTheDocument();
 });

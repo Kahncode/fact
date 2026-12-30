@@ -17,7 +17,6 @@ import { asSearch, filterOf, type ChatsSearch } from "@/lib/chats-search";
 import { useChatInView } from "@/lib/in-view";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
-import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
 // Chats (docs/spec/ui-chats.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
@@ -192,11 +191,10 @@ export function ChatsView({
         </OpenedAccess>
       ) : (
         chats.data &&
-        !next && (
-          <section
-            aria-label="Chat"
-            className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}
-          >
+        !next &&
+        // on a narrow window it comes under the list: only when that draws nothing, which History never does
+        (beside || (none && filter !== "history")) && (
+          <section aria-label="Chat" className="flex flex-1 flex-col justify-center px-4">
             <Empty title="Sit down for a chat" sketch="cups" size="page">
               The coffee is ready.
             </Empty>
