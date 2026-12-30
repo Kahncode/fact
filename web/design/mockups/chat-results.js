@@ -3,7 +3,6 @@
 // Ship, Try on live runs and Drop go on in the same chat, changing `.fact/`, and end with Open PR as an AI edit does.
 (() => {
   const M = MK_CHATS;
-  const me = DATA.me.name;
   const YOURS = ["waiting", "Waiting for you"];
   const PLACEHOLDER = "Message the agent…";
   const TABS = [["Chat"], ["Answer"]];
@@ -14,7 +13,7 @@
     task: { crumbs: crumbs("improve-benchmark", "Benchmark task"), title: "Retry flaky checks once" },
   };
   const said = (paras, age, work) => M.turn(paras, { who: "Agent", age, work: M.fold(work) });
-  const ask = (text) => M.user(text, { who: me });
+  const ask = (text) => M.user(text);
 
   /** A chat with no ending proposed: it is a discussion, and may stay one. */
   const talk = (about, state, facts, rows, o = {}) => ({

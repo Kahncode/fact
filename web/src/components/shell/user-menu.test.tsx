@@ -22,6 +22,7 @@ test("the avatar opens who is signed in and the menu; Sign out ends the session"
     http.get("/api/v1/auth/session", ({ response }) =>
       response(200).json({
         auth_class: "user",
+        author: "ada",
         name: "Ada Lovelace",
         provider: "github",
         factory_admin: false,
@@ -77,6 +78,7 @@ function signedIn(factoryAdmin: boolean) {
     http.get("/api/v1/auth/session", ({ response }) =>
       response(200).json({
         auth_class: "user",
+        author: "ada",
         name: "Ada",
         factory_admin: factoryAdmin,
         can_invite: false,

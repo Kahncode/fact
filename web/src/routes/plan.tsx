@@ -138,7 +138,11 @@ function Planning({
       crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
       model={model}
       lead={<HeldRow task={task} />}
-      opening={isSessionTaskKey(task.key) ? task.body : undefined}
+      opening={
+        isSessionTaskKey(task.key)
+          ? { body: task.body, author: task.body_author ?? undefined }
+          : undefined
+      }
       placeholder={placeholder(live, ready || failed)}
       sendPrimary={
         bare ||

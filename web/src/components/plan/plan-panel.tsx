@@ -4,6 +4,7 @@ import { NarrowSession, type PanelTab } from "@/components/plan/narrow-session";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { Segmented } from "@/components/ui/segmented";
 import { StatusDot } from "@/components/ui/status-dot";
+import { ToEndContext, useFollowEnd } from "@/lib/follow-end";
 import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
@@ -96,7 +97,7 @@ const PLAN_PANEL: PanelType = {
  * room, as wide as a page at most, and from 1280 px the side panel at the window's right edge, resizable with its drag
  * handle, each as tall as the page (`FillMain`) and scrolling on its own. From 1024 to 1280 px the panel sits
  * under them, and the composer stays clear of the version line in the window's corner. Below, the conversation and the
- * panel show one at a time (`NarrowSession`).
+ * panel show one at a time (`NarrowSession`). What scrolls the conversation follows its end at every width.
  */
 export function PlanLayout({
   header,
@@ -116,14 +117,23 @@ export function PlanLayout({
   const narrow = useNarrow();
   const sized = usePanelWidth(PLAN_PANEL);
   const split = sized.windowWidth >= SPLIT_PX;
-  if (narrow) return <NarrowSession {...{ header, conversation, composer, panel, tab }} />;
+  const { ref: scrollRef, toEnd } = useFollowEnd();
+  if (narrow) {
+    return (
+      <ToEndContext value={toEnd}>
+        <NarrowSession {...{ header, conversation, composer, panel, tab, scrollRef }} />
+      </ToEndContext>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col xl:flex-row">
       <div className="min-w-0 shrink-0 lg:h-(--fill) xl:flex-1">
         <div className={cn("flex h-full flex-col pt-6 pb-10 xl:pb-4", PAGE_CLASSES.wide)}>
           <div className="pb-4">{header}</div>
-          {conversation}
-          {composer}
+          <div ref={scrollRef} data-scroll="conversation" className="min-h-0 flex-1 overflow-auto">
+            {conversation}
+          </div>
+          <ToEndContext value={toEnd}>{composer}</ToEndContext>
         </div>
       </div>
       {panel != null && (

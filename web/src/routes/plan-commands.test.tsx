@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanningChat } from "@/routes/plan";
 import { KEY, serve } from "@/routes/plan.fixtures";
+import { stubMedia } from "@/test/media";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -77,6 +78,23 @@ test("/ opens the menu of the repository's commands, filtered as typed, driven f
   await waitFor(() => {
     expect(sent).toEqual(["/f"]);
   });
+});
+
+test("on a touch screen Enter in the open menu still puts the command in the field", async () => {
+  stubMedia("(pointer: coarse)");
+  serve();
+  server.use(
+    http.get("/api/v1/projects/{project}/commands", ({ response }) =>
+      response(200).json({ harness: "claude-code", commands: [...COMMANDS] }),
+    ),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+  const field = await screen.findByRole("textbox", { name: "Message" });
+
+  fireEvent.change(field, { target: { value: "/ne" } });
+  await screen.findByRole("listbox", { name: "Commands" });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(field).toHaveValue("/next-in-backlog ");
 });
 
 test("a command the agent ran by itself is a notice in the conversation, never a failed turn", async () => {

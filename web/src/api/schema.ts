@@ -8817,6 +8817,8 @@ export interface components {
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
+            /** Author */
+            author: string;
             /** Avatar Url */
             avatar_url?: string | null;
             /**
@@ -9567,6 +9569,8 @@ export interface components {
             blocks?: string[];
             /** Body */
             body: string;
+            /** Body Author */
+            body_author?: string | null;
             /**
              * Can Benchmark
              * @default false

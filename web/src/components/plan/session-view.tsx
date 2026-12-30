@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
-import { Conversation, type TimedRow } from "@/components/plan/conversation";
+import { Conversation, type OpeningMessage, type TimedRow } from "@/components/plan/conversation";
 import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
@@ -62,7 +62,7 @@ export function SessionView({
 }: Frame & {
   model: SessionModel;
   /** A session task's first message, its body: the conversation starts with it. */
-  opening?: string | undefined;
+  opening?: OpeningMessage | undefined;
   /** The conversation's first row (`Conversation`). */
   lead?: ReactNode;
   placeholder: string;

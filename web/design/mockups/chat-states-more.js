@@ -2,12 +2,11 @@
 // a chat on a task before its first reply and one on a held task. A gate's: chat-gate.js.
 (() => {
   const M = MK_CHATS;
-  const me = DATA.me.name;
 
   // AI edit: its button's default message and the agent's reply, then the person asks and the agent edits `.fact/`
-  const E0 = M.user("What is out of date in .fact/?", { who: me });
+  const E0 = M.user("What is out of date in .fact/?");
   const E1 = M.turn([`${DATA.project}'s .fact/ is up to date with fact 0.28. Nothing to update. What would you like to change?`], { who: "Agent", age: "3 d ago" });
-  const E2 = M.user("Add a deploy step after merge, to staging.", { who: me });
+  const E2 = M.user("Add a deploy step after merge, to staging.");
   const E3 = M.turn(["I added a deploy step after each merge, to staging, in <code>.fact/workflows/standard.py</code>. Its checks pass.", "Open the PR when it reads right to you."], {
     who: "Agent",
     age: "3 d ago",
@@ -80,7 +79,7 @@
     phone: { tabs: false, composer: M.phoneComposer({ placeholder, value, commit: held ? "" : undefined }) },
   });
   const PLAN = "Plan this task.";
-  const WHY = M.user("Why is this held, and what should I do?", { who: me });
+  const WHY = M.user("Why is this held, and what should I do?");
   const taskStarting = (key, rows, { held } = {}) => onTask(key, [...rows, M.live("Getting ready", "6s")], ["running", "Getting ready", true], { placeholder: M.BEFORE, held });
   const taskNotStarted = () =>
     onTask("#241", [`<li>${empty("cups", "What would you like to know?", "Ask anything about this task.")}</li>`], ["queued", "Not started"], { value: PLAN });
@@ -122,7 +121,7 @@
     "AI edit: Opening the PR": editOpening,
     "AI edit: In review": () => editReview("open"),
     "AI edit: Merged": () => editReview("merged"),
-    "Plan on a task: starting": () => taskStarting("#241", [M.user(PLAN, { who: me })]),
+    "Plan on a task: starting": () => taskStarting("#241", [M.user(PLAN)]),
     "Chat on a task: not started": taskNotStarted,
     "Chat on a held task": () => taskStarting("#224", [HELD, WHY], { held: true }),
     "Chat on a held task: answer proposed": heldAnswer,

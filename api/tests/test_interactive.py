@@ -251,6 +251,8 @@ async def test_people_are_authored_by_their_github_login_and_an_anonymous_conver
         assert (await root.post(f"{base}/messages", json={"text": "hi"})).status_code == HTTPStatus.OK
         assert (await root.post(f"{base}/finish")).status_code == HTTPStatus.OK
         actions = await handle.result()
+        signs = [(await each.get("/api/v1/auth/session")).json()["author"] for each in (ada, root)]
+    assert signs == ["ada-gh", "factory admin"]  # what the UI heads "You" for each
     assert actions == ["send:ada-gh:hello", "send:factory admin:hi", "finish:factory admin:"]
 
     for key, action in enumerate(actions[:2]):  # recorded as the worker records them (`record_message`)

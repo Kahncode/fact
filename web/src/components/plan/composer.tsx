@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from "react";
+import { useContext, useState, type ReactNode, type RefObject } from "react";
 
 import { useChatCommands } from "@/api/command-queries";
 import { CommandMenu } from "@/components/plan/command-menu";
@@ -11,6 +11,9 @@ import { HeightHandle } from "@/components/ui/height-handle";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useReadOnly } from "@/lib/access";
+import { enterSubmits } from "@/lib/enter-submits";
+import { ToEndContext } from "@/lib/follow-end";
+import type { QuestionAnswer } from "@/lib/chat-questions";
 import { overLimit } from "@/lib/limits";
 import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
@@ -20,7 +23,7 @@ import { useSessionCopy } from "@/lib/session-variant";
 // the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
 // (`ComposerBar`). While a question shows, Send answers it. An error that stops a
 // message shows under the bar. While an action runs, the field and Send are off (`disabled`). Enter sends,
-// Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
+// but on a touch screen (`enterSubmits`), and Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
 // On a narrow window the field starts as one row, in 16 px so that iOS does not zoom into it, and has no handle.
 // In a planning chat, `/` at the start of the message opens the menu of the repository's commands above the field
@@ -73,7 +76,15 @@ export function Composer({
   const narrow = useNarrow();
   const [dragged, setHeight] = useState<number>(); // its text's own until it is dragged
   const height = narrow ? undefined : dragged;
-  const questions = useQuestions(asking, value, onChange);
+  const toEnd = useContext(ToEndContext);
+  const answering = asking && {
+    ...asking,
+    onAnswer: (answers: QuestionAnswer[]) => {
+      toEnd();
+      asking.onAnswer(answers);
+    },
+  };
+  const questions = useQuestions(answering, value, onChange);
   const commands = useChatCommands(project);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
   const unread = asking?.reading === true && asking.questions.length === 0;
@@ -82,7 +93,10 @@ export function Composer({
   const send = () => {
     if (!sendable) return;
     if (questions) questions.next();
-    else onSend(value);
+    else {
+      toEnd();
+      onSend(value);
+    }
   };
   return (
     <form
@@ -121,7 +135,7 @@ export function Composer({
                 }}
                 onKeyDown={(event) => {
                   if (menu.onKeyDown(event)) return;
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  if (enterSubmits(event)) {
                     event.preventDefault();
                     send();
                   }

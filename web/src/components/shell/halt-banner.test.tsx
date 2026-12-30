@@ -20,6 +20,7 @@ function serve(halt: Schemas["HaltOut"] | null, factoryAdmin: boolean) {
     http.get("/api/v1/auth/session", ({ response }) =>
       response(200).json({
         auth_class: "user",
+        author: "ada",
         factory_admin: factoryAdmin,
         can_invite: false,
         halt,
