@@ -80,7 +80,7 @@ Artifacts are untrusted agent output: logs and transcripts are served as plain t
 
 ### Files of a chat
 
-One route alone serves agent output for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), with its own media type and never sniffed. It serves only what the message's record names, as the media type recorded there.
+One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: an agent's file as the media type recorded there, a person's as a picture or a download ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
 
 Every response carries `FILE_POLICY`: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, inline scripts and styles, and `data:` and `blob:` images and fonts. A page's scripts run, but it has no origin, no session and no network, in the conversation's frame or opened by its address.
 

@@ -21,7 +21,7 @@ An issue labelled `fact:idea` alone is not ready, so the scheduler does not star
 
 ## Session tasks
 
-New task has no tracker task to work on, so the session gets one of its own: the internal task `fact:<project>/plan-<n>`. The person's first message is its body, and that message's first line its title. The number is one past the highest ever used, runs included, and is never reused.
+New task has no tracker task to work on, so the session gets one of its own: the internal task `fact:<project>/plan-<n>`. The person's first message is its body, and that message's first line its title. With [files](interactive-sessions.md#files-a-person-attaches), it is also the run's first message, since a body holds none, and files sent without text give the title their names. The number is one past the highest ever used, runs included, and is never reused.
 
 A session task never queues, and only a planning start may run it.
 

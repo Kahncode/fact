@@ -30,7 +30,7 @@ One action runs at a time. While a turn, an apply or a commit runs, every action
 
 ### A turn
 
-The person's message is the resumed session's prompt, as is. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
+The person's message is the resumed session's prompt, as is, followed by the list of [its files](#files-a-person-attaches) when it has some. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
 
 On a harness declaring `instructions` (Claude Code, Pi), the step's context, rendered into its prompt as a new session's (the task block, a continued session's proposal, the run's instructions), is the session's instructions on every turn, in the agent's system prompt (`AgentStepInput.instructions_context`, `fact.sdk.interactive_prompts`). Every prompt is then the person's message as written, the opening turn's too: the message that resumed a draft, else a new session task's first message (its body), else a short fixed prompt. A message starting with `/<name>` goes alone: that turn's notes go into its instructions, under `## Since your last turn`. The step's `prompt.md` holds the instructions, then the prompt. On any other harness the opening prompt is the context, then the message (a draft's, or a gate's chat's first), as before.
 
@@ -82,7 +82,7 @@ The open questions are kept twice: in the session's state, which its status serv
 
 The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
 
-An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`).
+An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
 
 ### Limits and checks
 
@@ -206,7 +206,7 @@ The harness reports the commands a message can start with (`commands` event). Th
 
 ## Routes
 
-Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, `files` with either or alone, and the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
 `GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it still discusses (`discussing`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 
@@ -251,7 +251,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 A chat is a task whose last run is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption.
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names.
 
 | State | When |
 | --- | --- |
