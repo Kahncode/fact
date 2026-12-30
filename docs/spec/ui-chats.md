@@ -16,14 +16,20 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 
 | State | Means |
 | --- | --- |
-| **Answering** | A turn is running |
+| **Answering** | A turn is running, its preparation and one the agent starts by itself included |
 | **Your turn** | The agent replied; the title is bold while the person has not opened the chat since |
 | **Ready to commit** | The plan is complete |
+| **Committing the plan** | Commit plan is running |
 | **Ready for PR** | The AI edit may open its PR |
+| **Opening the PR** | Open PR is running |
+| **Saving the draft** | Its run is ending, idle or paused by its person |
+| **Paused** | It cannot go on until capacity comes back: its run is [paused](runs.md#a-paused-run). The reason is under it, in the [words of a paused run](ui-runs.md#runs) |
 | **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
 - The filters are **All** and **Your turn**, with their counts, then **[History](chat-history.md)**, without one: nothing in it waits. All is every chat not settled. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
+- Paused takes the place of Answering and of a commit, a PR or a draft under way, never of a state that waits on the person: a chat that is Your turn or Ready to commit stays so while its runner is away. It is not in Your turn, and its row is grey with the pause icon.
+- The open chat's header says its state in the same words, and its row follows the header at once, with nothing more read. The other rows are as fresh as the list of runs ([30 seconds](ui.md#how-fresh-a-page-is)).
 - `j` and `k` move in the list, `c` opens a new chat.
 - Unread is per person.
 
@@ -120,7 +126,7 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
-**The header** holds the title (a gate's chat has the title of the run's task) and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
+**The header** holds the title (a gate's chat has the title of the run's task) and key, the chat's [state](#the-list), or how it ended once settled (committed, answered, discarded), its cost and its turns. It has no action.
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages, with the [files](chat-files.md) either side shows. Answered questions show as the person's message, each question with its answer.
 
@@ -221,7 +227,7 @@ A person is never left wondering whether the session heard them.
 - A chat's first message never gives way to a loader: from Send, or from the button that sent it, the conversation shows with that message in it, and stays while the page moves to the chat's own address and reads the rest.
 - A sent message shows at once, marked Sending, until the session takes it. A refused one goes back into the composer with the reason.
 - While a turn runs, Send stays on. The message is queued, marked Queued with **Cancel**, and runs as the next turn. A second one replaces it, which the composer says.
-- The turn shows at once, as "Thinking…" with the seconds counting, and its calls as they happen. Only a real wait is named instead: Waiting for a free runner slot, Preparing the workspace, Restoring the draft. How the agent is started is never said.
+- The turn shows at once, as "Thinking…" with the seconds counting, and its calls as they happen. Only a real wait is named instead: Waiting for a free runner slot, Preparing the workspace, Restoring the draft. A paused chat says "Paused" there with the reason, without counting. How the agent is started is never said.
 - The turn is the person's again as soon as the reply ends. Saving the changes goes on in the background and shows nowhere unless it fails; only Commit plan and Open PR wait for it, their tooltip saying so.
 - A turn that ended without a reply is a red row saying how, with **Open the step**.
 
