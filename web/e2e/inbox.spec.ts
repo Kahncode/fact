@@ -58,10 +58,10 @@ test("a list shorter than the sidebar starts right under the title when nothing 
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/projects/demo/inbox");
-  // no seeded item needs a person's action: the filter leaves one quiet line, and no item to open
+  // no seeded item is a warning: the filter leaves one quiet line, and no item to open
   const sidebar = page.getByRole("navigation", { name: "Inbox" });
-  await sidebar.getByRole("button", { name: /^Needs human action/ }).click();
-  await expect(page.getByText("Nothing needs your action")).toBeVisible();
+  await sidebar.getByRole("button", { name: /^Warnings 0$/ }).click();
+  await expect(page.getByText("No warnings")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Inbox item" })).toHaveCount(0);
 
   const title = await page.getByRole("heading", { level: 1, name: "Inbox" }).boundingBox();
