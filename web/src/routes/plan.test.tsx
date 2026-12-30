@@ -28,7 +28,7 @@ test("the page shows the conversation, the proposal's cards and the spec's diff,
   serve();
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByText("Waiting for you")).toBeInTheDocument();
+  expect(await screen.findByText("Your turn")).toBeInTheDocument();
   expect(screen.getByLabelText("Session")).toHaveTextContent("2 turns · $0.42");
   expect(within(screen.getByRole("banner")).queryByRole("button")).not.toBeInTheDocument();
   expect(await screen.findByText(/Archived items too/)).toBeInTheDocument();
@@ -49,7 +49,7 @@ test("Send posts the composer's message on Enter", async () => {
   const { sent } = serve();
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  await screen.findByText("Waiting for you");
+  await screen.findByText("Your turn");
   const composer = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(composer, { target: { value: "Leave them out" } });
   fireEvent.keyDown(composer, { key: "Enter" });
@@ -270,6 +270,8 @@ test("a new message turns Commit plan off again", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  expect(await screen.findByText("Thinking", { selector: "[role=status] *" })).toBeInTheDocument();
+  expect(
+    await screen.findByText("Answering…", { selector: "[role=status] *" }),
+  ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
 });

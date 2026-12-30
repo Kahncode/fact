@@ -2,7 +2,21 @@
 // Chats). The area's files share their parts through MK_CHATS: chat-parts.js (the conversation's rows), chat-composer.js,
 // chat-plan.js (the side panel), chat-page.js (the list, the header, the layout), chat-states*.js (a chat's states,
 // by name) and chat.js (the `chat` screen, and `MK_CHATS.open`, a state drawn beside the list).
-const MK_CHATS = { STATES: {} };
+const MK_CHATS = {
+  STATES: {},
+  /** A chat's states as its row and its header say them (web/src/components/chats/model.ts, CHAT_STATES): [dot, word, pulsing]. */
+  SAYS: {
+    answering: ["running", "Answering…", true],
+    yourTurn: ["waiting", "Your turn"],
+    readyToCommit: ["passed", "Ready to commit"],
+    committing: ["running", "Committing the plan…", true],
+    readyForPr: ["passed", "Ready for PR"],
+    openingPr: ["running", "Opening the PR…", true],
+    paused: ["paused", "Paused"],
+    inReview: ["waiting", "In review"],
+    draft: ["queued", "Draft"],
+  },
+};
 (() => {
   const M = MK_CHATS;
   const listOnly = (inner) => `<div class="fx-chatsview"><aside class="fx-chatlist" aria-label="Chats">${inner}</aside></div>`;
@@ -25,6 +39,9 @@ const MK_CHATS = { STATES: {} };
     "History: none ended": { noneEnded: true },
   };
 
+  // The open chat going on by itself, or paused: its row says what its header does; on a phone, the list alone.
+  const GOING = { "Committing the plan": "Committing", "Opening the PR": "AI edit: Opening the PR", Paused: "Paused" };
+
   /** The desktop page of each state: the list, and the chat the tab opened by itself beside it. */
   function desktop(state, home) {
     if (state === "Loading") return listOnly(loading("Loading the chats…"));
@@ -35,6 +52,7 @@ const MK_CHATS = { STATES: {} };
     // the chat open when History was chosen stays; opened at its address, History opens none
     if (state === "History") return M.view(M.chatList({ home, filter: "History", opened: "e-8" }), M.open("Plan committed", home));
     if (HISTORY[state]) return M.view(M.chatList({ home, filter: "History", ...HISTORY[state] }), M.none());
+    if (GOING[state]) return M.view(M.chatList({ home, ...M.openRow(GOING[state]) }), M.open(GOING[state], home));
     const picking = state === "New chat: which project";
     const listed = M.chatList({ home, opened: "c-12", picking, start: STARTS[state] });
     return M.view(listed, M.open("Your turn with a question", home)) + (state === PROMPT ? agentDialog("New chat") : "");
@@ -49,6 +67,7 @@ const MK_CHATS = { STATES: {} };
     if (state === "Your turn") return M.phoneList({ home, filter: "Your turn" });
     if (state === "Nobody waiting") return M.phoneList({ home, filter: "Your turn", nobody: true });
     if (HISTORY[state]) return M.phoneList({ home, filter: "History", ...HISTORY[state] });
+    if (GOING[state]) return M.phoneList({ home, ...M.openRow(GOING[state]) });
     const { agent, menu: places } = STARTS[state] ?? {};
     const over = state === "New chat: which project" ? PICK : state === PROMPT ? agentDialog("New chat") : places ? placesSheet(places) : "";
     return M.phoneList({ home, start: { agent } }) + over;
@@ -60,7 +79,7 @@ const MK_CHATS = { STATES: {} };
     name: "Chats",
     tab: "Chats",
     note: "Every chat of the project not settled yet, newest message first, the open one beside the list. Following and settling them all happens here. History lists those that ended, how each did, and searches what was said in them. New chat runs in fact or gives a prompt for your own agent, as you chose last.",
-    states: ["All", ...Object.keys(STARTS), "Your turn", "Nobody waiting", ...Object.keys(HISTORY), "No chat yet", "Loading", "Error"],
+    states: ["All", ...Object.keys(STARTS), "Your turn", "Nobody waiting", ...Object.keys(GOING), ...Object.keys(HISTORY), "No chat yet", "Loading", "Error"],
     desktop: (state) => desktop(state, undefined),
     phone: (state) => phone(state, undefined),
   });
@@ -72,7 +91,7 @@ const MK_CHATS = { STATES: {} };
     frame: "home",
     tab: "Chats",
     note: "The chats of every project you can read, each with its project as a tag. New chat asks which project first. History lists those that ended, across the same projects.",
-    states: ["All", "New chat: which project", "Your turn", "Nobody waiting", ...Object.keys(HISTORY), "No chat yet", "Loading", "Error"],
+    states: ["All", "New chat: which project", "Your turn", "Nobody waiting", ...Object.keys(GOING), ...Object.keys(HISTORY), "No chat yet", "Loading", "Error"],
     desktop: (state) => desktop(state, true),
     phone: (state) => phone(state, true),
   });

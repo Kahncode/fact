@@ -31,7 +31,7 @@
   /** The chat with a message being written, its files above the field. */
   const writing = (o) => ({
     opened: "c-11",
-    head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.19", state: ["waiting", "Waiting for you"] },
+    head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.19", state: M.SAYS.yourTurn },
     rows: [M.user("Group the Runs tab by workflow.", { who: DATA.me.name }), M.turn(["Which part of the tab do you look at first?"], { age: "just now", work: M.fold("Worked 38s · read 3 files") })],
     composer: M.composer({ model: "closed", sendPrimary: true, after: M.commit(), ...o }),
     panel: "",

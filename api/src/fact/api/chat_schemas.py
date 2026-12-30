@@ -4,9 +4,21 @@ from datetime import datetime
 from typing import Literal
 
 from fact.core.conversation import AuthorType
+from fact.core.pool_pause import RunPause
 from pydantic import BaseModel
 
-ChatState = Literal["answering", "your_turn", "ready_to_commit", "ready_for_pr", "in_review", "draft"]
+ChatState = Literal[
+    "answering",
+    "your_turn",
+    "ready_to_commit",
+    "committing_plan",
+    "ready_for_pr",
+    "opening_pr",
+    "saving_draft",
+    "paused",
+    "in_review",
+    "draft",
+]
 ChatWorkflow = Literal["plan", "edit", "gate", "improve"]
 # how a chat ended: its plan was committed and created tasks, only edited some, or only changed the spec; its task or
 # gate was answered; its PR merged or closed; it started the runs it proposed; or its task closed or went on without it
@@ -21,6 +33,7 @@ class ChatOut(BaseModel):
     project: str  # the project it is about: its task's
     workflow: ChatWorkflow  # `edit` an AI edit, `gate` a gate's chat, `improve` a chat on results
     state: ChatState
+    paused: RunPause | None = None  # what paused its run, while its state is `paused`
     run_id: str  # its last run: the open one, or the draft's
     last_message: str  # the last message's first characters (the task's body before any)
     last_author_type: AuthorType

@@ -13,48 +13,40 @@ was answered, or its run ended (`fact.api.gate_chats`). So is a chat on results:
 PR ended (`fact.api.results_chats`). `fact.api.chat_rule` is that rule, in SQL; the settled ones are the list's History
 (`fact.api.chat_history`).
 
-Its state (`ChatState`) comes from that run and the task's conversation: `draft` once the run ended; while it is open,
-`answering` until the agent spoke last in it (no message of this run yet, or the person's), then `your_turn`, or
-`ready_to_commit` when the session may commit (the plan is complete; an AI edit's is `ready_for_pr`, its check passed),
-which only the workflow knows: its status query is asked for those chats alone, at once, and a query that fails reads
-`your_turn`. A commit that failed reads `your_turn` until the agent says the plan is complete again (`commit_error`,
-cleared by the next action).
+Its state (`ChatState`) comes from that run, the task's conversation and, where the agent or fact spoke last in the open
+run, its session, which only its workflow knows: `fact.api.chat_states` has the rule, and says when a chat going on by
+itself is `paused` instead.
 
 Unread is per person (`fact.core.conversation_models.ChatRead`): a chat whose last message is not a person's and is
 newer than the reader's last opening of it (`mark_read`). A reader who is no person (an anonymous visitor of a public
 project, the service) has read nothing and has nothing unread: every chat reads `unread` false.
 
 `count_your_turn` counts the list's `your_turn` chats, for the badges of the Chats tabs, without loading the list: the
-open runs, who spoke last in each and, as the list does, whether its session may commit.
+open runs, who spoke last in each and, as the list does, what its session is doing.
 """
 
-import asyncio
 from datetime import datetime
 from typing import Any
 
 from fact.api.chat_rule import open_chat
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
-from fact.api.temporal import run_client
+from fact.api.chat_states import WORKING, chat_state, read_statuses
+from fact.api.run_holds import paused_runs
 from fact.core.attached_files import file_names
 from fact.core.chat_files import ChatFile, with_captions
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus
-from fact.core.gates import STATUS, WorkflowStatus
-from fact.core.logging import get_logger
+from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run
-from fact.core.tasks import is_edit_task, is_gate_chat_task, is_results_chat_task, opens_own_pr
+from fact.core.pool_pause import RunPause
+from fact.core.tasks import is_edit_task, is_gate_chat_task, is_results_chat_task
 from fastapi import Request
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
-from temporalio.client import WorkflowHandle
-
-log = get_logger(__name__)
 
 LINE_CHARS = 300  # of the last message a row shows: its first lines
-STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `your_turn`
 
 
 async def _open_runs(session: AsyncSession, projects: frozenset[int] | None, *, only_open: bool = False) -> list[Run]:
@@ -109,33 +101,6 @@ async def _reads(session: AsyncSession, user_id: int | None, runs: list[Run]) ->
     return {key.lower(): at for key, at in rows}
 
 
-async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> set[str]:
-    """Return the runs among `runs` whose session may commit now, from their workflows' status queries."""
-    handles = []
-    for run in runs:
-        try:
-            client = await run_client(request.app.state.temporal, session, run)
-        except Exception as exc:  # noqa: BLE001 - Temporal out of reach: the chat reads `your_turn`
-            log.debug("chat_status_unreachable", run_id=run.id, error=str(exc))
-            continue
-        handles.append((run.id, client.get_workflow_handle(run.workflow_id)))
-
-    async def ready(run_id: str, handle: WorkflowHandle[Any, Any]) -> str | None:
-        try:
-            status = await asyncio.wait_for(
-                handle.query(STATUS, result_type=WorkflowStatus),
-                STATUS_TIMEOUT,
-            )
-        except Exception as exc:  # noqa: BLE001 - a status that cannot be read: the chat reads `your_turn`
-            log.debug("chat_status_failed", run_id=run_id, error=str(exc))
-            return None
-        live = status.session
-        return run_id if live is not None and live.can_commit and live.commit_error is None else None
-
-    found = await asyncio.gather(*(ready(run_id, handle) for run_id, handle in handles))
-    return {run_id for run_id in found if run_id is not None}
-
-
 def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
     """Whether the agent (or fact) spoke last in the open run: the person's turn."""
     return last is not None and last.run_id == run.id and last.author_type != AuthorType.PERSON
@@ -150,21 +115,10 @@ def chat_workflow(key: str) -> ChatWorkflow:
     return "gate" if is_gate_chat_task(key) else "plan"
 
 
-def _in_review(run: Run) -> bool:
-    """Whether the run opened its chat's PR: an AI edit's, a results chat's."""
-    return opens_own_pr(run.task_key) and run.status == RunStatus.FINISHED and run.outcome == RunOutcome.SUCCEEDED
-
-
-def _state(run: Run, last: TaskMessage | None, ready: set[str]) -> ChatState:
-    if _in_review(run):
-        return "in_review"
-    if run.status == RunStatus.FINISHED:
-        return "draft"
-    if not _agent_spoke(run, last):
-        return "answering"
-    if run.id in ready:
-        return "ready_for_pr" if opens_own_pr(run.task_key) else "ready_to_commit"
-    return "your_turn"
+async def _pauses(request: Request, session: AsyncSession, states: dict[str, ChatState]) -> dict[str, RunPause]:
+    """Return what paused each paused run of the chats going on by themselves (`WORKING`), by run id."""
+    working = [run_id for run_id, state in states.items() if state in WORKING]
+    return await paused_runs(request.app.state.settings, session, Run.id.in_(working)) if working else {}
 
 
 async def list_chats(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> list[ChatOut]:
@@ -175,17 +129,15 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
     reader = request.state.viewer.user_id
     reads = await _reads(session, reader, runs)
     names = dict((await session.execute(select(Project.id, Project.name))).all())
-    waiting = [
-        run
-        for run in runs
-        if run.status != RunStatus.FINISHED and _agent_spoke(run, messages.get((run.project_id, run.task_key.lower())))
-    ]
-    ready = await _ready(request, session, waiting)
+    spoke = {run.id for run in runs if _agent_spoke(run, messages.get((run.project_id, run.task_key.lower())))}
+    waiting = [run for run in runs if run.status != RunStatus.FINISHED and run.id in spoke]
+    statuses = await read_statuses(request, session, waiting)
+    states = {run.id: chat_state(run, statuses.get(run.id), agent_spoke=run.id in spoke) for run in runs}
+    pauses = await _pauses(request, session, states)
     chats = []
     for run in runs:
         key = run.task_key.lower()
         last, task = messages.get((run.project_id, key)), tasks.get(key)
-        state = _state(run, last, ready)
         at = last.at if last is not None else run.created_at
         author = AuthorType(last.author_type) if last is not None else AuthorType.PERSON
         read = reads.get(key)
@@ -195,7 +147,8 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
                 title=task.title if task is not None and task.title else run.task_key,
                 project=names.get(run.project_id, ""),
                 workflow=chat_workflow(run.task_key),
-                state=state,
+                state="paused" if run.id in pauses else states[run.id],
+                paused=pauses.get(run.id),
                 run_id=run.id,
                 last_message=(
                     message_line(last.body, last.files)
@@ -233,7 +186,9 @@ async def count_your_turn(request: Request, session: AsyncSession, projects: fro
     """Count the chats `list_chats` gives as `your_turn`, reading only what tells them."""
     runs = await _open_runs(session, projects, only_open=True)
     waiting = await _agent_spoke_last(session, runs)
-    return ChatCount(your_turn=len(waiting) - len(await _ready(request, session, waiting)))
+    statuses = await read_statuses(request, session, waiting)
+    states = [chat_state(run, statuses.get(run.id), agent_spoke=True) for run in waiting]
+    return ChatCount(your_turn=states.count("your_turn"))
 
 
 async def mark_read(session: AsyncSession, user_id: int, task_key: str) -> None:

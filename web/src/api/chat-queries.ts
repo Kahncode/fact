@@ -7,6 +7,8 @@ import {
 
 import { api } from "@/api/client";
 import { answered, done } from "@/api/refusal";
+import { isGoingOn } from "@/lib/chat-state";
+import { RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
 
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
 // first, how many are the person's turn, and marking one read as it is opened. The keys start with `runs`, so a run
@@ -23,6 +25,9 @@ export function chatsQuery(project: string | undefined) {
           ? api.GET("/api/v1/projects/{project}/chats", { params: { path: { project } } })
           : api.GET("/api/v1/chats"),
       ),
+    // no hint tells that a runner went away or came back, which pauses a chat going on, and nothing else pauses one
+    refetchInterval: ({ state }) =>
+      state.data?.some((chat) => isGoingOn(chat.state)) ? RUNNER_POLL_MS : SAFETY_NET_MS,
   });
 }
 

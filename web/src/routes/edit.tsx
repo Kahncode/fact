@@ -8,7 +8,7 @@ import { useCommitPlan } from "@/api/planning-queries";
 import { isSaid, useStartedChat } from "@/api/started-chats";
 import { taskQuery } from "@/api/task-queries";
 import { EditChanges, EditEnded, EditPrCard, PrLink } from "@/components/plan/edit-parts";
-import { prState, startsAfresh } from "@/components/plan/edit-state";
+import { prEnded, startsAfresh } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession, type SessionModel } from "@/components/plan/use-session";
@@ -83,6 +83,7 @@ function Editing({
     pending: first
       ? [{ text: first.message, answers: [], files: first.files ?? [], after: 0 }]
       : session.pending,
+    state: first ? "answering" : session.state,
     onSend: (text) => {
       onSent();
       session.onSend(text);
@@ -125,7 +126,7 @@ function Editing({
         keepDone: false,
       }}
       tail={!model.going && <EditPrCard edit={edit} run={run} />}
-      endedState={prState(edit)}
+      endedWord={prEnded(edit)}
       commit={
         <CommitButton
           why={why}

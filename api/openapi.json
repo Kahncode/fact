@@ -1351,6 +1351,16 @@
             "title": "Last Message",
             "type": "string"
           },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -1364,7 +1374,11 @@
               "answering",
               "your_turn",
               "ready_to_commit",
+              "committing_plan",
               "ready_for_pr",
+              "opening_pr",
+              "saving_draft",
+              "paused",
               "in_review",
               "draft"
             ],

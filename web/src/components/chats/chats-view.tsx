@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { chatsQuery, useMarkChatRead } from "@/api/chat-queries";
 import { projectsQuery } from "@/api/queries";
 import { ChatList } from "@/components/chats/chat-list";
 import { HistoryList } from "@/components/chats/history-list";
-import { chatId, type Chat } from "@/components/chats/model";
+import { chatId, followHeader, type Chat } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
 import { FillMain } from "@/components/fill-main";
@@ -22,6 +22,7 @@ import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 // Chats (docs/spec/ui-chats.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
 // across projects (no `project`: each row names its project, and New chat asks which). The list is the page's left sidebar
 // and the opened chat takes the rest of the window; opening one marks it read for this person, and so does a message arriving while it is open.
+// The open chat's row, its place in Your turn and that count follow its header at once (`followHeader`), with no request.
 // On a narrow window (On a narrow window) the list and the opened chat never share it: the list is the page, and a chat
 // opens in its place, with Back.
 
@@ -64,31 +65,40 @@ function OpenedAccess({
 function OpenedPane({
   opened,
   chat,
+  head,
   home,
 }: {
   opened: OpenedChat;
   chat: Chat | undefined;
+  head: ChatHead | undefined;
   home: boolean;
 }) {
   useReadWhileOpen(chat);
   useChatInView(chat?.run_id);
   const { project } = opened;
-  const [head, setHead] = useState<ChatHead | null>(null);
   useNarrowFrame({
     back: home
       ? { label: "Chats", to: "/chats", inPlace: true }
       : { label: "Chats", to: "/projects/$project/chats", params: { project } },
     line: project,
     title: head?.title ?? chat?.title, // the list knows it while the chat loads
-    state: head?.state,
+    state: head?.said?.word,
     cost: head?.cost,
     bottomBar: false,
   });
-  return (
-    <ChatHeadContext value={setHead}>
-      <OpenChat project={project} chatKey={opened.key} showProject={home} />
-    </ChatHeadContext>
+  return <OpenChat project={project} chatKey={opened.key} showProject={home} />;
+}
+
+/** What the header of the opened chat, `opened`, says (`ChatHeadContext`), never the chat's opened before it. */
+function useOpenedHead(opened: string | undefined) {
+  const [said, setSaid] = useState<{ opened: string | undefined; head: ChatHead | null }>();
+  const setHead = useCallback(
+    (head: ChatHead | null) => {
+      setSaid({ opened, head });
+    },
+    [opened],
   );
+  return { head: said?.opened === opened ? (said?.head ?? undefined) : undefined, setHead };
 }
 
 /** Marks the opened chat read whenever it is unread in the list (opened now, or a message came while open). */
@@ -125,6 +135,11 @@ export function ChatsView({
   const none = chats.data?.length === 0;
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
+  const { head, setHead } = useOpenedHead(openedId);
+  const listed = useMemo(
+    () => followHeader(chats.data ?? [], openedId, head),
+    [chats.data, openedId, head],
+  );
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
   // on a narrow window the tab opens on its list, and History opens none by itself (`chatToOpen`)
   const next =
@@ -153,7 +168,7 @@ export function ChatsView({
           )}
           {chats.data && (
             <ChatList
-              chats={chats.data}
+              chats={listed}
               showProject={home}
               opened={openedId}
               filter={filter}
@@ -187,7 +202,9 @@ export function ChatsView({
       {beside && <PanelHandle name={LIST_PANEL.name} sized={sized} />}
       {opened ? (
         <OpenedAccess home={home} project={opened.project}>
-          <OpenedPane opened={opened} chat={openedChat} home={home} />
+          <ChatHeadContext value={setHead}>
+            <OpenedPane opened={opened} chat={openedChat} head={head} home={home} />
+          </ChatHeadContext>
         </OpenedAccess>
       ) : (
         chats.data &&

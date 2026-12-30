@@ -46,14 +46,13 @@
 
   const crumbs = M.taskCrumbs("#245");
   const head = (state, facts = "1 turn · $0.38") => ({ crumbs, title: "Rename the queue states", facts, state });
-  const WAITING = ["waiting", "Waiting for you"];
   const TABS = [["Chat"], ["Plan", 5]];
   const phoneCommit = (ready, count, label = "Commit plan") => (ready ? btn(count ? `${label} ${mono(count)}` : label, { size: "sm", variant: "default", icon: "done" }) : undefined);
 
   /** A planning chat waiting for the person: its composer, normal, or with what the options change. */
   const waiting = (rows, o = {}) => ({
     opened: "c-12",
-    head: head(o.state ?? WAITING, o.facts),
+    head: head(o.ready ? M.SAYS.readyToCommit : M.SAYS.yourTurn, o.facts),
     rows,
     composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.label, count: o.count ?? "2 + 3" }) }),
     panel: M.plan({ tab: o.tab ?? "Spec", live: "done", editable: !o.readOnly, open: o.open }),
@@ -73,11 +72,18 @@
 
   const working = (rows, o = {}) => ({
     opened: "c-12",
-    head: head(["running", "Thinking", true]),
+    head: head(o.state ?? M.SAYS.answering),
     rows,
     composer: M.composer({ pauseOff: true, model: "closed", sendPrimary: true, after: M.commit(), line: o.line }),
     panel: M.plan({ tab: "Spec", live: "live" }),
     phone: { tabs: TABS, composer: M.phoneComposer({ line: o.line }) },
+  });
+
+  /** Its turn cannot go on until a runner is back: the row and the live turn say why, the header Paused alone. */
+  const NO_RUNNER_NOW = "No runner is connected";
+  const paused = () => ({
+    ...working([...ASKED, H2, M.pausedTurn(NO_RUNNER_NOW)], { state: M.SAYS.paused }),
+    row: { why: NO_RUNNER_NOW, last: "Yes, with what it waits for", age: "2 min ago" },
   });
 
   const BACKGROUND = M.live("Waiting for 1 agent and 1 command", "1m 12s", {
@@ -97,7 +103,8 @@
   const OPENED = ["ok", `<a href="#">Opened #418</a>`];
   const committing = () => ({
     opened: "c-12",
-    head: head(["running", "Committing the plan", true], "2 turns · $0.86"),
+    row: { last: "The plan is complete: two spec files and three tasks, the first one ready.", age: "just now" },
+    head: head(M.SAYS.committing, "2 turns · $0.86"),
     rows: [...DONE, M.action("running", "Committing the plan", [PUSHED, OPENED, ["now", "Merge once GitHub's rules allow it", "18s"], ["next", "Write the tasks"]])],
     composer: M.composer({ off: true, placeholder: "Ask for a follow-up…", after: M.commit() }),
     panel: M.plan({ tab: "Tasks", live: "done" }),
@@ -127,7 +134,7 @@
   /** A draft: its run ended and kept; a message resumes it, Discard draft beside Send. No plan yet, so no panel. */
   const draft = () => ({
     opened: "c-11",
-    head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.12", state: ["queued", "Draft saved"] },
+    head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.12", state: M.SAYS.draft },
     rows: DRAFT_ROWS,
     composer: M.composer({ discard: "Discard draft", pause: false, sendPrimary: true }),
     panel: "",
@@ -146,7 +153,7 @@
     "New chat: no pool can run it": () => newChat(false, BLOCKED),
     "First message sent": () => ({
       ...newChat(),
-      head: { crumbs: M.taskCrumbs(), title: "New chat", state: ["running", "Starting", true] },
+      head: { crumbs: M.taskCrumbs(), title: "New chat", state: M.SAYS.answering },
       rows: [M.user("Archive runs older than 90 days, but keep their costs on Insights.", { note: "Sending" }), M.live("Preparing the workspace", "3s")],
       composer: M.composer({ discardOff: true, pauseOff: true, model: "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
     }),
@@ -160,6 +167,7 @@
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
     "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", count: "", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
     Committing: committing,
+    Paused: paused,
     "Commit failed": failed,
     "Plan committed": committed,
     Draft: draft,

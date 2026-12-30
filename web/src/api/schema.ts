@@ -4547,6 +4547,7 @@ export interface components {
             last_author_type: components["schemas"]["AuthorType"];
             /** Last Message */
             last_message: string;
+            paused?: components["schemas"]["RunPause"] | null;
             /** Project */
             project: string;
             /** Run Id */
@@ -4555,7 +4556,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "answering" | "your_turn" | "ready_to_commit" | "ready_for_pr" | "in_review" | "draft";
+            state: "answering" | "your_turn" | "ready_to_commit" | "committing_plan" | "ready_for_pr" | "opening_pr" | "saving_draft" | "paused" | "in_review" | "draft";
             /** Title */
             title: string;
             /** Unread */

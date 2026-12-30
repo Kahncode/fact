@@ -181,7 +181,7 @@ test.describe("on a phone", () => {
       await rows.getByRole("button", { name: new RegExp(TITLES[1]) }).click();
       const header = page.getByRole("banner");
       await expect(header.getByRole("heading", { level: 1 })).toHaveText(TITLES[1]);
-      await expect(header.getByRole("status")).toHaveText("Waiting for you");
+      await expect(header.getByRole("status")).toHaveText("Your turn");
       await expect(header).toContainText(/demo · .* · \$/);
       await expect(rows).toHaveCount(0);
       await expect(bottomBar).toHaveCount(0);

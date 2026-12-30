@@ -1,21 +1,28 @@
 import type { Schemas } from "@/api/client";
-import type { Status } from "@/lib/status";
+import type { ChatHead } from "@/lib/chat-head";
+import type { ChatState, ChatWord } from "@/lib/chat-state";
 
 // What a Chats row says (docs/spec/ui-chats.md, Chats): each state's status dot and word, the order
 // (latest message first, so a chat moves up whenever either side writes), and the filters with their counts.
 
 export type Chat = Schemas["ChatOut"];
-export type ChatState = Chat["state"];
+/** A row of the list: the open chat's follows its header, how it ended included until the list drops it. */
+export type ListedChat = Chat & { ended?: ChatWord | undefined };
 /** A chat that ended, a row of the History. */
 export type EndedChat = Schemas["EndedChatOut"];
 export type ChatOutcome = EndedChat["outcome"];
 export type ChatFilter = "all" | "your_turn" | "history";
 
-export const CHAT_STATES: Record<ChatState, { status: Status; word: string; pulse?: boolean }> = {
+/** Each state's dot and word, in the chat's row and in its header. */
+export const CHAT_STATES: Record<ChatState, ChatWord> = {
   answering: { status: "running", word: "Answering…", pulse: true },
   your_turn: { status: "waiting", word: "Your turn" },
   ready_to_commit: { status: "passed", word: "Ready to commit" },
+  committing_plan: { status: "running", word: "Committing the plan…", pulse: true },
   ready_for_pr: { status: "passed", word: "Ready for PR" },
+  opening_pr: { status: "running", word: "Opening the PR…", pulse: true },
+  saving_draft: { status: "running", word: "Saving the draft…", pulse: true },
+  paused: { status: "paused", word: "Paused" },
   in_review: { status: "waiting", word: "In review" },
   draft: { status: "queued", word: "Draft" },
 };
@@ -49,7 +56,7 @@ export function workflowTag(chat: Pick<Chat, "workflow">): string {
 }
 
 /** The chats, latest message first. */
-export function sortChats(chats: readonly Chat[]): Chat[] {
+export function sortChats<T extends Chat>(chats: readonly T[]): T[] {
   return [...chats].sort((a, b) => Date.parse(b.last_at) - Date.parse(a.last_at));
 }
 
@@ -58,8 +65,26 @@ export function isYourTurn(chat: Pick<Chat, "state">): boolean {
   return chat.state === "your_turn";
 }
 
-export function filterChats(chats: readonly Chat[], filter: ChatFilter): Chat[] {
+export function filterChats<T extends Chat>(chats: readonly T[], filter: ChatFilter): T[] {
   return filter === "your_turn" ? chats.filter(isYourTurn) : [...chats];
+}
+
+/** The chats with the open one, `opened`, as its header says it, whatever the list last read. */
+export function followHeader(
+  chats: readonly Chat[],
+  opened: string | undefined,
+  head: ChatHead | undefined,
+): ListedChat[] {
+  return chats.map((chat) =>
+    head?.state && chatId(chat) === opened
+      ? {
+          ...chat,
+          state: head.state,
+          paused: head.paused ?? null,
+          ended: head.ended ? head.said : undefined,
+        }
+      : chat,
+  );
 }
 
 /** Where a chat opens: its project's Chats tab, the chat open beside the list. */

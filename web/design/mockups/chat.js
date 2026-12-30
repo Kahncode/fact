@@ -6,7 +6,7 @@
   const M = MK_CHATS;
   const ORDER = [
     "New chat", "New chat: model picker open", "New chat: no pool can run it", "First message sent", "Answering", "Background work", "Your turn with a question", "Your turn: several options", "Your turn: an open question",
-    "Command menu", "Ready to commit", "Ready to update its task", "Plan: a task opened", "Committing", "Commit failed", "Plan committed", "Draft", "Turn failed",
+    "Command menu", "Ready to commit", "Ready to update its task", "Plan: a task opened", "Committing", "Paused", "Commit failed", "Plan committed", "Draft", "Turn failed",
     "Shows a picture", "Shows a page", "Page full screen", "File uploading", "File deleted", "File not shown",
     "Files attached", "Attached file uploading", "Attached file refused", "Message with files",
     "Discard confirm", "Viewer", "AI edit: Answering", "AI edit: a question", "AI edit: Ready for PR", "AI edit: Opening the PR", "AI edit: In review",
@@ -27,11 +27,17 @@
     return M.session({ head: { ...s.head, home: home ? DATA.project : undefined }, rows: s.rows, composer: s.composer, panel: s.panel });
   };
 
+  /** The row of a state's open chat, for the list's options: what its header says, with `row`, the parts its state changes. */
+  M.openRow = (name) => {
+    const s = M.STATES[name]();
+    return { opened: s.opened, now: { said: s.head.state, ...s.row } };
+  };
+
   function desktop(state) {
     if (state === "Loading") return M.view(M.chatList({ opened: "c-12" }), bare(loading(LOADING, { page: true })));
     if (state === "Error") return M.view(M.chatList({ opened: "c-12" }), bare(`<div style="padding-top:24px">${errorBox(ERROR)}</div>`));
     const s = M.STATES[state]();
-    return M.view(M.chatList({ opened: s.opened, readOnly: state === "Viewer" }), M.open(state)) + (s.overlay ?? "");
+    return M.view(M.chatList({ ...M.openRow(state), readOnly: state === "Viewer" }), M.open(state)) + (s.overlay ?? "");
   }
 
   function phone(state) {

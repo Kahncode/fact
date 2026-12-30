@@ -134,6 +134,7 @@ export function Conversation({
   pending = NO_MESSAGES,
   sentFiles = NO_FILES,
   starting = false,
+  paused,
   onCancel,
   cancelling = false,
   rows = NO_ROWS,
@@ -155,6 +156,8 @@ export function Conversation({
   sentFiles?: readonly PersonFile[];
   /** The chat is being started: what is sent goes into its first turn, above it. */
   starting?: boolean;
+  /** What paused the chat: its live turn says it, else a line of its own at the end. */
+  paused?: Schemas["RunPause"] | null | undefined;
   /** Cancel the message queued behind the running turn (`session.queued`). */
   onCancel?: () => void;
   cancelling?: boolean;
@@ -224,6 +227,7 @@ export function Conversation({
             project={project}
             phase={thinking ? session.phase : undefined}
             starting={starting}
+            paused={paused ?? undefined}
           />
         )}
         {session?.queued && (
@@ -238,6 +242,9 @@ export function Conversation({
         )}
         {queues && sent}
         {tail}
+        {paused && !turn && (
+          <LiveTurn run={undefined} stageId={undefined} project={project} paused={paused} />
+        )}
       </ol>
     </section>
   );

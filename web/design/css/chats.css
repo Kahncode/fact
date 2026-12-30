@@ -6,6 +6,8 @@
 .fx-chatlist { width: 256px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px 12px; border-right: 1px solid var(--border); }
 .fx-chatlist .fx-chats { width: auto; }
 .fx-chatlist .fx-chats li { cursor: pointer; } .fx-chatlist .fx-chats .tags { display: flex; gap: 4px; margin-top: 2px; }
+/* what paused a chat, under its state in its row and beside Paused in its live turn */
+.fx-chats .why, .fx-live .why { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted-foreground); }
 .fx-chatlist .foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); }
 .fx-chatlist h2 { font-size: 18px; line-height: 28px; }
 .fx-chatnone { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 16px; }

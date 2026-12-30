@@ -253,18 +253,26 @@ A chat is a task whose last run that is open or started is a session run, planni
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names.
 
+Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat_states.py`):
+
 | State | When |
 | --- | --- |
-| `draft` | the run ended |
-| `answering` | the person spoke last in the open run, or nobody yet |
-| `your_turn` | the agent or fact spoke last |
-| `ready_to_commit` | the same, and the session may commit now |
-| `ready_for_pr` | an AI edit's, or a chat's on results, which may open its PR now |
-| `in_review` | its run opened that PR, still open |
+| `in_review` | its run opened its PR, still open: an AI edit's, or a chat's on results |
+| `draft` | the run ended, however it ended |
+| `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
+| `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
+| `opening_pr` | the same, in a chat that opens its own PR: an AI edit's, or one on results |
+| `saving_draft` | the session is `stopping` |
+| `ready_to_commit` | the session waits and may commit now |
+| `ready_for_pr` | the same, in a chat that opens its own PR |
+| `your_turn` | the agent or fact spoke last, and none of the above; also when the status cannot be read |
+| `paused` | in place of `answering`, `committing_plan`, `opening_pr` or `saving_draft`, while its run is paused (`paused_runs`, [runs](../spec/runs.md#a-paused-run)); `paused` on the chat then says what paused it |
 
-Only the workflow knows `ready_to_commit` and `ready_for_pr`, so its status query is asked, for the chats where the agent spoke last alone. One that does not answer within 3 s reads `your_turn`, and so does one whose last commit failed (`commit_error`), until the agent says the plan is complete again.
+Only the workflow knows what its session does, so its status query is asked, for the open runs where the agent or fact spoke last alone. One that does not answer within 3 s reads `your_turn`, and so does one whose last commit failed (`commit_error`), until the agent says the plan is complete again. The pauses are read once for the list, for the chats going on by themselves alone.
 
-`GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs and who spoke last in each, then ask the workflows as the list does.
+`GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs and who spoke last in each, ask the workflows as the list does and apply the same rule. They read no pause, since a paused chat is never `your_turn`.
+
+The open chat's header applies the rule to what its page has read (`web/src/lib/chat-state.ts`), and its row follows the header (`followHeader`, `web/src/components/chats/model.ts`).
 
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
 

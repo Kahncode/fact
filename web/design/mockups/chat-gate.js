@@ -15,7 +15,6 @@
   const DEFAULT = "Help me answer this.";
   const HELP = M.user(DEFAULT);
   const head = (state, facts = "1 turn · $0.21") => ({ crumbs: `${M.taskCrumbs("#228")} / <a href="#"${go("run", "Waiting at a gate: a choice")}>The run's question</a>`, title: TASK.title, facts, state });
-  const YOURS = ["waiting", "Waiting for you"];
   const TABS = [["Chat"], ["Answer"]];
 
   const FIRST = M.turn(
@@ -36,7 +35,7 @@
     const answer = o.answer ?? { text: ANSWER };
     return {
       opened: "c-8",
-      head: head(YOURS, o.facts),
+      head: head(M.SAYS.yourTurn, o.facts),
       rows: o.rows ?? [QUESTION, HELP, FIRST],
       composer: M.composer({ placeholder: PLACEHOLDER, discard: false, model: false, after: buttons(send) }),
       panel: M.answer(answer),
@@ -47,7 +46,7 @@
   /** Chat was just clicked, which sent its default message; what the person sends now goes into its first turn. */
   const starting = (rows, now, seconds) => ({
     opened: "c-8",
-    head: head(["running", now, true], ""),
+    head: head(M.SAYS.answering, ""),
     rows: [QUESTION, HELP, ...rows, M.live(now, seconds, { who: "Agent" })],
     composer: M.composer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, discard: false, pauseOff: true, model: false, sendPrimary: true, sendOff: true }),
     panel: "",
@@ -72,7 +71,7 @@
   };
   const question = () => ({
     ...starting([], "", ""),
-    head: head(YOURS, "1 turn · $0.21"),
+    head: head(M.SAYS.yourTurn, "1 turn · $0.21"),
     rows: [QUESTION, HELP, M.turn(["The spec's sentence is older than the delivery table, so the code is probably right. One thing the code can't tell me."], { who: "Agent", age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") })],
     composer: M.composer({ ask: ASK, discard: false, model: false, sendPrimary: true, sendOff: true }),
     phone: { tabs: false, composer: M.phoneComposer({ ask: ASK, model: false, commit: "" }) },
@@ -99,7 +98,7 @@
   // the person asked for new work too: the panel is the plan's, the answer above it, and Commit plan sends both
   const plan = () => ({
     ...proposed(),
-    head: head(YOURS, "2 turns · $0.64"),
+    head: head(M.SAYS.readyToCommit, "2 turns · $0.64"),
     rows: [
       QUESTION,
       HELP,

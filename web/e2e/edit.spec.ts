@@ -58,7 +58,7 @@ test("Pause keeps a draft edit; a prefilled message waits for Send, which resume
   await startEdit(page);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Draft")).toBeVisible();
 
   await page.goto("/projects/demo/settings");
   await expect(page.getByRole("link", { name: "Draft edit" })).toBeVisible();
@@ -67,10 +67,10 @@ test("Pause keeps a draft edit; a prefilled message waits for Send, which resume
   await page.getByRole("button", { name: "New experiment" }).click();
   const field = page.getByRole("textbox", { name: "Message" });
   await expect(field).toHaveValue(/experiment/);
-  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Draft")).toBeVisible();
   await field.fill("Fix the import error in standard.py");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Your turn")).toBeVisible();
   await expect(page).toHaveURL(EDIT_URL);
 });
 
