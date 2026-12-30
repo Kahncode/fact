@@ -8,23 +8,28 @@ the `read_started_tasks` control activity), never from the issue's status, which
 
 `started_refusal` says why a proposal may not be written: an edit of a started task, the session's own included, or a
 session task replaced or made to wait while one of its runs (not the committing run itself) is open and not waiting at
-a gate, or dropped (`goes_on` with Drop) while one is open or left its change set open, as the card's Drop refuses. A run waiting at a gate is ended by the commit (`fact.api.routers.plan_endings`), and a started task whose runs
+a gate, a task the plan closes (`fact.core.plan_closes`) or the session's own dropped (`goes_on` with Drop) while one is open or left its change set open, as the card's Drop refuses. A run waiting at a gate is ended by the commit (`fact.api.routers.plan_endings`), and a started task whose runs
 all ended may be replaced or made to wait; a new task may name a started one as its parent or blocker. Commit plan checks it
 before the spec lands, and `apply_proposal` again before its first write, since a task may start in between.
 
-Once a commit began writing tasks, a run created since never counts (`before`): the commit's own writes may have
+Closing also needs the task to be an issue of the tracker: `CheckedTasks.untracked` are those that are not.
+
+Once a commit began writing tasks, a run created since never counts for an edit or the session's task (`before`): the commit's own writes may have
 started it (the scheduler starts the session's own task once an edit marks it ready), so a retry, or committing again
-after a write failed halfway, finishes the rest rather than refusing what it wrote itself.
+after a write failed halfway, finishes the rest rather than refusing what it wrote itself. A task to close is refused all the same: nothing closes a
+task under a run.
 """
 
 from datetime import datetime
 
+from fact.core.plan_closes import untracked_refusal
 from fact.core.plan_subjects import AnswerAction, SubjectFate
 from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 from pydantic import BaseModel, ConfigDict, Field
 
-STARTED_TASK_ERROR = "TaskStarted"  # the `ApplicationError` type of `apply_proposal`'s refusal
+# the `ApplicationError` type of `apply_proposal`'s refusal; its one detail is the attempt refused (1: nothing written)
+STARTED_TASK_ERROR = "TaskStarted"
 _ENDED = {SubjectFate.REPLACED: "replaced", SubjectFate.WAITS: "made to wait"}  # for a refusal's words
 
 
@@ -56,31 +61,48 @@ class StartedTasks(BaseModel):
 
 
 class StartedTasksInput(BaseModel):
-    """Read which of `keys` a run has started; `run_id` is the run asking, `project` the one whose tasks they are."""
+    """
+    Read which of `keys` a run has started; `run_id` is the run asking, `project` the one whose tasks they are.
+
+    `closes` are those the plan closes, each looked up in the task tracker too.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     run_id: str
     project: str
     keys: list[str]
+    closes: list[str] = Field(default_factory=list)
+
+
+class CheckedTasks(StartedTasks):
+    """The started tasks as the commit's check reads them, with the tasks it closes that the tracker does not have."""
+
+    untracked: list[str] = Field(default_factory=list)
+
+
+def started_input(proposal: Proposal, task_key: str | None, run_id: str, project: str) -> StartedTasksInput:
+    """Return what the check of `proposal` reads: `checked_keys`, and the tasks it closes."""
+    closes = [close.key for close in proposal.close]
+    return StartedTasksInput(run_id=run_id, project=project, keys=checked_keys(proposal, task_key), closes=closes)
 
 
 def checked_keys(proposal: Proposal, task_key: str | None) -> list[str]:
-    """Return the tasks committing `proposal` would edit, replace, make wait or drop: what `started_refusal` needs the runs of."""
-    keys = [edit.key for edit in proposal.edit]
+    """Return the tasks committing `proposal` would edit, close, replace, make wait or drop: what `started_refusal` needs the runs of."""
+    keys = [*(edit.key for edit in proposal.edit), *(close.key for close in proposal.close)]
     if task_key is not None and (_ends(proposal, task_key) or _drops(proposal, task_key)):
         keys.append(task_key)
     return list(dict.fromkeys(keys))
 
 
 def started_refusal(
-    proposal: Proposal, task_key: str | None, started: StartedTasks, own_run: str, before: datetime | None = None
+    proposal: Proposal, task_key: str | None, started: CheckedTasks, own_run: str, before: datetime | None = None
 ) -> str | None:
     """
     Say why `proposal` may not be written, given the runs `started` on its tasks; None when it may.
 
     `task_key` is the session's own task, `own_run` the run committing it, which never counts; nor does a run created
-    at or after `before`, when the commit began writing tasks (module docstring).
+    at or after `before`, when the commit began writing tasks, but for a task to close (module docstring).
     """
     runs: dict[str, list[StartedRun]] = {}
     for run in started.runs:
@@ -105,7 +127,18 @@ def started_refusal(
         )
     if _drops(proposal, task_key) and (dropped := _drop_refusal(runs.get(task_key or "", []))) is not None:
         problems.append(f"{task_key} cannot be dropped: {dropped}")
+    problems += _close_refusals(proposal, started, own_run)
     return ". ".join(problems) + "." if problems else None
+
+
+def _close_refusals(proposal: Proposal, started: CheckedTasks, own_run: str) -> list[str]:
+    """Say why each task the proposal closes may not be: as Drop refuses it, or not in the tracker."""
+    problems = [untracked] if (untracked := untracked_refusal(started.untracked)) is not None else []
+    for close in proposal.close:
+        runs = [r for r in started.runs if r.run_id != own_run and r.task_key.lower() == close.key.lower()]
+        if (why := _drop_refusal(runs)) is not None:
+            problems.append(f"{close.key} cannot be closed: {why}")
+    return problems
 
 
 def _ends(proposal: Proposal, task_key: str | None) -> bool:

@@ -117,6 +117,28 @@
   /** The same proposing Drop, which takes no instructions: what it does, nothing to edit. */
   const taskDrop = () => answer({ head: "Answer: Drop", text: ["fact closes the task as not planned."], fixed: true });
 
+  // the tasks a plan closes, after its new and edited ones: what it does with each, its title, the reason, its own text
+  const CLOSES = [
+    { how: "drop", key: "#250", title: "Scrub database text off the event loop", reason: "Not worth a run: the longest transcript takes 40 ms since the last release.", text: "Scrubbing a long transcript blocks the API's event loop for up to a second. Move it to a thread." },
+    { how: "done", key: "#238", title: "Say what a queued task waits for", reason: "The queue has said it since #231 merged.", text: "A queued task says only Blocked. Name what it waits for, linked." },
+  ];
+  /** A task to close: its marker, key, title and reason, and its Details; no planned or ready toggle, nothing to edit. */
+  function closeCard({ how, key, title, reason, text }, { open = false, committed = false } = {}) {
+    const marker = chip(how === "drop" ? "queued" : "passed", how === "drop" && committed ? "dropped" : how);
+    const actions = `<div class="row" style="flex-wrap:wrap">${btn("Ask the planner about this", { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div>`;
+    const details = `<details class="det"${open ? " open" : ""}><summary><svg class="fx-icon"><use href="#i-more"/></svg>Details</summary><div class="body"><p>${text}</p>${actions}</div></details>`;
+    return `<div class="fx-surface fx-pcard"><div class="top">${marker}${taskRef(key)}</div><div class="t">${title}</div><p class="fx-reading" style="color:var(--ink-muted)">${reason}</p>${details}</div>`;
+  }
+  /** The tasks of a plan that closes some: one new, two to close. o: { open (the first's Details), committed }. */
+  function closesBody(o = {}) {
+    const note = o.committed ? "" : `<p class="fx-panelnote">Your edits reach the planner with your next message.</p>`;
+    const made = pcard({ badge: o.committed ? "created" : "new", key: o.committed && "#252", title: "Time every scrub in the logs", ready: true, tags: ["type:feature", "complexity:standard"], off: o.committed });
+    return note + made + CLOSES.map((c, i) => closeCard(c, { open: o.open && i === 0, committed: o.committed })).join("");
+  }
+  const closesPlan = (o = {}) => panel("Plan", seg([["Spec", 0], ["Tasks", 3]], "Tasks"), o.committed ? undefined : "done", closesBody(o));
+  /** The same in the narrow layout's Plan tab. */
+  const phoneClosesPlan = (o) => `<div class="panel"><h3>Tasks ${mono("3")}</h3>${closesBody(o)}</div>`;
+
   /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
   function phonePlan() {
     const tasks = tasksBody({ editable: true });
@@ -124,5 +146,5 @@
     return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
   }
 
-  Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan });
+  Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan, closesPlan, phoneClosesPlan });
 })();

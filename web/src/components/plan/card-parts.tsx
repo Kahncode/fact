@@ -15,15 +15,18 @@ import type { Status } from "@/lib/status";
 // What every card of the Tasks tab shares: its badge, the planned/ready toggle, its chips, its actions and the form
 // that edits its title, body and acceptance criteria.
 
-export type Badge = "new" | "edited" | "created";
+export type Badge = "new" | "edited" | "created" | "drop" | "dropped" | "done";
 
 const BADGE_STATUS: Record<Badge, Status> = {
   new: "passed",
   edited: "waiting",
   created: "passed",
+  drop: "queued",
+  dropped: "queued",
+  done: "passed",
 };
 
-/** Whether the card's task is new, an edit of an existing one, or created by the commit: a small status chip. */
+/** Whether the card's task is new, an edit of an existing one, created by the commit, or one to close: a small status chip. */
 export function CardBadge({ badge }: { badge: Badge }) {
   return (
     <StatusChip size="sm" status={BADGE_STATUS[badge]}>
@@ -78,7 +81,8 @@ export function CardActions({
 }: {
   disabled: boolean;
   editDisabled?: boolean;
-  onEdit: () => void;
+  /** None: a task to close has nothing to edit. */
+  onEdit?: () => void;
   onAsk: () => void;
   onRemove: () => void;
 }) {
@@ -86,16 +90,18 @@ export function CardActions({
   const showChat = useContext(ShowChatContext);
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        writes
-        size="sm"
-        variant="secondary"
-        disabled={disabled || editDisabled}
-        onClick={onEdit}
-      >
-        <Icon name="edit" />
-        Edit
-      </Button>
+      {onEdit && (
+        <Button
+          writes
+          size="sm"
+          variant="secondary"
+          disabled={disabled || editDisabled}
+          onClick={onEdit}
+        >
+          <Icon name="edit" />
+          Edit
+        </Button>
+      )}
       <Button
         writes
         size="sm"

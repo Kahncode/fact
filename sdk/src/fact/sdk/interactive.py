@@ -114,6 +114,7 @@ class InteractiveSteps(InteractiveActionSteps):
                 if action.action == SessionActionType.FINISH:
                     return session.output
                 if action.action == SessionActionType.COMMIT:
+                    self.run.plan_commit.committed_by = action.author
                     if await self._commit(session):
                         return session.output
                     continue

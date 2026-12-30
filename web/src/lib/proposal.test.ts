@@ -9,6 +9,7 @@ const PROPOSAL: Proposal = {
     { ref: "ui", title: "ui", parent: "api", depends_on: ["api", "gh:acme/app#3"] },
   ],
   edit: [{ key: "gh:acme/app#4", depends_on: ["api"] }],
+  close: [],
 };
 
 test("removing a task moves its sub-issues up to its parent and drops it from every dependency", () => {
@@ -18,6 +19,7 @@ test("removing a task moves its sub-issues up to its parent and drops it from ev
       { ref: "ui", title: "ui", parent: "epic", depends_on: ["gh:acme/app#3"] },
     ],
     edit: [{ key: "gh:acme/app#4", parent: null, depends_on: [] }],
+    close: [],
   });
 });
 

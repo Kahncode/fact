@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from fact.core.plan_subjects import AnswerAction, SubjectFate, TaskAnswer
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
-from fact.core.started_tasks import StartedRun, StartedTasks, checked_keys, started_refusal
+from fact.core.started_tasks import CheckedTasks, StartedRun, checked_keys, started_refusal
 
 SUBJECT, OTHER = "gh:acme/widget#5", "gh:acme/widget#6"
 OWN_RUN = "plan-1"
@@ -22,10 +22,10 @@ T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 def _runs(
     *runs: tuple[str, str, bool], at: datetime = T0, waiting: bool = False, in_review: bool = False
-) -> StartedTasks:
+) -> CheckedTasks:
     facts = {"created_at": at, "in_review": in_review}
     started = [StartedRun(task_key=k, run_id=r, open=o, waiting=o and waiting, **facts) for k, r, o in runs]
-    return StartedTasks(runs=started)
+    return CheckedTasks(runs=started)
 
 
 @pytest.mark.parametrize(
@@ -48,7 +48,7 @@ def _runs(
     ],
 )
 def test_it_refuses_an_edit_of_a_started_task_and_ending_one_whose_run_works(
-    proposal: Proposal, runs: StartedTasks, refused: list[str] | None
+    proposal: Proposal, runs: CheckedTasks, refused: list[str] | None
 ) -> None:
     problem = started_refusal(proposal, SUBJECT, runs, OWN_RUN)
 

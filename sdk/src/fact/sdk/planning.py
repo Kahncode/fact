@@ -9,7 +9,8 @@ proposal on the run (the `proposal` output). **Commit plan** is one operation, i
    the planning paths, then squash-merge it as soon as GitHub's own rules allow it, as one commit under the proposal's
    `commit_title` (required once the spec changed: there is no default) and its `decisions`, followed by the PR's
    link and the tasks (`fact.core.plan_message`).
-2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; then what the
+2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; then the tasks it
+   closes, each with its reason (`fact.core.plan_closes`); then what the
    proposal's `subject` says of the session's own tracker task (it stays, goes on with the `answer`, waits for the
    tasks created, is updated or is replaced: `fact.core.plan_subjects`). `fact.core.subject_refusal` refuses,
    before anything lands, a subject that does not fit, such as one leaving an idea an idea. A gate's chat's plan is
@@ -22,7 +23,8 @@ lands. `apply_proposal` checks again before its first write, since a task may st
 then, it writes nothing, and committing again once the edits are removed writes the rest. The component keeps when
 the run first began writing tasks (`writing_since`, workflow state, so it survives a worker restart) and both checks
 ignore a run created since, which the commit's own writes may have started: a write that failed halfway is finished
-by the retry or the next commit rather than refused. A refused write wrote nothing, so it forgets that time.
+by the retry or the next commit rather than refused. A write refused on its first attempt wrote nothing, so it forgets
+that time; one refused on a retry (a run started on a task to close) may have written some tasks, so it keeps it.
 
 fact never pushes a default branch: it changes only through the PR, so it can carry a ruleset no installation token
 bypasses (`docs/spec/security.md`, Security strategy). Each part is a step of the running action, in the session's
@@ -50,9 +52,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
     from fact.core.started_tasks import (
         STARTED_TASK_ERROR,
-        StartedTasks,
-        StartedTasksInput,
-        checked_keys,
+        CheckedTasks,
+        started_input,
         started_refusal,
     )
     from fact.core.subject_refusal import subject_refusal
@@ -71,6 +72,7 @@ OPEN_PR_STEPS = (("save", "Save the changes"), ("open_pr", "Open the PR"))
 class PlanningSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
+        self.committed_by = ""  # who pressed the last commit (`fact.sdk.interactive`), named on each task it closes
         self.writing_since: datetime | None = None  # when the run first began writing tasks (module docstring)
 
     async def open_pr(self, description: PRDescription) -> str:
@@ -144,20 +146,20 @@ class PlanningSteps(Component):
         except ActivityError as exc:
             self.run.raise_if_stopped()
             if (refusal := _started_refusal(exc)) is not None:
-                msg = f"the spec landed, but no task was written: {refusal} Then commit again to write the rest."
+                written = "no task was written" if self.writing_since is None else "not every task was written"
+                msg = f"the spec landed, but {written}: {refusal} Then commit again to write the rest."
             else:
                 msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
             raise CommitError(msg) from exc
 
     async def _refuse_started(self, proposal: Proposal, task_key: str) -> None:
-        """Refuse, before anything lands, a proposal editing a started task, or ending one whose run is working."""
+        """Refuse, before anything lands, a proposal editing a started task, or ending or closing one its runs hold."""
         run = self.run
-        keys = checked_keys(proposal, task_key)
-        if not keys:
+        spec = started_input(proposal, task_key, run.input.run_id, run.input.project)
+        if not spec.keys:
             return
-        spec = StartedTasksInput(run_id=run.input.run_id, project=run.input.project, keys=keys)
         try:
-            started = await run.activity(READ_STARTED_TASKS, spec, StartedTasks)
+            started = await run.activity(READ_STARTED_TASKS, spec, CheckedTasks)
         except ActivityError as exc:
             run.raise_if_stopped()
             msg = f"which tasks a run has started could not be read, nothing landed: {exc.cause or exc}. Commit again."
@@ -186,6 +188,8 @@ class PlanningSteps(Component):
             proposal=proposal,
             notify=notify,
             task_key=task_key,
+            author=self.committed_by,
+            session_url=run.input.run_url or "",
             idea=task_key is not None and self._idea(),
             human=task_key is not None and self._human(),
             gate=task_key is not None and self._gate(),
@@ -194,12 +198,12 @@ class PlanningSteps(Component):
         try:
             result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
         except ActivityError as exc:
-            if fresh and _started_refusal(exc):  # it wrote nothing: nothing of this run started since
+            if fresh and _refused_at_once(exc):  # it wrote nothing: nothing of this run started since
                 self.writing_since = None
             raise
         replaced = [result.replaced] if result.replaced else []
-        await run.lifecycle.record_tasks(result.created, [*result.edited, *replaced])
-        await run.lifecycle.record_step_tasks(list(result.created.values()), [*result.edited, *replaced])
+        await run.lifecycle.record_tasks(result.created, [*result.edited, *replaced], result.closed)
+        await run.lifecycle.record_step_tasks(list(result.created.values()), [*result.edited, *replaced], result.closed)
         return result
 
     def _idea(self) -> bool:
@@ -217,15 +221,22 @@ class PlanningSteps(Component):
 
 def _written(result: ApplyResult) -> str:
     """Say what the commit wrote: the keys created, edited and closed."""
+    closed = [*result.closed, *([result.replaced] if result.replaced else [])]
     parts = [
         f"created {', '.join(result.created.values())}" if result.created else "",
         f"edited {', '.join(result.edited)}" if result.edited else "",
-        f"closed {result.replaced}" if result.replaced else "",
+        f"closed {', '.join(closed)}" if closed else "",
     ]
     return "; ".join(p for p in parts if p) or "no task to write"
 
 
 def _started_refusal(exc: ActivityError) -> str | None:
-    """Return why Apply refused the proposal for a started task (`started_refusal`), writing nothing; else None."""
+    """Return why Apply refused the proposal for a started task (`started_refusal`); else None."""
     refused = isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR
     return exc.cause.message if refused else None
+
+
+def _refused_at_once(exc: ActivityError) -> bool:
+    """Whether Apply's first attempt was refused, so nothing was written: an attempt before a later one may have."""
+    cause = exc.cause
+    return isinstance(cause, ApplicationError) and cause.type == STARTED_TASK_ERROR and tuple(cause.details) == (1,)

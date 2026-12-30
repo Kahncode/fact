@@ -50,7 +50,7 @@ A gate's card follows what it needs: Done for an action, Answer for a question, 
 
 The gate to answer (`gate_id`), why a task is held (`held_reason`), why a review is asked (`review_reasons`), the step a scrubbed secret came from (`step_id`) and whether an item only informs (`informs`) are fields of the notification, never parsed from its title, body or key. A review sent without reasons lists none, and a hold without one shows its body or a general line.
 
-A held task offers Reschedule after a run's end, or Done when a person had to act, each with optional instructions for the next run. It has no Stop, since no run is open, and Chat for someone who would rather discuss the task. While the task's chat holds a proposed task or edit, or a commit title for its spec changes, Done and Reschedule (Done and Drop on a human task's card) ask to confirm first, since answering settles the chat and discards its plan (`chatHoldsPlan`, `lib/planning-draft.ts`).
+A held task offers Reschedule after a run's end, or Done when a person had to act, each with optional instructions for the next run. It has no Stop, since no run is open, and Chat for someone who would rather discuss the task. While the task's chat holds a proposed task, edit or close, or a commit title for its spec changes, Done and Reschedule (Done and Drop on a human task's card) ask to confirm first, since answering settles the chat and discards its plan (`chatHoldsPlan`, `lib/planning-draft.ts`).
 
 A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
 

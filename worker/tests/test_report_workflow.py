@@ -22,6 +22,7 @@ OVERREACH = {
         {"ref": "c", "title": "fix: c", "parent": "gh:other/repo#8"},
     ],
     "edit": [{"key": "gh:acme/widget#1", "add_labels": ["bug"], "ready": True}],
+    "close": [{"key": "gh:acme/widget#2", "action": "drop", "reason": "Not worth it."}],
 }
 CLEAN = {"create": [], "edit": []}
 
@@ -65,7 +66,7 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     assert [o.data["created"] for o in result.outputs] == [{"dead": "gh:acme/widget#9"}]
     [step] = fakes.of(RECORD_STEP_OUTCOME)
     assert (step.step_id, step.outcome) == ("step-report", None)  # the report step keeps its outcome
-    assert step.outputs["tasks"] == {"created": ["gh:acme/widget#9"], "edited": []}
+    assert step.outputs["tasks"] == {"created": ["gh:acme/widget#9"], "edited": [], "closed": []}
     assert step.outputs["summary"] == "the report"  # next to what it already recorded
     [applied] = reporter.applied
     assert [t.ready for t in applied.proposal.create] == [False]  # a finding never starts by itself
@@ -82,6 +83,7 @@ async def test_a_report_only_files_tasks_and_only_ties_them_to_each_other() -> N
     assert result.outcome == RunOutcome.SUCCEEDED
     [applied] = reporter.applied
     assert applied.proposal.edit == []  # an injected agent cannot edit or ready another task
+    assert applied.proposal.close == []  # nor close one
     a, b, c = applied.proposal.create
     assert (a.ready, b.parent, b.depends_on, c.parent) == (False, "a", ["a"], None)  # no reference outside the proposal
 

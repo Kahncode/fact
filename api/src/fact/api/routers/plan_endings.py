@@ -18,6 +18,10 @@ three subjects that ask for more:
   its branch stays, so a new task can take code from it. A PR its runs recorded in a repository that is none of the
   project's is left open and named in `not_closed_prs`.
 
+A task the plan closes (`closes`, `fact.core.plan_closes`) is no session's own: `apply_proposal` commented and closed it,
+and the route settles its open chat and resolves its `task_filed`, as Drop does. It is refused (409) unless the committing
+run's stored proposal closes that task.
+
 A gate's chat's plan is about the gated run's task (`docs/spec/asking-a-person.md`, Talking it through): `waits` and
 `replaced` do the same to it, and `goes_on` answers the gate with the plan's `gate_answer` instead, on an internal task
 (a scheduled one) too. A gate already closed is left as it is: the activity's retry, or a person's answer meanwhile.
@@ -35,8 +39,10 @@ from fact.api import run_instructions
 from fact.api.auth.resolvers import by_task
 from fact.api.auth.scope import caller_run, require_run_project, require_run_task
 from fact.api.authors import LOCAL_AUTHOR
+from fact.api.chat_answers import settle_chat
 from fact.api.deps import get_session
 from fact.api.edit_prs import close_prs, open_prs
+from fact.api.filed_notifications import task_triaged
 from fact.api.gate_chats import find_gate
 from fact.api.human_touches import touch
 from fact.api.lookups import project_or_404
@@ -52,8 +58,9 @@ from fact.core.enums import RunStatus, RunTrigger
 from fact.core.gates import GateAnswer
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import Project, Run
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP, AnswerAction, PlanEnding, SubjectFate
+from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.tasks import TaskSource, TaskState, drop_comment, gate_of_chat, is_internal
 from fact.core.tasks.github_fields import is_human_task
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -83,18 +90,29 @@ class PlanEnded(BaseModel):
     not_closed_prs: list[str] = Field(default_factory=list)  # recorded in a repository that is none of the project's
 
 
-async def _planning_run(request: Request, session: AsyncSession, key: str, run_id: str) -> Run:
+async def _planning_run(request: Request, session: AsyncSession, key: str, run_id: str, *, closes: bool) -> Run:
     """
     Return the committing run: a planning run on task `key`, or the chat of a gate its run waits at.
 
-    A run token reaches only its own (403).
+    With `closes`, a planning run whose stored proposal closes `key` instead. A run token reaches only its own (403).
     """
     if (own := caller_run(request)) is not None and own != run_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"a token of run {own} reaches only that run")
     run = await session.get(Run, run_id)
-    if run is None or run.trigger != RunTrigger.PLAN or (await _planned_task(session, run)).lower() != key.lower():
+    if run is None or run.trigger != RunTrigger.PLAN:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"run {run_id} is no planning run")
+    if closes and key.lower() not in await _closed_keys(session, run.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"the proposal of run {run_id} does not close {key}")
+    if not closes and (await _planned_task(session, run)).lower() != key.lower():
         raise HTTPException(status.HTTP_409_CONFLICT, f"run {run_id} is no planning run of {key}")
     return run
+
+
+async def _closed_keys(session: AsyncSession, run_id: str) -> set[str]:
+    """Return the keys, lower-cased, of the tasks the run's stored proposal closes."""
+    query = select(RunOutputRow.data).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
+    proposal = await session.scalar(query) or {}
+    return {close["key"].lower() for close in proposal.get("close") or []}
 
 
 async def _planned_task(session: AsyncSession, run: Run) -> str:
@@ -195,7 +213,13 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
     _check_key(key)
     await require_run_project(request, session, project)
     await require_run_task(request, session, key)
-    run = await _planning_run(request, session, key, body.run_id)
+    run = await _planning_run(request, session, key, body.run_id, closes=body.closes)
+    if body.closes:
+        await settle_chat(request, session, project, key)
+        await task_triaged(session, key)
+        await session.commit()
+        log.info("plan_task_closed", task_key=key, run_id=run.id)
+        return PlanEnded()
     if (gate := gate_of_chat(run.task_key)) is not None and body.subject == SubjectFate.GOES_ON:
         await _answer_gate(request, session, *gate, body)
         return PlanEnded()

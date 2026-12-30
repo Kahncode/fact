@@ -6,7 +6,7 @@ import { SpecChanges } from "@/components/plan/spec-changes";
 import { Section } from "@/components/ui/heading";
 import { useNarrow } from "@/lib/narrow";
 import type { FileChange } from "@/lib/plan-changes";
-import type { asApplied, Proposal } from "@/lib/proposal";
+import { taskCount, type asApplied, type Proposal } from "@/lib/proposal";
 
 // The planning chat's side panel (docs/spec/ui-chats.md, Planning view): the answer the planner proposes for the task,
 // when there is one, above the plan in its Spec and Tasks tabs, shared by a session's page and a chat's before its first
@@ -42,7 +42,7 @@ export function Plan({
   onAsk: (text: string) => void;
 }) {
   const narrow = useNarrow();
-  const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
+  const tasksWritten = taskCount(proposal);
   const spec = <SpecChanges changes={changes} subject={proposal?.commit_title ?? undefined} />;
   const tasks = (
     <ProposalTasks
@@ -57,12 +57,12 @@ export function Plan({
   );
   if (narrow) {
     const hasSpec = changes.length > 0;
-    const hasTasks = taskCount > 0 || written !== undefined;
+    const hasTasks = tasksWritten > 0 || written !== undefined;
     return (
       <PlanPanel label="Plan" live={live}>
         {answer}
         {hasTasks && (
-          <Section id="plan-tasks" title="Tasks" count={taskCount || null}>
+          <Section id="plan-tasks" title="Tasks" count={tasksWritten || null}>
             {tasks}
           </Section>
         )}
@@ -83,7 +83,7 @@ export function Plan({
           tab={tab}
           onTabChange={onTabChange}
           specCount={changes.length}
-          taskCount={taskCount}
+          taskCount={tasksWritten}
         />
       }
       live={live}

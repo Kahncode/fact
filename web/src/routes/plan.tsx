@@ -28,7 +28,7 @@ import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { isDiscarded, isSettled } from "@/lib/planning-draft";
-import { asApplied, asProposal, onlyUpdates } from "@/lib/proposal";
+import { asApplied, asProposal, onlyUpdates, taskCount } from "@/lib/proposal";
 import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { startedTask } from "@/lib/started-task";
@@ -96,7 +96,7 @@ function Planning({
   const changes = latestChanges(run);
   const failed = live?.commit_error != null; // Try again commits the same plan; Commit plan waits for a new one
   const ready = waiting && live?.can_commit === true && !stale && !failed;
-  const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
+  const tasksWritten = taskCount(proposal);
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
   const answer = useAnswer(
     project,
@@ -131,7 +131,7 @@ function Planning({
     task.state === "needs_human" &&
     !proposal?.answer &&
     changes.length === 0 &&
-    taskCount === 0 &&
+    tasksWritten === 0 &&
     written === undefined;
   return (
     <SessionView
@@ -171,7 +171,7 @@ function Planning({
         ) : bare ? undefined : (
           <CommitButton
             why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
-            count={`${String(changes.length)} + ${String(taskCount)}`}
+            count={`${String(changes.length)} + ${String(tasksWritten)}`}
             label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
             pending={commit.isPending}
             onCommit={() => {
@@ -192,7 +192,7 @@ function Planning({
         />
       }
       panelName={answer.alone && "Answer"}
-      panelCount={answer.alone ? undefined : changes.length + taskCount}
+      panelCount={answer.alone ? undefined : changes.length + tasksWritten}
       panel={
         bare ? undefined : answer.alone ? (
           <TaskAnswerPanel

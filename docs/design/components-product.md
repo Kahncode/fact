@@ -94,7 +94,7 @@ One task alone is never folded: "+1 more" would be as wide as its key.
 
 ### StepTasks
 
-`run/step-tasks`. The tasks a step filed, the **Tasks** tab of its output (icon `tasks`), after Files edited: a group for Created and one for Edited (a Label-style title over a card of rows).
+`run/step-tasks`. The tasks a step wrote, the **Tasks** tab of its output (icon `tasks`), after Files edited: a group each for Created, Edited and Closed (a Label-style title over a card of rows).
 
 A row is the task's title linking to its page, its short key (mono, muted) and the tracker badge, or a `TaskLink` when the mirror has no title.
 
@@ -326,13 +326,14 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 
 ### ProposalCard
 
-`plan/proposal-cards`, `plan/edit-card`. A proposed task in the plan's Tasks: a `compact` card, indented 1.5rem per level under its parent.
+`plan/proposal-cards`, `plan/edit-card`, `plan/close-card`. A proposed task in the plan's Tasks: a `compact` card, indented 1.5rem per level under its parent.
 
 - Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed`), the task's key as a link when it has one, and the planned/ready `Segmented` at the right.
 - The title sits under that row, at the card's full width (an edit's old title struck through in `status-failed`, its new one in `status-passed`, the colours of its body's diff). Beside the key, a narrow panel broke a long title into many short lines.
 - Its labels, priority and dependencies are muted `Tag`s.
 - Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit and Ask the planner about this (secondary, small), and Remove behind `⋯`.
 - An edit that changes the body counts the lines added and removed at the row's right (`+2 −1`, mono 12). Opened, the body's source shows whole, its added lines on a `status-passed` tint, its removed ones struck through on a `status-failed` tint.
+- A task to close comes after the others: its chip is `drop` (`queued`, `dropped` once committed) or `done` (`passed`), then its key, its title and the reason in muted ink. It has no toggle, and its Details open the task's own text, with Ask the planner about this and Remove behind `⋯`, never Edit.
 
 ## Settings and Admin
 

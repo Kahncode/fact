@@ -124,6 +124,30 @@
     phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, model: false, commit: split("New chat", { size: "sm" }) }) },
   });
 
+  // a plan that also closes tasks: a card each, after the new one
+  const CLOSES = [
+    M.user("Which of the scrubbing tasks are still worth doing?"),
+    M.turn(["#250 is not worth a run any more, and #238 is done since #231 merged. I would drop the first, close the second as done, and time every scrub instead."], { age: "14 min ago" }),
+    M.user("Yes, close both."),
+    M.turn(["The plan is complete: one new task, and two to close. Nothing waits on #250."], { age: "12 min ago" }),
+  ];
+  const CLOSE_TABS = [["Chat"], ["Plan", 3]];
+  function closing(open = false) {
+    const state = waiting(CLOSES, { ready: true, count: "0 + 3", facts: "2 turns · $0.52", placeholder: "Ask for a change to the plan…" });
+    return { ...state, panel: M.closesPlan({ open }), phone: { ...state.phone, tabs: CLOSE_TABS, tab: "Plan", plan: M.phoneClosesPlan({ open }) } };
+  }
+  function closed() {
+    const state = committed();
+    const made = M.made([["#252", "Time every scrub in the logs"]]);
+    return {
+      ...state,
+      head: head(["passed", "Committed"], "2 turns · $0.55"),
+      rows: [...CLOSES, M.action("done", "Plan committed", [["ok", "Created 1 task and closed 2", made]])],
+      panel: M.closesPlan({ committed: true }),
+      phone: { ...state.phone, tabs: CLOSE_TABS, tab: "Plan", plan: M.phoneClosesPlan({ committed: true }) },
+    };
+  }
+
   const DRAFT_ROWS = [
     M.user("Group the Runs tab by workflow, with each group's count."),
     M.turn(["Two views could do it: a group per workflow in the table, or a filter per workflow in the sidebar.", "Which view first?"], {
@@ -166,6 +190,9 @@
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
     "Ready to update its task": () => ({ ...waiting(DONE, { ready: true, label: "Update task", count: "", tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12", panel: M.updatePlan() }),
+    "Plan that closes tasks": () => closing(),
+    "Plan that closes tasks: a closed task's details": () => closing(true),
+    "Plan that closes tasks: committed": closed,
     Committing: committing,
     Paused: paused,
     "Commit failed": failed,
