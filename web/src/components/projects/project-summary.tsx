@@ -97,12 +97,10 @@ function Week({ summary }: { summary: ProjectSummary }) {
   );
 }
 
-function Name({ summary, className }: { summary: ProjectSummary; className?: string }) {
+function Name({ summary }: { summary: ProjectSummary }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
-      <span className={cn("truncate font-heading font-semibold", className)}>
-        {summary.project.name}
-      </span>
+      <span className="truncate font-heading font-semibold">{summary.project.name}</span>
       {summary.project.paused && <PausedChip />}
     </span>
   );
