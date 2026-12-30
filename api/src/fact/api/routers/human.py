@@ -3,7 +3,8 @@ The person in the loop, through Temporal: answer a gate, steer a run, read its l
 
 A gate is answered by an update, steering is a signal, the status a query, and a stop cancels the workflow; a forced
 stop terminates it and does what the workflow's stop handling would have done to the run and its task
-(`fact.api.stopped_run`).
+(`fact.api.stopped_run`). The gate of a run that failed is answered for its task's next run
+(`fact.api.routers.failed_gates`).
 
 Add instruction sends `instruct` with the text, its author and the time; the workflow gives it to the agent session
 that is running where its harness can, else to the next one, and its `status` says which (`steering`).
@@ -20,12 +21,14 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.gate_chats import find_gate
 from fact.api.human_touches import Touched, touch
 from fact.api.lookups import run_or_404
+from fact.api.routers.failed_gates import answer_failed_gate
 from fact.api.scheduler import run_ended
 from fact.api.stopped_run import Stopped, force_stop
 from fact.api.temporal import no_worker, rpc_error, run_client
-from fact.core.enums import RunStatus
+from fact.core.enums import RunOutcome, RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
     INSTRUCT,
@@ -97,10 +100,18 @@ async def send_answer(run: Run, handle: WorkflowHandle, answer: GateAnswer) -> N
 
 
 @router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
-async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
-    """Answer an open gate; 409 with the workflow's message when that gate is not open."""
-    run, handle = await run_handle(request, session, run_id)
-    await send_answer(run, handle, GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data))
+async def answer_gate(  # noqa: PLR0913, PLR0917 - the route's parameters
+    run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session, background: BackgroundTasks
+) -> Touched:
+    """Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open."""
+    answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data)
+    run = await run_or_404(session, run_id)
+    if run.status == RunStatus.FINISHED and run.outcome == RunOutcome.FAILED:
+        gate = await find_gate(session, run_id, gate_id)
+        await answer_failed_gate(request, session, background, gate, answer, await author_of(request, session))
+    else:
+        run, handle = await run_handle(request, session, run_id)
+        await send_answer(run, handle, answer)
     detail = {"gate_id": gate_id, "decision": body.decision, "note": body.note}
     await audit.record(session, request, "gate.answer", run.id, detail=detail)
     await analytics_runs.gate_answered(session, run, gate_id, body.decision, request.state.viewer.user_id)

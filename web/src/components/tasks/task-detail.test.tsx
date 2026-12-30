@@ -104,6 +104,39 @@ test("a task whose run asks a question is answered on the task's page, as in the
   });
 });
 
+test("a question whose run failed keeps its card and its options, with no run to stop", async () => {
+  const needs = {
+    notification_id: 3,
+    run_id: "r1",
+    notification_type: "gate_waiting" as const,
+    title: "gh:acme/app#1 needs your answer",
+    body: "Which provider first?",
+    task_key: "gh:acme/app#1",
+    link: null,
+    gate_id: "needs_human-1",
+    human_need: "instruction" as const,
+    options: [
+      { label: "Google", meaning: "Most sign-ups.", recommended: true },
+      { label: "GitLab", meaning: "Two teams asked.", recommended: false },
+    ],
+  };
+  const failed = runDetail({ status: "finished", outcome: "failed" });
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(failed)),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, needs }} />);
+
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(within(card).getByRole("button", { name: /Google/ })).toBeEnabled();
+  expect(within(card).getByRole("button", { name: "Answer" })).toBeInTheDocument();
+  await waitFor(() => {
+    expect(within(card).queryByRole("button", { name: /Stop|More/ })).toBeNull();
+  });
+});
+
 test("Mark ready on a task not marked ready calls the API for it", async () => {
   const ready: string[] = [];
   const planned: Schemas["TaskDetail"] = { ...HELD, state: "planned", labels: [], blocked_by: [] };

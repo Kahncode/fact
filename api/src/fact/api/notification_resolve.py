@@ -3,7 +3,8 @@ Resolve notifications once what they asked for no longer applies (`docs/spec/glo
 
 The API resolves them where it records the event, whoever caused it, so a workflow never has to:
 
-- `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
+- `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended other than `failed`. A failed
+  run's is the task's open question (`fact.api.failed_questions`): it resolves once answered, or as a `task_held` does.
 - `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
   task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
   step of the run finished on an approval, a change request, a PR merged or closed (`answers_review`, from the
@@ -11,7 +12,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `deployment_approval`: `fact.api.deployment_resolve`, and its run ended or its change set merged or closed.
 - `run_failed`: its run ended `stopped`.
-- `run_failed` and `task_held`: a later run of the same task was created, but for a
+- `run_failed`, `task_held` and a failed run's `gate_waiting`: a later run of the same task was created, but for a
   planning run: a chat never releases a hold (`docs/spec/planning-sessions.md`, Starting), so its start resolves
   neither, only its `task_filed` and `chat_open`.
 - `chat_open` (`fact.api.chat_open_notifications`): a message recorded in a run of the task (`message_recorded`), a
@@ -49,6 +50,7 @@ asks for are a runner's of the refusals it sent (`POST /runner/refusals/resolve`
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.deployment_resolve import ended_by, moved_past, older_of
 from fact.api.events import ChangeType, changed
+from fact.api.failed_questions import of_failed_run, of_gate
 from fact.api.project_problem_items import RUNNER_HELD
 from fact.api.push_checks import check_now
 from fact.api.quiet import is_quiet
@@ -173,21 +175,22 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
         return
     await resolve(
         session,
-        Notification.notification_type == NotificationType.GATE_WAITING,
-        Notification.dedupe_key == f"{step.run_id}:gate:{gate_id}",
+        of_gate(step.run_id, gate_id),
         how=Resolution.ANSWERED,
     )
 
 
 async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
     """
-    Resolve an ended run's gates; a stopped run's failure; a committed planning run's `chat_open`.
+    Resolve an ended run's gates, but a failed one's (its question outlives it); a stopped run's failure; a committed planning run's `chat_open`.
 
     And the problems of its project's runners when it was the last one open of a paused project (`fell_quiet`).
     """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
-    notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING, NotificationType.DEPLOYMENT_APPROVAL)
+    notification_types: tuple[str, ...] = (NotificationType.DEPLOYMENT_APPROVAL,)
+    if run.outcome != RunOutcome.FAILED:
+        notification_types += (NotificationType.GATE_WAITING,)
     if run.outcome == RunOutcome.STOPPED:
         notification_types += (NotificationType.RUN_FAILED,)
     await resolve(session, Notification.run_id == run.id, Notification.notification_type.in_(notification_types))
@@ -214,7 +217,7 @@ async def run_created(session: AsyncSession, run: Run) -> None:
     """
     Resolve what a run starting answers.
 
-    The failures and holds of the task's earlier runs and its run-less hold, but for a planning run, which releases
+    The failures, holds and open questions of the task's earlier runs and its run-less hold, but for a planning run, which releases
     no hold; the `task_filed` about it (a task a run filed was triaged once it runs, Plan included), and its
     `chat_open` (a message resumed the chat, or the task started).
     """
@@ -222,7 +225,7 @@ async def run_created(session: AsyncSession, run: Run) -> None:
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
     if run.trigger != RunTrigger.PLAN:
-        await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
+        await resolve(session, about, or_(Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN), of_failed_run()))
     await resolve(
         session,
         Notification.notification_type.in_((NotificationType.TASK_FILED, NotificationType.CHAT_OPEN)),
@@ -245,8 +248,9 @@ async def message_recorded(session: AsyncSession, task_key: str) -> None:
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:
-    """Resolve the task's `task_held`, its runs' and its own: the hold was released on the task."""
-    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.TASK_HELD)
+    """Resolve the task's `task_held`, its runs' and its own, and its failed run's question: its hold was released."""
+    held = Notification.notification_type == NotificationType.TASK_HELD
+    await resolve(session, of_task(task_key), or_(held, of_failed_run()))
 
 
 def read_resolves(notification: Notification) -> bool:

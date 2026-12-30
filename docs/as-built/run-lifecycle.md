@@ -101,9 +101,9 @@ The end closes the task, holds it for a person, or says nothing; the table of ev
 
 - Closed: a merged change set, a run whose only output is the tasks it filed, and `nothing_to_do`.
 - Held: `needs_human`, `stopped`, and a change set left open or closed without merging.
-- Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it. A [workflow code error](#workflow-code-errors) counts toward no cap, and the paused pool holds the next start.
+- Nothing: `failed`, unless a gate is open, which [keeps the task held](gates-and-notifications.md#a-run-that-fails-with-a-gate-open). The scheduler starts the task again, until the failure cap holds it. A [workflow code error](#workflow-code-errors) counts toward no cap, and the paused pool holds the next start.
 
-An end that holds or closes the task is reported before the run is recorded finished (`LifecycleSteps.end_run`); a `failed` end says nothing, so it frees the task at once. A run the API ends itself follows the same order (`fact.api.stopped_run.hold_and_stop`).
+An end that holds or closes the task is reported before the run is recorded finished (`LifecycleSteps.end_run`); a `failed` end says nothing, so it frees the task at once, but with a gate open it reports `failed_asking`, and the task stays held. A run the API ends itself follows the same order (`fact.api.stopped_run.hold_and_stop`).
 
 Why: recording the end frees the task, and the [scheduler](scheduler.md) fills the slot in the same request. The hold's label, or the closed issue, must be there first. While its write is retried, the run is still in progress, keeping its task and its slot. A write that fails for good (refused, or out of retries) still lets the run end, its task neither held nor closed.
 
@@ -115,7 +115,7 @@ A planning run's end never closes or holds the task it plans when it ends `stopp
 
 The framework sends only what no workflow may forget:
 
-- `failed` and `needs_human` send `run_failed`, except a [workflow code error](#workflow-code-errors).
+- `failed` and `needs_human` send `run_failed`, except a [workflow code error](#workflow-code-errors) and a `failed` run with a gate open, whose question is the task's one item.
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 
 Any other end sends nothing, whoever started the run: whether it is news is the workflow's to say, with `self.notify` ([Workflows](workflows.md#notifications)). A gate's chat (`notify_end` False) sends none for any end.

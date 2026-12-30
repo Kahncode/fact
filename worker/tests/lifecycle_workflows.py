@@ -1,6 +1,7 @@
 """Small workflows on `Workflow`, to test the lifecycle the framework runs around `steps()`."""
 
 from fact.core.enums import ChangeSetState, RunOutcome
+from fact.core.gate_details import GateDetails
 from fact.core.run_output_keys import change_set_output
 from fact.core.types import PRRef, RunResult
 from fact.sdk import (
@@ -55,6 +56,17 @@ class TwoGates(Workflow):
     async def steps(self) -> None:
         await self.gate("approve", {"summary": "first"})
         await self.gate("approve", {"summary": "second"}, approve="Deploy", decline="Not now")
+
+
+@workflow("asks_then_fails")
+class AsksThenFails(Workflow):
+    """Fails with a gate open: the session it runs meanwhile does."""
+
+    work = Agent("Work", prompt="implement")  # the fakes' scripted prompt
+
+    async def steps(self) -> None:
+        await self.fact_run.human.open_gate("approve", GateDetails(summary="Deploy?"))
+        await self.work()
 
 
 @workflow("writes_only")
