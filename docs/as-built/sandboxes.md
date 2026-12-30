@@ -45,6 +45,8 @@ A workflow's `sandbox_args` come last, after fact's hardening and the runner's a
 
 They are read as Docker's own flag parser reads them: `--flag value`, `--flag=value`, a short flag joined to its value (`-v/host:/x`) or after a cluster of booleans (`-itv`), and `--net` for `--network`. Anything it cannot read is refused: an unknown flag, a flag without its value, a size or number it cannot parse, and an argument that is no option, which Docker would take for the image.
 
+The stock `Standard`, `Plan` and `Report` workflows set `--ulimit core=0`, so a process that crashes leaves no memory dump in the clone: a dump can be gigabytes and hold tokens from the process's memory. It is their own option, not part of fact's hardening, so a project's own workflow chooses for itself.
+
 A pool entry's `allow_unsafe_sandbox_args` (off by default) lets its owner allow them all, limits included.
 
 The check runs at three places:

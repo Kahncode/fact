@@ -29,6 +29,7 @@ from fact.core.step_limits import LIMIT_OUTPUT
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult
 from fact.worker.factory_clone import is_factory_clone
 from fact.worker.git_push import PushError
+from fact.worker.large_files import left_out_warning
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
@@ -149,7 +150,10 @@ class ShellActivities:
             return
         try:
             before = await git.value("rev-parse", "HEAD")
-            if not await commit_pending(git, step.log, spec.commit_message):
+            committed, left_out = await commit_pending(git, step.log, spec.commit_message)
+            if left_out:
+                step.warn(left_out_warning(spec.repo, left_out))
+            if not committed:
                 return
             after = await git.value("rev-parse", "HEAD")
         except (PushError, RunnerError) as exc:

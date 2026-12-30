@@ -19,6 +19,7 @@ from ._harnesses import ASTRA, OPUS, OPUS_OR_ASTRA, SOL, SONNET
 
 @workflow("plan")
 class Plan(Workflow):
+    sandbox_args = ("--ulimit", "core=0")  # no memory dump of a crashed process in a clone
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the work branch; only the commit lands it, through a PR under the planning paths
     # planning is where a weak model costs most: every task it writes runs on it

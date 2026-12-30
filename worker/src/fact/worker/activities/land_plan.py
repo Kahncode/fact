@@ -18,6 +18,7 @@ from fact.core.plan_inputs import LandPlanInput, LandPlanResult
 from fact.worker.activities.plan_clones import PlanClones
 from fact.worker.activities.push_common import Clone
 from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
+from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.plan_land import (
     adds_nothing,
     commit_pending,
@@ -39,23 +40,28 @@ class LandPlanActivities(PlanClones):
     async def land_plan(self, spec: LandPlanInput) -> LandPlanResult:
         """Merge the default branch into each work branch and push it for its PR (module docstring); records `land`."""
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
+        left_out: dict[str, list[LargeFile]] = {}
         async with (
             self._reporter.step(spec.run_id, LAND_STAGE, StepExecutor.SHELL, spec.attempt) as step,
             self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
         ):
-            result = await self._merge_all(clones, token, step)
+            result = await self._merge_all(clones, token, step, left_out)
             if result.problem is None:
                 result = await self._push_work_branches(spec, clones, token, step)
             if result.problem is not None:
                 step.log(result.problem)
                 step.finish(StepOutcome.FAILED_ERROR, result.problem, outputs=result.model_dump(exclude={"problem"}))
-                return result
-            heads = ", ".join(f"{result.branches[name]} at {sha[:12]}" for name, sha in result.pushed.items())
-            outputs = {"pushed": result.pushed, "branches": result.branches}
-            step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing: the plan adds nothing'}", outputs=outputs)
+            else:
+                heads = ", ".join(f"{result.branches[name]} at {sha[:12]}" for name, sha in result.pushed.items())
+                outputs = {"pushed": result.pushed, "branches": result.branches}
+                step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing: the plan adds nothing'}", outputs=outputs)
+            for name, files in left_out.items():
+                step.warn(left_out_warning(name, files))
         return result
 
-    async def _merge_all(self, clones: list[Clone], token: str | None, step: StepContext) -> LandPlanResult:
+    async def _merge_all(
+        self, clones: list[Clone], token: str | None, step: StepContext, left_out: dict[str, list[LargeFile]]
+    ) -> LandPlanResult:
         """Commit, fetch and merge the default branch in every clone; the conflicts, before anything is pushed."""
         conflicts: dict[str, list[str]] = {}
         for clone in clones:
@@ -63,7 +69,9 @@ class LandPlanActivities(PlanClones):
             step.log(f"## {name}: merging {default}")
             stopped = await stopped_merge(clone.git)
             if stopped is None:
-                await commit_pending(clone.git, step.log)
+                _, large = await commit_pending(clone.git, step.log)
+                if large:
+                    left_out[name] = large
                 await fetch_default(clone.git, self._runner.remote_url(name), default, token, step.log)
                 stopped = await merge_default(clone.git, default, step.log)
             if stopped is not None:

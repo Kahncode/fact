@@ -18,6 +18,7 @@ What both halves share (the clones, the write token, what no push may carry) is 
 """
 
 import time
+from collections.abc import Sequence
 
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
@@ -30,6 +31,7 @@ from fact.worker.activities.push_common import (
     push_checkpoint_branch,
 )
 from fact.worker.git_push import PushError, took
+from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import FileChange, work_changes
 from fact.worker.plan_land import commit_pending, stopped_merge
@@ -63,11 +65,12 @@ class PlanPushActivities(LandPlanActivities):
             dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
             return CheckpointResult(dirty=dirty, heads={b.repo.full_name: b.head for b in branches})
         inputs = {"mode": "planning"}
+        left_out: dict[str, list[LargeFile]] = {}
         async with self._reporter.step(
             spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs
         ) as step:
             try:
-                result = await self._push_work(spec, open_clones, stopped, step)
+                result = await self._push_work(spec, open_clones, stopped, step, left_out)
             except PushError as exc:
                 if not last_attempt():
                     raise
@@ -75,23 +78,31 @@ class PlanPushActivities(LandPlanActivities):
                 step.log(warning)
                 step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"warning": warning})
                 result = CheckpointResult(recorded=True, warning=warning)
-        dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
+            for name, files in left_out.items():
+                step.warn(left_out_warning(name, files))
+        dirty = [r.full_name for r in spec.repos if await self._dirty(spec, r, left_out.get(r.full_name, []))]
         return result.model_copy(update={"dirty": dirty, "heads": await branch_heads(self._runner, spec.handle)})
 
     async def _push_work(
-        self, spec: CheckpointInput, clones: list[Clone], stopped: dict[str, list[str]], step: StepContext
+        self,
+        spec: CheckpointInput,
+        clones: list[Clone],
+        stopped: dict[str, list[str]],
+        step: StepContext,
+        left_out: dict[str, list[LargeFile]],
     ) -> CheckpointResult:
         """Commit each clone's changes, push each work branch with commits to push, and list what they change."""
         async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
-            return await self._push_work_with(spec, clones, stopped, step, token)
+            return await self._push_work_with(spec, clones, stopped, step, token, left_out)
 
-    async def _push_work_with(
+    async def _push_work_with(  # noqa: PLR0913, PLR0917 - one checkpoint's clones, step and what it fills
         self,
         spec: CheckpointInput,
         clones: list[Clone],
         stopped: dict[str, list[str]],
         step: StepContext,
         token: str | None,
+        left_out: dict[str, list[LargeFile]],
     ) -> CheckpointResult:
         for name, files in stopped.items():
             step.log(
@@ -103,7 +114,10 @@ class PlanPushActivities(LandPlanActivities):
         held = self._run_held(spec.run_id)
         for clone in clones:
             started = time.monotonic()
-            if await commit_pending(clone.git, step.log):
+            committed, large = await commit_pending(clone.git, step.log)
+            if large:
+                left_out[clone.repo.full_name] = large
+            if committed:
                 step.log(f"committed in {took(started)}")
             branch = await self._branch(spec, clone.repo)
             if branch is None:
@@ -128,12 +142,18 @@ class PlanPushActivities(LandPlanActivities):
         step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
         return CheckpointResult(pushed=pushed, recorded=True, work_files=len(changes))
 
-    async def _dirty(self, spec: CheckpointInput, repo: RepoCheckout) -> bool:
-        """Whether the clone holds uncommitted changes; an unreadable status counts as dirty, losing nothing."""
+    async def _dirty(self, spec: CheckpointInput, repo: RepoCheckout, left_out: Sequence[LargeFile] = ()) -> bool:
+        """
+        Whether the clone holds uncommitted changes; an unreadable status counts as dirty, losing nothing.
+
+        The files a commit left out as too large (`left_out`) are not work it failed to commit.
+        """
         worktree = spec.handle.repos.get(repo.full_name)
         if worktree is None:
             return False
-        code, lines = await WorkspaceGit(self._runner, spec.handle, worktree)("status", "--porcelain")
+        others = [f":(top,exclude,literal){file.path}" for file in left_out]
+        args = ("--untracked-files=all", "--", ":(top)", *others) if others else ()
+        code, lines = await WorkspaceGit(self._runner, spec.handle, worktree)("status", "--porcelain", *args)
         return code != 0 or any(line.strip() for line in lines)
 
     async def _branch(self, spec: CheckpointInput, repo: RepoCheckout) -> Branch | None:

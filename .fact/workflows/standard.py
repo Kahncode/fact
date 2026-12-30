@@ -91,6 +91,7 @@ PROVIDER_CODERS: dict[str, Harness] = {"sonnet": SONNET, "sol": SOL}  # their va
 
 @workflow("standard")
 class Standard(Workflow):
+    sandbox_args = ("--ulimit", "core=0")  # no memory dump of a crashed process in a clone
     harness = OPUS_OR_ASTRA  # every agent step, review included
 
     implement = Agent(
