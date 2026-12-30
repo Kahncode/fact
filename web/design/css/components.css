@@ -129,6 +129,7 @@ a { color: var(--sage-ink); }
 .fx-seg button:hover { color: var(--ink); }
 .fx-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
 .fx-seg b { font: 700 12px/16px var(--font-mono); }
+.fx-seg.compact button { gap: 4px; padding: 4px 6px; white-space: nowrap; }
 .fx-chats { display: flex; flex-direction: column; gap: 2px; width: 300px; margin: 0; padding: 0; list-style: none; }
 .fx-chats li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius); }
 .fx-chats li:hover { background: color-mix(in srgb, var(--paper-sunken) 60%, transparent); }

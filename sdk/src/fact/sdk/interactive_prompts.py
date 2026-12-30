@@ -15,6 +15,7 @@ draft's, or a gate's chat's first), and each later one the notes then the messag
 
 from collections.abc import Sequence
 
+from fact.core.attached_files import with_attached
 from fact.core.harness_commands import command_name
 from fact.core.tasks import is_session_task
 from fact.core.types import RunInput
@@ -33,15 +34,16 @@ def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: 
     `restored`: a planning draft's own session resumes, which never got the run's instructions (they are in a new
     session's context, and in instructions). A new session's message follows its context.
     """
-    message = run_input.resume_message
+    said = run_input.resume_message
+    message = None if said is None else with_attached(said.text, said.files)
     if takes:
         if message is not None:
-            return message.text
+            return message
         return RESUMED_SESSION if restored else _opening_message(run_input)
     if restored:
-        opening = message.text if message is not None else RESUMED_SESSION
+        opening = message if message is not None else RESUMED_SESSION
         return with_run_instructions(opening, run_input.instructions)
-    return with_message(context, message.text) if message is not None else context
+    return with_message(context, message) if message is not None else context
 
 
 def early_heading(run_input: RunInput, *, takes: bool) -> str:

@@ -2,7 +2,7 @@
 
 The factory database: how fact connects to it, what each table is for, the fields whose meaning is not obvious, and how migrations work.
 
-fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. The API, the foreman and `fact cleanup` open it; workers report through the API.
+fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. On Postgres they create the `pg_trgm` extension when the database lacks it, so their role must be allowed to. The API, the foreman and `fact cleanup` open it; workers report through the API.
 
 ## Engine
 
@@ -53,7 +53,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `run_outputs` | What a run produced, one row per run and `key`, updated as it changes. |
 | `run_scores` | Named numbers about a run, one per run, name, scorer and scorer version. A changed scorer starts a new series. |
 | `run_exposures` | That a run reached an experiment's branch: its arm and the stage. The first one is kept. |
-| `task_messages` | The task's conversation, one row per run and `key`, so a retried record adds none. |
+| `task_messages` | The task's conversation, one row per run and `key`, so a retried record adds none. On Postgres its text has a trigram index, for the search of [Chats' History](interactive-sessions.md#history). |
+| `chat_uploads` | The files attached to a chat's message before it is sent, each its uploader's ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `pending_instructions` | What a person said for a task's next run; that run's start takes the rows by setting `run_id`. |
 | `chat_reads` | When each person last opened a chat. |
 | `notifications` | What a person should look at. |

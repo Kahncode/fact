@@ -71,6 +71,12 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/commands", "GET"): [
         "test_reported_commands.test_a_report_replaces_the_last_list_of_its_repository_and_another_projects_is_refused"
     ],
+    ("/api/v1/projects/{project}/chat/files", "POST"): [
+        "test_chat_uploads.test_a_file_over_the_limit_is_refused_as_it_is_read_and_leaves_nothing",
+    ],
+    ("/api/v1/projects/{project}/chat/files/{file_id}", "DELETE"): [
+        "test_chat_uploads.test_a_message_sends_only_files_its_sender_attached_in_its_project_once_and_at_most_ten",
+    ],
     ("/api/v1/projects/{project}/chats", "GET"): [
         "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
         "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
@@ -84,6 +90,15 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/chat-count", "GET"): [
         "test_chats.test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them",
+    ],
+    ("/api/v1/projects/{project}/chat-history", "GET"): [
+        "test_chat_history.test_a_settled_chat_is_in_history_with_how_it_ended_and_not_in_the_list",
+        "test_chat_history.test_a_page_says_whether_more_follow_and_the_next_repeats_none",
+        "test_chat_history.test_a_search_finds_every_word_in_the_title_or_the_messages",
+        "test_chat_history.test_history_is_given_to_the_lists_readers_alone_searched_or_not",
+    ],
+    ("/api/v1/chat-history", "GET"): [
+        "test_chat_history.test_history_is_given_to_the_lists_readers_alone_searched_or_not",
     ],
     ("/api/v1/needs-you-counts", "GET"): [
         "test_notifications.test_needs_you_counts_a_task_once_and_nothing_that_only_informs",

@@ -12,7 +12,8 @@ import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
-import { FirstMessage } from "@/components/plan/session-view";
+import { FirstMessage } from "@/components/plan/first-message";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { HeldRow } from "@/components/plan/held-row";
 import { Empty } from "@/components/states";
 import { notComplete } from "@/lib/commit-why";
@@ -28,15 +29,20 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
   const plan = usePlanTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState(() => taskMessage(task) ?? "");
+  const attached = useAttachments(project);
   const [tab, setTab] = useState<PlanTab>("tasks");
   const choices = useQuery(newChatChoicesQuery(project));
   const [picked, setPicked] = useState<string>();
   const type = usePrepareOnType(project, { chat: "plan", taskKey: task.key }, setComposing);
   const send = (text: string) => {
     setComposing(text);
+    const files = attached.take();
     plan.mutate(
-      { key: task.key, message: text, choice: picked },
+      { key: task.key, message: text, choice: picked, files },
       {
+        onError: () => {
+          attached.putBack(files);
+        },
         onSuccess: (started) => {
           // a committed session task's Continue holds the new session under a new key
           if (started.key !== task.key) {
@@ -57,6 +63,7 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
       title={task.title}
       crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
       value={composing}
+      attached={attached}
       max={LIMITS.PlanIn.message}
       onChange={type}
       onSend={send}

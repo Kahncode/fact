@@ -72,6 +72,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.attached_files import with_attached
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.sdk import interactive_turns as turns
@@ -150,13 +151,15 @@ class InteractiveSteps(InteractiveActionSteps):
         said, source = (
             (action.label or action.text, MessageSource.ENDING) if changes else (action.text, MessageSource.SESSION)
         )
-        recorded = self._record_soon(session, AuthorType.PERSON, author, said, source, answers=action.answers)
+        recorded = self._record_soon(
+            session, AuthorType.PERSON, author, said, source, answers=action.answers, files=action.files
+        )
         try:
             await self._settle(clock)
             session.discussing = session.discussing and not changes  # once the last turn's save, read-only, ended
             session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
             session.title_asked = False
-            prompt, rules = turn_message(session.notes, action.text, session.instructions)
+            prompt, rules = turn_message(session.notes, with_attached(action.text, action.files), session.instructions)
             await self._turn(session, prompt, clock, rules)
         finally:
             await recorded
@@ -221,15 +224,8 @@ class InteractiveSteps(InteractiveActionSteps):
         last turn's save ends: an action sent meanwhile comes at once (a message's turn waits for the save), and a
         fix starts once it ended, unless the person wrote first.
         """
-        queued, session.queued = session.queued, None
-        if queued is not None:
-            return SessionAction(
-                action=SessionActionType.SEND,
-                text=queued.text,
-                author=queued.author,
-                choice=queued.choice,
-                answers=queued.answers,
-            )
+        if (queued := session.take_queued()) is not None:
+            return queued
         session.state = SessionState.WAITING
         if (saving := self._saving) is not None:
             await workflow.wait_condition(lambda: bool(self._actions) or saving.done())

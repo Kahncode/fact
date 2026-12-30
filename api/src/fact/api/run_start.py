@@ -31,10 +31,11 @@ from fact.core.experiments import RunExperiments, assign
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import ProjectConfig, RepositoryConfig
+from fact.core.saved_sessions import SavedSession
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import branch_name, planning_branch, safe_key
-from fact.core.types import RepoCheckout, RunInput, SavedSession
+from fact.core.types import RepoCheckout, RunInput
 from fact.core.workflow_config import WorkflowConfig, workflow_stages
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

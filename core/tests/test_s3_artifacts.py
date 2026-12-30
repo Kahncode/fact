@@ -42,6 +42,16 @@ def test_a_presigned_put_needs_no_credential(store: S3ArtifactStore) -> None:
     assert httpx.get(store.presign("GET", KEY, 60)).content == b"x"
 
 
+def test_a_copy_reads_back_and_a_missing_source_is_not_found(store: S3ArtifactStore) -> None:
+    store.put_bytes(KEY, b"x")
+
+    store.copy(KEY, "runs/r2/chat/a1/x.png")
+
+    assert (store.read("runs/r2/chat/a1/x.png", 0, 9).data, store.exists(KEY)) == (b"x", True)
+    with pytest.raises(FileNotFoundError):
+        store.copy("runs/none", "runs/r2/chat/a2/x.png")
+
+
 def test_deleting_a_runs_prefix_deletes_its_objects_only(store: S3ArtifactStore) -> None:
     store.put_bytes(KEY, b"x")
     store.put_bytes("runs/r10/implement/1/output.log", b"y")  # `runs/r1` is a prefix of its name, not its folder

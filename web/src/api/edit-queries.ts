@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
+import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
@@ -31,13 +32,14 @@ export interface EditMessage {
   message: string;
   /** Instead of a message, the answers to what a draft's agent asked. */
   answers?: QuestionAnswer[];
+  files?: readonly SentFile[] | undefined;
 }
 
-export function postEdit(project: string, { message, answers = [] }: EditMessage) {
+export function postEdit(project: string, { message, answers = [], files }: EditMessage) {
   return answered(
     api.POST("/api/v1/projects/{project}/edit", {
       params: { path: { project } },
-      body: { message, answers },
+      body: { message, answers, files: fileIds(files) },
     }),
   );
 }
@@ -52,8 +54,8 @@ export function useStartEdit(project: string) {
   return useMutation({
     mutationKey: startEditKey(project),
     mutationFn: (sent: EditMessage) => postEdit(project, sent),
-    onSuccess: ({ key, run, resumed }, { message }) => {
-      keepStart(client, key, run.run_id, message, !resumed);
+    onSuccess: ({ key, run, resumed }, { message, files }) => {
+      keepStart(client, key, run.run_id, message, files, !resumed);
       return refetch();
     },
   });
@@ -61,13 +63,13 @@ export function useStartEdit(project: string) {
 
 const startEditKey = (project: string) => ["start-edit", project];
 
-/** The message `useStartEdit` is sending, until the edit it starts is read; "" with none. */
-export function useSendingEdit(project: string): string {
+/** The message `useStartEdit` is sending, until the edit it starts is read. */
+export function useSendingEdit(project: string): EditMessage | undefined {
   const sending = useMutationState({
     filters: { mutationKey: startEditKey(project), status: "pending" },
-    select: (mutation) => (mutation.state.variables as EditMessage).message,
+    select: (mutation) => mutation.state.variables as EditMessage,
   });
-  return sending.at(-1) ?? "";
+  return sending.at(-1);
 }
 
 /** Discard the project's edit draft, as planning's Discard: its run cancelled, its work branch deleted. */

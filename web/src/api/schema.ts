@@ -298,6 +298,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every Chat History
+         * @description List the chats that ended in every project the person's pages list, newest ended first.
+         */
+        get: operations["every_chat_history_api_v1_chat_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats": {
         parameters: {
             query?: never;
@@ -882,6 +902,66 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chat-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Chat History
+         * @description List the project's chats that ended (its AI edits included), newest ended first.
+         */
+        get: operations["project_chat_history_api_v1_projects__project__chat_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chat/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File
+         * @description Keep a file for a message its sender has not sent yet: at most 20 MB (413), deleted after a day unsent.
+         */
+        post: operations["upload_file_api_v1_projects__project__chat_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chat/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description Drop a file its person takes back before sending it; 404 for any other's, and one already sent.
+         */
+        delete: operations["delete_file_api_v1_projects__project__chat_files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3029,7 +3109,9 @@ export interface paths {
         };
         /**
          * Message File
-         * @description Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML.
+         * @description Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.
+         *
+         *     Anything else a person attached, a page and an SVG included, is a download.
          *
          *     404 for a file its message does not show, and once its run's files are deleted.
          */
@@ -3292,7 +3374,8 @@ export interface paths {
          *
          *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
          *     is refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a
-         *     text answers what the agent asked (`fact.api.question_answers`).
+         *     text answers what the agent asked (`fact.api.question_answers`). `files` are uploads of the sender's
+         *     (`fact.api.chat_uploads`), 422 for one it cannot send.
          */
         post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
@@ -4440,6 +4523,16 @@ export interface components {
             size?: number | null;
         };
         /**
+         * ChatHistoryPage
+         * @description A page of the History, newest ended first, and whether more chats follow it.
+         */
+        ChatHistoryPage: {
+            /** Chats */
+            chats: components["schemas"]["EndedChatOut"][];
+            /** More */
+            more: boolean;
+        };
+        /**
          * ChatOut
          * @description One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.
          */
@@ -5186,6 +5279,8 @@ export interface components {
         EditIn: {
             /** Answers */
             answers?: components["schemas"]["QuestionAnswer"][];
+            /** Files */
+            files?: string[];
             /**
              * Message
              * @default
@@ -5210,6 +5305,41 @@ export interface components {
             /** Resumed */
             resumed: boolean;
             run: components["schemas"]["RunStarted"];
+        };
+        /**
+         * EndedChatOut
+         * @description One chat of the History: its task, project and workflow, how it ended, and its last message or what a search found.
+         */
+        EndedChatOut: {
+            /** Count */
+            count: number | null;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Key */
+            key: string;
+            /** Last Message */
+            last_message: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "planned" | "updated" | "committed" | "answered" | "pr_merged" | "pr_closed" | "runs_started" | "closed";
+            /** Passage */
+            passage: string | null;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Workflow
+             * @enum {string}
+             */
+            workflow: "plan" | "edit" | "gate" | "improve";
         };
         /** EndedRun */
         EndedRun: {
@@ -5609,6 +5739,8 @@ export interface components {
             answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
+            /** Files */
+            files?: string[];
             /**
              * Message
              * @default
@@ -6059,6 +6191,8 @@ export interface components {
             answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
+            /** Files */
+            files?: string[];
             /**
              * Text
              * @default
@@ -6577,6 +6711,8 @@ export interface components {
             answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
+            /** Files */
+            files?: string[];
             /**
              * Message
              * @default
@@ -7385,6 +7521,8 @@ export interface components {
             author: string;
             /** Choice */
             choice?: string | null;
+            /** Files */
+            files?: components["schemas"]["ChatFile"][];
             /** Text */
             text: string;
         };
@@ -7702,6 +7840,8 @@ export interface components {
             answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
+            /** Files */
+            files?: string[];
             /**
              * Message
              * @default
@@ -8810,7 +8950,12 @@ export interface components {
         SessionIn: {
             /** Choice */
             choice?: string | null;
-            /** Message */
+            /** Files */
+            files?: string[];
+            /**
+             * Message
+             * @default
+             */
             message: string;
         };
         SessionNeed: components["schemas"]["HarnessOption"][];
@@ -11015,6 +11160,41 @@ export interface operations {
             };
         };
     };
+    every_chat_history_api_v1_chat_history_get: {
+        parameters: {
+            query?: {
+                /** @description Every word is in the chat's title or its messages. */
+                q?: string;
+                limit?: number;
+                /** @description The `run_id` of the last chat of the page before. */
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHistoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chats_api_v1_chats_get: {
         parameters: {
             query?: never;
@@ -12084,6 +12264,110 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatCount"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_chat_history_api_v1_projects__project__chat_history_get: {
+        parameters: {
+            query?: {
+                /** @description Every word is in the chat's title or its messages. */
+                q?: string;
+                limit?: number;
+                /** @description The `run_id` of the last chat of the page before. */
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHistoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_file_api_v1_projects__project__chat_files_post: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_v1_projects__project__chat_files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

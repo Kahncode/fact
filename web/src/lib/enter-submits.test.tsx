@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 
 import { Composer } from "@/components/plan/composer";
+import { useAttachments } from "@/components/plan/use-attachments";
 import { DropForm } from "@/components/tasks/drop-task";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { NARROW_QUERY } from "@/lib/narrow";
@@ -18,9 +19,11 @@ const nothing = () => undefined;
 
 function ChatComposer({ onSubmit }: { onSubmit: () => void }) {
   const [text, setText] = useState("Leave them out");
+  const attached = useAttachments("acme");
   return (
     <Composer
       value={text}
+      attached={attached}
       max={1000}
       onChange={setText}
       onSend={onSubmit}

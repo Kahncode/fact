@@ -42,7 +42,7 @@
 .fx-msg-user .q { display: block; font-size: 12px; color: var(--muted-foreground); }
 
 /* the composer's own: its field's height handle, Send and the commit; a viewer's tooltip over it */
-.fx-composer .msg { font-size: 12px; color: var(--muted-foreground); } .fx-composer .err { font-size: 14px; color: var(--status-failed); }
+.fx-composer .msg { font-size: 12px; color: var(--muted-foreground); } .fx-composer .err, .fx-pchat .bar .err { font-size: 14px; color: var(--status-failed); }
 .fx-composer .fx-sized textarea:disabled { cursor: not-allowed; }
 .fx-composer .bar .acts { margin-left: auto; display: flex; gap: 8px; } /* they wrap together, at the right */
 .fx-composer.ended { align-items: flex-end; }
@@ -65,8 +65,9 @@
 .fx-pchat > .top { padding: 8px 12px; border-bottom: 1px solid var(--border); } .fx-pchat > .top > * { display: flex; } .fx-pchat > .top button { flex: 1; min-height: 36px; justify-content: center; }
 .fx-pchat .fx-convo { padding: 16px; }
 .fx-pchat .bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--paper-raised); border-top: 1px solid var(--border); position: relative; }
-.fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .model { flex: 1; font-size: 12px; color: var(--ink-muted); }
-.fx-pchat .bar textarea.fx-field { height: auto; min-height: 44px; padding: 10px 12px; resize: none; width: 100%; }
+.fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .model { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
+.fx-pchat > .bar > .row { gap: 4px; } .fx-pchat > .bar > .row .fx-btn { min-height: 44px; } .fx-pchat > .bar > .row > .fx-btn:last-child { margin-left: auto; } /* Send stays at the right where two answers wrap it */
+.fx-pchat .bar textarea.fx-field { height: auto; min-height: 44px; padding: 10px 12px; resize: none; field-sizing: content; max-height: 40vh; width: 100%; }
 .fx-pchat .panel { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .fx-pchat .panel h3 { font-size: 16px; line-height: 24px; }
 .fx-pchat .fx-prcard { flex-wrap: wrap; } .fx-sheet .it[aria-disabled] { color: var(--muted-foreground); }
@@ -81,6 +82,16 @@
 .fx-file.none { flex-direction: row; align-items: flex-start; gap: 8px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius); } .fx-file.none > .fx-icon { flex: none; color: var(--muted-foreground); }
 .fx-file.none figcaption { color: var(--foreground); } .fx-file.none figcaption span { display: block; color: var(--muted-foreground); }
 .fx-file.uploading { flex-direction: column; align-items: stretch; } .fx-file .place { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: var(--radius); background: var(--paper-sunken); color: var(--muted-foreground); }
+/* what a person attaches, above the message field: a picture's thumbnail or a file's name and size, its upload's progress, Remove */
+.fx-attached { display: flex; flex-wrap: wrap; gap: 8px; max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.fx-attach { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 12px; line-height: 16px; }
+.fx-attach .thumb { flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: var(--radius-mark); } .fx-attach .thumb > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fx-attach .t { min-width: 0; display: flex; flex-direction: column; padding-left: 8px; } .fx-attach .t > span:first-child { max-width: 192px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-attach .size, .fx-msgfile .size { flex: none; font-size: 12px; color: var(--muted-foreground); }
+.fx-attach .up { width: 64px; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); color: var(--muted-foreground); }
+.fx-pchat .fx-attach .fx-btn, .fx-pchat > .bar > .row > .fx-btn.icon { flex: none; width: 44px; height: 44px; }
+/* in the person's message: a picture at its own size, as in a reply; any other file downloads when pressed */
+.fx-msg-user .files { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; } .fx-msg-user .files > li { max-width: 100%; } .fx-msg-user .fx-file { margin: 0; } .fx-msg-user .fx-file .frame svg[role="img"] { width: auto; max-width: 100%; }
+.fx-msgfile { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--sage-ink); text-decoration: none; } .fx-msgfile:hover { text-decoration: underline; } .fx-msgfile > .fx-icon { flex: none; } .fx-msgfile .name { min-width: 0; overflow-wrap: anywhere; } .fx-pchat .fx-msgfile { min-height: 44px; }
 /* full screen: it fills the window (here, the frame), its caption and Close over it */
 .fx-fileview { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--background); }
 .fx-fileview .caption { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--card); } .fx-fileview .caption b { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; }

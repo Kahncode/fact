@@ -36,14 +36,14 @@ A project's edit is a session task of the project, `fact:<project>/edit-<n>` on 
 
 | State | What a start does |
 | --- | --- |
-| `none` | Opens a new task whose body is the person's message; 422 when it is blank. |
+| `none` | Opens a new task whose body is the person's message; 422 when it is blank and has no files. With [files](interactive-sessions.md#files-a-person-attaches), it is also the run's first message, since a task's body holds none. |
 | `running` | 409. |
 | `draft` | Resumes the saved session, the message as its next prompt. |
-| `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
+| `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction, or its first message when it has files, which an instruction does not carry. |
 
 `GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
 
-The message to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
+A message without files to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
@@ -88,7 +88,7 @@ A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<ru
 
 | Route | What it does |
 | --- | --- |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's message, `{message, choice}`, or `answers` in place of `message` to what the chat's last run [asked](interactive-sessions.md#questions), for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's message, `{message, files, choice}`, or `answers` in place of `message` to what the chat's last run [asked](interactive-sessions.md#questions), for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
 | `GET` on the same path | Reads the chat: its task, project, last run (none before it started) and gate, with its question, its `human_need` and the names a choice's workflow gave its two buttons (`approve_label`, `decline_label`). |
 | `POST .../chat/prepare` | Prepares the chat's session as the person types in a chat not started, or its draft ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 
@@ -127,7 +127,7 @@ Its task is an internal task of the subject's project, `fact:<project>/results-<
 | Route, under `/api/v1` | What it does |
 | --- | --- |
 | `GET /projects/{project}/results-chat?subject=&name=` | The subject's open chat, `none` when it has none. With `?key=` instead, that chat, ended or not. |
-| `POST /projects/{project}/results-chat` | The person's message, `{subject, name, message, answers, choice}`: starts the chat, resumes its draft, or goes on with its open PR. 409 while its run is open: the message goes to its session. |
+| `POST /projects/{project}/results-chat` | The person's message, `{subject, name, message, answers, files, choice}`: starts the chat, resumes its draft, or goes on with its open PR. 409 while its run is open: the message goes to its session. |
 | `POST /projects/{project}/results-chat/discard?key=` | Discards it, as an AI edit's. |
 | `POST /runs/{run_id}/ending/start` | Takes the proposed Run more, Compare or Run, `{name, runs}`. |
 | `POST /runs/{run_id}/ending/change` | Takes the proposed Ship, Try on live runs or Drop, `{name}`. An admin's. |

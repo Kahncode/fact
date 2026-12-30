@@ -44,7 +44,7 @@ from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import Judged, final_text, judge, limited, reached_limit, session_lines
 from fact.worker.activities.agent_prompt import Prompts, home
-from fact.worker.activities.chat_files import make_folder
+from fact.worker.activities.chat_files import make_folders
 from fact.worker.agent_requests import harness_request, session_folder
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_logins import signed_in
@@ -184,7 +184,7 @@ class AgentActivities:
                 group.create_task(record_agent(step, spec, values, prompt, instructions))  # the step's Inputs
                 group.create_task(self._prepare(spec, folder, request))
                 if spec.chats:
-                    group.create_task(make_folder(self._runner, spec.handle))
+                    group.create_task(make_folders(self._runner, spec.handle))
                 command = group.create_task(self._command(spec))
                 state = group.create_task(workspace_state(self._runner, spec.handle))
         except ExceptionGroup as failed:

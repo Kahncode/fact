@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/api/client";
 import { useCommitPlan } from "@/api/planning-queries";
-import { useStartedChat, type StartedChat } from "@/api/started-chats";
+import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
@@ -81,6 +81,7 @@ function Planning({
   };
   const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
   const model = useSession(
+    project,
     ahead ? started : latest?.id,
     ahead ? "queued" : latest?.status,
     true,
@@ -237,7 +238,7 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
   const task = useTask(project, taskKey);
   const first = useStartedChat(taskKey);
   // one just started here shows at once, the same page taking the task once read
-  const shown = task.data ?? (first?.message ? startedTask(taskKey, first) : undefined);
+  const shown = task.data ?? (isSaid(first) ? startedTask(taskKey, first) : undefined);
   const unread = first !== undefined && shown?.runs.some((run) => run.id === first.runId) === false;
   return (
     <SessionVariantContext value="planning">

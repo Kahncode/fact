@@ -13,6 +13,7 @@ from temporalio import workflow
 from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.attached_files import with_attached
     from fact.core.conversation import AuthorType
     from fact.core.gates import QueuedMessage, SessionAck, SessionAction, SessionActionType, SessionState
     from fact.sdk.interactive_session import Session, action_refusal
@@ -24,9 +25,13 @@ class InteractiveActionSteps(InteractiveTurnSteps):
 
     async def _first_messages(self, session: Session) -> None:
         """Record the message that started the run, then take those sent before the step opened, in order."""
+        if (saved := self.run.input.resumed_session) is not None:
+            session.attached.restore(saved.files)
         if (message := self.run.input.resume_message) is not None:
             author = message.author or "person"
-            await self._message(session, AuthorType.PERSON, author, message.text, answers=message.answers)
+            await self._message(
+                session, AuthorType.PERSON, author, message.text, answers=message.answers, files=message.files
+            )
         ahead, self._ahead = self._ahead or [], None
         for action in ahead:
             refused = self._refusal(action) is not None  # its pick, unchecked until now: it runs on the current one
@@ -60,10 +65,12 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             return SessionAck()
         if action.action == SessionActionType.SEND and session.early is not None:
             session.choice = action.choice or session.choice
-            session.early.texts.append(action.text)
+            session.early.texts.append(with_attached(action.text, action.files))
             author = action.author or "person"
             session.early.recorded.append(
-                self._record_soon(session, AuthorType.PERSON, author, action.text, answers=action.answers)
+                self._record_soon(
+                    session, AuthorType.PERSON, author, action.text, answers=action.answers, files=action.files
+                )
             )
             return SessionAck()
         if action.action == SessionActionType.SEND and self._busy(session):
@@ -74,6 +81,7 @@ class InteractiveActionSteps(InteractiveTurnSteps):
                 at=workflow.now(),
                 choice=action.choice,
                 answers=action.answers,
+                files=action.files,
             )
             return SessionAck(queued=True, replaced=replaced)
         self._actions.append(action)
@@ -87,7 +95,7 @@ class InteractiveActionSteps(InteractiveTurnSteps):
     def _refusal(self, action: SessionAction) -> str | None:
         session = self._session
         if self._ahead is not None and self.run.chat and action.action == SessionActionType.SEND:
-            return None if action.text.strip() else "the message is blank"
+            return None if action.text.strip() or action.files else "the message is blank"
         if session is None:
             return "no interactive step is waiting for you"
         queues = action.action == SessionActionType.CANCEL or (

@@ -111,6 +111,8 @@ Opening a chat marks it read for that person, and so does a message arriving whi
 
 New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
 
+**History**, the third filter, shows a search and the chats that ended (`chats/history-list.tsx`), a page more as they scroll. Its rows are the list's `ChatRow`, with how the chat ended in place of its state (`outcomeWord`, `chats/model.ts`) and a search's passage in place of the last message. The filter and the search are in the URL (`?filter=history&q=`, `lib/chats-search.ts`), on Home beside the open chat's `project` and `key`; the API is asked once typing stops. It opens no chat by itself, and one already open stays. A run's or a task's hint reads it again, so a chat that ends appears and one resumed leaves.
+
 ### Chats on a narrow window
 
 Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
@@ -150,6 +152,8 @@ A session's page is the conversation beside what the session changes, with every
 A message sent shows at once, with the turn as "Thinking…" and its seconds, before the API answers. The turn names only a real wait (a runner slot, the workspace, the draft: `lib/session-phase.ts`) and streams live in the place its recorded reply then takes. What the agent asks shows as a card in the composer every chat uses (`plan/question-card`, its state in `plan/use-questions`): the open questions come with the session, or with the conversation's last message when no run is open, and the answers picked so far live in the page until the last one sends them all. The conversation shows an answer message from its stored `answers`, each under its question.
 
 An agent's reply draws its own files alone (`plan/chat-file`, [files in chats](../spec/chat-files.md)). `Markdown` learns which they are from `ReplyContext` (`lib/chat-files.ts`), which only `AgentTurn` and `LiveTurn` set: there an image is a file of the message or a link, elsewhere it stays an image. A page's frame is `sandbox="allow-scripts"`, and the UI's own `Content-Security-Policy: frame-src 'self'`, sent by the API and by Vite's servers, keeps the frame from going to another site.
+
+Files are attached in the one composer every chat uses (`plan/use-attachments`): picked, pasted or dropped, each uploads at once with `XMLHttpRequest`, since `fetch` does not say how much of a body was sent. Send waits for the uploads, takes the files with the message, and a refused message puts them back. A paste of text with a picture, such as a spreadsheet's cells, stays text (`lib/given-files.ts`). A person's message lists its files (`plan/person-files`): a picture opens full screen, any other file is a download. Until the conversation has the message, a picture is drawn from the person's own copy.
 
 What scrolls the conversation follows its end at every width (`lib/follow-end.ts`, used by `PlanLayout`): the box around it from 1024 px, the narrow layout's pane below. It observes the sizes of the box and of what it holds, so anything that grows or shrinks either keeps the end in view, before the paint. Only scrolling up stops it, and being at the end again resumes it. The composer goes to the end on each send (`ToEndContext`).
 

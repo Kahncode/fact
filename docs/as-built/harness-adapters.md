@@ -139,7 +139,7 @@ Codex takes no list of tools, so a harness value's `tools` choose its sandbox. T
 
 `danger-full-access` outside a container ends the session `error`, as `bypassPermissions` does for Claude Code.
 
-A chat's `chat-files/` is passed as `sandbox_workspace_write.writable_roots`, which `workspace-write` alone reads: in `read-only` the agent cannot write a file to show.
+A chat's `chat-files/` and `attached/` are passed as `sandbox_workspace_write.writable_roots`, which `workspace-write` alone reads: in `read-only` the agent cannot write a file to show.
 
 With `tools`, web search is off unless they include `web_search`. Codex always has its shell, confined by its sandbox.
 

@@ -21,6 +21,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
+    from fact.sdk.attached_files import AttachedFiles
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
     from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
@@ -146,6 +147,7 @@ class Session[O: BaseModel]:
     # the messages sent before the agent's first reply, which join its first turn; None once it replied, or for a
     # restored draft, whose agent already did
     early: EarlyMessages | None = None
+    attached: AttachedFiles = field(default_factory=AttachedFiles)  # the files of the chat's messages
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
     # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
@@ -166,6 +168,14 @@ class Session[O: BaseModel]:
     def harness(self) -> Harness | HarnessChooser | None:
         """The harness its turns declare: the picked choice's, else the step's own (None: the workflow's)."""
         return self.step.choices.get(self.choice or "", self.step.harness)
+
+    def take_queued(self) -> SessionAction | None:
+        """Return the message queued behind the last turn, to send now; None without one."""
+        queued, self.queued = self.queued, None
+        if queued is None:
+            return None
+        said = {name: getattr(queued, name) for name in ("text", "author", "choice", "answers", "files")}
+        return SessionAction(action=SessionActionType.SEND, **said)
 
     def refusal(self, run: RunInput) -> str | None:
         """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
@@ -216,7 +226,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
-    if action.action == SessionActionType.SEND and not action.text.strip():
+    if action.action == SessionActionType.SEND and not action.text.strip() and not action.files:
         return "the message is blank"
     picked = action.choice if action.action == SessionActionType.SEND else None
     if picked is not None and (problem := pick_refusal(session.step, picked, session.choice, run)) is not None:

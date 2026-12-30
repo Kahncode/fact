@@ -138,7 +138,7 @@ On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes 
 
 `fact dev` runs the foreman with a pass every 10 minutes and a box of 60 seconds (`foreman.dev_interval_seconds`, `foreman.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` gives every project that is not quiet one pass now, due or not, and exits, with 1 when another process was passing over one.
 
-Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted, then, on the hosted factory, the files of runs that ended over 30 days ago, every project's, a quiet one's too ([retention](artifacts-and-streams.md#retention)). The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other rows are the to-read list's leases; its `ended_at` and `check_in_id`, and `projects.first_sync_retry_at`, are unused.
+Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted, then the day-old [uploads](artifacts-and-streams.md#retention) no message sent, then, on the hosted factory, the files of runs that ended over 30 days ago, every project's, a quiet one's too ([retention](artifacts-and-streams.md#retention)). The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other rows are the to-read list's leases; its `ended_at` and `check_in_id`, and `projects.first_sync_retry_at`, are unused.
 
 The time box is checked between pages and batches, so a pass may overrun it by one request. The project's next pass goes on from what it did not reach. A failing step is logged and the pass goes on.
 

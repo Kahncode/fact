@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import type { Schemas } from "@/api/client";
 import { editQuery, useSendingEdit } from "@/api/edit-queries";
 import { useCommitPlan } from "@/api/planning-queries";
-import { useStartedChat } from "@/api/started-chats";
+import { isSaid, useStartedChat } from "@/api/started-chats";
 import { taskQuery } from "@/api/task-queries";
 import { EditChanges, EditEnded, EditPrCard, PrLink } from "@/components/plan/edit-parts";
 import { prState, startsAfresh } from "@/components/plan/edit-state";
@@ -68,6 +68,7 @@ function Editing({
 }) {
   const started = useStartedChat(edit.key);
   const session = useSession(
+    project,
     edit.run_id ?? undefined,
     edit.state === "running" ? "running" : "finished",
     false,
@@ -76,10 +77,12 @@ function Editing({
   );
   const sending = useSendingEdit(project);
   // the first message of an edit with no run yet: in the conversation while it starts
-  const unstarted = edit.run_id == null && sending !== "";
+  const first = edit.run_id == null ? sending : undefined;
   const model: SessionModel = {
     ...session,
-    pending: unstarted ? [{ text: sending, answers: [], after: 0 }] : session.pending,
+    pending: first
+      ? [{ text: first.message, answers: [], files: first.files ?? [], after: 0 }]
+      : session.pending,
     onSend: (text) => {
       onSent();
       session.onSend(text);
@@ -177,7 +180,7 @@ function EditSession({
   // one just started here shows at once, its session taking the edit once read
   const shown: Edit | undefined =
     edit.data ??
-    (chatKey !== undefined && started?.message
+    (chatKey !== undefined && isSaid(started)
       ? { state: "running", key: chatKey, run_id: started.runId }
       : undefined);
   return (

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { MoreActions } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
+import { AttachButton } from "@/components/plan/attached-files";
 import { ModelPicker } from "@/components/plan/model-picker";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
@@ -9,8 +10,9 @@ import { currentChoice, type ModelPick } from "@/lib/model-choice";
 import { useNarrow } from "@/lib/narrow";
 
 // The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
-// Discard) and the model picker at its left, then Send and the commit at its right. On a narrow window the session's main action and Send, its
-// icon alone, stay in view, and the others are in the `⋯` sheet, Discard last, the chat's model named beside it.
+// Discard), the model picker and Attach files at its left, then Send and the commit at its right. On a narrow window
+// Attach files, the session's main action and Send, its icon alone, stay in view, and the others are in the `⋯` sheet,
+// Discard last, the chat's model named beside them.
 
 export interface ComposerActions {
   discard?: ReactNode;
@@ -27,6 +29,9 @@ interface SendState {
   sendable: boolean;
   sending: boolean;
   sendPrimary: boolean;
+  onAttach: (files: File[]) => void;
+  /** The composer is off: nothing is attached. */
+  disabled: boolean;
 }
 
 function NarrowBar({
@@ -38,13 +43,15 @@ function NarrowBar({
   sendable,
   sending,
   sendPrimary,
+  onAttach,
+  disabled,
 }: ComposerActions & SendState) {
   const { banner, hint } = useAllowed();
   const choice = model && currentChoice(model);
   const more = Boolean(discard) || Boolean(pause) || choice !== undefined;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 [&_button]:h-11">
+      <div className="flex flex-wrap items-center gap-1 [&_button]:h-11">
         {more && (
           <MoreActions>
             {pause}
@@ -52,6 +59,7 @@ function NarrowBar({
             {discard}
           </MoreActions>
         )}
+        <AttachButton onAttach={onAttach} disabled={disabled} />
         <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{choice?.name}</span>
         {beside}
         {after}
@@ -61,7 +69,7 @@ function NarrowBar({
           size="icon"
           aria-label="Send"
           variant={sendPrimary ? "default" : "secondary"}
-          className="w-11"
+          className="ml-auto w-11"
           disabled={!sendable}
           pending={sending}
         >
@@ -87,6 +95,7 @@ export function ComposerBar(props: ComposerActions & SendState) {
         </MoreActions>
       )}
       {model && <ModelPicker {...model} />}
+      <AttachButton onAttach={props.onAttach} disabled={props.disabled} />
       <span className="flex-1" />
       {beside}
       <Button

@@ -9,9 +9,10 @@ phases it ran (the slot, the workspace and its container, the restored session, 
 from fact.core.activity_contract import PREPARE_WORKSPACE, RECORD_STEP_OUTCOME
 from fact.core.artifacts import session_key
 from fact.core.gates import SessionActionType
+from fact.core.saved_sessions import SavedSession
 from fact.core.step_inputs import AgentStepInput, StepOutcomeInput
 from fact.core.turn_timings import TIMINGS_KEY, TurnStart, TurnTimings
-from fact.core.types import RunResult, SavedSession, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from interactive_env import Turns, _act, _waiting
 from interactive_workflows import LightPlanning
 from plan_env import PROPOSAL, Plan, Planner, _start

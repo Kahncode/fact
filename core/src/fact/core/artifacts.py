@@ -24,7 +24,7 @@ from fact.core.secrets import Held, scrub
 PresignMethod = Literal["GET", "PUT"]
 TMP_DIR = ".tmp"
 STEP_LOGS = "step-logs"  # under a machine's `data_dir`: `step-logs/<run_id>/`, the step logs its runner kept
-_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
 def scrubbed(data: bytes, held: Held) -> bytes:
@@ -79,6 +79,8 @@ class ArtifactStore(Protocol):
 
     async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None: ...
 
+    def copy(self, source: str, key: str) -> None: ...
+
     def open(self, key: str) -> BinaryIO: ...
 
     def exists(self, key: str) -> bool: ...
@@ -131,7 +133,7 @@ def validate_key(key: str) -> str:
         if not part or part.startswith("."):
             msg = f"Artifact key has an empty or dot-leading segment: {key!r}"
             raise InvalidArtifactKeyError(msg)
-        if part.endswith((".", " ")) or part.split(".", 1)[0].upper() in _RESERVED:
+        if part.endswith((".", " ")) or part.split(".", 1)[0].upper() in RESERVED_NAMES:
             msg = f"Artifact key has a segment that is not portable to Windows: {key!r}"
             raise InvalidArtifactKeyError(msg)
     if ":" in key:
@@ -192,6 +194,11 @@ class LocalArtifactStore:
         with self._atomic(key) as (f, _):
             async for chunk in chunks:
                 await asyncio.to_thread(f.write, chunk)
+
+    def copy(self, source: str, key: str) -> None:
+        """Store the bytes of `source` as `key` too, as they are; `FileNotFoundError` when there are none."""
+        with self.open(source) as stored, self._atomic(key) as (f, _):
+            shutil.copyfileobj(stored, f)
 
     def open(self, key: str) -> BinaryIO:
         return self.path_for(key).open("rb")

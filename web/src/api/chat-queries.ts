@@ -1,4 +1,9 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { answered, done } from "@/api/refusal";
@@ -6,7 +11,7 @@ import { answered, done } from "@/api/refusal";
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
 // first, how many are the person's turn, and marking one read as it is opened. The keys start with `runs`, so a run
 // hint (a message recorded), a step hint (a turn's reply, `@/lib/refresh-groups`) and every session action read them
-// again.
+// again. The chats that ended (docs/spec/chat-history.md) are read a page at a time, by the same hints.
 
 /** The chats of `project`, or of every project the person reads (`undefined`: Home's Chats). */
 export function chatsQuery(project: string | undefined) {
@@ -18,6 +23,28 @@ export function chatsQuery(project: string | undefined) {
           ? api.GET("/api/v1/projects/{project}/chats", { params: { path: { project } } })
           : api.GET("/api/v1/chats"),
       ),
+  });
+}
+
+/** How many chats a page of the History holds. */
+const HISTORY_PAGE = 30;
+
+/** The ended chats of `project`, or of every project, that hold every word of `q`, a page at a time. */
+export function chatHistoryQuery(project: string | undefined, q: string) {
+  return infiniteQueryOptions({
+    queryKey: ["runs", "chat-history", project ?? null, q],
+    queryFn: ({ pageParam }) => {
+      const query = { q, limit: HISTORY_PAGE, ...(pageParam && { after: pageParam }) };
+      return answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/chat-history", {
+              params: { path: { project }, query },
+            })
+          : api.GET("/api/v1/chat-history", { params: { query } }),
+      );
+    },
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.more ? last.chats.at(-1)?.run_id : undefined),
   });
 }
 

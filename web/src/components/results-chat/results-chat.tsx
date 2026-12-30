@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { useCommitPlan } from "@/api/planning-queries";
 import { resultsChatQuery, useTakeEnding, type ResultsChat } from "@/api/results-chat-queries";
-import { startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
+import { isSaid, startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { EditChanges, EditPrCard, PrLink } from "@/components/plan/edit-parts";
 import { prState } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
@@ -151,6 +151,7 @@ function Changing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
 function Session({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
   const first = useStartedChat(chat.key);
   const model = useSession(
+    chat.project,
     chat.run_id ?? undefined,
     chat.state === "running" ? "running" : "finished",
     false,
@@ -176,8 +177,8 @@ function startedResultsChat(
   started: StartedChat | undefined,
 ): ResultsChat | undefined {
   const about = resultsOfChatKey(key);
-  if (!about || !started?.message) return undefined;
-  const title = startedTitle(started.message);
+  if (!about || !isSaid(started)) return undefined;
+  const title = startedTitle(started);
   return { project, ...about, title, key, state: "running", run_id: started.runId };
 }
 

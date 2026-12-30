@@ -145,6 +145,8 @@ class InteractiveRecords(Component):
         conversation reads by time, which is taken here.
         """
         self._messages += 1
+        if author_type == AuthorType.PERSON:
+            session.attached.add(self.run.input.run_id, files)
         message = RecordMessageInput(
             run_id=self.run.input.run_id,
             key=f"m{self._messages}",

@@ -1,11 +1,11 @@
-"""ORM model of the task's conversation (`fact.core.conversation`), apart for its size."""
+"""ORM models of the task's conversation (`fact.core.conversation`), apart for their size."""
 
 from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import UTCDateTime
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -17,7 +17,13 @@ class TaskMessage(Base):
     """
 
     __tablename__ = "task_messages"
-    __table_args__ = (UniqueConstraint("run_id", "key", name="uq_task_messages_run_key"),)
+    __table_args__ = (
+        UniqueConstraint("run_id", "key", name="uq_task_messages_run_key"),
+        # the search of Chats' History (`fact.api.chat_history_search`) finds a word inside a message by it; SQLite has none
+        Index(
+            "ix_task_messages_body_trgm", "body", postgresql_using="gin", postgresql_ops={"body": "gin_trgm_ops"}
+        ).ddl_if(dialect="postgresql"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
@@ -33,9 +39,28 @@ class TaskMessage(Base):
     # (`QuestionAnswer`), which `body` says too
     questions: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     answers: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
-    # what it shows (`fact.core.chat_files.ChatFile`): the bytes are in the artifact store, under its run
+    # what it shows, or its person attached (`fact.core.chat_files.ChatFile`): the bytes are in the artifact store, under its run
     files: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     at: Mapped[datetime] = mapped_column(UTCDateTime())  # when it was said
+
+
+class ChatUpload(Base):
+    """
+    A file a person uploaded for a chat's message (`fact.core.attached_files`), its bytes under `chat-uploads/<id>/`.
+
+    Sent (`sent_at`), it is a file of the message (`TaskMessage.files`), its bytes the run's. A row lives a day.
+    """
+
+    __tablename__ = "chat_uploads"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # who uploaded it; None: nobody's row
+    name: Mapped[str] = mapped_column(String(200))
+    media_type: Mapped[str] = mapped_column(String(200))
+    size: Mapped[int] = mapped_column(Integer)  # in bytes
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime())  # None: it waits for its message
 
 
 class PendingInstruction(Base):

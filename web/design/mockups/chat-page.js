@@ -3,10 +3,13 @@
 // panel beside it; and the narrow layout's open chat, filling the phone.
 (() => {
   // each chat's row opens its state of the `chat` screen
-  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review", "c-13": "Comparison's chat: changing .fact/" };
+  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review", "c-13": "Comparison's chat: changing .fact/", "e-8": "Plan committed", "e-7": "Plan committed", "e-5": "AI edit: Merged", "e-3": "Plan committed" };
   const ORDER = ["c-13", "c-8", "c-12", "c-11", "c-10", "c-9", "c-7"]; // latest message first
   const STATE_COLOR = { Draft: "var(--ink-muted)", "Ready to commit": "var(--status-passed)", "Ready for PR": "var(--status-passed)", "Answering…": "var(--status-running)" };
   const TAG = { plan: "plan", "AI edit": "AI edit", gate: "gate", results: "improve" };
+
+  /** A row's state colour: its own, else an ended chat's, `passed` when it came to something. */
+  const stateColor = (c) => STATE_COLOR[c.state] ?? (c.key.startsWith("e-") ? (c.status === "passed" ? "var(--status-passed)" : "var(--ink-muted)") : "var(--ink)");
 
   const chatsOf = (home) => ORDER.map((key) => DATA.chats.find((c) => c.key === key)).filter((c) => home || !c.project);
   const projectOf = (c) => c.project ?? DATA.project;
@@ -15,10 +18,10 @@
   function row(c, { home, opened }) {
     const dot = MK_CHATS.small(c.status, c.status === "running").replace('style="', 'style="margin-top:6px;');
     const title = c.unread ? `<b style="font-weight:600">${c.title}</b>` : `<span>${c.title}</span>`;
-    const state = `<span class="state" style="color:${STATE_COLOR[c.state] ?? "var(--ink)"}">${c.state}</span>`;
+    const state = `<span class="state" style="color:${stateColor(c)}">${c.state}</span>`;
     const tags = home ? `<span class="tags">${tag(projectOf(c), true)}${tag(TAG[c.type], true)}</span>` : "";
     const side = `<span class="side">${c.age}${home ? "" : tag(TAG[c.type], true)}</span>`;
-    return `<li${opened === c.key ? ' aria-current="true"' : ""}${go("chat", OPENS[c.key])}>${dot}<span class="body">${title}${state}<span class="last">${c.last}</span>${tags}</span>${side}</li>`;
+    return `<li${opened === c.key ? ' aria-current="true"' : ""}${OPENS[c.key] ? go("chat", OPENS[c.key]) : ""}>${dot}<span class="body">${title}${state}<span class="last">${c.last}</span>${tags}</span>${side}</li>`;
   }
 
   /** The chats listed, those whose turn it is, and those the filter shows; `nobody`: none waits on the person. */
@@ -29,17 +32,29 @@
     return { all, turn, shown: o.filter === "Your turn" ? turn : all };
   }
 
+  const filtersOf = ({ all, turn }, o) => seg([["All", all.length], ["Your turn", turn.length], "History"], o.filter ?? "All");
+  /** The History's search, over its rows. */
+  const historySearch = (q = "") => `<span style="position:relative;display:block">${icon("search").replace("<svg ", '<svg style="position:absolute;left:10px;top:8px;color:var(--ink-muted)" ')}<input class="fx-field sm" style="width:100%;padding-left:32px" type="search" aria-label="Search the chats that ended" placeholder="Title or message" value="${q}"></span>`;
+  /** The History under its filter. o.q: what is searched; o.missed: it finds nothing; o.noneEnded: no chat has ended; `rows` draws the rest. */
+  function history(o, rows) {
+    if (o.noneEnded) return historySearch() + empty("cups", "No chats have ended yet.", "", "small");
+    if (o.missed) return historySearch(o.q) + noMatch("No chat matches.");
+    const ended = DATA.ended.filter((c) => (o.home || !c.project) && (!o.q || c.found));
+    return historySearch(o.q) + rows(ended.map((c) => (o.q ? { ...c, last: c.found } : c)));
+  }
+
   /**
    * The list: its heading with New chat, All and Your turn with their counts, the rows, the keys at its foot.
-   * o: { home, opened, filter, none (no chat at all), picking (Home's New chat asks which project), readOnly,
+   * o: { home, opened, filter (`history`'s options with "History"), none (no chat at all), picking (Home's New chat asks which project), readOnly,
    * start (`split`'s options for New chat) }.
    */
   function chatList(o = {}) {
-    const { all, turn, shown } = counted(o);
+    const counts = counted(o);
     const newChat = split("New chat", { size: "sm", variant: "default", disabled: o.readOnly, to: o.home ? undefined : ["chat", "New chat"], ...o.start });
     const head = `<div class="row"><${o.opened ? "h2" : "h1"} style="font-size:18px;line-height:28px">Chats</${o.opened ? "h2" : "h1"}><span style="margin-left:auto">${newChat}</span></div>`;
-    const filters = `<div style="align-self:flex-start">${seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All")}</div>`;
-    let rows = `<ul class="fx-chats" aria-label="Chats">${shown.map((c) => row(c, o)).join("")}</ul>`;
+    const filters = `<div style="align-self:flex-start">${filtersOf(counts, o).replace("fx-seg", "fx-seg compact")}</div>`;
+    const listed = (chats) => `<ul class="fx-chats" aria-label="Chats">${chats.map((c) => row(c, o)).join("")}</ul>`;
+    let rows = o.filter === "History" ? history(o, listed) : listed(counts.shown);
     if (o.nobody) rows = noMatch("Nobody's waiting. You're off the hook!");
     if (o.none) rows = o.opened ? `<p class="cap" style="font-size:14px;padding:24px 0">So quiet in here.</p>` : "";
     const picker = o.picking ? `<div class="mk-float" style="top:64px;right:16px"><div class="fx-popover fx-menu" style="width:224px" role="menu" aria-label="Which project?"><p class="cap" style="padding:4px 8px 6px;margin:0">Which project?</p><div class="item active">atlas</div><div class="item">ledger</div></div></div>` : "";
@@ -49,13 +64,14 @@
 
   /** The list's phone layout: it takes the whole page; New chat under the title. */
   function phoneList(o = {}) {
-    const { all, turn, shown } = counted(o);
+    const counts = counted(o);
     const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Chats</h2>${split("New chat", { variant: "default", to: o.home ? undefined : ["chat", "New chat"], ...o.start })}</div>`;
-    const filters = seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All");
-    const rows = list(shown.map((c) => ({ lead: MK_CHATS.small(c.status, c.status === "running"), title: c.unread ? c.title : `<span style="font-weight:400">${c.title}</span>`, facts: [`<span style="color:${STATE_COLOR[c.state] ?? "var(--ink)"}">${c.state}</span>`, ...(o.home ? [tag(projectOf(c), true)] : []), tag(TAG[c.type], true), c.age], to: ["chat", OPENS[c.key]] })));
+    const filters = filtersOf(counts, o);
+    const listed = (chats) => list(chats.map((c) => ({ lead: MK_CHATS.small(c.status, c.status === "running"), title: c.unread ? c.title : `<span style="font-weight:400">${c.title}</span>`, facts: [`<span style="color:${stateColor(c)}">${c.state}</span>`, ...(o.home ? [tag(projectOf(c), true)] : []), tag(TAG[c.type], true), c.age], to: OPENS[c.key] ? ["chat", OPENS[c.key]] : undefined })));
     if (o.none) return head + empty("cups", "Sit down for a chat", "The coffee is ready.", "page");
     if (o.nobody) return head + filters + noMatch("Nobody's waiting. You're off the hook!");
-    return head + filters + rows;
+    if (o.filter === "History") return head + filters + history(o, listed);
+    return head + filters + listed(counts.shown);
   }
 
   /** The session's header: where it is, the title, its turns, cost and run, its state. */

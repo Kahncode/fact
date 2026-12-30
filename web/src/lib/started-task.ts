@@ -3,14 +3,11 @@ import { startedTitle, type StartedChat } from "@/api/started-chats";
 import { isSessionTaskKey } from "@/lib/task-key";
 
 /** The task of a chat just started here, as far as it is known before it is read: what its page shows until then. */
-export function startedTask(
-  key: string,
-  { message, isTaskBody }: StartedChat,
-): Schemas["TaskDetail"] {
+export function startedTask(key: string, started: StartedChat): Schemas["TaskDetail"] {
   return {
     key,
     id: key,
-    title: isSessionTaskKey(key) ? startedTitle(message) : key,
+    title: isSessionTaskKey(key) ? startedTitle(started) : key,
     state: "planned",
     blocked_by: [],
     labels: [],
@@ -25,7 +22,7 @@ export function startedTask(
     waits_on_hidden: false,
     hold_detail: "",
     task_hold_detail: "",
-    body: isTaskBody ? message : "",
+    body: started.isTaskBody ? started.message : "",
     acceptance_criteria: [],
     can_benchmark: false,
     runs: [],

@@ -64,6 +64,7 @@ project.
 | Route | Right | Does |
 | --- | --- | --- |
 | `GET /api/v1/chat-count` | read | Count the chats that are the person's turn in every project their pages list. |
+| `GET /api/v1/chat-history` | read | List the chats that ended in every project the person's pages list, newest ended first. |
 | `GET /api/v1/chats` | read | List the unsettled chats of every project the person's pages list, newest message first. |
 | `GET /api/v1/needs-you-counts` | read | How many tasks need the person in each project their pages list; a project where none does is left out. |
 | `GET /api/v1/notifications` | read | Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones. |
@@ -85,6 +86,9 @@ project.
 | `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
 | `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its planning workflow's step, the default picked; none without one. |
 | `GET /api/v1/projects/{project}/chat-count` | read | Count the project's chats that are the person's turn: those its list gives as `your_turn`. |
+| `GET /api/v1/projects/{project}/chat-history` | read | List the project's chats that ended (its AI edits included), newest ended first. |
+| `POST /api/v1/projects/{project}/chat/files` | write | Keep a file for a message its sender has not sent yet: at most 20 MB (413), deleted after a day unsent. |
+| `DELETE /api/v1/projects/{project}/chat/files/{file_id}` | write | Drop a file its person takes back before sending it; 404 for any other's, and one already sent. |
 | `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
@@ -148,7 +152,7 @@ project.
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
-| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML. |
+| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |
 | `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none. |

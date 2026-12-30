@@ -13,8 +13,9 @@ from fact.core.activity_contract import AGENT_STEP, PREPARE_WORKSPACE, RECORD_RU
 from fact.core.activity_inputs import RunStartedInput
 from fact.core.conversation import AuthorType
 from fact.core.gates import SessionActionType, SessionState
+from fact.core.saved_sessions import SavedSession
 from fact.core.step_inputs import AgentStepInput
-from fact.core.types import RunInstruction, RunResult, SavedSession, StepResult
+from fact.core.types import RunInstruction, RunResult, StepResult
 from fact.worker.loader import sandbox_runner
 from gate_harness import until_status
 from interactive_env import Turns, _waiting

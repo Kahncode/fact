@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -120,6 +121,45 @@ test("a new chat's first message stays on screen from Send until its task is rea
   expectShown(MESSAGE);
   await expectKept(task.release, () => screen.findByRole("heading", { name: "The title as read" }));
   expectShown(MESSAGE);
+});
+
+test.each([
+  { text: MESSAGE, title: MESSAGE },
+  { text: "", title: "items.csv" },
+])("a new chat's first message with a file shows once, titled $title", async ({ text, title }) => {
+  serveRun();
+  server.use(
+    http.get("/api/v1/projects/{project}/chat-choices", ({ response }) =>
+      response(200).json({ started: false }),
+    ),
+    http.post("/api/v1/projects/{project}/chat/prepare", ({ response }) =>
+      response(200).json({ prepared: false }),
+    ),
+    http.untyped.post("/api/v1/projects/acme/chat/files", () =>
+      HttpResponse.json(
+        { id: "f1", name: "items.csv", media_type: "text/csv", size: 3 },
+        { status: 201 },
+      ),
+    ),
+    http.post("/api/v1/projects/{project}/planning-sessions", ({ response }) =>
+      response(201).json({ key: KEY, run: STARTED }),
+    ),
+    http.get("/api/v1/projects/{project}/tasks/{key}", () => new Promise<never>(() => undefined)),
+  );
+  renderWithRouter(<Page />, `${CHATS}new`);
+
+  const field = await screen.findByRole("textbox", { name: "Message" });
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.paste(field, {
+    clipboardData: { types: ["Files"], files: [new File(["a,b"], "items.csv")], getData: () => "" },
+  });
+  await expect.poll(() => screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  await screen.findByText("Getting ready…");
+  expectShown("items.csv");
+  if (text) expectShown(text);
 });
 
 test("the red default branch's Plan shows the message it sent at once", async () => {
