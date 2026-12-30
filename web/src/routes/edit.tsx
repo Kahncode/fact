@@ -86,9 +86,9 @@ function Editing({
   };
   const { run, live, waiting, stale } = model;
   // the edit's first message is its task's body, not in the conversation
-  const body = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data
-    ?.body;
+  const task = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data;
   const first = useStartedChat(edit.key)?.message;
+  const body = task?.body ?? first;
   const commit = useCommitPlan(model.runId);
   const changes = latestChanges(run);
   const why = openPrWhy(live, stale);
@@ -99,7 +99,7 @@ function Editing({
       title={`Edit .fact/ of ${project}`}
       crumbs={<Crumbs project={project} edit={edit} />}
       model={model}
-      opening={body ?? first}
+      opening={body ? { body, author: task?.body_author ?? undefined } : undefined}
       placeholder={
         live?.state === "committing"
           ? "Ask for a change to this PR…"

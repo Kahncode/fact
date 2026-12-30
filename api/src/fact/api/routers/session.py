@@ -35,6 +35,7 @@ from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.policy import signed_in
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.factory_halt import HaltOut
 from fact.api.project_access.own import refresh_own
@@ -51,6 +52,7 @@ NO_ACCESS = "this account has no GitHub identity: sign in with GitHub"
 class SessionOut(BaseModel):
     auth_class: AuthClass  # `user` for the session cookie; `service` for the factory's own token
     name: str | None = None  # the provider's full name (GitHub's, say)
+    author: str  # what their messages are signed with (`fact.api.authors`): the UI heads those "You"
     email: str | None = None
     avatar_url: str | None = None  # an https URL
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
@@ -107,6 +109,7 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
     return SessionOut(
         auth_class=caller.auth_class,
         name=identity.name,
+        author=await author_of(request, session),
         email=identity.email,
         avatar_url=identity.avatar_url,
         provider=identity.provider,

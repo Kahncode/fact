@@ -11,12 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { CARD } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
+import { enterSubmits } from "@/lib/enter-submits";
 import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
 // Drop (docs/spec/ui-tasks.md, Drop): a person closes a task they will not do, as not planned, from its
 // page or a filed idea's inbox item. The destructive button opens a form under it, as Stop does: an optional note and
-// Drop (Enter drops). No confirmation dialog: nothing is deleted, and the tracker can reopen it; but
+// Drop (Enter drops: `enterSubmits`). No confirmation dialog: nothing is deleted, and the tracker can reopen it; but
 // on the card of a task whose chat holds a plan, which dropping discards (`discardsPlan`).
 
 /** The Drop button: it opens the form (`DropForm`); a reader sees it disabled with the read-only tooltip. */
@@ -65,7 +66,7 @@ export function DropForm({
     else send();
   };
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (!enterSubmits(event)) return;
     event.preventDefault();
     submit();
   };

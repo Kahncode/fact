@@ -8,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.store import find
+from fact.api.planning_sessions import create_session_task
 from fact.api.routers.project_tasks import VIEW_HYDRATE_AFTER
+from fact.core.access_models import User
 from fact.core.models import Notification, Project, Run
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -57,6 +59,27 @@ async def test_a_task_created_by_a_planning_commit_names_its_session(client: Asy
 
     assert planned["planned_by"] == {"run": planner, "task_key": "fact:issues/plan-1"}
     assert (edited["planned_by"], filed["planned_by"]) == (None, None)  # edited, or created by a run that is no session
+
+
+async def test_a_session_task_names_who_wrote_its_body_the_chats_first_message(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await person(app, "sb-ada", login="ada-gh")
+    async with app.state.sessions() as session:
+        await create_session_task(session, PROJECT, "Export the runs")
+    first = await _add_run(client, 1, "fact:issues/plan-1", trigger="plan", status="finished", outcome="stopped")
+    resumed = await _add_run(client, 2, "fact:issues/plan-1", trigger="plan")  # by someone else
+    await _add_run(client, 3, "gh:acme/app#1")
+    async with app.state.sessions() as session, session.begin():
+        ada = await session.scalar(select(User.id).where(User.github_login == "ada-gh"))
+        started = await session.get_one(Run, first)
+        started.started_by_user, started.created_at = ada, T0
+        (await session.get_one(Run, resumed)).created_at = T0 + timedelta(minutes=1)
+
+    chat = (await client.get(f"{TASKS}/fact:issues%2Fplan-1")).json()
+    issue = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+
+    assert (chat["body_author"], issue["body_author"]) == ("ada-gh", None)
 
 
 async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrates_it_once_stale(

@@ -3,7 +3,6 @@
 // and the answer it proposes shows in the panel. The composer's main button sends it, named as on the gate's card.
 (() => {
   const M = MK_CHATS;
-  const me = DATA.me.name;
   const TASK = DATA.tasks.find((t) => t.key === "#228");
   const PLACEHOLDER = "Message the agent…";
 
@@ -14,7 +13,7 @@
   );
   /** What Chat sends with the click, as the person's message; the text typed in the card's field instead, if any. */
   const DEFAULT = "Help me answer this.";
-  const HELP = M.user(DEFAULT, { who: me });
+  const HELP = M.user(DEFAULT);
   const head = (state, facts = "1 turn · $0.21") => ({ crumbs: `${M.taskCrumbs("#228")} / <a href="#"${go("run", "Waiting at a gate: a choice")}>The run's question</a>`, title: TASK.title, facts, state });
   const YOURS = ["waiting", "Waiting for you"];
   const TABS = [["Chat"], ["Answer"]];
@@ -92,7 +91,7 @@
   const stop = () =>
     proposed({
       facts: "2 turns · $0.34",
-      rows: [QUESTION, HELP, FIRST, M.user("We are replacing webhooks next month. It isn't worth it.", { who: me }), M.turn(["Then I'd stop the run: nothing is merged yet, and its branch stays if you change your mind."], { who: "Agent", age: "just now", work: M.fold("Worked 8s") })],
+      rows: [QUESTION, HELP, FIRST, M.user("We are replacing webhooks next month. It isn't worth it."), M.turn(["Then I'd stop the run: nothing is merged yet, and its branch stays if you change your mind."], { who: "Agent", age: "just now", work: M.fold("Worked 8s") })],
       send: [["Stop the run", "stop", "destructive"]],
       answer: { head: "Reason", label: "Reason", text: ["Webhooks are replaced next month, so retries are not worth finishing."] },
     });
@@ -105,7 +104,7 @@
       QUESTION,
       HELP,
       FIRST,
-      M.user("Per delivery is fine. But Blocked is the wrong word in the queue: plan that change too.", { who: me }),
+      M.user("Per delivery is fine. But Blocked is the wrong word in the queue: plan that change too."),
       M.turn(["The plan is complete: two tasks for the queue's words and the spec renamed. Committing it also answers the run."], { who: "Agent", age: "just now", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
     ],
     composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: M.commit({ ready: true, count: "2 + 3" }) }),
@@ -124,7 +123,7 @@
 
   Object.assign(M.STATES, {
     "Gate's chat: starting": () => starting([], "Getting ready", "6s"),
-    "Gate's chat: a message before its first turn": () => starting([M.user("I'd rather keep the spec as it is. What would per hook break?", { who: me })], "Thinking", "3s"),
+    "Gate's chat: a message before its first turn": () => starting([M.user("I'd rather keep the spec as it is. What would per hook break?")], "Thinking", "3s"),
     "Gate's chat: a question": question,
     "Gate's chat": () => proposed(),
     "Gate's chat: editing the answer": () => proposed({ answer: { text: ANSWER, editing: true }, phoneTab: "Answer" }),

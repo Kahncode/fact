@@ -187,7 +187,7 @@ Why both ids: the signature only says the API issued the cookie. After a recreat
 
 Signing out is the one route that accepts such a cookie (`signed_in(stale=True)`), so that it can clear it. A public route reads it as anonymous.
 
-`GET /api/v1/auth/session` says who is signed in, whether they are a factory admin and may invite ([Invitations](#invitations)), and whether the factory is halted. `POST /api/v1/auth/logout` clears the cookie.
+`GET /api/v1/auth/session` says who is signed in, what their messages are signed with (`author`), whether they are a factory admin and may invite ([Invitations](#invitations)), and whether the factory is halted. `POST /api/v1/auth/logout` clears the cookie.
 
 Deleting an account on Supabase does not end a cookie already set: rotating the secret ends every cookie.
 

@@ -200,7 +200,7 @@ async def test_the_sign_in_code_works_once_then_the_cookie_signs_in(
     assert "samesite=strict" in cookie
     assert "secure" not in cookie  # on localhost only
     assert (await anonymous.get("/api/v1/notifications", params={"limit": 0})).status_code == HTTPStatus.OK
-    nobody = {"auth_class": "user", "name": None, "email": None, "avatar_url": None, "provider": None}
+    nobody = {"auth_class": "user", "name": None, "author": "you", "email": None, "avatar_url": None, "provider": None}
     local = {
         **nobody,
         "factory_admin": True,

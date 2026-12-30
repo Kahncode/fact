@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefCallback } from "react";
 import { flushSync } from "react-dom";
 
 import { Segmented } from "@/components/ui/segmented";
@@ -24,12 +24,15 @@ export function NarrowSession({
   composer,
   panel,
   tab,
+  scrollRef,
 }: {
   header: ReactNode;
   conversation: ReactNode;
   composer: ReactNode;
   panel: ReactNode;
   tab: PanelTab;
+  /** The pane that scrolls the conversation: it follows its end (`useFollowEnd`). */
+  scrollRef: RefCallback<HTMLElement>;
 }) {
   const [picked, setView] = useState<"chat" | "panel">("chat");
   const view = panel == null ? "chat" : picked;
@@ -58,11 +61,14 @@ export function NarrowSession({
       <div className="relative min-h-0 flex-1">
         <div className={cn(PANE, view !== "chat" && "invisible")}>
           <div
+            ref={scrollRef}
             data-scroll="conversation"
-            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3"
           >
-            {header}
-            {conversation}
+            <div className="flex flex-col gap-3">
+              {header}
+              {conversation}
+            </div>
           </div>
           <div className="shrink-0 border-t bg-paper-raised px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] empty:hidden">
             {composer}
