@@ -218,7 +218,7 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 ### ChatRow and ChatList
 
-`chats/`. The list has a heading with New chat (`ai`, primary, `sm`: the list's main action, beside the open chat's own; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
+`chats/`. The list has a heading with New chat (`ai`, primary, `sm`: the list's main action, beside the open chat's own; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts and History without one, in History a search field, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
 A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit`, `gate` or `improve`), with the project's `Tag` beside it on Home.
 

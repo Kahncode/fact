@@ -4,7 +4,7 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat leaves the list and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed, its AI edit's PR is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 
@@ -23,7 +23,7 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 | **In review** | The AI edit's PR is open on GitHub |
 | **Draft** | Its run ended; a message resumes it |
 
-- The filters are **All** and **Your turn**, with their counts. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
+- The filters are **All** and **Your turn**, with their counts, then **[History](chat-history.md)**, without one: nothing in it waits. All is every chat not settled. The tab shows the Your turn count, and the header's chats icon every project's ([ui.md](ui.md#navigation)).
 - `j` and `k` move in the list, `c` opens a new chat.
 - Unread is per person.
 
@@ -218,6 +218,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 A person is never left wondering whether the session heard them.
 
+- A chat's first message never gives way to a loader: from Send, or from the button that sent it, the conversation shows with that message in it, and stays while the page moves to the chat's own address and reads the rest.
 - A sent message shows at once, marked Sending, until the session takes it. A refused one goes back into the composer with the reason.
 - While a turn runs, Send stays on. The message is queued, marked Queued with **Cancel**, and runs as the next turn. A second one replaces it, which the composer says.
 - The turn shows at once, as "Thinking…" with the seconds counting, and its calls as they happen. Only a real wait is named instead: Waiting for a free runner slot, Preparing the workspace, Restoring the draft. How the agent is started is never said.

@@ -307,4 +307,4 @@ A message sent on a committed session starts a new session with the old conversa
 
 A task's page links the session that planned it.
 
-Past sessions are plain tasks: a session task shows as Done ("Planned 3 tasks"), and a session on an existing task is one of that task's planning runs.
+Past sessions are in Chats' [History](chat-history.md). They are plain tasks: a session task shows as Done ("Planned 3 tasks"), and a session on an existing task is one of that task's planning runs.
