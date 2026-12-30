@@ -82,7 +82,7 @@ Both show while the task is an idea or planned, and neither once it is ready, ru
 
 ### What a workflow tells
 
-A [notification of a workflow](workflow-sdk.md#a-workflow-tells-a-person) shows the icon it chose, tinted by its severity, its title, and its body as formatted text. When it offers a chat, its button is under the body (secondary), named as the workflow named it.
+A [notification of a workflow](workflow-sdk.md#a-workflow-tells-a-person) shows its severity's icon, or the one its workflow chose, tinted by its severity, its title, and its body as formatted text. When it offers a chat, its button is under the body (secondary), named as the workflow named it.
 
 It resolves once read, like all news: it stays in the pane until another item is opened, and under Resolved after that, its button still there.
 

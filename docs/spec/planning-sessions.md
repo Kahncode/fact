@@ -167,6 +167,7 @@ Every reply may carry the current *proposal*, which with the spec changes in the
 
 - the tasks to create: any number, with or without a parent and dependencies, each with its body, acceptance criteria, labels and priority;
 - the edits to existing tasks;
+- [the tasks to close](#closing-tasks), each with its reason;
 - each task's mark, planned or ready, by how complete its plan is;
 - [what becomes of the session's own task](#a-plan) when it is a tracker task;
 - the subject of the commit that lands the spec: one line, a conventional commit subject saying what was decided, never only a task key;
@@ -205,6 +206,27 @@ The agent holds no write token for the tracker, so nothing reaches it until a pe
 Labels fact does not define, such as `type:security`, are dropped and said in the conversation ([Labels](task-tracker.md#labels)).
 
 The key of a task never changes, so there is no relinking. Runs, messages and notifications address a task by its key and its row, and renaming it would mean rewriting history.
+
+### Closing tasks
+
+A plan may close existing tasks of the tracker, any number, each in one of the two ways a person can:
+
+- **Drop**: it will not be done. It is closed as not planned.
+- **Done**: the work is there already. It is closed as completed, which lets what depends on it start.
+
+Each carries a reason of a line or two. fact comments it on the task, naming the person who committed and the session, then closes the task. Its open chat, if any, is settled as [Drop](ui-tasks.md) does.
+
+The commit refuses, before anything lands and naming each one:
+
+- a task with a run going, or whose PRs are open: stop the run, or close or merge the PR, first. One whose runs all ended may be closed, started or not;
+- a task the plan also edits, or drops while a task it creates or edits has it as parent or blocker;
+- the session's own task, whose [fate](#a-plan) the plan says apart, and a task that is not in the tracker.
+
+A task closed by someone else in the meantime counts as closed. Closing comes after the new tasks and the edits are written, so a commit that fails halfway has closed nothing whose replacement is missing.
+
+The planner proposes a close only for what the person agreed to in the conversation, and names the tasks left waiting on a dropped one, which fact [holds](scheduling.md).
+
+Why in the plan: planning often finds that a task is already done, repeats another or is not worth doing. Closing it elsewhere, one page at a time, left the tracker saying otherwise.
 
 ### Landing the spec
 
