@@ -23,7 +23,8 @@ lands. `apply_proposal` checks again before its first write, since a task may st
 then, it writes nothing, and committing again once the edits are removed writes the rest. The component keeps when
 the run first began writing tasks (`writing_since`, workflow state, so it survives a worker restart) and both checks
 ignore a run created since, which the commit's own writes may have started: a write that failed halfway is finished
-by the retry or the next commit rather than refused. A refused write wrote nothing, so it forgets that time.
+by the retry or the next commit rather than refused. A write refused on its first attempt wrote nothing, so it forgets
+that time; one refused on a retry (a run started on a task to close) may have written some tasks, so it keeps it.
 
 fact never pushes a default branch: it changes only through the PR, so it can carry a ruleset no installation token
 bypasses (`docs/spec/security.md`, Security strategy). Each part is a step of the running action, in the session's
@@ -145,7 +146,8 @@ class PlanningSteps(Component):
         except ActivityError as exc:
             self.run.raise_if_stopped()
             if (refusal := _started_refusal(exc)) is not None:
-                msg = f"the spec landed, but no task was written: {refusal} Then commit again to write the rest."
+                written = "no task was written" if self.writing_since is None else "not every task was written"
+                msg = f"the spec landed, but {written}: {refusal} Then commit again to write the rest."
             else:
                 msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
             raise CommitError(msg) from exc
@@ -196,7 +198,7 @@ class PlanningSteps(Component):
         try:
             result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
         except ActivityError as exc:
-            if fresh and _started_refusal(exc):  # it wrote nothing: nothing of this run started since
+            if fresh and _refused_at_once(exc):  # it wrote nothing: nothing of this run started since
                 self.writing_since = None
             raise
         replaced = [result.replaced] if result.replaced else []
@@ -229,6 +231,12 @@ def _written(result: ApplyResult) -> str:
 
 
 def _started_refusal(exc: ActivityError) -> str | None:
-    """Return why Apply refused the proposal for a started task (`started_refusal`), writing nothing; else None."""
+    """Return why Apply refused the proposal for a started task (`started_refusal`); else None."""
     refused = isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR
     return exc.cause.message if refused else None
+
+
+def _refused_at_once(exc: ActivityError) -> bool:
+    """Whether Apply's first attempt was refused, so nothing was written: an attempt before a later one may have."""
+    cause = exc.cause
+    return isinstance(cause, ApplicationError) and cause.type == STARTED_TASK_ERROR and tuple(cause.details) == (1,)

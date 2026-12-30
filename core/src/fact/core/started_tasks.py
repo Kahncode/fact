@@ -28,7 +28,8 @@ from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 from pydantic import BaseModel, ConfigDict, Field
 
-STARTED_TASK_ERROR = "TaskStarted"  # the `ApplicationError` type of `apply_proposal`'s refusal
+# the `ApplicationError` type of `apply_proposal`'s refusal; its one detail is the attempt refused (1: nothing written)
+STARTED_TASK_ERROR = "TaskStarted"
 _ENDED = {SubjectFate.REPLACED: "replaced", SubjectFate.WAITS: "made to wait"}  # for a refusal's words
 
 

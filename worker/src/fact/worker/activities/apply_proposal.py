@@ -17,6 +17,7 @@ Before its first write it reads which of the tasks it would edit, close or super
 nothing, when `started_refusal` says so (`ApplicationError` of type `TaskStarted`): a planning commit checked it before
 the spec landed, and a task may have started since. A run created at or after `writing_since`, when the commit began
 writing tasks, never counts: an earlier attempt's own writes may have started it (the session's own task marked ready).
+The error's detail is the attempt refused: past the first, an earlier attempt may have written some of the tasks.
 A task to close must also be an issue of the tracker (`CheckedTasks.untracked`), which the task source says.
 `read_started_tasks` is that read alone, for the commit's first check.
 
@@ -117,7 +118,8 @@ class ApplyProposalActivities(TaskStatusActivities):
         started = await self._started(asked, writer)
         problem = started_refusal(spec.proposal, spec.task_key, started, spec.run_id, spec.writing_since)
         if problem is not None:
-            raise ApplicationError(problem, type=STARTED_TASK_ERROR, non_retryable=True)
+            attempt = activity.info().attempt if activity.in_activity() else 1
+            raise ApplicationError(problem, attempt, type=STARTED_TASK_ERROR, non_retryable=True)
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:

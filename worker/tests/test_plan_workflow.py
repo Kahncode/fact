@@ -194,7 +194,7 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
         task_key=STARTED, run_id="impl-1", url=url, open=False, created_at=datetime(2026, 1, 1, tzinfo=UTC)
     )
     planner.started = [StartedTasks(runs=[run])]  # the first commit's check; then no task is started, until Apply's
-    planner.apply_errors = [ApplicationError(f"{STARTED} has started", type=STARTED_TASK_ERROR, non_retryable=True)]
+    planner.apply_errors = [ApplicationError(f"{STARTED} has started", 1, type=STARTED_TASK_ERROR, non_retryable=True)]
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=planner.real()):
         handle = await _start(env, issue_run_input(), "run-plan-started")
