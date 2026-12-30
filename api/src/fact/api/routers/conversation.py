@@ -4,7 +4,8 @@ The task's conversation: its messages, recorded by the workflow and read by the 
 The workflow records each message through `record_message` (`PUT /runs/{id}/messages/{key}`, `runner(run)`: a run token
 of that run), its files stored before it (`docs/spec/chat-files.md`). A file is an agent's own work, so it is served
 shut in: never sniffed, and a page or an SVG under `FILE_POLICY`, which lets its inline scripts run and gives it no
-origin, no network and no other file, whether the UI frames it or its address is opened directly.
+origin, no network and no other file, whether the UI frames it or its address is opened directly. A file a person
+attached is a picture or a download, never a page (`fact.api.chat_uploads`).
 """
 
 import asyncio
@@ -21,6 +22,8 @@ from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.routers.artifacts import Store, stored_file
+from fact.core.artifacts import ArtifactStore
+from fact.core.attached_files import ANY_TYPE, PICTURE_TYPES, attached_key
 from fact.core.chat_files import PAGE_TYPE, SVG_TYPE, ChatFile, chat_file_key
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
@@ -125,7 +128,9 @@ async def conversation(run_id: str, session: Session) -> list[MessageOut]:
 )
 async def message_file(run_id: str, key: Key, file_id: str, store: Store, session: Session) -> Response:
     """
-    Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML.
+    Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.
+
+    Anything else a person attached, a page and an SVG included, is a download.
 
     404 for a file its message does not show, and once its run's files are deleted.
     """
@@ -134,9 +139,25 @@ async def message_file(run_id: str, key: Key, file_id: str, store: Store, sessio
     file = next((each for each in files if each.id == file_id and each.media_type is not None), None)
     if file is None or file.media_type is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
-    media = f"{file.media_type}; charset=utf-8" if file.media_type in {PAGE_TYPE, SVG_TYPE} else file.media_type
     headers = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": FILE_POLICY}
+    if row is not None and row.author_type == AuthorType.PERSON:
+        return await asyncio.to_thread(_attached, store, run_id, file, headers)
+    media = f"{file.media_type}; charset=utf-8" if file.media_type in {PAGE_TYPE, SVG_TYPE} else file.media_type
     return await asyncio.to_thread(stored_file, store, chat_file_key(run_id, file.id, file.name), media, headers)
+
+
+def _attached(store: ArtifactStore, run_id: str, file: ChatFile, headers: dict[str, str]) -> Response:
+    """Return a person's file as they sent it: a picture to draw, or a download."""
+    drawn = file.media_type in PICTURE_TYPES
+    return stored_file(
+        store,
+        attached_key(run_id, file.id, file.name),
+        file.media_type if drawn and file.media_type else ANY_TYPE,
+        headers,
+        disposition="inline" if drawn else "attachment",
+        as_stored=True,
+        name=file.name,
+    )
 
 
 async def _message(session: AsyncSession, run_id: str, key: str) -> TaskMessage | None:

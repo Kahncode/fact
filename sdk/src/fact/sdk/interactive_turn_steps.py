@@ -68,12 +68,13 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         message_at = None if clock is None else clock.message_at
-        turn = Turn(turns.turn_schema(step.output), step.writes, message_at, session.early)
+        turn = Turn(turns.turn_schema(step.output), step.writes, message_at, session.early, session.attached)
         try:
             result = await self._agent_turn(session, prompt, message, turn, rules)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
             run.raise_if_stopped()
             result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+        session.attached.told()
         early, session.early = session.early, None  # the agent answered, or failed to: a message is the next turn's
         if early is not None:
             await asyncio.gather(*early.recorded)

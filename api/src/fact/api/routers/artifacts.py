@@ -111,15 +111,21 @@ def stored_file(  # noqa: PLR0913 - the response's parts
     *,
     disposition: Literal["inline", "attachment"] = "inline",
     as_stored: bool = False,
+    name: str | None = None,
 ) -> Response:
-    """Return the artifact's content with this media type, disposition and headers; 404 when it does not exist."""
+    """
+    Return the artifact's content with this media type, disposition and headers; 404 when it does not exist.
+
+    `name`: what the browser saves it as; None: the key's own.
+    """
+    name = name or PurePosixPath(key).name
     if isinstance(store, LocalArtifactStore):
         path = store.path_for(key)
         if not path.is_file():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
         if as_stored or not _compressed(path, key):
             return FileResponse(
-                path, filename=path.name, media_type=media, headers=headers, content_disposition_type=disposition
+                path, filename=name, media_type=media, headers=headers, content_disposition_type=disposition
             )
     try:
         body = store.open(key)
@@ -134,8 +140,10 @@ def stored_file(  # noqa: PLR0913 - the response's parts
         finally:
             body.close()
 
-    name = quote(PurePosixPath(key).name)  # a header holds no other character
-    headers = {**headers, "Content-Disposition": f"{disposition}; filename*=utf-8''{name}"}
+    headers = {
+        **headers,
+        "Content-Disposition": f"{disposition}; filename*=utf-8''{quote(name)}",
+    }  # quoted: a header holds no other character
     return StreamingResponse(chunks(), media_type=media, headers=headers)
 
 

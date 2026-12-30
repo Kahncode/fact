@@ -3103,6 +3103,14 @@
             "title": "Answers",
             "type": "array"
           },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "message": {
             "default": "",
             "maxLength": 16000,
@@ -4142,6 +4150,14 @@
               }
             ],
             "title": "Choice"
+          },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "message": {
             "default": "",
@@ -5310,6 +5326,14 @@
               }
             ],
             "title": "Choice"
+          },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "text": {
             "default": "",
@@ -6809,6 +6833,14 @@
               }
             ],
             "title": "Choice"
+          },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "message": {
             "default": "",
@@ -8822,6 +8854,13 @@
             ],
             "title": "Choice"
           },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -9678,6 +9717,14 @@
               }
             ],
             "title": "Choice"
+          },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "message": {
             "default": "",
@@ -12866,16 +12913,21 @@
             ],
             "title": "Choice"
           },
+          "files": {
+            "items": {
+              "maxLength": 32,
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "message": {
+            "default": "",
             "maxLength": 16000,
-            "minLength": 1,
             "title": "Message",
             "type": "string"
           }
         },
-        "required": [
-          "message"
-        ],
         "title": "SessionIn",
         "type": "object"
       },
@@ -19730,6 +19782,110 @@
         "summary": "Project Chat Count"
       }
     },
+    "/api/v1/projects/{project}/chat/files": {
+      "post": {
+        "description": "Keep a file for a message its sender has not sent yet: at most 20 MB (413), deleted after a day unsent.",
+        "operationId": "upload_file_api_v1_projects__project__chat_files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload File"
+      }
+    },
+    "/api/v1/projects/{project}/chat/files/{file_id}": {
+      "delete": {
+        "description": "Drop a file its person takes back before sending it; 404 for any other's, and one already sent.",
+        "operationId": "delete_file_api_v1_projects__project__chat_files__file_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete File"
+      }
+    },
     "/api/v1/projects/{project}/chat/prepare": {
       "post": {
         "description": "Prepare the person's session of a new planning chat, or of a draft's (`task_key`).",
@@ -26240,7 +26396,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}": {
       "get": {
-        "description": "Read one file a message shows, for whoever may read its conversation: a picture inline, a page as HTML.\n\n404 for a file its message does not show, and once its run's files are deleted.",
+        "description": "Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.\n\nAnything else a person attached, a page and an SVG included, is a download.\n\n404 for a file its message does not show, and once its run's files are deleted.",
         "operationId": "message_file_api_v1_runs__run_id__messages__key__files__file_id__get",
         "parameters": [
           {
@@ -26833,7 +26989,7 @@
     },
     "/api/v1/runs/{run_id}/session/messages": {
       "post": {
-        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)\nis refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a\ntext answers what the agent asked (`fact.api.question_answers`).",
+        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)\nis refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a\ntext answers what the agent asked (`fact.api.question_answers`). `files` are uploads of the sender's\n(`fact.api.chat_uploads`), 422 for one it cannot send.",
         "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
         "parameters": [
           {

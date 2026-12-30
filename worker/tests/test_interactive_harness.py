@@ -9,7 +9,8 @@ from fact.core.activity_contract import RECORD_OUTPUT
 from fact.core.artifacts import session_key
 from fact.core.enums import OutputType
 from fact.core.gates import SessionActionType
-from fact.core.types import RunInput, SavedSession
+from fact.core.saved_sessions import SavedSession
+from fact.core.types import RunInput
 from harness_machines import BOTH, CLAUDE, CODEX_ALONE, Machines
 from plan_env import Planner, _act, _waiting
 from standard_env import WORKFLOW_QUEUE

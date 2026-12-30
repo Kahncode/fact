@@ -1,7 +1,8 @@
 """
 The foreman's work that is about no project, once a day on its own.
 
-The old webhook deliveries are pruned, then the hosted factory deletes the files of the runs that ended long ago, whatever
+The old webhook deliveries are pruned, then the files attached to a chat's message a day ago are deleted, never sent or
+sent since (`fact.api.sync.chat_uploads`), then the hosted factory deletes the files of the runs that ended long ago, whatever
 their project, a quiet one's too (`fact.api.sync.run_files`): batch after batch, until none is left or the foreman stops.
 
 When it last ran is a row of `sync_leases`, taken in one `UPDATE ... WHERE` a day went by, so of two instances of the
@@ -13,6 +14,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from fact.api.sync.budget import Deadline
+from fact.api.sync.chat_uploads import delete_old_uploads
 from fact.api.sync.run_files import delete_old_files
 from fact.api.webhook_deliveries import prune_deliveries
 from fact.core.db import changed_rows
@@ -58,6 +60,7 @@ async def run_daily(state: State, now: datetime, stopped: Callable[[], bool] = l
 
 async def _old_files(state: State, now: datetime, stopped: Callable[[], bool]) -> None:
     deadline, deleted = Deadline(math.inf, stopped=stopped), 0
+    uploads = await delete_old_uploads(state, deadline, now)
     while runs := await delete_old_files(state, deadline, now):
         deleted += len(runs)
-    log.info("task_sync_old_files_deleted", runs=deleted)
+    log.info("task_sync_old_files_deleted", runs=deleted, uploads=uploads)

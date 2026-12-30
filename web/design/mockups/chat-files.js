@@ -68,6 +68,7 @@
   const picture = () => reply(SHOW_PICTURE, shown(PICTURE, sketch(), { picture: true }), "Which view first?");
   const streaming = () => M.live("Thinking", "1m 26s", { work: WORK, reply: `<p>${SHOW_PAGE}</p>${uploading(PAGE)}` });
 
+  M.shown = shown;
   Object.assign(M.STATES, {
     "Shows a picture": () => chatWith(picture),
     "Shows a page": () => chatWith(page),

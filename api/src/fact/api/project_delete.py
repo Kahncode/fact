@@ -8,7 +8,7 @@ its people's roles (`project_access`), its pools' heartbeats, its checks due (`p
 kept, so that the API can tell the runners still holding them. It refuses (`ProjectBusyError`) a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
-Once committed, `forget_files` deletes its runs' artifacts and step logs, best effort: a failure is logged, the rows are
+Once committed, `forget_files` deletes its runs' artifacts and step logs and the files its chats' messages were not sent with, best effort: a failure is logged, the rows are
 gone anyway. Its scheduled tasks' Temporal Schedules go with its namespace (`fact.api.temporal_namespaces`).
 """
 
@@ -17,6 +17,7 @@ import shutil
 from dataclasses import dataclass, field
 
 from fact.api.auth.pool_tokens import revoke_project
+from fact.api.chat_uploads import forget_upload
 from fact.api.events import ChangeEvent, ChangeType, Publisher
 from fact.api.mirror import store
 from fact.api.mirror.derived import refresh
@@ -27,7 +28,7 @@ from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
-from fact.core.conversation_models import PendingInstruction, TaskMessage
+from fact.core.conversation_models import ChatUpload, PendingInstruction, TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
@@ -60,6 +61,7 @@ class DeletedProject:
     runs: list[str] = field(default_factory=list)
     notifications: list[int] = field(default_factory=list)
     token_ids: list[int] = field(default_factory=list)  # its pools' tokens, revoked: to drop from `SeenTokens`
+    uploads: list[str] = field(default_factory=list)  # its files whose message was not sent
 
 
 async def open_runs(session: AsyncSession, project_ids: list[int]) -> dict[int, int]:
@@ -95,6 +97,9 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     given = ScoringRunTarget.run_id.in_(runs) | ScoringRunTarget.scoring_run_id.in_(runs)
     await _bulk(session, delete(ScoringRunTarget).where(given))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
+    uploads = ChatUpload.project_id == project.id
+    deleted.uploads = list(await session.scalars(select(ChatUpload.id).where(uploads)))
+    await _bulk(session, delete(ChatUpload).where(uploads))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
     await _bulk(session, delete(AnalysisRequest).where(AnalysisRequest.project_id == project.id))
     await _bulk(session, delete(ScorerRow).where(ScorerRow.project_id == project.id))
@@ -171,13 +176,15 @@ def publish(broker: Publisher, deleted: DeletedProject) -> None:
         broker.publish(hint)
 
 
-async def forget_files(artifacts: ArtifactStore, settings: Settings, run_ids: list[str]) -> None:
-    """Delete each run's artifacts and the step logs this machine kept of it; a failure is logged, the rest go on."""
+async def forget_files(artifacts: ArtifactStore, settings: Settings, deleted: DeletedProject) -> None:
+    """Delete each run's artifacts and the step logs this machine kept of it, then the uploads; a failure is logged."""
     logs = settings.data_dir / STEP_LOGS
-    for run_id in run_ids:
+    for run_id in deleted.runs:
         try:
             await asyncio.to_thread(artifacts.delete_prefix, run_prefix(run_id))
             if (folder := logs / run_id).is_dir():
                 await asyncio.to_thread(shutil.rmtree, folder)
         except Exception as exc:  # noqa: BLE001 (best effort: the rows are gone already)
             log.warning("project_delete_files_failed", run_id=run_id, error=str(exc))
+    for file in deleted.uploads:
+        await forget_upload(artifacts, file)

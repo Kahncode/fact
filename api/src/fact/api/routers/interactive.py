@@ -16,9 +16,11 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_run
 from fact.api.authors import author_of
+from fact.api.chat_uploads import FileIds, sending, store_with_run
 from fact.api.deps import get_session
 from fact.api.human_touches import Touched, touch
-from fact.api.question_answers import Answers, message_text
+from fact.api.lookups import run_or_404
+from fact.api.question_answers import Answers, message_text, refuse_blank
 from fact.api.routers.human import WORKER_TIMEOUT, run_handle
 from fact.api.session_phase import with_agent_phase
 from fact.api.temporal import no_worker, rpc_error
@@ -33,7 +35,7 @@ from fact.core.gates import (
     WorkflowStatus,
 )
 from fact.core.logging import get_logger
-from fact.core.models import Run
+from fact.core.models import Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,8 +55,9 @@ Key = Annotated[str, Path(max_length=100)]
 
 
 class MessageIn(BaseModel):
-    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # blank only with `answers`
+    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # blank only with `answers` or `files`
     answers: Answers
+    files: FileIds
     # the composer's pick among the step's choices, from this message's turn on; None: the chat's current one
     choice: str | None = Field(default=None, max_length=100)
 
@@ -98,17 +101,26 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
 
     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
     is refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a
-    text answers what the agent asked (`fact.api.question_answers`).
+    text answers what the agent asked (`fact.api.question_answers`). `files` are uploads of the sender's
+    (`fact.api.chat_uploads`), 422 for one it cannot send.
     """
     text = message_text(body.text, body.answers)
-    if not text.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
+    refuse_blank(text, body.files)
     author = await author_of(request, session)
-    action = SessionAction(
-        action=SessionActionType.SEND, text=text, author=author, choice=body.choice, answers=body.answers
-    )
-    run, ack = await act(request, session, run_id, action)
-    await audit.record(session, request, "session.message", run.id, detail={"text": text, "queued": ack.queued})
+    owner = await session.get_one(Project, (await run_or_404(session, run_id)).project_id)
+    async with sending(request, session, owner.name, body.files) as files:
+        await store_with_run(request.app.state.artifacts, run_id, files)
+        action = SessionAction(
+            action=SessionActionType.SEND,
+            text=text,
+            author=author,
+            choice=body.choice,
+            answers=body.answers,
+            files=files,
+        )
+        run, ack = await act(request, session, run_id, action)
+    detail = {"text": text, "queued": ack.queued, "files": [each.name for each in files]}
+    await audit.record(session, request, "session.message", run.id, detail=detail)
     await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)
     touched = await touch(session, run)
     return Sent(**touched.model_dump(), queued=ack.queued, replaced=ack.replaced)

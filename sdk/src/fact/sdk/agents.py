@@ -237,8 +237,7 @@ class AgentSteps(Component):
         # an interactive turn keeps its agent alive for the step's idle window, where the harness can
         live = options.turn is not None and harness.can(LIVE_SESSION)
         early = options.turn.early if options.turn else None
-        if early is not None:  # a message sent while the session got ready joins the prompt first
-            early.check()
+        note = await options.turn.begin(self.run, handle) if options.turn else None  # last: a command stays first
         # any other session takes a person's instructions while it runs, where the harness can
         steering = options.turn is None and harness.can(STEER)
         attempt = self.run.next_attempt(stage_id)
@@ -254,7 +253,7 @@ class AgentSteps(Component):
             handle=handle,
             task=run.task,
             prompt_name=prompt.removesuffix(".md"),
-            context=steering_context(own, steered),
+            context="\n\n".join(filter(None, [steering_context(own, steered), note])),
             harness=harness,
             max_turns=limits.max_turns,
             timeout_s=timeout_s(limits),

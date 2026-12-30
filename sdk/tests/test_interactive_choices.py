@@ -1,7 +1,8 @@
 """The choice an `Interactive` step's first turn runs on: the run's pick, else the resumed draft's, else the default."""
 
 import pytest
-from fact.core.types import RunInput, SavedSession, Task
+from fact.core.saved_sessions import SavedSession
+from fact.core.types import RunInput, Task
 from fact.sdk import Interactive, claude_code, codex
 from fact.sdk.interactive_choices import opening_choice
 

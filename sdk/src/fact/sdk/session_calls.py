@@ -15,7 +15,8 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import INSTRUCTIONS, RESUME, Harness
     from fact.core.step_limits import limit_of
-    from fact.core.types import StepResult
+    from fact.core.types import StepResult, WorkspaceHandle
+    from fact.sdk.attached_files import AttachedFiles
     from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.pool_holds import CONFIGURED_RESUMED, LIMIT_RESUMED, limit_refused
     from fact.sdk.run_machine import HarnessChooser
@@ -35,6 +36,18 @@ class Turn:
     writes: bool = True
     message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
     early: EarlyMessages | None = None  # the first turn's: a message sent before its reply starts it over
+    attached: AttachedFiles | None = None  # the files of the chat's messages
+
+    async def begin(self, run: Run, handle: WorkspaceHandle) -> str | None:
+        """
+        Put the messages' files in the workspace right before the agent step; return what its prompt adds about them.
+
+        A message sent meanwhile, or while the session got ready, joins the first turn's prompt first (`StartOver`).
+        """
+        note = None if self.attached is None else await self.attached.place(run, handle)
+        if self.early is not None:
+            self.early.check()
+        return note
 
 
 @dataclass(frozen=True)

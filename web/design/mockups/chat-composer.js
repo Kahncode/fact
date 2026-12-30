@@ -1,5 +1,5 @@
 // Chats: the docked composer (web/src/components/plan/composer.tsx, session-actions, model-picker, command-menu): the
-// message field, then ⋯ (Pause, Discard), the model picker, Send and the commit; the `/` command menu above the field,
+// message field, then ⋯ (Pause, Discard), the model picker, Attach, Send and the commit; the `/` command menu above the field,
 // the model picker's menu above its button; and the narrow layout's composer at the phone's bottom edge.
 (() => {
   // the harnesses' marks, in their own view boxes (the sprite's are 24 by 24): Claude's in its orange, OpenAI's in the text's
@@ -55,10 +55,14 @@
   }
   const OWN_WORDS = "Or answer in your own words…";
 
+  /** Attach, in every chat's composer: opens the device's files (on a phone its photos and camera too). */
+  const attach = (disabled) => btn("", { size: "icon", icon: "attach", aria: "Attach files", disabled });
+
   /**
    * The composer. opts: ask (`ask`'s options: what the agent asks), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
    * ("Discard", "Discard draft" or false), pause, model (false, "closed", "open"), sendPrimary, after (the commit's
-   * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar).
+   * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar),
+   * attached (the message's files above the field, chat-attach.js).
    */
   function composer(o = {}) {
     const off = o.off || o.readOnly;
@@ -68,20 +72,20 @@
     const send = btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     const tip = o.readOnly ? `<div class="mk-float" style="bottom:calc(100% - 4px);right:0"><span class="fx-tip" role="tooltip">${READ_ONLY}</span></div>` : "";
-    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
+    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
   }
   /** An ended AI edit's composer: New AI edit alone. */
   const endedEdit = () => `<div class="fx-composer ended">${split("New AI edit", { variant: "default" })}</div>`;
 
-  /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), the model's name, the commit and Send. */
+  /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), Attach, the model's name, the commit and Send. */
   function phoneComposer(o = {}) {
     const off = o.off || o.readOnly;
     const more = o.more === false ? "" : btn("", { size: "icon", icon: "actions", aria: "More actions", disabled: off });
     const model = o.model === false ? "" : "Opus";
     const commitBtn = o.commit ?? btn("Commit plan", { size: "sm", icon: "done", disabled: true });
-    const send = btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off });
+    const send = btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="1" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
-    return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${field}<div class="row">${more}<span class="model">${model}</span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
+    return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}<span class="model">${model}</span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
   }
   /** The model picker as the narrow layout's sheet. */
   function modelSheet() {

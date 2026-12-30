@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import Any
 
 from fact.core.action_steps import ActionProgress
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
@@ -141,6 +142,9 @@ class SessionAction(_Model):
     # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
     choice: str | None = Field(default=None, max_length=100)
     answers: list[QuestionAnswer] = Field(default_factory=list)  # a `send`'s to the open questions, which `text` says
+    files: list[ChatFile] = Field(
+        default_factory=list
+    )  # a `send`'s, stored under the run already (`fact.core.attached_files`)
 
 
 class SessionState(StrEnum):
@@ -187,6 +191,7 @@ class QueuedMessage(_Model):
     at: datetime  # when the workflow took it
     choice: str | None = None  # its own pick (`SessionAction.choice`), applied when its turn starts
     answers: list[QuestionAnswer] = Field(default_factory=list)  # to the questions open when it was sent
+    files: list[ChatFile] = Field(default_factory=list)  # attached to it
 
 
 class SessionAck(_Model):

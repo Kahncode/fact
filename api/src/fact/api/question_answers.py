@@ -9,8 +9,10 @@ chat list read; they stay beside it as data, for the page to show each question 
 from collections.abc import Sequence
 from typing import Annotated
 
+from fact.core.attached_files import file_names
+from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion, QuestionAnswer, answers_text, asked_text
-from fact.core.conversation import MESSAGE_MAX_CHARS
+from fact.core.conversation import MESSAGE_MAX_CHARS, AuthorType
 from fact.core.conversation_models import TaskMessage
 from fastapi import HTTPException, status
 from pydantic import Field
@@ -34,6 +36,16 @@ def message_text(text: str, answers: Sequence[QuestionAnswer]) -> str:
     return said
 
 
+def refuse_blank(text: str, files: Sequence[str]) -> None:
+    """Refuse (422) a message with neither words nor files."""
+    if not text.strip() and not files:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
+
+
 def said_in(message: TaskMessage) -> str:
-    """Return a message as a new session's agent reads it in the conversation: with what it asked, which `body` omits."""
-    return asked_text(message.body, [ChatQuestion.model_validate(each) for each in message.questions])
+    """Return a message as a new session's agent reads it in the conversation: with what it asked or had attached."""
+    said = asked_text(message.body, [ChatQuestion.model_validate(each) for each in message.questions])
+    files = [ChatFile.model_validate(each) for each in message.files]
+    if message.author_type != AuthorType.PERSON or not files:
+        return said
+    return f"{said}\n\n(Attached, and not in this workspace: {file_names(files)})".strip()

@@ -21,12 +21,13 @@ from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
+from fact.api.chat_uploads import sending
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.planning_drafts import DraftDiscarded
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
-from fact.api.question_answers import message_text
+from fact.api.question_answers import message_text, refuse_blank
 from fact.api.results_chat_context import chat_context
 from fact.api.results_chat_schemas import ResultsChat, ResultsChatIn, ResultsChatPR, ResultsChatStarted
 from fact.api.results_chats import (
@@ -130,18 +131,20 @@ async def start_chat_run(  # noqa: PLR0913, PLR0917 - the start's own parts
     )
     start = RunStart(task_key=key, project=project.name, override_deps=True, handoff=False)
     try:
-        started = await start_task(
-            state,
-            start,
-            session,
-            plan=True,
-            user=request.state.viewer.user_id,
-            author=await author_of(request, session),
-            opening_context=context,
-            message=message_text(body.message, body.answers).strip(),
-            answers=body.answers,
-            choice=body.choice,
-        )
+        async with sending(request, session, project.name, body.files) as files:
+            started = await start_task(
+                state,
+                start,
+                session,
+                plan=True,
+                user=request.state.viewer.user_id,
+                author=await author_of(request, session),
+                opening_context=context,
+                message=message_text(body.message, body.answers).strip(),
+                answers=body.answers,
+                files=files,
+                choice=body.choice,
+            )
     except Exception:
         await session.rollback()
         if now.run is None:
@@ -159,8 +162,7 @@ async def message_results_chat(
     project: str, body: ResultsChatIn, request: Request, session: Session
 ) -> ResultsChatStarted:
     """Start the subject's chat on the message, or go on with its draft or its open PR (module docstring)."""
-    if not message_text(body.message, body.answers).strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
+    refuse_blank(message_text(body.message, body.answers), body.files)
     row = await project_or_404(session, project)
     if is_onboarding(row):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} is onboarding: it has no results to talk about yet")

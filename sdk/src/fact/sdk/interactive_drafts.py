@@ -17,7 +17,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import OutputType
     from fact.core.gates import SessionState
     from fact.core.run_output_keys import SESSION_KEY
-    from fact.core.types import RunOutput, SavedSession
+    from fact.core.saved_sessions import SavedSession
+    from fact.core.types import RunOutput
     from fact.sdk import interactive_turns as turns
     from fact.sdk.interactive_harness import note_draft
     from fact.sdk.interactive_session import Session

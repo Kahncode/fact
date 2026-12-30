@@ -34,7 +34,8 @@ from typing import Any
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
 from fact.api.counted_runs import open_or_started
 from fact.api.temporal import run_client
-from fact.core.chat_files import with_captions
+from fact.core.attached_files import file_names
+from fact.core.chat_files import ChatFile, with_captions
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
@@ -93,6 +94,11 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
     if only_open:
         query = query.where(Run.status.in_(OPEN_RUN_STATUSES))
     return list(await session.scalars(query))
+
+
+def _line(message: TaskMessage) -> str:
+    """Return a message as the list says it: a file shown as its caption, a message of files alone as their names."""
+    return with_captions(message.body) or file_names([ChatFile.model_validate(each) for each in message.files])
 
 
 async def _last_messages(session: AsyncSession, runs: list[Run]) -> dict[tuple[int, str], TaskMessage]:
@@ -229,9 +235,9 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
                 workflow=_workflow(run.task_key),
                 state=state,
                 run_id=run.id,
-                last_message=(
-                    with_captions(last.body) if last is not None else (task.body if task is not None else "") or ""
-                )[:LINE_CHARS],
+                last_message=(_line(last) if last is not None else (task.body if task is not None else "") or "")[
+                    :LINE_CHARS
+                ],
                 last_author_type=author,
                 last_at=at,
                 unread=reader is not None and author != AuthorType.PERSON and (read is None or read < at),

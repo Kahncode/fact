@@ -159,6 +159,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Drop on an experiment, a comparison report's next steps, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
+| `attach` | Paperclip | Attaches files to a chat's message: an icon button named "Attach files", in every composer. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
 | `add` | Plus | Creates something: New project, Add task, Connect a runner. |

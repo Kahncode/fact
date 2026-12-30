@@ -89,6 +89,16 @@ class S3ArtifactStore:
             f.seek(0)
             await asyncio.to_thread(self.client.upload_fileobj, f, self.bucket, key)
 
+    def copy(self, source: str, key: str) -> None:
+        """Store the bytes of `source` as `key` too, copied by the store itself; `FileNotFoundError` when there are none."""
+        origin = {"Bucket": self.bucket, "Key": validate_key(source)}
+        try:
+            self.client.copy_object(Bucket=self.bucket, Key=validate_key(key), CopySource=origin)
+        except ClientError as exc:
+            if _code(exc) in MISSING:
+                raise FileNotFoundError(source) from exc
+            raise
+
     def open(self, key: str) -> BinaryIO:
         """Return the object's body, read as it streams; `FileNotFoundError` when there is none."""
         try:
