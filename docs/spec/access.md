@@ -208,6 +208,8 @@ The Inbox shows how fact works with people, and holds nothing that the issues, c
 
 Agents echo whatever they read or run, so a secret may reach a log. The confirmation says so, and that making the project private again cannot recall what was already seen. Scrubbing is a safety net, not a guarantee: [secrets](secrets.md).
 
+**What a page of a public project shows, a visitor can read**, however fact stores it: as a row or as a file. How something is stored never decides who may read it, and the only exceptions are the ones listed below.
+
 A run's files are public with it: logs, transcripts, prompts, large inputs, diffs and whatever else its steps stored, read in the page or downloaded. Why: a public project's code is public too, every text file is scrubbed before it is stored, and hiding a file would only break the page that shows it.
 
 Never public: Settings, onboarding, usage, the runners' machines and the project's [problems](project-problems.md).

@@ -211,5 +211,8 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
-    ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "GET"): [
+        "test_artifacts.test_upload_download",
+        "test_public_projects.test_an_anonymous_visitor_reads_a_public_run_s_files_and_writes_none",
+    ],
 }
