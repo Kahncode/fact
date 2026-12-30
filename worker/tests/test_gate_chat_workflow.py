@@ -1,4 +1,4 @@
-"""fact's built-in `chat` workflow (`builtin/.fact/workflows/chat.py`, a gate's chat) on fake activities."""
+"""fact's built-in `gate_chat` workflow (`builtin/.fact/workflows/gate_chat.py`, a gate's chat) on fake activities."""
 
 import importlib
 import sys
@@ -21,7 +21,7 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio.client import WorkflowUpdateFailedError
 
 sys.path.insert(0, str(REPO_ROOT / "builtin" / ".fact" / "workflows"))
-Chat = importlib.import_module("chat").Chat
+GateChat = importlib.import_module("gate_chat").GateChat
 
 CONTEXT = "## The gate\n\nShould the export keep the old column names?"
 FIRST = "Do we need an app or just a token?"  # the person's first message, which started the chat
@@ -46,9 +46,9 @@ def _input() -> RunInput:
 async def test_a_gates_chat_with_no_plan_proposes_the_gates_answer_and_ends_silently_when_its_gate_closes() -> None:
     session, fakes = Planner([ANSWER_TURN, ANSWER_TURN], []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Chat, real=session.real()):
+    async with workers(env.client, fakes, GateChat, real=session.real()):
         handle = await env.client.start_workflow(
-            Chat.run, _input(), id="run-gate-chat", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            GateChat.run, _input(), id="run-gate-chat", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             proposed = await _waiting(handle, 1)
@@ -80,9 +80,9 @@ async def test_a_gates_chat_that_ends_in_a_plan_lands_its_spec_then_writes_the_t
     session = Planner([ANSWER_TURN, {"reply": "Planned.", "output": PLAN, "plan_complete": True}], [])
     fakes = FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Chat, real=session.real()):
+    async with workers(env.client, fakes, GateChat, real=session.real()):
         handle = await env.client.start_workflow(
-            Chat.run, _input(), id="run-gate-plan", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            GateChat.run, _input(), id="run-gate-plan", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             await _waiting(handle, 1)

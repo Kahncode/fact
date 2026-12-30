@@ -15,7 +15,7 @@ from fact.core.turn_timings import TIMINGS_KEY, TurnStart, TurnTimings
 from fact.core.types import RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from interactive_env import Turns, _act, _waiting
 from interactive_workflows import LightPlanning
-from plan_env import PROPOSAL, Plan, Planner, _start
+from plan_env import PROPOSAL, Chat, Planner, _start
 from plan_env import _waiting as _plan_waiting
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
@@ -111,10 +111,10 @@ async def test_a_resumed_drafts_first_turn_is_a_cold_resume_with_its_session_res
     planner, fakes = TimedPlanner([{"reply": "Back where we were."}], []), FakeActivities()
     key = session_key("run-plan-old", "s-0")
     fakes.sessions[key] = "s-0"
-    resumed = SavedSession(run_id="run-plan-old", stage_id="plan", session_id="s-0")
+    resumed = SavedSession(run_id="run-plan-old", stage_id="chat", session_id="s-0")
     run = run_input().model_copy(update={"proposal": PROPOSAL, "resumed_session": resumed})
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run, "run-plan-resumed-timings")
         try:
             await _plan_waiting(handle, 1)

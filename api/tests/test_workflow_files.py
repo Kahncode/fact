@@ -47,7 +47,7 @@ async def test_a_projects_own_file_replaces_the_stocks_of_that_name(client: Asyn
     workflows = {w["name"]: w for w in (await client.get(URL)).json()["workflows"]}
 
     assert workflows["standard"]["base"] is None
-    assert workflows["plan"]["base"]["name"] == "stock"
+    assert workflows["chat"]["base"]["name"] == "stock"
 
 
 async def test_a_repository_base_is_read_at_its_ref_with_a_token_for_it_alone(

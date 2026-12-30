@@ -18,6 +18,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import WorkspaceHandle, WorkspaceSpec
     from fact.sdk.check_steps import shell_step
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
+    from fact.sdk.fact_docs import write_fact_docs
     from fact.sdk.interactive_session import Interactive
     from fact.sdk.outcomes import needs_human
     from fact.sdk.stages import declarations
@@ -83,6 +84,8 @@ class RunWorkspace:
         if not self.checked_out:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
+            if type(self.workflow).fact_docs:  # each workspace prepared: a long wait's fresh one too
+                await write_fact_docs(self, self.handle)
             await self.long_waits.restore()
         return self._held()
 

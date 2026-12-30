@@ -1,7 +1,7 @@
 """
 Start the project's workflow for a task: `start_task`, for `POST /api/v1/runs` (`fact.api.routers.run_now`) and `start_next`.
 
-`start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
+`start_task` with `plan` starts the project's chat workflow (`workflows.chat`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
 refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's
 session task (`fact:<project>/edit-<n>`) runs its own workflow, the built-in `edit`, as its planning: a built-in

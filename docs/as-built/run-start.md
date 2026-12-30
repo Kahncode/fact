@@ -45,7 +45,7 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | A planning session's task, a gate's chat, a chat on results or a person's task, started as anything but Plan or Chat | 409 |
 | A person's Run now on a task held, an idea or not marked ready ([Run now](task-holds.md#run-now)) | 409 |
 | `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |
-| Plan, in a project that names no planning workflow | 422 |
+| Plan, in a project that names no chat workflow (`workflows.chat`) | 422 |
 | The task already has a run queued, running or waiting; the answer names it | 409 |
 | Temporal is out of reach | 503 |
 | Temporal refuses the start | 502 |

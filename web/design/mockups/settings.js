@@ -4,7 +4,7 @@
 (() => {
   const P = SETTINGS_PARTS;
 
-  const WORKFLOWS = [["standard", "Your own · a person merges", "standard.yaml"], ["plan", "fact's stock workflow", "plan.yaml"]];
+  const WORKFLOWS = [["standard", "Your own · a person merges", "standard.yaml"], ["chat", "fact's stock workflow", "chat.yaml"]];
   function workflows(state) {
     const SHOWN = {
       "Workflows loading": () => loading("Loading the workflows…"),

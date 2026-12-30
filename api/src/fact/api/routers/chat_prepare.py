@@ -38,7 +38,7 @@ class Prepared(BaseModel):
 
 async def _prepare(request: Request, session: AsyncSession, name: str, *, edit: bool, key: str | None) -> Prepared:
     user = prepared_sessions.person(request.state.viewer.user_id)
-    workflow: prepared_sessions.ChatWorkflow = "edit" if edit else "plan"
+    workflow: prepared_sessions.ChatWorkflow = "edit" if edit else "chat"
     chat = prepared_sessions.Chat(project=name, user=user, workflow=workflow, key=key)
     return Prepared(prepared=await prepared_sessions.prepare(request.app.state, session, chat))
 
@@ -64,5 +64,5 @@ async def prepare_gate_chat(run_id: str, gate_id: str, request: Request, session
         return Prepared(prepared=False)
     task = await chat_task(session, gate)
     user = prepared_sessions.person(request.state.viewer.user_id)
-    chat = prepared_sessions.Chat(project=task.project or "", user=user, workflow="chat", key=task.key)
+    chat = prepared_sessions.Chat(project=task.project or "", user=user, workflow="gate_chat", key=task.key)
     return Prepared(prepared=await prepared_sessions.prepare(request.app.state, session, chat))

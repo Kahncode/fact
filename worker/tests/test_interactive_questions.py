@@ -9,7 +9,7 @@ import pytest
 from fact.core.chat_questions import QuestionAnswer, answers_text
 from fact.core.conversation import AuthorType
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType
-from plan_env import PROPOSAL, Plan, Planner, _act, _start, _waiting
+from plan_env import PROPOSAL, Chat, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
@@ -37,7 +37,7 @@ async def test_questions_stay_open_until_the_message_that_answers_them_and_hold_
     answers = [QuestionAnswer(question=ASKED["text"], chosen=["Postgres"])]
     env = await time_skipping_env()
     # without a cache the worker replays the run's history at each task, as a restarted one does
-    async with workers(env.client, FakeActivities(), Plan, real=planner.real(), cached=False):
+    async with workers(env.client, FakeActivities(), Chat, real=planner.real(), cached=False):
         handle = await _start(env, run_input(), "run-questions")
         try:
             asking = await _waiting(handle, 1)

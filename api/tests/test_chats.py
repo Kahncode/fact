@@ -139,7 +139,7 @@ async def test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them(
         await session.flush()
         acme_id = acme.id
         for run_id, project_id, key in (("gate", acme.id, gate), ("theirs", other.id, "gh:acme/other#1")):
-            fields = {"workflow_type": "chat", "trigger": "plan", "status": "running", "started_at": T0}
+            fields = {"workflow_type": "gate_chat", "trigger": "plan", "status": "running", "started_at": T0}
             session.add(Run(id=run_id, workflow_id=run_id, project_id=project_id, task_key=key, **fields))
     await say(app, "gate", "agent", "Shall I?", 7)
     await say(app, "theirs", "agent", "Here is theirs.", 8)

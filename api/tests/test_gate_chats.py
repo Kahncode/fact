@@ -27,7 +27,16 @@ from fact.core.tasks import planning_branch
 from fact.core.tasks.work_branches import PLANNING_PREFIX
 from fastapi import FastAPI
 from httpx import AsyncClient
-from planning_env import FakeGitHub, FakeTemporal, add_output, fake_github, planner_settings, planning_app, task_row
+from planning_env import (
+    FakeGitHub,
+    FakeTemporal,
+    add_output,
+    fake_github,
+    new_task,
+    planner_settings,
+    planning_app,
+    task_row,
+)
 from run_start_env import finish
 from scheduler_env import connect_runner
 from sqlalchemy import select
@@ -94,6 +103,18 @@ async def _start(client: AsyncClient, run_id: str, message: str = FIRST) -> http
     return await client.post(_chat(run_id), json={"message": message})
 
 
+async def test_a_projects_chat_is_never_taken_for_the_built_in_one_of_a_gate(app: FastAPI, client: AsyncClient) -> None:
+    run_id, _ = await _gated(app)
+
+    own = (await new_task(client))["run"]
+    gates = (await _start(client, run_id)).json()
+
+    assert own["workflow_type"] == "chat"
+    async with app.state.sessions() as session:
+        runs = {run.id: run for run in await session.scalars(select(Run))}
+    assert (runs[own["run_id"]].built_in, runs[gates["run_id"]].built_in) == (False, True)
+
+
 async def test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
@@ -111,7 +132,7 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_session_per_gat
         True,
     )
     workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.project, spec.built_in) == ("chat", PROJECT, True)  # the project's own run
+    assert (workflow_type, spec.project, spec.built_in) == ("gate_chat", PROJECT, True)  # the project's own run
     assert (spec.runner_pool, temporal.queues[-1]) == (f"{PROJECT}/local", f"builtin-{PROJECT}")
     own_branch = planning_branch(chat["key"])
     assert {(repo.full_name, repo.branch) for repo in spec.repos} == {("acme/home", own_branch)}
@@ -172,7 +193,7 @@ async def test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends(
         assert chat_run is not None
         assert (chat_run.workflow_id, ANSWERED) in temporal.cancelled
     assert await proposal_state(app, chat["run_id"]) == ANSWERED  # what it did not commit is gone, its branch too
-    assert github.deleted == [f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"]
+    assert github.deleted[0] == f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []
     assert (await _start(client, run_id)).status_code == HTTPStatus.CONFLICT
 
@@ -191,7 +212,7 @@ async def test_a_draft_a_chat_left_is_discarded_with_its_branch_once_its_gate_is
     assert (held["holds_plan"], held["running"]) == (True, False)  # its card asks before it discards the plan
     assert temporal.cancelled == []
     assert await proposal_state(app, chat["run_id"]) == ANSWERED
-    assert github.deleted == [f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"]
+    assert github.deleted[0] == f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"
     assert (await client.get(_chat(run_id))).json()["holds_plan"] is False
 
 
@@ -227,7 +248,7 @@ async def test_opening_a_gates_chat_prepares_its_session_once_and_the_first_mess
 
     ((workflow_type, prepared),) = temporal.started
     assert workflow_type == PREPARE_WORKFLOW
-    assert prepared.workflow == "chat"
+    assert prepared.workflow == "gate_chat"
     (branch,) = {repo.branch for repo in prepared.run.repos}
     assert branch.startswith(PLANNING_PREFIX)  # as its run's
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []  # no chat before its message

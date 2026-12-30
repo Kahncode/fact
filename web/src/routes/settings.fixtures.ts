@@ -68,8 +68,8 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       ],
     },
     {
-      name: "plan",
-      path: ".fact/workflows/plan.yaml",
+      name: "chat",
+      path: ".fact/workflows/chat.yaml",
       base: { name: "stock", repo: "acme/fact", ref: "c79323c" },
       change_sets: [],
     },

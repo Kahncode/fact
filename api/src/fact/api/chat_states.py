@@ -3,7 +3,7 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 
 `chat_state` is the one rule, the first match first, which the open chat's header applies too (`web/src/lib/chat-state.ts`):
 
-- its run opened its PR: `in_review`; its run ended, however it ended: `draft`;
+- its run succeeded, which leaves a chat in the list only while its PR is open: `in_review`; it ended otherwise: `draft`;
 - nobody spoke yet in this run, or the person spoke last: `answering`;
 - the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
   `committing_plan`, or `opening_pr` for a chat that opens its own PR; it saves its draft: `saving_draft`;
@@ -81,7 +81,6 @@ def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) ->
 
     `agent_spoke`: the agent or fact spoke last in it. `status`: its workflow's, None when it was not or cannot be read.
     """
-    own_pr = opens_own_pr(run.task_key)
     if run.status == RunStatus.FINISHED:
-        return "in_review" if own_pr and run.outcome == RunOutcome.SUCCEEDED else "draft"
-    return _session_state(status, own_pr=own_pr) if agent_spoke else "answering"
+        return "in_review" if run.outcome == RunOutcome.SUCCEEDED else "draft"
+    return _session_state(status, own_pr=opens_own_pr(run.task_key)) if agent_spoke else "answering"

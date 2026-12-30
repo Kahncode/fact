@@ -12,7 +12,7 @@ SDK snapshot, that is the schema below.
 | `extends` | The base its `.fact/` is laid over: `stock` for fact's own workflows |
 | `repositories` | Every repository of the project, with its role and default branch |
 | `task_source` | The tracker its tasks come from; without one it has only fact's internal tasks |
-| `workflows` | `plan`: the workflow that runs planning sessions. A task's own is picked by the `route` hook ([Workflows](workflows.md)) |
+| `workflows` | `chat`: the workflow that runs the project's chats, planning included. A task's own is picked by the `route` hook ([Workflows](workflows.md)) |
 | `pools` | Its runner pools, each with a name, a `priority` (0 by default: a run goes to the highest that can take it) and, if it needs one, a cap, `max_concurrent_runs` (none: its runners' free slots alone limit it; a `github` pool must state it) |
 | `default_sandbox` | The sandbox of a workflow that names none ([Sandboxes](sandboxes.md)) |
 | `step_defaults`, `budget_usd_per_day` | Limits on a step, and on a day's cost |

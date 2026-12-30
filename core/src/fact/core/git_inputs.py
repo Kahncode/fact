@@ -75,6 +75,10 @@ class CheckpointInput(_Input):
     in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. With `planning` too (an AI edit's
     session, `.fact/**`): checked before the clones' changes are committed.
 
+    `fact_home`: a chat's checkpoint, with `planning`: the repository whose `.fact/` it may change. Its spec changes are
+    counted without that folder's (`CheckpointResult.work_files`), whose own state is `fact_tree`. With `chat_paths` its
+    turns are limited, as with `allowed_paths`, to those (the planning paths) and to `.fact/**` of `fact_home`.
+
     `read_only`: the checkpoint of a step that may change no path at all (a `converse` session): as `allowed_paths`
     with none allowed, so any commit since `since` or any change to the clone's files is refused. With
     `since_trees` (full name -> the tree of the clone's files at the step's start, `worktree_states`) only what
@@ -106,6 +110,8 @@ class CheckpointInput(_Input):
     attempt: int = 1
     planning: bool = False
     allowed_paths: list[str] = Field(default_factory=list)
+    fact_home: str | None = None
+    chat_paths: bool = False
     read_only: bool = False
     since: dict[str, str] = Field(default_factory=dict)
     since_trees: dict[str, str] = Field(default_factory=dict)
@@ -115,8 +121,8 @@ class CheckpointInput(_Input):
 
     @property
     def limited(self) -> bool:
-        """Whether the step's paths are limited: some paths only (`allowed_paths`), or none (`read_only`)."""
-        return self.read_only or bool(self.allowed_paths)
+        """Whether the step's paths are limited: some only (`allowed_paths`, `chat_paths`), or none (`read_only`)."""
+        return self.read_only or self.chat_paths or bool(self.allowed_paths)
 
 
 class CheckpointResult(_Input):
@@ -145,6 +151,10 @@ class CheckpointResult(_Input):
     A planning checkpoint only: `work_files` is how many files the work branches change against their default branch
     (the Spec tab's), which a proposal then needs a commit subject for; None when not read.
 
+    With `CheckpointInput.fact_home`: `fact_tree` is that clone's `.fact/`, as the git tree of its head (`deleted` without
+    one), when the work branch changes it, "" when it does not; None when not read. The chat's check runs again once it
+    differs from the one last checked.
+
     A planning checkpoint only: `heads` is each clone's head once it ended (full name -> SHA), which an `Interactive`
     step compares with its turn's start to skip its check after a turn that changed nothing; empty when not read.
     """
@@ -163,6 +173,7 @@ class CheckpointResult(_Input):
     changes: StepChanges | None = None
     heads: dict[str, str] = Field(default_factory=dict)
     work_files: int | None = None
+    fact_tree: str | None = None
 
 
 class WorkspaceChangedInput(_Input):

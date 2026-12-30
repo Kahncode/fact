@@ -80,13 +80,15 @@ def test_reviewed_criteria_are_a_table() -> None:
     assert "- [ ]" not in body
 
 
-@pytest.mark.parametrize(("pr_count", "reference"), [(1, "Closes acme/tracker#12"), (2, "Part of acme/tracker#12")])
-def test_issue_task_links_its_issue_fully_qualified(pr_count: int, reference: str) -> None:
+@pytest.mark.parametrize(
+    ("closes", "reference"), [(True, "Closes acme/tracker#12"), (False, "Part of acme/tracker#12")]
+)
+def test_issue_task_links_its_issue_fully_qualified(*, closes: bool, reference: str) -> None:
     """The issue lives in acme/tracker, the PR in acme/widget: only `owner/repo#n` reaches it, from the footer."""
     task = _task(key="gh:acme/tracker#12", id="12")
     body = _described(task=task)
     assert "## Task\n\nacme/tracker#12: Push the branch and open the PR\n\n### Acceptance" in body
-    assert full_body(body, task=task, run_url="", pr_count=pr_count).endswith(
+    assert full_body(body, task=task, run_url="", closes=closes).endswith(
         f"{FOOTER_MARKER}\n\n{reference}\n\nfact run: (no link)\n"
     )
 

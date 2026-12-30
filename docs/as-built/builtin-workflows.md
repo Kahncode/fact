@@ -1,6 +1,6 @@
 # Built-in workflows
 
-fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis, a comparison's report), `chat` (a gate's chat) and `results` (a chat on a comparison, an experiment or a benchmark task). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis, a comparison's report), `gate_chat` (a gate's chat) and `results` (a chat on a comparison, an experiment or a benchmark task). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
 
 ## Serving
 
@@ -82,7 +82,7 @@ Its run gives one read-only session the experiment's numbers and sampled transcr
 
 ## A gate's chat
 
-A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the built-in `chat` workflow (`builtin/.fact/workflows/chat.py`).
+A gate's chat is an interactive session in which a person talks a gate through with an agent before answering it ([asking a person](../spec/asking-a-person.md), Talking it through). It runs the built-in `gate_chat` workflow (`builtin/.fact/workflows/gate_chat.py`), whose name no project's `chat` can be taken for.
 
 A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<run id>.<gate id>`, whose key names the gate. It is never ready, the scheduler never starts it, `POST /runs` refuses it, and the Tasks list hides it.
 

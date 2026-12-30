@@ -25,7 +25,7 @@ experiments and scorers (`seeded_improve`). The project's tasks are the fake Git
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (a planning run waits in its interactive step, whose actions `seeded_planning`
-takes as the `plan` workflow would, and an AI edit's run of `demo`, whose actions
+takes as the `chat` workflow would, and an AI edit's run of `demo`, whose actions
 `seeded_edit` takes as the built-in `edit` workflow would).
 """
 

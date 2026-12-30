@@ -10,7 +10,7 @@ task_source:
   type: github
   repo: acme/storefront
 workflows:
-  plan: plan
+  chat: chat
 pools:
   - name: default
 default_sandbox: web

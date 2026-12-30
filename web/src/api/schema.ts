@@ -876,7 +876,7 @@ export interface paths {
         };
         /**
          * New Chat Choices
-         * @description Return a new chat's choices: its planning workflow's step, the default picked; none without one.
+         * @description Return a new chat's choices: its project's chat workflow's step, the default picked; none without one.
          */
         get: operations["new_chat_choices_api_v1_projects__project__chat_choices_get"];
         put?: never;
@@ -1994,9 +1994,10 @@ export interface paths {
         put?: never;
         /**
          * Plan Task
-         * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
+         * @description Plan: start the project's chat workflow on the task; 409 while it has a run going.
          *
-         *     A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+         *     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
+         *     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
          *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
          *     conversation and the keys it created as its first context.
          */

@@ -55,7 +55,7 @@ def _body(spec: OpenChangeSetInput) -> str:
         task=spec.task,
         run_url=spec.run_url,
         classification=spec.classification,
-        pr_count=1,  # single-repo in v0: one PR is the whole change set
+        closes=spec.closes,
     )
 
 
@@ -148,7 +148,7 @@ class ChangeSetActivities:
 
     async def _open(self, spec: OpenChangeSetInput, step: StepContext) -> PRRef:
         github = self._app()
-        full_name = _single_repo(spec.handle)
+        full_name = spec.repo or _single_repo(spec.handle)
         token = await github.installation_token(full_name)
         async with github.api_client(token.token) as client:
             repo = await repo_info(client, full_name)

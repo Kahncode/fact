@@ -1385,7 +1385,7 @@
       "WorkflowsConfig": {
         "additionalProperties": false,
         "properties": {
-          "plan": {
+          "chat": {
             "anyOf": [
               {
                 "type": "string"
@@ -1520,7 +1520,7 @@
       "workflows": {
         "$ref": "#/$defs/WorkflowsConfig",
         "default": {
-          "plan": null
+          "chat": null
         }
       }
     },
@@ -1684,7 +1684,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>) -> None"
+      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>, opened: list[str] | None = None) -> None"
     },
     "Assignment": {
       "entry_type": "class",
@@ -2134,7 +2134,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "MissingSecretError": {
       "entry_type": "class",
@@ -2220,6 +2220,7 @@
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
         "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
         "from_orm": "classmethod (obj: Any) -> Self",
+        "has_plan": "property -> bool",
         "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
         "model_computed_fields": "attribute: deprecated_instance_property",
         "model_config": "attribute: dict",
@@ -2246,7 +2247,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>) -> None"
+      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None) -> None"
     },
     "ProposedAnswer": {
       "entry_type": "class",
@@ -2465,9 +2466,10 @@
         "analysed_experiment": "async def (self) -> ExperimentData",
         "answer_gate": "def (self, answer: GateAnswer) -> None",
         "checkout": "async def (self, target: ScoreTarget) -> CheckedOut",
-        "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult",
+        "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult | str",
         "commit_pr": "async def (self, description: PRDescription) -> str",
         "experiment": "async def (self, name: str) -> Assignment | None",
+        "fact_docs": "attribute: ClassVar[bool]",
         "fact_run": "attribute: cached_property",
         "fact_steps": "async def (self) -> RunResult | None",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
@@ -2631,9 +2633,10 @@
         "analysed_comparison": "async def (self) -> ComparisonData | None",
         "analysed_experiment": "async def (self) -> ExperimentData",
         "answer_gate": "def (self, answer: GateAnswer) -> None",
-        "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult",
+        "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult | str",
         "commit_pr": "async def (self, description: PRDescription) -> str",
         "experiment": "async def (self, name: str) -> Assignment | None",
+        "fact_docs": "attribute: ClassVar[bool]",
         "fact_run": "attribute: cached_property",
         "fact_steps": "async def (self) -> RunResult | None",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer",
@@ -3011,5 +3014,5 @@
       "passed": 0
     }
   },
-  "version": "0.40.0"
+  "version": "0.41.0"
 }

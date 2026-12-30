@@ -3,7 +3,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { chatSwitch, PHONE, sheet } from "./phone";
 
-// The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
+// The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `chat` as its chat workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply that asks two questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
 // it created, Pause ends the run keeping its draft, the answers to a draft's questions start it again and Discard

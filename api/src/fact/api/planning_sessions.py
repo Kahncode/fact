@@ -16,7 +16,8 @@ conversation and the keys it created (`continuation_body`), and the old one is l
 
 An AI edit's session task (`fact:<project>/edit-<n>`, `fact.api.ai_edit`) is one too, with one difference: its session
 ends by opening a PR, so its run's success leaves it open, and the task sync closes it once the PR merges
-(`completed`) or is closed unmerged (`dropped`, `edit_change_set_ended`).
+(`completed`) or is closed unmerged (`dropped`, `chat_change_set_ended`). So does the session task of a chat whose
+commit also opened a `.fact/` PR; one that wrote a plan too is `completed` either way.
 """
 
 from dataclasses import dataclass
@@ -32,7 +33,7 @@ from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.run_output_keys import PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
+from fact.core.run_output_keys import CHANGE_SET_KEY, PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
 from fact.core.saved_sessions import SavedSession
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
@@ -110,14 +111,16 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     """
     Close the session task `run` worked on as completed once the run succeeded (it committed); the caller commits.
 
+    One whose PR is open waits for it: it closes once that merges or closes (`chat_change_set_ended`).
+
     Any other end leaves it open: it holds a draft until Resume planning commits it or Discard closes it. Any other
     task, a run that had already ended, or a session task closed already is left as it is.
     """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED or not is_session_task(run.task_key):
         return
-    if is_edit_task(run.task_key):  # its PR is open: it closes once that merges or closes (`edit_change_set_ended`)
+    if run.outcome != RunOutcome.SUCCEEDED or is_edit_task(run.task_key):
         return
-    if run.outcome != RunOutcome.SUCCEEDED:
+    if await _output_state(session, run.id, CHANGE_SET_KEY) == ChangeSetState.OPEN:
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
@@ -125,20 +128,23 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     await close_session_task(session, row, COMPLETED)
 
 
-async def edit_change_set_ended(session: AsyncSession, run_id: str, state: str) -> None:
+async def chat_change_set_ended(session: AsyncSession, run_id: str, state: str) -> None:
     """
-    Close an AI edit's session task, or a results chat's, once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
+    Close a session task, or a results chat's, once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
+
+    A chat that also wrote a plan (its run's `tasks` output) is `completed` even when its PR closed unmerged.
 
     Called by the task sync's change set pass (`fact.api.sync.pull_requests`) for each change set it records ended. A
     run of any other task, or a task closed already (an earlier session's change set of the same PR), is left as it is.
     """
     run = await session.get(Run, run_id)
-    if run is None or not opens_own_pr(run.task_key):
+    if run is None or not (is_session_task(run.task_key) or opens_own_pr(run.task_key)):
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
         return
-    await close_session_task(session, row, COMPLETED if state == ChangeSetState.MERGED else DROPPED)
+    done = state == ChangeSetState.MERGED or await _output(session, run_id, TASKS_KEY) is not None
+    await close_session_task(session, row, COMPLETED if done else DROPPED)
 
 
 async def session_not_started(session: AsyncSession, key: str, reason: str = DROPPED) -> None:
@@ -180,14 +186,18 @@ async def _output(session: AsyncSession, run_id: str, key: str) -> dict[str, Any
     return await session.scalar(query)
 
 
+async def _output_state(session: AsyncSession, run_id: str, key: str) -> str | None:
+    query = select(RunOutputRow.state).where(RunOutputRow.run_id == run_id, RunOutputRow.key == key)
+    return await session.scalar(query)
+
+
 async def proposal_settled(session: AsyncSession, run_id: str) -> bool:
     """
     Whether the draft of run `run_id` is gone: Discard deleted it, or an answer on its task settled the chat.
 
     Its `proposal` output's state is then `discarded` or `answered` (`SETTLED_PROPOSALS`).
     """
-    query = select(RunOutputRow.state).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
-    return await session.scalar(query) in SETTLED_PROPOSALS
+    return await _output_state(session, run_id, PROPOSAL_KEY) in SETTLED_PROPOSALS
 
 
 @dataclass(frozen=True)
@@ -217,6 +227,15 @@ async def latest_draft(session: AsyncSession, project_id: int, task_key: str) ->
         except ValidationError:
             log.warning("saved_session_unreadable", run_id=run.id)
     return Draft(run=run, proposal=await _output(session, run.id, PROPOSAL_KEY), saved=saved)
+
+
+async def session_committed(session: AsyncSession, row: MirroredTask) -> bool:
+    """Whether the closed session task `row` was committed: closed so, or dropped as the PR its commit opened closed unmerged."""
+    if row.close_reason == COMPLETED:
+        return True
+    project_id = await session.scalar(select(Project.id).where(Project.name == row.project))
+    run = await _last_run(session, project_id, row.key) if project_id is not None else None
+    return run is not None and run.outcome == RunOutcome.SUCCEEDED
 
 
 async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:

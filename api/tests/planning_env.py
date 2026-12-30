@@ -1,5 +1,5 @@
 """
-The planning tests' world: project `acme` names `plan` as its planning workflow; its pool `local` takes one run at a time.
+The planning tests' world: project `acme` names `chat` as its chat workflow; its pool `local` takes one run at a time.
 
 Temporal is a fake that records each start and each cancel, and GitHub one that lists the work branch's open PRs and
 deletes it. The helpers start a New task, Plan and Discard through the API and read what they left.
@@ -125,8 +125,8 @@ class FakeGitHub:
 
 
 def planner_settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
-    """Configure `acme` with its planning workflow; the caller resets the settings once done."""
-    planner = PROJECT_YAML + "workflows:\n  plan: plan\n"
+    """Configure `acme` with its chat workflow; the caller resets the settings once done."""
+    planner = PROJECT_YAML + "workflows:\n  chat: chat\n"
     write(checkout, {".fact/project.yaml": planner})
     monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
     reset_settings()

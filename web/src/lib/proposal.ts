@@ -72,6 +72,9 @@ export interface Proposal {
   decisions?: string[];
   /** A gate's chat's: the answer to its gate, alone or with a plan that `goes_on`. */
   gate_answer?: GateAnswer | null;
+  /** The title and description of the PR its `.fact/` change opens as, and the ending of a chat on results it proposes: kept as they are. */
+  fact_pr?: unknown;
+  ending?: unknown;
 }
 
 /** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
@@ -106,6 +109,8 @@ export function asProposal(output: unknown): Proposal | undefined {
     ...(title && { commit_title: title }),
     ...(decisions.length > 0 && { decisions }),
     ...(gateAnswer && { gate_answer: gateAnswer }),
+    ...(isRecord(output.fact_pr) && { fact_pr: output.fact_pr }),
+    ...(isRecord(output.ending) && { ending: output.ending }),
   };
 }
 

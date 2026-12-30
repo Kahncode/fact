@@ -32,11 +32,11 @@ test("each workflow says whose it is and opens its file where it is kept", async
     "href",
     "https://github.com/acme/home/blob/trunk/.fact/workflows/standard.yaml",
   );
-  const stock = screen.getByRole("listitem", { name: "plan" });
+  const stock = screen.getByRole("listitem", { name: "chat" });
   expect(stock).toHaveTextContent("fact's stock workflow");
   expect(within(stock).getByRole("link")).toHaveAttribute(
     "href",
-    "https://github.com/acme/fact/blob/c79323c/.fact/workflows/plan.yaml",
+    "https://github.com/acme/fact/blob/c79323c/.fact/workflows/chat.yaml",
   );
 });
 

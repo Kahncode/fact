@@ -33,6 +33,7 @@ from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.experiments import ExperimentActivities
+from fact.worker.activities.fact_docs import FactDocsActivities
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.github_runner import ApiGitHubJobs, GitHubRunnerActivities
@@ -196,6 +197,7 @@ def _workspace_activities(
         DescribeActivities(runner, extra["base_root"]).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
         ResultsFileActivities(runner, extra["settings"].api_url, extra["http"]).write_results,
+        FactDocsActivities(runner).write_fact_docs,
         ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
         CheckoutActivities(runner, reporter).checkout_result,
     ]

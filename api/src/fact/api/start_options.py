@@ -23,13 +23,13 @@ class StartOptions:
     """The options of `start_task`, as its caller gave them."""
 
     body: RunStart
-    # the project's planning workflow runs on the task, a session task's only workflow; the task keeps its `task_held`
+    # the project's chat workflow runs on the task, a session task's only workflow; the task keeps its `task_held`
     # (`run_created`)
     plan: bool
     # the person who starts it (`runs.started_by_user`); None for the scheduler or the factory itself
     user: int | None
     author: str  # names `user` on `body.instructions` and on `message`
-    opening_context: str  # `RunInput.opening_context`: AI edit's continuation of an open PR
+    opening_context: str  # `RunInput.opening_context`: the continuation of a chat whose PR is open
     workflow: str | None  # the workflow it runs instead of the one `route` would choose: an onboarding restart's
     # a chat's message that resumes its draft: its first turn's prompt (`RunInput.resume_message`)
     message: str

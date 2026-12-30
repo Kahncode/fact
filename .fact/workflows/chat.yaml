@@ -1,0 +1,6 @@
+# Settings of the `chat` workflow (chat.py), described in README.md here. `workflows.chat` in ../project.yaml names it
+# as the workflow of the project's chats; a chat never routes, and the route hook (../hooks/route.py) never picks it.
+# Its harness and models are in its code (chat.py).
+stages:
+  chat:
+    prompt: chat

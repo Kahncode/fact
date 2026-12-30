@@ -19,7 +19,7 @@ An edit read by its task (`edit_of`, a chat's own page) that is not the current 
 run and the PR it opened, merged or closed (`pr_state`), if any.
 
 The task closes `completed` once its PR merges, `dropped` once it is closed unmerged (the task sync,
-`fact.api.planning_sessions.edit_change_set_ended`) or its draft is discarded.
+`fact.api.planning_sessions.chat_change_set_ended`) or its draft is discarded.
 
 An onboarding project has no edit: fact runs nothing for a project before its `.fact/project.yaml` reads and a runner
 of it connects (`docs/spec/onboarding.md`).

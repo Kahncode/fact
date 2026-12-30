@@ -98,16 +98,16 @@ async def release_for_restart(settings: Settings, session: AsyncSession, found: 
 
 def _planning(found: FoundTask) -> FoundTask:
     """
-    Return the task to run with the project's planning workflow, on a branch of its own; 422 when the project names none.
+    Return the task to run with the project's chat workflow, on a branch of its own; 422 when the project names none.
 
     A session task naming its own workflow (an AI edit's, the built-in `edit`) runs that one, as a gate's chat task
-    runs the built-in `chat`, a results chat's the built-in `results`.
+    runs the built-in `gate_chat`, a results chat's the built-in `results`.
     """
     key = found.check.task.key
     if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key) or is_results_chat_task(key)):
         return found
-    workflow = found.config.workflows.plan
+    workflow = found.config.workflows.chat
     if workflow is None:
-        detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
+        detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in its .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     return replace(found, workflow=workflow, planning=True)
