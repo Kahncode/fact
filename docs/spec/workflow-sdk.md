@@ -29,11 +29,11 @@ The framework runs every workflow the same way, and the project writes only its 
 
 | Framework | Project |
 | --- | --- |
-| The run's lifecycle: recording its start and end, reporting to the task, stop and handoff, teardown, run-end notifications, filing follow-ups | The graph: which steps run, their order, branches, loops and conditions |
+| The run's lifecycle: recording its start and end, reporting to the task, stop and handoff, teardown, the notification of a run that failed or needs a person, filing follow-ups | The graph: which steps run, their order, branches, loops and conditions |
 | Activity mechanics: queues, timeouts, heartbeats, retries, cancellation | Prompts, check commands, the schemas of agents' answers |
 | Step records: stage ids, attempts, logs, transcripts, tokens, cost, wall and wait time | Fix and retry counts, `max_duration` per step |
 | Payload limits and trimming text | Where gates go and what they ask |
-| Gates: ids, notifications, task labels, delivering instructions | Extra notifications, through the framework's notification step |
+| Gates: ids, notifications, task labels, delivering instructions | What a person is told when the run goes well ([below](#a-workflow-tells-a-person)) |
 | The workspace: preparing it, branches, when it goes | Which repositories a step needs, which sandbox a workflow runs in |
 | Pushes and merges, the check of the head commit, the PR's footer | How a change set merges and is classified, what its description says |
 | Caps, turning failures into outcomes, outputs, versions | The harness and model of each step |
@@ -125,6 +125,20 @@ Every session ends with the shared answer, whose `status` is one of three:
 - `done`: the work is finished and committed.
 - `nothing_to_do`, with a required reason: nothing in the repositories needs changing, because the work is already there. The step passes with no change, and the run ends `nothing_to_do` ([runs](runs.md)).
 - `blocked`, saying what it needs from a person ([asking a person](asking-a-person.md)).
+
+## A workflow tells a person
+
+A workflow sends a [notification](notifications.md) wherever its code decides to, and a `Script` sends the same through its events. It gives:
+
+- a title, and optionally a body and a link, the run's page by default;
+- a severity, `info` unless it says `warning` or `error`, which the Inbox sorts, filters and tints by;
+- an icon, by name, from a fixed list of the design system's. Why a list: the Inbox stays consistent, and a name means the same in every project.
+
+It reads what the run knows to decide: whether a person started it, whether fact merged its change, and why there was nothing to change.
+
+Such a notification only informs. It sits in the Inbox until it is read, and no severity makes it alert a device. A workflow that needs an answer opens a gate, which waits, has its buttons and alerts.
+
+A dry run sends none. One that cannot be sent never fails the run.
 
 ## Project step types run outside the factory
 

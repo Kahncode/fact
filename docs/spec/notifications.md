@@ -18,11 +18,10 @@ A failed notification never fails a run.
 | `prs_ready` | The PRs are green and the change set needs a person's review | info |
 | `deployment_approval` | An approved PR's merge waits for a person to approve a deployment | warning |
 | `run_failed` | A run ended `failed` or `needs_human` | error |
-| `run_finished` | A run a person started ended in any other way | info |
 | `task_held` | A run's end left its task held with `fact:needs-human`, or a human task is due | warning |
 | `chat_open` | A chat nobody wrote in for 24 hours keeps a ready task from starting | warning |
 | `task_filed` | A run created a task on its own | info |
-| `step_notice` | A step of a workflow tells a person something | info |
+| `step_notice` | A workflow, or a script of it, tells a person something | info |
 | `secret_scrubbed` | A secret was scrubbed from something a step published | warning |
 | `error` | The factory refused something a person must fix, such as a project version | error |
 | The project problems | Something stops or weakens the project ([project-problems.md](project-problems.md)) | by case |
@@ -33,7 +32,9 @@ The sender may give another severity. The Inbox sorts and filters on it.
 
 **`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review: it was routed to one, auto-merge is off, or GitHub refused the merge. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
 
-**`run_finished`** is never sent for a run the scheduler started, nor for one whose change set fact merged itself: such a run notifies no one. A run that ends `nothing_to_do` always sends it, as a warning, so a person who disagrees can reopen the task. A draft's run that ends sends none.
+**A run that ends well sends nothing by itself**, whoever started it and whatever it is: a task's run, a chat, a run a person stopped. Its workflow tells a person what is worth telling, with a [notification of its own](workflow-sdk.md#a-workflow-tells-a-person) (`step_notice`). What fact's own workflow sends is in [standard workflow](standard-workflow.md#what-it-tells-a-person). fact itself sends only what no workflow may forget: a run that failed or needs a person, a gate, PRs to review.
+
+Why: whether a good end is news depends on the work. fact deciding it for every workflow needed a rule for who started the run, one for who merged it and one per chat, and still told a person that the plan they had just committed was finished. A workflow whose code failed cannot say so, which is why bad ends stay fact's.
 
 **`task_held`** says why the task is held (needs a person, PR open or closed, the failure cap) and how to release it. A run a person stopped holds its task but sends none: they know. The failure cap's hold is sent by the failed run that reached it. A [human task](planning.md#human-tasks) sends one when it becomes due, not when it is filed.
 
@@ -66,7 +67,7 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | `task_filed` | It is read, the task becomes ready, has a run (a planning run included), or is closed |
 | `error` (a refusal) | The check that failed passes: a version of the project becomes current, or the machine's cause is gone |
 | The project problems | Their cause passes |
-| `run_finished`, `step_notice`, `secret_scrubbed` | They are read |
+| `step_notice`, `secret_scrubbed` | They are read |
 
 A failed run asks nothing of a person, since the scheduler retries it. The run that reaches the failure cap, or that ends needing a person, also sends a `task_held`, which carries the actions.
 
@@ -86,7 +87,7 @@ A notification belongs to a project and everyone on it sees it, or to the factor
 One rule holds on every device, computer or phone: a device is notified only of what waits on the person.
 
 - **In**: a gate, PRs to review, a held task or a due human task, a project's problem that has a row on Home, a factory problem for the factory's admins, and a chat whose turn it is for the person who wrote in it.
-- **Out**: a pause, whoever or whatever set it, an idea, a finished run, a failed run the scheduler retries, and whatever else only informs. A pause shows in its project's banner; the others wait in the Inbox.
+- **Out**: a pause, whoever or whatever set it, an idea, a workflow's own notification whatever its severity, a failed run the scheduler retries, and whatever else only informs. A pause shows in its project's banner; the others wait in the Inbox.
 
 Why one rule: a setting per device or per notification type is a thing to keep in mind, and what differs between devices is never understood when it surprises.
 

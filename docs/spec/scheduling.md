@@ -133,7 +133,7 @@ A run end that the scheduler does not retry adds the label, keeps `fact:ready`, 
 | `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row | Held, once |
 | `succeeded`, its change set merged | Closed as completed |
 | `succeeded`, no change set but a `tasks` output | Closed as completed, with a comment naming the keys it filed |
-| `nothing_to_do` | Closed as completed with its reason. Its `run_finished` notification is a `warning`, so a person can inspect it |
+| `nothing_to_do` | Closed as completed with its reason. Its workflow may [tell a person](workflow-sdk.md#a-workflow-tells-a-person), who can then reopen it |
 | A planning run's `stopped` or `nothing_to_do` | Nothing reported: a session left idle or paused keeps its [draft](planning-sessions.md#drafts) |
 
 Failures in a row are counted back to the latest run a person started. Run history counts nothing else.
