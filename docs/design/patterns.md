@@ -110,7 +110,7 @@ Why a bottom bar and not a menu behind an icon: going between Inbox, Chats and T
 - **A tab's left sidebar is one button** under the page's title, with the current view and its count (`Queue ▾`). It opens the sidebar's content in a sheet, the Inbox's sort and Resolved switch included.
 - **Actions sit under the title**: the main one, then `⋯` with the others, the destructive one last and apart.
 - **A long page folds**: what a person reads less often is a closed card with its name and its one number (a run's Usage, Previous runs and Details).
-- **No keyboard hints**, and nothing fixed over the content.
+- **No keyboard hints**, and nothing fixed over the content but, for seconds, the [cards of the chats that are ready](components-product.md#readycards).
 
 ### Tracker-agnostic
 

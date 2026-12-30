@@ -33,7 +33,7 @@ There are three places:
 
 A project's workflow code is loaded from its home repository at a pinned commit and passes the project check first: [workflow versions](workflow-versions.md).
 
-**The factory runs no workflow.** Every run is a project's and runs on its runners: workflow tasks, workspaces, git, checks, agent sessions (classification included) and transcripts. fact's built-in workflows too: AI edit, an experiment's analysis, a gate's chat and a schedule's fire. Why: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
+**The factory runs no workflow.** Every run is a project's and runs on its runners: workflow tasks, workspaces, git, checks, agent sessions (classification included) and transcripts. fact's built-in workflows too: an experiment's analysis and a schedule's fire. Why: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 Activities are routed by queue within the run's namespace. In a project's namespace only its runners poll the control queue, and its workspace steps go to `runner-<project>.<pool>`.
 

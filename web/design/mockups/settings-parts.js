@@ -15,13 +15,10 @@ const SETTINGS_PARTS = (() => {
   const tipped = (html, text, side = "right") =>
     `<span style="position:relative;display:inline-flex">${html}<span class="fx-tip" style="position:absolute;top:calc(100% + 6px);${side}:0;width:288px;z-index:5">${text}</span></span>`;
 
-  const AI_EDIT_ADMINS = "AI edit is for the project's admins: it changes .fact/, which runs on the factory.";
-  /** The header's actions: Edit on GitHub, the project's one edit while there is one, AI edit. */
-  function headActions({ edit, pending = false, member = false } = {}) {
+  /** The header's actions: Edit on GitHub, AI edit. */
+  function headActions({ pending = false } = {}) {
     const github = btn("Edit on GitHub", { size: "sm", after: "external", aria: `Edit ${FILE} on GitHub` });
-    const current = { review: `<a class="fx-set-link" href="#">${icon("pr")}Edit in review: PR #12</a>`, draft: `<a class="fx-set-link" href="#"${go("chat")}>Draft edit</a>` }[edit] ?? "";
-    const ai = split("AI edit", { variant: "default", size: "sm", pending, disabled: member, to: member ? undefined : ["chat"] });
-    return github + current + (member ? tipped(ai, AI_EDIT_ADMINS) : ai);
+    return github + split("AI edit", { variant: "default", size: "sm", pending, to: ["chat"] });
   }
   /** The line under the title: where the settings live and how to change them. */
   const CODE = "Most settings are code, in the <code>.fact/</code> folder of <code>acme/atlas</code>. Use AI edit to change them, or edit them on GitHub.";

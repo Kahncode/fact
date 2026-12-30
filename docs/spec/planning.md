@@ -4,7 +4,7 @@ Planning is everything before execution: refreshing a task against the code as i
 
 One planning agent does all of it, with every repository of the project checked out. Without the code in front of it, it cannot plan correctly.
 
-Planning is a run of the project: the workflow named in `workflows.plan` of `.fact/project.yaml`, named explicitly as a scheduled task names its own. The stock workflow is `plan`, which a project gets by extending the stock. Its cost and its prompt are the project's.
+Planning is a run of the project: the workflow named in `workflows.chat` of `.fact/project.yaml`, which runs [every chat](project-config.md#what-projectyaml-sets). The stock workflow is `chat`, which a project gets by extending the stock. Its cost and its prompt are the project's.
 
 The stock prompt, `.fact/prompts/plan.md`, is the method below. Each project tunes it.
 

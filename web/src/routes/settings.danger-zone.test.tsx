@@ -71,7 +71,7 @@ test("Make public says what becomes readable, needs the name typed, then the row
 
   fireEvent.click(await screen.findByRole("button", { name: "Make public" }));
   const dialog = screen.getByRole("dialog", { name: "Make acme public" });
-  expect(within(dialog).getByText("step logs and agent transcripts")).toBeInTheDocument();
+  expect(within(dialog).getByText(/can then see all of acme, read only/)).toBeInTheDocument();
   expect(within(dialog).getByText(/scrubber is best-effort/)).toBeInTheDocument();
   expect(within(dialog).getByText(/cannot recall what was already seen/)).toBeInTheDocument();
   const confirm = within(dialog).getByRole("button", { name: "Make public" });

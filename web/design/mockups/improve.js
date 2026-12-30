@@ -4,8 +4,8 @@
 const IMPROVE = (() => {
   const C = INSIGHT_CHARTS;
   const VIEWS = [["Benchmarks", "benchmark", 4, "improve"], ["Comparisons", "compare", 5, "improve-comparisons"], ["Experiments", "improve", 4, "improve-experiments"], ["Scorers", "scorer", 2, "improve-scorers"]];
-  /** Who looks: an admin acts; a member cannot open AI edit; a reader and a public visitor act on nothing. */
-  const VIEWER_STATES = { Member: "member", "Read viewer": "reader", "Public visitor": "public" };
+  /** Who looks: whoever can write to the project acts; a reader and a public visitor act on nothing. */
+  const VIEWER_STATES = { "Read viewer": "reader", "Public visitor": "public" };
   const viewer = (state) => VIEWER_STATES[state] ?? "admin";
 
   /** The sidebar (`ImproveNav`): each view with its count; the page opened under one is its sub-item. */
@@ -18,13 +18,13 @@ const IMPROVE = (() => {
     return `<nav class="fx-side"><ul>${VIEWS.map(link).join("")}</ul></nav>`;
   }
   const banner = (who) => (who === "reader" || who === "public" ? C.banner(who) : "");
-  /** A call to action: disabled for whoever cannot act (`writes`); `admin` ones (AI edit) also for a member. */
-  const act = (label, who, opts = {}) => btn(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" || (opts.admin && who === "member") });
+  /** A call to action: disabled for whoever cannot act (`writes`). */
+  const act = (label, who, opts = {}) => btn(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" });
   /** The same for an action that starts a chat: a split button. */
-  const chatAct = (label, who, opts = {}) => split(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" || (opts.admin && who === "member") });
+  const chatAct = (label, who, opts = {}) => split(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" });
   /** A note of why the buttons are off, as their tooltip says it. */
-  const why = (who, admin = false) => {
-    const text = { reader: "You can view this project, not change it: that needs write access to its repository on GitHub.", public: "This is a public view: it cannot be modified.", member: admin ? "AI edit is for the project's admins: it changes .fact/, which runs on the factory." : "" }[who];
+  const why = (who) => {
+    const text = { reader: "You can view this project, not change it: that needs write access to its repository on GitHub.", public: "This is a public view: it cannot be modified." }[who];
     return text ? `<div class="mk-float" style="top:178px;right:20px"><span class="fx-tip">${text}</span></div>` : "";
   };
 

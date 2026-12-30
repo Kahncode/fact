@@ -63,9 +63,9 @@
   const editReview = (state) => ({
     head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"], true),
     rows: [...EDITED, M.prCard(PR_TITLE, 419, state)],
-    composer: state === "open" ? M.composer({ placeholder: "Ask for a change to this PR…", discard: false, pause: false }) : M.endedEdit(),
+    composer: state === "open" ? M.composer({ placeholder: "Ask for a change to this PR…", discard: false, pause: false }) : M.composer({ placeholder: "Ask for a follow-up…", discard: false, pause: false, sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.edit({}),
-    phone: { tabs: TABS, composer: state === "open" ? M.phoneComposer({ placeholder: "Ask for a change to this PR…", more: false, model: false, commit: "", sendPrimary: false }) : `<div class="bar">${M.endedEdit()}</div>` },
+    phone: { tabs: TABS, composer: state === "open" ? M.phoneComposer({ placeholder: "Ask for a change to this PR…", more: false, commit: "", sendPrimary: false }) : M.phoneComposer({ placeholder: "Ask for a follow-up…", more: false, commit: split("New chat", { size: "sm" }) }) },
   });
 
   // a chat on a task: Plan, or Chat on a held one, sends its default message with the click; opened by its

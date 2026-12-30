@@ -43,7 +43,7 @@ Each project has a home repository that holds its `.fact/`:
 ### What `project.yaml` sets
 
 - `fact`: the range of fact versions the config works with ([workflow versions](workflow-versions.md)).
-- `workflows.plan`: the workflow that Plan and New task start, named as a scheduled task names its own. There are no categories of workflow.
+- `workflows.chat`: the workflow of every [chat](ui-chats.md), whatever opened it: New chat, New task, Plan, a gate's or a held task's Chat, AI edit, a chat on results. It is named as a scheduled task names its own. There are no categories of workflow.
 - `step_defaults`: step limits (timeout, turns, permission mode, and for an agent step `max_continuations`, how often a session resumes past a limit) per step executor, over the defaults in the SDK's code ([monitors](observability.md#monitors)). It never sets a harness or a model, which only workflow code names (a person picks among those a chat's step [offers](harnesses.md#a-person-picks-among-the-choices-a-chat-offers)).
 - `classify`: path globs added to those of every `ChangeSet` of the project. A shared workflow can then name no path ([change sets](change-sets.md)).
 - `reviewers`: the GitHub logins asked for a review of the PRs of a task assigned to nobody, instead of the repository's owner ([reviews](reviews.md#who-is-asked-for-a-review)).
@@ -103,18 +103,20 @@ A project's workflows load only once it is active, its config merged on its home
 
 ## Built-in workflows
 
-Some workflows ship with fact and work on any project: `edit` ([AI edit](ui-chats.md#ai-edit)), `analyze` (an [experiment](experiments.md)'s report), `chat` (talking a gate through, [asking a person](asking-a-person.md)) and `fire_schedule` (a [scheduled task](scheduled-tasks.md)'s fire).
+Some workflows ship with fact and work on any project: `analyze` (an [experiment](experiments.md)'s report) and `fire_schedule` (a [scheduled task](scheduled-tasks.md)'s fire).
 
 - They are fact's code, from the fact version the runner runs, never from the project's `.fact/`, so a project's refused workflows never stop them.
 - They run like the project's own: on its runner, in its namespace, on its pool, with credentials minted for the run, at its cost.
 - A runner loads them for every project it serves whose `project.yaml` reads, versioned apart from the project's own, so a `.fact/` change never moves them and only an upgrade of fact does.
-- `fire_schedule` only tells the API that a task is due, and has no run. The others' runs belong to the project, as internal tasks of it, and each run records that its workflow is built in. They are never scored, never in an experiment and never benchmarked, which measure the project's own workflows.
+- `fire_schedule` only tells the API that a task is due, and has no run. An `analyze` run belongs to the project, as an internal task of it, and records that its workflow is built in. It is never scored, never in an experiment and never benchmarked, which measure the project's own workflows.
 
 There is no factory project: fact runs nothing for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 
-Why built in and not in the stock: a project that does not extend the stock, or whose workflows are refused, still needs AI edit to fix them.
+**Chats are the project's own workflow**, `chat` in the stock, never built in. A project whose newest `.fact/` is refused still has its chats, on the version that is [current](workflow-versions.md). One with no version fact can run is fixed with the person's own agent.
 
-fact never merges an AI edit's PR. A person reviews it, and that review is the gate, so nothing checks its files on GitHub as a planning commit is checked, which merges by itself.
+Why one workflow: a plan, an AI edit, a gate's chat and a chat on results were four copies of one conversation, each with its own limits. Why the project's: how a team plans is theirs to change.
+
+fact never merges a chat's `.fact/` PR. A person reviews it, and that review is the gate, so nothing checks its files on GitHub as a planning commit is checked, which merges by itself.
 
 ## System names start with `_`
 

@@ -39,7 +39,7 @@
       rows: o.rows ?? [QUESTION, HELP, FIRST],
       composer: M.composer({ placeholder: PLACEHOLDER, discard: false, model: false, after: buttons(send) }),
       panel: M.answer(answer),
-      phone: { tabs: TABS, tab: o.phoneTab, plan: M.phoneAnswer(answer, buttons(send)), composer: M.phoneComposer({ placeholder: PLACEHOLDER, model: false, sendPrimary: false, commit: buttons(send, "sm") }) },
+      phone: { tabs: TABS, tab: o.phoneTab, plan: M.phoneAnswer(answer, buttons(send)), composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: send.length > 1 ? `<span class="two">${buttons(send, "sm")}</span>` : buttons(send, "sm") }) },
     };
   };
 
@@ -50,7 +50,7 @@
     rows: [QUESTION, HELP, ...rows, M.live(now, seconds, { who: "Agent" })],
     composer: M.composer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, discard: false, pauseOff: true, model: false, sendPrimary: true, sendOff: true }),
     panel: "",
-    phone: { tabs: false, composer: M.phoneComposer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, model: false, commit: "" }) },
+    phone: { tabs: false, composer: M.phoneComposer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, commit: "" }) },
   });
   /** Its page opened by a link before anyone clicked Chat: nothing runs, the default message waits in the field. */
   const notStarted = () => ({
@@ -58,7 +58,7 @@
     head: head(["queued", "Not started"], ""),
     rows: [QUESTION],
     composer: M.composer({ value: DEFAULT, discard: false, pauseOff: true, model: false, sendPrimary: true }),
-    phone: { tabs: false, composer: M.phoneComposer({ value: DEFAULT, model: false, commit: "" }) },
+    phone: { tabs: false, composer: M.phoneComposer({ value: DEFAULT, commit: "" }) },
   });
 
   // the agent cannot tell yet: it asks as every chat's agent does, and proposes an answer once it knows
@@ -74,7 +74,7 @@
     head: head(M.SAYS.yourTurn, "1 turn · $0.21"),
     rows: [QUESTION, HELP, M.turn(["The spec's sentence is older than the delivery table, so the code is probably right. One thing the code can't tell me."], { who: "Agent", age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") })],
     composer: M.composer({ ask: ASK, discard: false, model: false, sendPrimary: true, sendOff: true }),
-    phone: { tabs: false, composer: M.phoneComposer({ ask: ASK, model: false, commit: "" }) },
+    phone: { tabs: false, composer: M.phoneComposer({ ask: ASK, commit: "" }) },
   });
 
   // a project's own gate, a choice: its two buttons, by the names its workflow gave them, the agent's pick the main one
@@ -95,7 +95,7 @@
       answer: { head: "Reason", label: "Reason", text: ["Webhooks are replaced next month, so retries are not worth finishing."] },
     });
 
-  // the person asked for new work too: the panel is the plan's, the answer above it, and Commit plan sends both
+  // the person asked for new work too: the panel is the plan's, the answer above it, and the commit sends both
   const plan = () => ({
     ...proposed(),
     head: head(M.SAYS.readyToCommit, "2 turns · $0.64"),
@@ -106,9 +106,9 @@
       M.user("Per delivery is fine. But Blocked is the wrong word in the queue: plan that change too."),
       M.turn(["The plan is complete: two tasks for the queue's words and the spec renamed. Committing it also answers the run."], { who: "Agent", age: "just now", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
     ],
-    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: M.commit({ ready: true, count: "2 + 3" }) }),
+    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: M.commit({ ready: true, label: "Commit 3 tasks" }) }),
     panel: M.gatePlan(ANSWER),
-    phone: { tabs: [["Chat"], ["Plan", 5]], composer: M.phoneComposer({ placeholder: PLACEHOLDER, model: false, sendPrimary: false, commit: btn(`Commit plan ${mono("2 + 3")}`, { size: "sm", variant: "default", icon: "done" }) }) },
+    phone: { tabs: [["Chat"], ["Plan", 3]], composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: btn("Commit 3 tasks", { size: "sm", variant: "default", icon: "done" }) }) },
   });
 
   const answered = () => ({

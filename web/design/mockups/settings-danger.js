@@ -38,12 +38,11 @@
     return `<div class="stack" style="gap:12px">${input}${error ? actionError(error) : ""}${buttons}</div>`;
   }
 
-  const EXPOSED = ["step logs and agent transcripts", "prompts and handoff notes", "task bodies, comments and answers", "run costs and tokens", "the whole run history, past runs included"];
   function makePublic(typed, more) {
-    const list = `<div class="stack" style="gap:4px;font-size:14px"><p>Anyone, signed in or not, can then read ${ME}:</p><ul style="margin:0;padding-left:20px">${EXPOSED.map((i) => `<li>${i}</li>`).join("")}</ul></div>`;
+    const visible = `<p style="font-size:14px">Anyone, signed in or not, can then see all of ${ME}, read only, its whole history included. Only its settings, setup, runners, usage and problems stay private.</p>`;
     const risk = `<p style="font-size:14px">Agents echo whatever they read or run: environment values, file contents, command output. A secret that reaches a log becomes public with it. fact scrubs what visitors see, but the scrubber is best-effort, not a guarantee.</p>`;
     const after = P.line("Making the project private again stops access, but cannot recall what was already seen or cached elsewhere. Every repository of the project must be public on GitHub; fact checks when you confirm.");
-    return modal(`Make ${ME} public`, list + risk + after + typedName(typed, "Make public", "makePublic", more));
+    return modal(`Make ${ME} public`, visible + risk + after + typedName(typed, "Make public", "makePublic", more));
   }
   function deleteDialog(typed, more = {}) {
     const goes = more.counting

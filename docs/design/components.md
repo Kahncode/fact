@@ -40,7 +40,7 @@ Deleting what cannot be got back confirms first: [Destructive actions](patterns.
 
 `ui/close-button`, `ui/copy-button`. Closing a panel or a dialog is the close icon alone: a borderless 32 px `ghost` button at the top right of what it closes, with an accessible name and no tooltip.
 
-Copying is the copy icon alone, on the top right of what it copies: every code block (markdown, a tool call's input and result), a step's log and outputs, an agent's answer and a task's description (beside its header). An answer's JSON view, a tab beside its fields, copies the structured output.
+Copying is the copy icon alone, on the top right of what it copies: every code block (markdown, a tool call's input and result), a step's log and outputs, an agent's answer and a task's description (beside its header). On a text a chat shows, and a code block in a reply, **Full screen** (`fullScreen`) sits after it, in the same style. An answer's JSON view, a tab beside its fields, copies the structured output.
 
 ### StatusDot
 

@@ -160,6 +160,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `attach` | Paperclip | Attaches files to a chat's message: an icon button named "Attach files", in every composer. |
+| `dictate` | Mic | Turns speech into the message's text: an icon button named "Dictate", after `attach`. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
 | `add` | Plus | Creates something: New project, Add task, Connect a runner. |
@@ -171,8 +172,11 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
 | `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). Also a project banner's "+2 more", which opens its other problems. |
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
+| `fold`, `unfold` | ChevronDown, ChevronUp | Folds what the agent asks to one line, and shows it again. |
+| `forward` | ArrowRight | The next of what the agent asks, beside `back`. |
+| `fullScreen` | Maximize | Opens a file full screen: an icon button at its top right, after `copy` on a text. |
 | `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
-| `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |
+| `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header; Back to chat from a file full screen; the question before. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |
 | `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout), and that sheet's Show results. |
