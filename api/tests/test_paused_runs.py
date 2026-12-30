@@ -194,3 +194,56 @@ async def test_a_chats_run_on_a_gone_machine_leaves_its_task_planning(
     await connect_runner(app.state, POOL, machine=MACHINE, seen=datetime.now(UTC) - GONE_AFTER)
 
     assert await _read(client, run_id) == PAUSED | {"task": "planning", "group": "running"}
+
+
+async def _beat(app: FastAPI, client: AsyncClient, pool: str, *runs: str, machine: str = MACHINE) -> dict[str, Any]:
+    """Send the heartbeat of a runner whose token is `pool`'s, `runs` on it; return what it is answered of the pool."""
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, pool, "beat")).token
+    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}
+    body = {"machine_id": machine, "pools": [{"pool": pool, "slots": 2, "free": 0, "runs": list(runs)}]}
+    response = await client.put("/api/v1/runner/heartbeat", json=body, headers=headers)
+    assert response.status_code == HTTPStatus.OK, response.text
+    [answered] = response.json()["pools"]
+    assert answered["pool"] == pool
+    return answered
+
+
+async def test_a_heartbeat_is_answered_its_pools_pause_and_each_run_as_the_runs_list_shows_it(
+    app: FastAPI, client: AsyncClient, run_id: str
+) -> None:
+    assert (await _beat(app, client, POOL, run_id))["pause"] is None
+    await _pause(app, client)
+
+    going = await _beat(app, client, POOL, run_id)
+
+    assert datetime.fromisoformat(going["pause"]["until"]) == UNTIL
+    [row] = (await client.get("/api/v1/runs")).json()
+    stage = row["current_stage"]["label"]
+    assert going["runs"] == [{"id": run_id, "task": "app#4", "status": row["status"], "stage": stage}]
+    assert (row["status"], row["paused"]) == ("running", None)  # its step goes on
+
+    await _ask(client, run_id)
+    left = await _beat(app, client, POOL)  # it stopped before its next step and left the machine
+
+    assert left["runs"] == [{"id": run_id, "task": "app#4", "status": "paused", "stage": None}]
+
+
+async def test_a_heartbeat_is_answered_no_run_of_another_pool_even_one_it_names(
+    app: FastAPI, client: AsyncClient, run_id: str
+) -> None:
+    await _pause(app, client)
+
+    assert await _beat(app, client, CLOUD, run_id, machine="pc-2") == {"pool": CLOUD, "pause": None, "runs": []}
+
+
+async def test_a_restart_with_no_pool_yet_is_listed_in_the_pool_whose_pause_holds_it(
+    app: FastAPI, client: AsyncClient, run_id: str
+) -> None:
+    await _pause(app, client)
+    await _ask(client, run_id)
+    async with app.state.sessions() as session, session.begin():
+        (await session.get_one(Run, run_id)).pool = None
+
+    assert [run["status"] for run in (await _beat(app, client, POOL))["runs"]] == ["paused"]
+    assert (await _beat(app, client, CLOUD, machine="pc-2"))["runs"] == []

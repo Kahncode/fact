@@ -3,6 +3,7 @@
 import json
 import time
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from fact.core.runner_home_files import Home
 
 CONNECT_WAIT_S = 180.0  # how long `join` waits for its pool's first heartbeat: a first start installs a version
 POLL_S = 2.0
+SHORT_ID = 8  # how much of a run id a line shows
 STOP_WAIT_S = 60.0  # how long `uninstall` waits for the stopped service's runner to let the home go
 
 
@@ -89,36 +91,90 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     if in_docker:
         lines.append(f"Docker: {runner_docker.described(docker)}")
     held = {entry.get("pool", "?"): _held(beats, entry.get("pool", "?")) for entry in entries}
-    shared = _shared_sign_ins([seen.get("harness_sign_ins", {}) for seen, _ in held.values() if seen])
+    shared = _shared_sign_ins([beat.said.get("harness_sign_ins", {}) for beat in held.values() if beat.ok])
     lines += _sign_in_lines(shared, home.configure)
     for entry in entries:
-        lines += _pool_lines(home, entry, *held[entry.get("pool", "?")], shared)
+        lines += _pool_lines(home, entry, held[entry.get("pool", "?")], shared)
     return [*lines, *(runner_docker.status_notices(docker, any_docker=home.dev) if in_docker else [])]
 
 
-def _held(beats: list[dict[str, Any]], pool: str) -> tuple[dict[str, Any] | None, str | None]:
-    """
-    Return what the newest heartbeat the API took says of `pool`, and why the API refused the newest one, if it did.
+@dataclass(frozen=True)
+class PoolBeat:
+    """What the heartbeats on disk say of one pool."""
 
-    The newest it took is the one the API holds: the one generation advertising counts the machine.
+    ok: bool = False  # the API took the heartbeat
+    refused: str | None = None  # why the API refused it
+    said: dict[str, Any] = field(default_factory=dict)  # what the heartbeat said of the pool; {} with none
+    answer: dict[str, Any] = field(default_factory=dict)  # what the API last answered of it, its pause and its runs
+    answered_at: datetime | None = None
+
+    @property
+    def unanswered(self) -> bool:
+        return bool(self.said) and not self.ok and not self.refused
+
+
+def _held(beats: list[dict[str, Any]], pool: str) -> PoolBeat:
+    """
+    Return what the newest heartbeat the API took says of `pool`, or why the API refused the newest one, if it did.
+
+    The newest it took is the one the API holds: the one generation advertising counts the machine. With none taken,
+    the newest one, which holds the API's last answer.
     """
     listing = [(b, p) for b in beats for p in b.get("pools", []) if p.get("pool") == pool]
-    if listing and (refused := listing[0][0].get("refused")):
-        return None, refused
-    return next((p for b, p in listing if b.get("ok")), None), None
+    if not listing:
+        return PoolBeat()
+    if refused := listing[0][0].get("refused"):
+        return PoolBeat(refused=refused)
+    beat, said = next(((b, p) for b, p in listing if b.get("ok")), listing[0])
+    last = beat.get("answer") or {}
+    answer = next((p for p in last.get("pools", []) if p.get("pool") == pool), {})
+    at = datetime.fromisoformat(last["at"]) if answer else None
+    return PoolBeat(ok=bool(beat.get("ok")), said=said, answer=answer, answered_at=at)
 
 
-def _pool_lines(
-    home: Home, entry: dict[str, Any], seen: dict[str, Any] | None, refused: str | None, shared: dict[str, str]
-) -> list[str]:
-    """Return a pool's line, then only what is its own: a missing token or secret, a sign-in unlike the `shared` one."""
+def _clock(moment: datetime) -> str:
+    """Return a time as the machine's clock reads it, as the UI shows it in the browser's."""
+    return f"{moment.astimezone():%Y-%m-%d %H:%M}"
+
+
+def _pause(answer: dict[str, Any]) -> str:
+    """Return until when the pool is paused, to follow how it runs on its line; "" when it is not."""
+    if (pause := answer.get("pause")) is None:
+        return ""
+    until = pause.get("until")
+    return f", paused until {_clock(datetime.fromisoformat(until)) if until else 'a person resumes it'}"
+
+
+def _run_lines(beat: PoolBeat) -> list[str]:
+    """
+    Return the pool's runs, one line each: its task, its short id and its state, as the API answered them.
+
+    A run on this machine the answer does not have (an API or a runner that says none, a run claimed since) has its id
+    alone, so none that holds the machine goes unseen.
+    """
+    runs = beat.answer.get("runs", [])
+    width = max((len(run["task"]) for run in runs), default=0)
+    lines = [
+        f"  {run['task']:<{width}}  {run['id'][:SHORT_ID]}  {run['status']}{f': {stage}' if (stage := run.get('stage')) else ''}"
+        for run in runs
+    ]
+    known = {run["id"] for run in runs}
+    unknown = sorted(set(beat.said.get("runs", [])) - known)
+    return [*lines, *(f"  {run_id[:SHORT_ID]}  on this machine, state unknown" for run_id in unknown)]
+
+
+def _pool_lines(home: Home, entry: dict[str, Any], beat: PoolBeat, shared: dict[str, str]) -> list[str]:
+    """Return a pool's line, its runs, then only what is its own: a missing token or secret, a sign-in unlike `shared`."""
     pool = entry.get("pool", "?")
-    said = seen or {}
-    runs = sorted(set(said.get("runs", [])))
-    why = f" (the API refuses this runner's calls: {refused})" if refused else ""
-    connected = "connected" if seen is not None else f"not connected{why}"
-    listed = f": {', '.join(runs)}" if runs else ""
-    lines = [f"{pool}: {connected}, {entry.get('type', 'docker')}, {len(runs)} run(s){listed}"]
+    said = beat.said if beat.ok else {}
+    why = f" (the API refuses this runner's calls: {beat.refused})" if beat.refused else ""
+    if beat.unanswered:
+        why = " (the API does not answer)"
+    connected = "connected" if beat.ok else f"not connected{why}"
+    lines = [f"{pool}: {connected}, {entry.get('type', 'docker')}{_pause(beat.answer)}"]
+    if beat.unanswered and beat.answered_at is not None:
+        lines.append(f"  Last answer of the API, at {_clock(beat.answered_at)}:")
+    lines += _run_lines(beat)
     if home.token(entry) is None:
         lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
     own = {h: how for h, how in said.get("harness_sign_ins", {}).items() if how != shared.get(h)}

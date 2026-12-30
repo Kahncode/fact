@@ -41,7 +41,7 @@ Change them there when the proxy's port or the CA changes.
 
    It asks how the machine runs the pool, how many runs it takes at once, and which harnesses it runs, then connects. For each harness you tick, it asks for a subscription or an API key: a subscription is best on your own machine (a flat price, and fact leaves you a share), an API key on a server or an unattended machine (billed per call, no usage windows). Claude Code's token is made with `claude setup-token`, which it starts for you. Codex with a ChatGPT plan signs in with `codex login --device-auth`, which it starts too: first allow device code login in ChatGPT's Settings, Security.
 
-4. Check it any time with `fact runner status`: the service, each pool (connected or not), how Docker runs, how each harness signs in, such as "Codex: missing", and the secrets the project's [scripts](script-steps.md#secrets) name and the machine lacks.
+4. Check it any time with `fact runner status`: the service, each pool (connected or not, until when it is paused, and the state of each of its runs), how Docker runs, how each harness signs in, such as "Codex: missing", and the secrets the project's [scripts](script-steps.md#secrets) name and the machine lacks.
 
 **On a Linux server**, the UI's **Connect a runner** gives these commands, for Debian 12 and Ubuntu 22.04, or later. There are two blocks: the first, with `sudo`, installs Docker's rootless parts and makes an account for the runner; the second, as that account, starts a Docker of its own, which cannot touch anything outside the account. The steps come from Docker's own guide, [Rootless mode](https://docs.docker.com/engine/security/rootless/). `<account>` is the runner's account, `fact` by default.
 
@@ -100,7 +100,7 @@ Everything on the server still shares one kernel, memory, CPU and disk. Only a s
 
 **To move a runner already on the `docker` group** to rootless Docker, keep its account: its pools and tokens stay, so nothing is joined again.
 
-1. As the account, once `fact runner status` shows no runs: `fact runner stop`.
+1. As the account, once every run `fact runner status` lists is paused, or it lists none: `fact runner stop`.
 2. From your own account, run the first block above with the account's name, then take it out of the group:
 
    ```

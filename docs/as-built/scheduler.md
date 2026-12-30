@@ -35,7 +35,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 
 In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The foreman's pass is the safety net for anything an event missed.
 
-A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the heartbeat names.
+A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the heartbeat names, which its answer uses too.
 
 Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
 

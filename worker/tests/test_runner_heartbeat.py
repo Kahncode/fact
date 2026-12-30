@@ -87,6 +87,21 @@ async def test_the_record_status_reads_says_why_the_api_refused_the_heartbeat(
     assert (written["ok"], written["refused"]) == (False, refused)
 
 
+async def test_the_record_keeps_the_apis_last_answer_and_its_time_while_the_api_is_away(tmp_path: Path) -> None:
+    record, slots = tmp_path / "beat.json", Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
+    pools = [{"pool": POOL, "pause": {"until": None}, "runs": []}]
+    answers = iter([httpx.Response(200, json={"woke": [], "pools": pools}), httpx.Response(503), httpx.Response(503)])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _request: next(answers))) as http:
+        await Advertiser(http, "http://api.test", "pc-1", {POOL: slots}, record=record).beat()
+        answered = json.loads(record.read_text(encoding="utf-8"))
+        for _ in range(2):  # each a runner started again: the answer is on disk
+            await Advertiser(http, "http://api.test", "pc-1", {POOL: slots}, record=record).beat()
+
+    kept = json.loads(record.read_text(encoding="utf-8"))
+    assert answered["answer"] == {"at": answered["sent_at"], "pools": pools}
+    assert (kept["ok"], kept["answer"]) == (False, answered["answer"])
+
+
 def test_a_subscription_wins_over_an_api_key_unless_the_pools_own_file_empties_it(home: Path) -> None:
     (home / ".env").write_text("CLAUDE_CODE_OAUTH_TOKEN=token\nANTHROPIC_API_KEY=key\n", encoding="utf-8")
     (home / "codex").mkdir()

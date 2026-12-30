@@ -13,7 +13,7 @@ pause reached its end since a time, for the runners' heartbeats to start their w
 tests replace to move the clock.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -48,9 +48,12 @@ def _model(row: PoolPauseRow) -> PoolPause:
     )
 
 
-async def stored(session: AsyncSession) -> list[PoolPause]:
-    """Every stored pause, ended or not."""
-    return [_model(r) for r in await session.scalars(select(PoolPauseRow).order_by(PoolPauseRow.pool))]
+async def stored(session: AsyncSession, pools: Collection[str] | None = None) -> list[PoolPause]:
+    """Every stored pause, or those of `pools` (keyed), ended or not."""
+    query = select(PoolPauseRow).order_by(PoolPauseRow.pool)
+    if pools is not None:
+        query = query.where(PoolPauseRow.pool.in_(sorted(pools)))
+    return [_model(r) for r in await session.scalars(query)]
 
 
 async def effective_pauses(
@@ -61,12 +64,9 @@ async def effective_pauses(
     return {p.pool: p for p in await stored(session) if p.pool in keys and p.active(at)}
 
 
-async def ended_since(session: AsyncSession, since: Mapping[str, datetime], at: datetime) -> list[str]:
-    """Return the pools of `since` whose pause reached its end after the pool's time there, and by `at`: one read."""
-    if not since:
-        return []
-    query = select(PoolPauseRow.pool, PoolPauseRow.paused_until).where(PoolPauseRow.pool.in_(since))
-    return [pool for pool, until in await session.execute(query) if since[pool] < until <= at]
+def ended_since(pauses: Iterable[PoolPause], since: Mapping[str, datetime], at: datetime) -> list[str]:
+    """Return the pools of `since` whose pause, of `pauses`, reached its end after the pool's time there, and by `at`."""
+    return [p.pool for p in pauses if p.paused_until and p.pool in since and since[p.pool] < p.paused_until <= at]
 
 
 async def set_pause(  # noqa: PLR0913 - what a pause is made of

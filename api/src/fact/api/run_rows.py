@@ -92,7 +92,7 @@ async def _rows(
     """Return the runs, each with its task's title, as rows of the list."""
     runs = [run for run, _ in found]
     outputs = await outputs_by_run(session, [r.id for r in runs])
-    stages = await _current_stages(session, [r for r in runs if r.status != RunStatus.FINISHED])
+    stages = await current_stages(session, [r.id for r in runs if r.status != RunStatus.FINISHED])
     with_prs = [r.id for r in runs if any(o.output_type == OutputType.CHANGE_SET for o in outputs.get(r.id, []))]
     reviews = await merge_reviews(session, with_prs)
     return [
@@ -109,12 +109,12 @@ async def _rows(
     ]
 
 
-async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[str, CurrentStage]:
+async def current_stages(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, CurrentStage]:
     """Each active run's latest step not finished, else its latest step: where the run is."""
-    if not runs:
+    if not run_ids:
         return {}
     columns = (Step.run_id, Step.stage_id, Step.status, Step.queued_at, Step.started_at)
-    rows = (await session.execute(select(*columns).where(Step.run_id.in_([r.id for r in runs])))).all()
+    rows = (await session.execute(select(*columns).where(Step.run_id.in_(run_ids)))).all()
     floor = datetime.min.replace(tzinfo=UTC)
     latest: dict[str, Any] = {}
     for row in rows:
@@ -123,12 +123,9 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
             latest[row.run_id] = (key, row)
     labels = await manifests(session, list(latest))
     found: dict[str, CurrentStage] = {}
-    for run in runs:
-        if run.id not in latest:
-            continue
-        row = latest[run.id][1]
-        label = next((s.get("label") for s in labels.get(run.id, []) if s.get("id") == row.stage_id), None)
-        found[run.id] = CurrentStage(id=row.stage_id, label=label or row.stage_id, status=row.status)
+    for run_id, (_, row) in latest.items():
+        label = next((s.get("label") for s in labels.get(run_id, []) if s.get("id") == row.stage_id), None)
+        found[run_id] = CurrentStage(id=row.stage_id, label=label or row.stage_id, status=row.status)
     return found
 
 

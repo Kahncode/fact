@@ -81,6 +81,12 @@ def parse_key(key: str) -> TaskKey:
     raise ValueError(msg)
 
 
+def short_key(key: str) -> str:
+    """Return a task's key as a list of several repositories' tasks shows it: `repo#12`, or `<project>/<name>`."""
+    name = key.partition(":")[2]
+    return name.rpartition("/")[2] if "#" in name else name
+
+
 def internal_key(project: str, name: str) -> str:
     """Return the key of the project's internal task `name`, such as a scheduled task's (`fact:<project>/<name>`)."""
     return f"{INTERNAL_PREFIX}{project}/{name}"

@@ -56,9 +56,17 @@ It removes the entry first, then revokes the token, and only then drops its vari
 
 `leave` keeps the pool's env file and its own Codex login, which a person gave.
 
-`fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, how Docker runs when a pool is `docker`, with the steps to take when it is a system daemon or cannot apply a limit, and how each harness signs in, with the command that fixes a missing one. These are the machine's, so they are said once. Per pool it shows whether it is connected, its runs, the secrets its project's scripts name and the machine lacks, with the files to set them in, and a harness's sign-in only when it differs from most pools', as with a key of the pool's own. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, how Docker runs when a pool is `docker`, with the steps to take when it is a system daemon or cannot apply a limit, and how each harness signs in, with the command that fixes a missing one. These are the machine's, so they are said once. Per pool it shows whether it is connected, [its pause and its runs](#each-pools-pause-and-runs), the secrets its project's scripts name and the machine lacks, with the files to set them in, and a harness's sign-in only when it differs from most pools', as with a key of the pool's own. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 When the API refuses the runner's calls (401 or 403), `status` says so on the pool's line, with the API's reason: the runner writes it with its heartbeat, or at a start that fails for it.
+
+### Each pool's pause and runs
+
+The pool's line says until when it is paused, in the machine's local time, or that a person must resume it. Under it, each run on this machine and each run paused in the pool has a line with its task, its short id and its state, such as `running: Wait for CI` ([the spec](../spec/connecting-a-runner.md#the-state-of-each-run)).
+
+Both come from [the API's answer to the heartbeat](runner-pools.md#what-a-heartbeat-is-answered), which the runner writes in the heartbeat's file with its time (`answer`). When the last heartbeat got no answer, the pool's line says that the API does not answer, and the last answer's states follow with their time.
+
+A run the machine holds that the answer does not name shows its id alone, with its state unknown: one claimed since, one ended whose workspace is going, or every run when the record has no answer, as an older generation's.
 
 ## A pool whose token is revoked
 

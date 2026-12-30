@@ -6505,6 +6505,28 @@
         "title": "PauseCause",
         "type": "string"
       },
+      "PauseEnd": {
+        "description": "A pool's pause that holds it now.",
+        "properties": {
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "PauseEnd",
+        "type": "object"
+      },
       "PauseIn": {
         "properties": {
           "reason": {
@@ -7459,6 +7481,36 @@
           "free"
         ],
         "title": "PoolSlots",
+        "type": "object"
+      },
+      "PoolStanding": {
+        "properties": {
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PauseEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunStanding"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pool"
+        ],
+        "title": "PoolStanding",
         "type": "object"
       },
       "PoolTokenCreate": {
@@ -10891,6 +10943,49 @@
         "title": "RunSort",
         "type": "string"
       },
+      "RunStanding": {
+        "description": "Where an open run stands, as the runs list shows it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunStatus"
+              },
+              {
+                "const": "paused",
+                "type": "string"
+              }
+            ],
+            "title": "Status"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "status"
+        ],
+        "title": "RunStanding",
+        "type": "object"
+      },
       "RunStart": {
         "properties": {
           "handoff": {
@@ -11296,6 +11391,13 @@
       },
       "RunnerHeartbeatOut": {
         "properties": {
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolStanding"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
           "woke": {
             "items": {
               "type": "string"

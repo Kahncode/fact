@@ -18,6 +18,16 @@ A pool takes a new task only while one of its connected runners has a free slot.
 
 Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, how each harness the machine runs signs in, and which secrets its project's harness values name that it lacks, never a value ([runners](runners.md)). The last two say [which runs the pool can take](scheduler.md#which-harnesses-a-run-needs). It says nothing about usage.
 
+### What a heartbeat is answered
+
+The answer gives, for each pool the heartbeat names, its pause (`until`, null for one with no end) and its open runs (`api/src/fact/api/runner_runs.py`): those on the machine, and those [paused](#a-paused-run) in the pool, on any machine or none. Each has its task's short key, its id, its status or `paused`, and its stage's label. `fact runner status` [prints them](runner-setup.md#each-pools-pause-and-runs).
+
+The state comes from `paused_runs` and `current_stages`, the functions the runs list uses. A run paused in a pool is one that has or last had its slot there, whichever pool's pause ends first. A restart that never had a pool is listed in the one whose pause holds it.
+
+A token reads only its own pools' runs: an id the runner sends of another pool's run is left out.
+
+### What makes a runner take no run
+
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
 A runner also advertises no free slot on a pool while its project's workflows do not run on it: still loading, failed to load, or their workers stopped (`worker/src/fact/worker/serving_holds.py`). The reason is its hold, so the scheduler waits, and `serving_state` says which of the three it is; [project problems](project-problems.md) has what each shows. It heartbeats at once when its start is done. While it starts beside an older generation on an upgrade it holds nothing, since that one still runs the projects.
@@ -71,7 +81,7 @@ The run's status says `held:` with the pause's detail.
 
 ### A paused run
 
-`paused_runs` (`api/src/fact/api/run_holds.py`) is the one place that decides which runs show as paused, and with what cause and end (`RunPause`). It is worked out at each read and never stored: a pause that ends, or a machine that comes back, needs no write to undo it. The runs list, the run's page, a task's shown state and the project counts all read it, and their filters, counts and pages take its run ids into SQL. It reads only the open runs that ask for a slot or hold one.
+`paused_runs` (`api/src/fact/api/run_holds.py`) is the one place that decides which runs show as paused, and with what cause and end (`RunPause`). It is worked out at each read and never stored: a pause that ends, or a machine that comes back, needs no write to undo it. The runs list, the run's page, a task's shown state, the project counts and a runner's heartbeat all read it, and their filters, counts and pages take its run ids into SQL. It reads only the open runs that ask for a slot or hold one.
 
 A run asking for a slot is paused by the first of these that is true. A pool can take it when it has a connected runner and no pause that holds the run, even with no slot free:
 

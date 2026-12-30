@@ -13,7 +13,7 @@ names of the secrets its project's harness values need and it lacks (`secrets_mi
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 A runner left with no pool sends none. Each heartbeat is also written to `record`
-(`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent, whether the API took it, and why it refused it), which `fact runner status` reads, with the names of the secrets each pool's `Script` steps
+(`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent, whether the API took it, why it refused it, and what the API last answered of the pools' pauses and runs, with when: `answer`), which `fact runner status` reads, with the names of the secrets each pool's `Script` steps
 need and the machine lacks (`script_secrets_missing`, in that file alone). Nothing here is a run's state.
 
 Of the worker generations alive on one machine, only one advertises (`machine_generations.py`): an older one sends no
@@ -122,24 +122,26 @@ class Advertiser:
             if self._record is not None:
                 self._record.unlink(missing_ok=True)
             return
-        body, ok, refused = self.heartbeat(), False, None
+        body, ok, refused, standings = self.heartbeat(), False, None, None
         try:
             response = await self._http.put(self._base + "/runner/heartbeat", json=body)
             response.raise_for_status()
-            ok = True
+            ok, standings = True, _standings(response)
         except httpx.HTTPError as exc:
             log.warning("runner_report_failed", what="heartbeat", error=str(exc))
             refused = refusal_of(exc)
-        self._write(body, ok=ok, refused=refused)
+        self._write(body, ok=ok, refused=refused, standings=standings)
 
-    def _write(self, body: dict[str, Any], *, ok: bool, refused: str | None) -> None:
+    def _write(
+        self, body: dict[str, Any], *, ok: bool, refused: str | None, standings: list[dict[str, Any]] | None
+    ) -> None:
         if self._record is None:
             return
         pools = [
             {**p, "script_secrets_missing": list(lacking)} if (lacking := self.scripts_missing(p["pool"])) else p
             for p in body["pools"]
         ]
-        write_record(self._record, {**body, "pools": pools}, ok=ok, refused=refused)
+        write_record(self._record, {**body, "pools": pools}, ok=ok, refused=refused, standings=standings)
 
     async def after_step(self, usage: SubscriptionUsage, refusal: Refusal | None = None) -> None:
         """After an agent step: give the watch the windows its stream reported and its refusal, and advertise at once."""
@@ -175,9 +177,38 @@ def refusal_of(exc: httpx.HTTPError) -> str | None:
     return f"{response.status_code}, {detail}"
 
 
-def write_record(record: Path, body: dict[str, Any], *, ok: bool, refused: str | None = None) -> None:
-    """Write a heartbeat's `body` where `fact runner status` reads it: whether the API took it, or why it refused it."""
-    sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, "refused": refused, **body}
+def _standings(response: httpx.Response) -> list[dict[str, Any]] | None:
+    """Return what the API's answer says of each pool, its pause and its runs; None from an API that says nothing."""
+    try:
+        return response.json()["pools"]
+    except ValueError, KeyError, TypeError:
+        return None
+
+
+def _last_answer(record: Path) -> dict[str, Any] | None:
+    """Return the answer `record` holds: on disk, so a runner started again while the API is away still has it."""
+    try:
+        return json.loads(record.read_text(encoding="utf-8")).get("answer")
+    except OSError, ValueError, AttributeError:
+        return None
+
+
+def write_record(
+    record: Path,
+    body: dict[str, Any],
+    *,
+    ok: bool,
+    refused: str | None = None,
+    standings: list[dict[str, Any]] | None = None,
+) -> None:
+    """
+    Write a heartbeat's `body` where `fact runner status` reads it: whether the API took it, or why it refused it.
+
+    `standings`: what the API answered of the pools, kept with its time until the API answers again.
+    """
+    at = datetime.now(UTC).isoformat()
+    answer = {"at": at, "pools": standings} if standings is not None else None if ok else _last_answer(record)
+    sent = {"sent_at": at, "ok": ok, "refused": refused, "answer": answer, **body}
     try:
         write_whole(record, json.dumps(sent))
     except OSError as exc:
