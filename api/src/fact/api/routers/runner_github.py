@@ -15,8 +15,8 @@ user, which the runner's clones commit as: no run's data, so a run token gets it
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
 its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
 it may still be taken (`fact.core.prepared_sessions`), for its clones.
-A built-in run (AI edit) of a project whose `.fact/project.yaml` is missing or invalid gets the project's home alone, so
-it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
+A built-in run (an analysis) of a project whose `.fact/project.yaml` is missing or invalid gets the project's home
+alone, which it reads. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 
 from datetime import UTC, datetime
@@ -31,7 +31,6 @@ from fact.api.pools import project_config
 from fact.api.project_home import HomeConfigError, HomeError
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import confirmed_names
-from fact.core.builtin_workflows import EDIT_WORKFLOW
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
@@ -108,7 +107,7 @@ async def _prepared_repositories(request: Request, session: AsyncSession, run_id
     await require_member_pool(request, project)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
-    return await _project_repositories(request, session, project, access, built_in=row.workflow == EDIT_WORKFLOW)
+    return await _project_repositories(request, session, project, access, built_in=False)
 
 
 async def _project_repositories(
@@ -117,14 +116,14 @@ async def _project_repositories(
     """
     Return the project's repositories a run token may reach.
 
-    `built_in`: a run of a built-in workflow (AI edit), which may fix the project's config: it gets its registered home
-    alone while that config does not read.
+    `built_in`: a run of a built-in workflow (an analysis): it gets the project's registered home alone
+    while its config does not read.
     """
     ref = ref_of(project)
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
-        # AI edit is what fixes this file: its registered home needs no config to trust
+        # a built-in run's registered home needs no config to trust
         if isinstance(exc, HomeConfigError) and built_in:
             return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc

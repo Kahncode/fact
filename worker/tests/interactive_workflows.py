@@ -6,7 +6,7 @@ Workflows with an `Interactive` step whose Apply says what it would create; `Lig
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
-from fact.sdk import Interactive, Workflow, claude_code, codex, first_usable, harness, workflow
+from fact.sdk import Interactive, PRDescription, Script, Workflow, claude_code, codex, first_usable, harness, workflow
 from pydantic import BaseModel
 
 
@@ -73,3 +73,17 @@ class DraftEither(DraftPlanning):
     """`DraftPlanning` on Claude Code or Codex, whichever its machine has."""
 
     harness = first_usable([claude_code(), codex()])
+
+
+@workflow("editing")
+class Editing(Workflow):
+    """An editing session: its turns change `.fact/**` alone, checked after each, and its commit opens its PR."""
+
+    light_workspace = True
+    planning = True
+
+    check = Script("Check .fact/", run=["fact-check", ".fact"], writes=False)
+    edit = Interactive("Edit", prompt="plan", output=PRDescription, paths=(".fact/**",), check=check)
+
+    async def steps(self) -> None:
+        await self.edit("an idea", commit=self.commit_pr)

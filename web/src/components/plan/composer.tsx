@@ -19,7 +19,7 @@ import { droppedFiles, pastedFiles } from "@/lib/given-files";
 import { ToEndContext } from "@/lib/follow-end";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import { overLimit } from "@/lib/limits";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
@@ -80,7 +80,7 @@ export function Composer({
   disabled?: boolean;
 }) {
   const readOnlyPage = useReadOnly();
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   const [dragged, setHeight] = useState<number>(); // its text's own until it is dragged
   const height = narrow ? undefined : dragged;
   const toEnd = useContext(ToEndContext);
@@ -114,7 +114,7 @@ export function Composer({
   return (
     <form
       aria-label="Message the agent"
-      className="flex flex-col gap-2 border-t pt-3 max-lg:border-t-0 max-lg:pt-0"
+      className={cn("flex flex-col gap-2", !narrow && "border-t pt-3")}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -151,7 +151,8 @@ export function Composer({
                 placeholder={questions ? OWN_WORDS : placeholder}
                 style={height === undefined ? undefined : { height }}
                 className={cn(
-                  "min-h-[3.75rem] resize-none max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base",
+                  "resize-none max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base",
+                  narrow ? "min-h-9" : "min-h-[3.75rem]",
                   height === undefined
                     ? "field-sizing-content max-h-[40vh] max-lg:max-h-[calc(var(--fill)*0.4)]"
                     : "max-h-[45vh]",

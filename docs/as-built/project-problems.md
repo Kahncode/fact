@@ -33,7 +33,7 @@ A runner that does not run a pool's project says which of three states it is in 
 
 `sign_ins_differ` compares what each connected machine's heartbeat says of its harnesses (`harness_sign_ins`, `fact.api.project_problem_sign_ins`). A harness that is `missing` or not listed is lacking; a subscription beside an API key is no difference. A `github` pool never has it.
 
-A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner shows **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
+A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner shows **Fix with AI** from, beside **Resume**. The chat it starts takes the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
 
@@ -45,9 +45,9 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 
-A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It starts a chat on the failed checks with the click, or opens the one still open on the same checks (`home/plan-red-branch.tsx`).
+A line's actions are an admin's, except **Fix with AI** and a red branch's **Plan**, for whoever may write. Plan starts a chat on the failed checks with the click, or opens the one still open on the same checks (`home/plan-red-branch.tsx`).
 
-**Fix with AI** (`needs-you/fix-with-ai.tsx`) starts an AI edit whose first message holds the whole error, the commit when known and the factory's fact version. With the person's agent, the prompt holds the same.
+**Fix with AI** (`needs-you/fix-with-ai.tsx`) starts a new [chat](fact-chats.md#ai-edit) whose first message holds the whole error, the commit when known and the factory's fact version. With the person's agent, the prompt holds the same.
 
 ## Stored as notifications
 

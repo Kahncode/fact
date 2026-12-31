@@ -36,12 +36,10 @@ const NO_RUNNER = projectProblem({
 });
 const FIX = { refusal: undefined, error: "gate() is deprecated: use Gate" };
 
-function serve({ problems = [] as Schemas["ProjectProblem"][], unreadable = false } = {}) {
+function serve({ problems = [] as Schemas["ProjectProblem"][] } = {}) {
   server.use(
     http.get("/api/v1/projects", ({ response }) => response(200).json([ACME])),
-    http.get("/api/v1/projects/{project}", ({ response }) =>
-      response(200).json({ ...ACME, settings_error: unreadable ? "not YAML" : null }),
-    ),
+    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
     http.get("/api/v1/projects/{project}/problems", ({ response }) => response(200).json(problems)),
     http.get("/api/v1/version", ({ response }) =>
       response(200).json({
@@ -103,19 +101,31 @@ test("with no runner connected Fix with AI gives the prompt, In fact off with wh
   expect(await screen.findByRole("button", { name: "Fix with AI" })).toBeEnabled();
 });
 
-test("a project.yaml that does not read keeps AI edit out of fact, and no other chat", async () => {
-  serve({ unreadable: true });
-  renderWithRouter(
-    <>
-      <FixWithAi project="acme" fix={FIX} />
-      <NewChatButton project="acme" />
-    </>,
-  );
-  expect(
-    await screen.findByRole("button", { name: "Fix with AI with your agent" }),
-  ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "New chat" })).toBeInTheDocument();
-});
+test.each([
+  ["error", "Fix with AI with your agent", "New chat with your agent"],
+  ["warning", "Fix with AI", "New chat"], // the previous version still runs
+] as const)(
+  "a refused version that is an %s decides whether fact can run a chat",
+  async (severity, ...names) => {
+    serve({ problems: [{ ...NO_RUNNER, case: "config_refused", severity }] });
+    renderWithRouter(
+      <>
+        <FixWithAi project="acme" fix={FIX} />
+        <NewChatButton project="acme" />
+      </>,
+    );
+    for (const name of names)
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+    const [menu] = screen.getAllByRole("button", { name: "Where this chat runs" });
+    if (menu) fireEvent.click(menu);
+    const inFact = screen.getByRole("menuitemradio", { name: /^In fact/ });
+    if (severity === "warning") expect(inFact).toBeEnabled();
+    else {
+      expect(inFact).toBeDisabled();
+      expect(inFact).toHaveTextContent("fact can run no version of the project.");
+    }
+  },
+);
 
 test("Home's New chat gives the prompt of a picked project with no runner, saying why", async () => {
   serve({ problems: [NO_RUNNER] });

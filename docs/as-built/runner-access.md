@@ -44,7 +44,7 @@ A pool token passes only `runner` routes, plus its own pool's pause. It reaches 
 
 Why the project and not the pool: a run changes pool at each slot it is given ([choosing the pool](scheduler.md#choosing-the-pool)), and a runner of the project serves the workflows of all its runs. The check compares the token's project with the run's, so changing the project's pools during a run refuses no runner.
 
-A built-in run, as an AI edit is, is its project's own run, so its project's tokens reach it like any other.
+A built-in run, as a gate's chat is, is its project's own run, so its project's tokens reach it like any other.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
@@ -105,7 +105,7 @@ A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/
 
 Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
 
-When a project's `.fact/project.yaml` is missing or invalid, its [built-in](builtin-workflows.md) runs get tokens for its home alone. An AI edit repairs that file, so it cannot depend on it, and the home is already registered. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
+When a project's `.fact/project.yaml` is missing or invalid, its [built-in](builtin-workflows.md) runs get tokens for its home alone. The home is already registered, so it needs no config to trust. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
 
 The runner names the repositories so that a token is never wider than the command needs.
 

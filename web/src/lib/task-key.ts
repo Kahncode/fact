@@ -76,7 +76,7 @@ export function splitTaskKeys(text: string, repo?: string): TextPart[] {
 
 /**
  * A session task, as `fact.core.tasks.is_session_task` reads it: the internal task New task creates
- * (`fact:<project>/plan-<n>`) or an AI edit's (`fact:<project>/edit-<n>`, `isEditKey`). Its page is its chat, and once
+ * (`fact:<project>/plan-<n>`) or an old AI edit's (`fact:<project>/edit-<n>`), kept as history. Its page is its chat, and once
  * closed it stays as the record of its session.
  */
 export function isSessionTaskKey(taskKey: string): boolean {

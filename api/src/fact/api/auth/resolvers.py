@@ -7,11 +7,8 @@ project in its body instead (`by_start`): its `project`, else its task's (an int
 project of its full mirror row). A start naming no project the mirror knows of resolves to none, which only an operator
 passes (`fact.api.auth.policy`): it searches every project's task source.
 
-An AI edit's run (a built-in `edit` run, `runs.built_in`) is its project's: only its admins act on it, as only they
-start it; its members and viewers read it. It resolves marked `admin_writes`, and the policy asks `admin` for every
-action that is not a read. When the path also names a project (`{project}`), a
-nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
-private names exist.
+When the path also names a project (`{project}`), a nested run, task, gate or artifact of another project answers 404 as
+well, never 403, so no probe learns which private names exist.
 """
 
 from dataclasses import dataclass
@@ -20,7 +17,7 @@ from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
 from fact.core.models import Project, Run
-from fact.core.tasks import is_edit_task, is_internal, parse_key
+from fact.core.tasks import is_internal, parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,14 +41,6 @@ class By(StrEnum):
 
 
 @dataclass(frozen=True)
-class Resolved:
-    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit)."""
-
-    project: Project
-    admin_writes: bool = False
-
-
-@dataclass(frozen=True)
 class Resolver:
     """Find a request's project `by` the path parameter `param` (a gate's `run_param` holds its run)."""
 
@@ -66,22 +55,22 @@ class Resolver:
         params = f"{self.param}, {self.run_param}" if self.by is By.GATE else self.param
         return f"by_{self.by}({params})"
 
-    async def __call__(self, request: Request, session: AsyncSession) -> Resolved | None:
+    async def __call__(self, request: Request, session: AsyncSession) -> Project | None:
         """Return the request's project; None only for a start naming none (`_by_start`), which an operator may make."""
         value = str(request.path_params.get(self.param, ""))
         named = request.path_params.get(PROJECT_PARAM)
         if self.by is By.PROJECT:
-            found = _plain(await _by_name(session, value))
+            found = await _by_name(session, value)
         elif self.by is By.TASK:
-            found = _plain(await _by_task(session, value, named))
+            found = await _by_task(session, value, named)
         elif self.by is By.START:
             named_by_body = await _by_start(request, session, self.param)
             if named_by_body is None:
                 return None
-            found = _plain(named_by_body.project)
+            found = named_by_body.project
         else:
             found = await _by_run(session, self._run_id(request, value))
-        if found is None or (named is not None and found.project.name != named):
+        if found is None or (named is not None and found.name != named):
             raise not_found()
         return found
 
@@ -110,19 +99,10 @@ async def _by_name(session: AsyncSession, name: str) -> Project | None:
     return await session.scalar(select(Project).where(Project.name == name)) if name else None
 
 
-def _plain(project: Project | None) -> Resolved | None:
-    return None if project is None else Resolved(project)
-
-
-async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
+async def _by_run(session: AsyncSession, run_id: str) -> Project | None:
     """Return the run's project."""
     run = await session.get(Run, run_id) if run_id else None
-    if run is None:
-        return None
-    project = await session.get(Project, run.project_id)
-    if project is None:
-        return None
-    return Resolved(project, admin_writes=run.built_in and is_edit_task(run.task_key))
+    return await session.get(Project, run.project_id) if run is not None else None
 
 
 async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:

@@ -49,6 +49,8 @@ export interface ChatSource {
   /** The task its plan is about, whose fate the commit says; "" before the chat has one. */
   taskKey: string;
   title: string;
+  /** What it was opened on, over a page (`AboutRow`). */
+  aboutRow?: ReactNode;
   crumbs: ReactNode;
   /** The conversation's first row: why the task is held, what the run asks. */
   lead?: ReactNode;
@@ -60,9 +62,6 @@ export interface ChatSource {
   runStatus: string | undefined;
   /** The first message that just started its run. */
   started?: StartedChat | undefined;
-  /** What a button asked of a chat already going: in its field, for the person to send; `onSent` once they did. */
-  handed?: string | undefined;
-  onSent?: () => void;
   /** What its workflow's step offers in the composer: a choice of model, the repository's commands. */
   offers: boolean;
   /** What it is to end in while it holds nothing. */

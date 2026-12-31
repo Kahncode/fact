@@ -133,7 +133,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis). Never scored, in an experiment or benchmarked.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (an analysis). Never scored, in an experiment or benchmarked.
 - `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.

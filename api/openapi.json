@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AboutSubject": {
+        "description": "What a chat opened over a page is about; the value of its `ref` in each case.",
+        "enum": [
+          "task",
+          "run",
+          "step",
+          "comparison",
+          "experiment",
+          "benchmark"
+        ],
+        "title": "AboutSubject",
+        "type": "string"
+      },
       "Access": {
         "enum": [
           "read",
@@ -1189,6 +1202,60 @@
         ],
         "title": "ChangeType",
         "type": "string"
+      },
+      "ChatAbout": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref",
+          "name"
+        ],
+        "title": "ChatAbout",
+        "type": "object"
+      },
+      "ChatAboutIn": {
+        "properties": {
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref"
+        ],
+        "title": "ChatAboutIn",
+        "type": "object"
       },
       "ChatChoices": {
         "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
@@ -2755,59 +2822,6 @@
         "title": "CountedTaskRun",
         "type": "object"
       },
-      "CurrentEdit": {
-        "description": "A project's current AI edit: its state, its session task, its last run and the PR it opened.",
-        "properties": {
-          "key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key"
-          },
-          "pr": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EditPR"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "state": {
-            "enum": [
-              "none",
-              "draft",
-              "open_pr",
-              "running",
-              "ended"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "CurrentEdit",
-        "type": "object"
-      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -3136,83 +3150,6 @@
           "runs"
         ],
         "title": "EdgeRuns",
-        "type": "object"
-      },
-      "EditIn": {
-        "properties": {
-          "answers": {
-            "items": {
-              "$ref": "#/components/schemas/QuestionAnswer"
-            },
-            "maxItems": 20,
-            "title": "Answers",
-            "type": "array"
-          },
-          "files": {
-            "items": {
-              "maxLength": 32,
-              "type": "string"
-            },
-            "title": "Files",
-            "type": "array"
-          },
-          "message": {
-            "default": "",
-            "maxLength": 16000,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "title": "EditIn",
-        "type": "object"
-      },
-      "EditPR": {
-        "properties": {
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "repo": {
-            "title": "Repo",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ChangeSetState",
-            "default": "open"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repo",
-          "number",
-          "url"
-        ],
-        "title": "EditPR",
-        "type": "object"
-      },
-      "EditStarted": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "resumed": {
-            "title": "Resumed",
-            "type": "boolean"
-          },
-          "run": {
-            "$ref": "#/components/schemas/RunStarted"
-          }
-        },
-        "required": [
-          "key",
-          "run",
-          "resumed"
-        ],
-        "title": "EditStarted",
         "type": "object"
       },
       "EndedChatOut": {
@@ -9853,7 +9790,7 @@
         "type": "string"
       },
       "ResultsAbout": {
-        "description": "What a chat on results is about.",
+        "description": "The results a chat that may end in one of their endings is on.",
         "properties": {
           "name": {
             "maxLength": 100,
@@ -13107,7 +13044,7 @@
           "about": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ResultsAbout"
+                "$ref": "#/components/schemas/ChatAboutIn"
               },
               {
                 "type": "null"
@@ -13139,6 +13076,16 @@
             "maxLength": 16000,
             "title": "Message",
             "type": "string"
+          },
+          "results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultsAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "SessionIn",
@@ -15284,6 +15231,16 @@
             "default": false,
             "title": "Can Benchmark",
             "type": "boolean"
+          },
+          "chat_about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "close_reason": {
             "anyOf": [
@@ -20035,6 +19992,65 @@
         "summary": "Catch Up Project"
       }
     },
+    "/api/v1/projects/{project}/chat-about": {
+      "get": {
+        "description": "Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing.",
+        "operationId": "what_chat_is_about_api_v1_projects__project__chat_about_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AboutSubject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAbout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What Chat Is About"
+      }
+    },
     "/api/v1/projects/{project}/chat-choices": {
       "get": {
         "description": "Return a new chat's choices: its project's chat workflow's step, the default picked; none without one.",
@@ -20117,7 +20133,7 @@
     },
     "/api/v1/projects/{project}/chat-history": {
       "get": {
-        "description": "List the project's chats that ended (its AI edits included), newest ended first.",
+        "description": "List the project's chats that ended, newest ended first.",
         "operationId": "project_chat_history_api_v1_projects__project__chat_history_get",
         "parameters": [
           {
@@ -20361,7 +20377,7 @@
     },
     "/api/v1/projects/{project}/chats": {
       "get": {
-        "description": "List the project's unsettled chats (its AI edits included), newest message first.",
+        "description": "List the project's unsettled chats, newest message first.",
         "operationId": "project_chats_api_v1_projects__project__chats_get",
         "parameters": [
           {
@@ -20930,190 +20946,6 @@
           }
         },
         "summary": "Stop Comparison"
-      }
-    },
-    "/api/v1/projects/{project}/edit": {
-      "get": {
-        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.\n\nWith `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or\nclosed; 404 when the project has no edit of that task.",
-        "operationId": "read_edit_api_v1_projects__project__edit_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Key"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrentEdit"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Edit"
-      },
-      "post": {
-        "description": "Start or continue the project's AI edit (module docstring); 409 while it runs.",
-        "operationId": "start_edit_api_v1_projects__project__edit_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EditIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Edit"
-      }
-    },
-    "/api/v1/projects/{project}/edit/discard": {
-      "post": {
-        "description": "Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).\n\nIts run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409\nwith no draft or with its PR open.",
-        "operationId": "discard_edit_api_v1_projects__project__edit_discard_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftDiscarded"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Discard Edit"
-      }
-    },
-    "/api/v1/projects/{project}/edit/prepare": {
-      "post": {
-        "description": "Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).",
-        "operationId": "prepare_edit_api_v1_projects__project__edit_prepare_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Prepared"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Prepare Edit"
       }
     },
     "/api/v1/projects/{project}/experiments": {
@@ -21843,7 +21675,7 @@
     },
     "/api/v1/projects/{project}/planning-sessions": {
       "post": {
-        "description": "Start a chat (New chat, New task): its task, its run and the person's first message, about nothing or some results.\n\n409 when what it is about has a chat open already.",
+        "description": "Start a chat (New chat, New task): its task, its run and the person's first message.\n\nIt is about nothing, a thing of the project (`about`) or some results (`results`): 409 when the results have a chat open already.",
         "operationId": "new_session_api_v1_projects__project__planning_sessions_post",
         "parameters": [
           {

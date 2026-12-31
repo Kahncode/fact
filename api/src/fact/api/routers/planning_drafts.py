@@ -10,8 +10,8 @@ branch in each of the project's repositories where it exists, through the App
 Plan starts afresh), closes a session task, or a results chat's, `dropped` and resolves its `chat_open`. The runs and the
 conversation stay, as history.
 
-The work branch is the draft's own (`fact.core.tasks.draft_branch`): a planning session's `fact/plan/<...>`, never
-the task's branch, which Discard never touches; an AI edit's, its own session task's branch. Refused (409) unless the
+The work branch is the draft's own (`fact.core.tasks.planning_branch`), `fact/plan/<...>`, never the task's branch,
+which Discard never touches. Refused (409) unless the
 task's last run is an uncommitted planning run (open or ended, not discarded already), and while the work branch has
 an open PR.
 """
@@ -61,8 +61,7 @@ async def discard(
     """
     Discard the draft of task `key`, whose runs are in project `project_id`, its work branch in `repos`; not committed.
 
-    The module docstring's steps, for planning's Discard and AI edit's (`fact.api.routers.ai_edit`): 409 when the task
-    has no draft or its work branch has an open PR; the caller audits and commits.
+    The module docstring's steps: 409 when the task has no draft or its work branch has an open PR; the caller audits and commits.
     """
     run = await _draft_run(session, project_id, key)
     discarded = await end_draft(request, session, run, repos, DISCARDED)

@@ -1,6 +1,6 @@
 # Built-in workflows
 
-fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit) and `analyze` (an experiment's analysis, a comparison's report). A gate's chat and a chat on results are none: they run the project's own chat workflow ([chats on a gate and on results](gate-and-results-chats.md)). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit) and [experiments](../spec/experiments.md). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: today `analyze` alone (an experiment's analysis, a comparison's report). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [experiments](../spec/experiments.md). No chat is one: every chat runs the project's own [`chat` workflow](planning.md), [AI edit](fact-chats.md#ai-edit) and those [on a gate and on results](gate-and-results-chats.md) included. Nor is onboarding: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
 
 ## Serving
 
@@ -12,56 +12,23 @@ Their workspace activities run on every pool of the project's that the runner se
 
 Their workflow worker also serves `fire_schedule`, which a scheduled task's Temporal Schedule starts and which has no run ([internal tasks](internal-tasks.md#firing)).
 
-A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
+A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an analysis runs on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
 
-Why their own deployment: a project's workflows and the built-ins change at different times, a pinned run of each finishes on its own build, and a refused `.fact/` must never stop AI edit, which is how a person fixes it.
+Why their own deployment: a project's workflows and the built-ins change at different times, a pinned run of each finishes on its own build, and a refused `.fact/` must never stop an analysis.
 
 ## Whose run it is
 
-A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project (`fact.api.auth.resolvers`).
+A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace.
 
-All of them use a light workspace: the project's home alone, from its registered row, as its `.fact/` may be refused; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). AI edit's agent reads, searches and edits files and runs git, with no general shell on Claude Code; the analysis agent only reads.
+They use a light workspace: the project's home alone, from its registered row, as its `.fact/` may be refused; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The analysis agents only read.
 
-AI edit runs on Claude Code with Opus, else on Codex with Astra ([one of several harnesses](interactive-sessions.md#one-of-several-harnesses)); the analysis runs on Claude Code alone. Codex takes no list of tools and always has its shell. Its value lists none, with web search off: listing some would start each command in a sandbox of Codex's own, which needs user namespaces and so fails in the hardened container (`bwrap: No permissions to create a new namespace`, seen with codex-cli 0.180.0). There the container confines it, and on a runner's own machine `workspace-write` does ([the sandbox mode](harness-adapters.md#the-sandbox-mode)).
+The analysis runs on Claude Code alone.
 
 A built-in run is never scored, in an experiment or benchmarked: a scorer's waiting runs leave it out (`fact.api.scorer_waits`), it is assigned no experiment and records no exposure (409), and its task cannot be copied as a benchmark task (422).
 
-## AI edit
+## fact's tools in the sandbox
 
-AI edit is an interactive session in which a project's admin changes the project's `.fact/` with an agent and gets a PR to review. The session works as planning's does ([interactive sessions](interactive-sessions.md), [planning](planning.md)).
-
-Its code and prompts are fact's, and its workspace is the project's registered home, whatever its `.fact/` says. A project whose `.fact/` fact refuses can therefore be edited, as its runner keeps serving the built-ins (above) and the API reads nothing of its `.fact/` but `project.yaml` to start one (`fact.api.run_start_internal`).
-
-A project's edit is a session task of the project, `fact:<project>/edit-<n>` on the `edit` workflow, and a project has one at a time. `GET /api/v1/projects/{project}/edit` says where it is. `POST` on the same path, for admins, starts or continues it:
-
-| State | What a start does |
-| --- | --- |
-| `none` | Opens a new task whose body is the person's message; 422 when it is blank and has no files. With [files](interactive-sessions.md#files-a-person-attaches), it is also the run's first message, since a task's body holds none. |
-| `running` | 409. |
-| `draft` | Resumes the saved session, the message as its next prompt. |
-| `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction, or its first message when it has files, which an instruction does not carry. |
-
-`GET .../edit?key=<task>` reads that task's edit instead, for a chat's own page: the current one, or one that ended (`ended`), with the PR it opened and that PR's `state`, `open`, `merged` or `closed` ([Interactive sessions](interactive-sessions.md#chats)).
-
-A message without files to an edit with an open PR takes the limit of a run's instructions (4,000 characters), not a first message's (16,000). The task's body stays the first message.
-
-`POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
-
-A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pools cannot be read now, no runner of any of them is connected, or none of them [has the harness it runs on](scheduler.md#which-harnesses-a-run-needs). A built-in run never takes a `github` pool, so a project with no other pool has no AI edit (409), and neither has one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
-
-A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
-
-After each turn that changed a file, `fact-check .fact` runs in the sandbox, after the turn's checkpoint, both in the background once the reply is in ([Interactive sessions](interactive-sessions.md#the-save-after-a-turn)), and the session's status says whether it passed. A turn that changed nothing keeps the last result. **Open PR** is refused (409) while they run, saying so, and until the last check passed. It then pushes the branch, opens the PR with the agent's title and description, and ends the run `succeeded` with its change set `open`.
-
-A failed check is the agent's to fix, never the person's: its output goes to the agent alone, as data (`untrusted_block`), and starts the agent's own turn on it, with no message of the person and no `fact` message in the conversation. It does so twice at most per message of the person; the second asks the agent's reply to say in plain words what is wrong and what it needs, since it is the last before the session waits for the person. A message the person sent before such a fix started goes first, the failure with it, and their fixes start over. The prompt (`builtin/.fact/prompts/edit.md`) tells the agent so.
-
-fact never merges that PR and sends no `prs_ready` for it: the person who asked for the edit reviews it. The run's end holds nothing either: no `fact:needs-human`, no `task_held` (`LifecycleSteps._end_event` reports no event for a `planning` workflow's open change set).
-
-The task stays open after that run. It closes `completed` once the PR merged, or `dropped` once it was closed unmerged: at once on GitHub's `pull_request` `closed` webhook, else at the task sync's next pass (`fact.api.sync.pull_requests.record_if_ended`, which both call). Discarding the draft also drops it.
-
-### fact's tools in the sandbox
-
-AI edit's sandbox runs `fact-check` of the worker's own fact version, which the runner installed ahead. Its `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
+The sandbox of a chat that changes `.fact/` runs `fact-check` of the worker's own fact version, which the runner installed ahead. Its `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
 
 - A `docker` runner keeps it beside `fact-harness` in the read-only harness volume of the factory SHA (`fact.worker.runners.sandbox_harness`), which installs `fact-sdk` there too.
 - A `local` runner takes it from the worker's own environment: the runner's version venv, or a checkout's.
@@ -72,7 +39,7 @@ Why not `uvx` from fact's `main`: every turn would fetch `main` and the first wo
 
 A prompt naming `$sdk_api` gets fact's SDK snapshot (`sdk/api-snapshot.json`): the public names and signatures of `fact.sdk`, the schemas of `.fact/project.yaml` and of a schedule file, the step and harness protocols, and the sandbox contract.
 
-The authoring rules, what fact requires of a `.fact/`, are one text per domain, `builtin/.fact/prompts/shared/authoring_config.md`, `authoring_sandboxes.md` and `authoring_workflows.md`. AI edit's prompt places all three (`$shared_authoring_config`, ...), and the docs for agents publish the same files ([`core/README.md`](../../core/README.md)), so after changing one run `uv run python scripts/agent_docs.py`.
+The authoring rules, what fact requires of a `.fact/`, are one text per domain, `builtin/.fact/prompts/shared/authoring_config.md`, `authoring_sandboxes.md` and `authoring_workflows.md`. The docs for agents publish all three, which the stock `chat` reads as files (`fact_docs`) ([`core/README.md`](../../core/README.md)), so after changing one run `uv run python scripts/agent_docs.py`.
 
 ## Analysis
 

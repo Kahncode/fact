@@ -1,4 +1,4 @@
-"""The tasks' routes (a project's tasks, planning, AI edit, the task mirror) and the tests that cover them, for `test_routes.py`."""
+"""The tasks' routes (a project's tasks, planning, the task mirror) and the tests that cover them, for `test_routes.py`."""
 
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
@@ -91,6 +91,10 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/chat-count", "GET"): [
         "test_chats.test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them",
     ],
+    ("/api/v1/projects/{project}/chat-about", "GET"): [
+        "test_chat_about.test_a_chat_is_about_a_step_a_comparison_or_an_experiment",
+        "test_chat_about.test_a_chat_is_never_about_what_its_project_does_not_have",
+    ],
     ("/api/v1/projects/{project}/chat-history", "GET"): [
         "test_chat_history.test_a_settled_chat_is_in_history_with_how_it_ended_and_not_in_the_list",
         "test_chat_history.test_a_page_says_whether_more_follow_and_the_next_repeats_none",
@@ -112,24 +116,11 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/chat/choices", "GET"): [
         "test_chat_choices.test_a_draft_keeps_its_pick_and_refuses_another_harness_s",
     ],
-    ("/api/v1/projects/{project}/edit", "POST"): [
-        "test_ai_edit.test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool",
-        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
-    ],
-    ("/api/v1/projects/{project}/edit", "GET"): [
-        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
-    ],
     ("/api/v1/projects/{project}/chat/prepare", "POST"): [
         "test_prepared_sessions.test_typing_prepares_one_session_with_no_task_or_run_and_the_first_message_takes_it",
         "test_prepared_sessions.test_a_drafts_preparation_restores_its_branch_and_session_and_its_message_takes_it",
         "test_prepared_sessions.test_with_no_free_runner_nothing_is_prepared_and_the_message_works_as_before",
         "test_prepared_sessions.test_a_tasks_chat_is_prepared_as_its_page_opens_and_opening_another_chat_replaces_it",
-    ],
-    ("/api/v1/projects/{project}/edit/prepare", "POST"): [
-        "test_route_matrix.test_every_route_answers_each_caller_as_its_table_row_says",
-    ],
-    ("/api/v1/projects/{project}/edit/discard", "POST"): [
-        "test_ai_edit.test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/drop", "POST"): [
         "test_project_task_drop.test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept",

@@ -114,7 +114,7 @@ The merge check asks only that the workflows' merge methods are allowed: fact me
 
 ## Deleting a project
 
-`DELETE /api/v1/projects/{project}` deletes a project and everything fact holds of it. The body repeats the name as a guard (422 when it differs). It is refused (409) while a run of it is open, an AI edit of it included.
+`DELETE /api/v1/projects/{project}` deletes a project and everything fact holds of it. The body repeats the name as a guard (422 when it differs). It is refused (409) while a run of it is open, a chat included.
 
 It refuses an open run instead of stopping it, so the deletion stays one transaction. The project's row is locked first, so no run can start between the check and the delete.
 

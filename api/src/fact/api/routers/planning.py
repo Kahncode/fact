@@ -19,8 +19,11 @@ completed) a new session task starts, its body the old conversation and the keys
 it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
 one closed again.
 
-A new chat about a comparison, an experiment or a benchmark task names it in `about`, and Plan takes the task of any
-chat, a gate's and one on results too: what each starts on is `fact.api.chat_starts`.
+A new chat on the results of a comparison, an experiment or a benchmark task names them in `results`, and Plan takes the
+task of any chat, a gate's and one on results too: what each starts on is `fact.api.chat_starts`.
+
+A new chat opened over a page says what it is about (`about`, `fact.api.chat_about`): its session task keeps it, and each
+run of the chat opens on the thing as it is then (`fact.api.chat_about_context`), the person's message its first prompt.
 
 A new chat's run, and a draft's, takes the session prepared while the person typed, when there is one
 (`fact.api.prepared_sessions`): its run id and pool.
@@ -32,47 +35,22 @@ from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
-from fact.api.chat_starts import ChatStart, PlanningStarted, Said
-from fact.api.chat_uploads import FileIds, sending
+from fact.api.chat_about import chat_about
+from fact.api.chat_starts import ChatStart, Said
+from fact.api.chat_uploads import sending
 from fact.api.deps import get_session
-from fact.api.lookups import ref_or_404
-from fact.api.question_answers import Answers, message_text, refuse_blank
+from fact.api.lookups import project_or_404, ref_or_404
+from fact.api.planning_schemas import PlanIn, PlanningStarted, SessionIn
+from fact.api.question_answers import message_text, refuse_blank
 from fact.core.attached_files import file_names
-from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.models import Run
-from fact.core.tasks import ResultsSubject, parse_key
+from fact.core.tasks import parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-
-
-class ResultsAbout(BaseModel):
-    """What a chat on results is about."""
-
-    subject: ResultsSubject
-    # a comparison's id, an experiment's name, a benchmark task's `bench-<n>`
-    name: str = Field(min_length=1, max_length=100)
-
-
-class SessionIn(BaseModel):
-    # the person's first message, the task's body: blank only with `files`
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)
-    files: FileIds
-    choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
-    about: ResultsAbout | None = None  # the results it is about; None: nothing in particular
-
-
-class PlanIn(BaseModel):
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a chat's message: the new run's first prompt
-    answers: Answers  # instead of a message, to what a draft's agent asked
-    files: FileIds
-    choice: str | None = Field(
-        default=None, max_length=100
-    )  # the pick of the composer's model picker; None: the draft's
 
 
 @router.post(
@@ -82,22 +60,27 @@ class PlanIn(BaseModel):
 )
 async def new_session(project: str, body: SessionIn, request: Request, session: Session) -> PlanningStarted:
     """
-    Start a chat (New chat, New task): its task, its run and the person's first message, about nothing or some results.
+    Start a chat (New chat, New task): its task, its run and the person's first message.
 
-    409 when what it is about has a chat open already.
+    It is about nothing, a thing of the project (`about`) or some results (`results`): 409 when the results have a chat open already.
     """
     refuse_blank(body.message, body.files)
     await ref_or_404(session, project)
+    about = None
+    if body.about is not None:
+        owner = await project_or_404(session, project)
+        about = await chat_about(request.app.state.settings, session, owner, body.about)
     start = ChatStart(request, session, project)
     async with sending(request, session, project, body.files) as files:
-        if body.about is not None:
+        if body.results is not None:
             said = Said(body.message.strip(), files=files, choice=body.choice)
-            started = await start.start_on_results(body.about.subject, body.about.name, said)
+            started = await start.start_on_results(body.results.subject, body.results.name, said)
         else:
-            # a task's body holds no file: a message with some is also the run's first, which its conversation records
-            said = Said(body.message if files else "", files=files, choice=body.choice)
+            # a task's body holds no file, and with a context it is not the run's first prompt: such a message is also
+            # the run's first, which its conversation records
+            said = Said(body.message if files or about else "", files=files, choice=body.choice)
             title = file_names(files) if files and not body.message.strip() else None
-            started = await start.start_new(body.message, said, title=title)
+            started = await start.start_new(body.message, said, title=title, about=about)
     await audit.record(session, request, "task.new", started.key, detail={"run_id": started.run.run_id})
     if (run := await session.get(Run, started.run.run_id)) is not None:  # its first message
         await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id, first=True)

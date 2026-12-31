@@ -50,7 +50,7 @@ class Interactive[O: BaseModel](Step):
     `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
     passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
     its plan is complete). With `chat_paths` it runs after a turn that changed `.fact/` alone, and a commit needs both.
-    `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
+    `commit_label` names the commit to the person (`Commit plan`, an editing session's `Open PR`).
 
     `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
     (`fact.sdk.interactive_choices`): each must declare `resume`.

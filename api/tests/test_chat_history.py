@@ -55,8 +55,7 @@ def _merged(state: str) -> dict[str, tuple[str | None, dict[str, Any]]]:
         (f"fact:{PROJECT}/plan-1", "stopped", {}, ("closed", None)),
         (f"fact:{PROJECT}/gate-r1.needs_human-1", "stopped", ANSWERED, ("answered", None)),
         (ISSUE, "stopped", ANSWERED, ("answered", None)),
-        (f"fact:{PROJECT}/edit-1", "succeeded", _merged("merged"), ("pr_merged", None)),
-        (f"fact:{PROJECT}/edit-1", "succeeded", _merged("closed"), ("pr_closed", None)),
+        (f"fact:{PROJECT}/plan-1", "succeeded", _merged("closed"), ("pr_closed", None)),
         (
             f"fact:{PROJECT}/results-comparison.3.1",
             "stopped",
@@ -85,8 +84,8 @@ async def test_open_drafted_in_review_and_discarded_chats_are_not_in_history(app
     for n, (name, ended) in enumerate(kept.items()):
         await add_task(app, f"fact:{PROJECT}/plan-{n}1", state="open")
         await add_session(app, name, f"fact:{PROJECT}/plan-{n}1", 5, ended)
-    await add_task(app, f"fact:{PROJECT}/edit-1", state="open")
-    await add_session(app, "review", f"fact:{PROJECT}/edit-1", 5, outputs=_merged("open"))
+    await add_task(app, f"fact:{PROJECT}/plan-1", state="open")
+    await add_session(app, "review", f"fact:{PROJECT}/plan-1", 5, outputs=_merged("open"))
     # a draft a message went on with, then discarded: Discard marks the last run alone
     await add_task(app, f"fact:{PROJECT}/plan-9")
     await add_session(app, "drafted", f"fact:{PROJECT}/plan-9", 5, "stopped")

@@ -25,7 +25,7 @@ Class attributes set how the run works:
 - `harness`: the harness of every agent step that names none ([agent-sessions.md](agent-sessions.md)).
 - `sandbox`: a folder of the home's `.fact/sandboxes/`, or `stock`, fact's stock image. None means the project's `default_sandbox`, else the stock image.
 - `sandbox_args`: extra `docker run` arguments. They come last, after fact's hardening and the runner's own; a runner refuses those that weaken the isolation unless its pool's owner allows them, and `fact.sdk.check` reports them ([sandboxes.md](sandboxes.md)).
-- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (the project's chats, AI edit).
+- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (the project's chats).
 - `fact_docs`: fact's [docs for agents](../spec/site.md#docs) as files in the workspace's `fact-docs/`, beside the clones, each time one is prepared (`write_fact_docs`). The stock `chat` has it: its agent reads the SDK reference and the authoring rules only when it changes `.fact/`.
 - `planning`: the run's branch lands only through its commit ([planning.md](planning.md)).
 

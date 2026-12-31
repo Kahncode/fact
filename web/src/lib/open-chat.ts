@@ -26,7 +26,7 @@ export function prOf(run: Run | undefined): ChatPr | undefined {
   return pr?.state ? { ...pr, state: pr.state } : undefined;
 }
 
-/** What a chat is about. An AI edit and a new chat are about nothing in particular. */
+/** What a chat is about. A new chat is about nothing in particular. */
 export type ChatAbout =
   | { subject: "nothing" }
   | { subject: "task"; taskKey: string }
@@ -34,10 +34,10 @@ export type ChatAbout =
   | { subject: "results"; results: ResultsChat };
 
 /**
- * What the chat is to end in while it holds nothing yet: its commit then shows, off (Commit plan, Open PR). One about
+ * What the chat is to end in while it holds nothing yet: its commit then shows, off (Commit plan). One about
  * something that waits for an answer (a gate, a held task, results) has no commit before it holds something to commit.
  */
-export type ChatEnds = "plan" | "fact_pr" | "answer";
+export type ChatEnds = "plan" | "answer";
 
 /** What the chat holds, from its session or, once its run ended, from what the run recorded. */
 export interface ChatHolds {

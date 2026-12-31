@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { OpenInbox, serve, unresolvedList } from "@/components/inbox/inbox.fixtures";
 import { lookOf, NOTIFICATION_TYPE_FILTERS } from "@/components/inbox/model";
 import { TASK } from "@/routes/plan.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { serveSessionStart } from "@/test/chat-start";
 import { notification } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
@@ -57,7 +58,7 @@ test("its body is formatted and its button starts a planning chat with its messa
       return response(200).json({ ...told });
     }),
   );
-  const { router } = renderWithRouter(asSignedIn("write", <OpenInbox item={5} />));
+  renderWithRouter(asSignedIn("write", <OpenInbox item={5} />));
 
   expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument(); // read, it left the list
   const pane = screen.getByRole("complementary", { name: "Inbox item" });
@@ -68,9 +69,7 @@ test("its body is formatted and its button starts a planning chat with its messa
   );
   fireEvent.click(await within(pane).findByRole("button", { name: "Plan this task" }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
+  await expect.poll(chatOver).toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
   expect(sent).toEqual([MESSAGE]);
 });
 
@@ -98,13 +97,11 @@ test("pressed again, its button opens the chat already open with its message, se
       response(200).json({ ...TASK, key: params.key, body: MESSAGE }),
     ),
   );
-  const { router } = renderWithRouter(asSignedIn("write", <OpenInbox item={5} />));
+  renderWithRouter(asSignedIn("write", <OpenInbox item={5} />));
 
   await unresolvedList();
   fireEvent.click(await screen.findByRole("button", { name: "Plan this task" }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
+  await expect.poll(chatOver).toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
   expect(sent).toEqual([]);
 });

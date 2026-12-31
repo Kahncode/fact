@@ -60,7 +60,7 @@ class FactWorkflow(WorkflowNotices):
     # `default_sandbox`, else the stock image
     sandbox: ClassVar[str | None] = None
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
-    # a light workspace (planning, AI edit): the repositories checked out as clones of the runner's repository
+    # a light workspace (a chat): the repositories checked out as clones of the runner's repository
     # cache, no `setup` run, nothing of them executed; a person waits on it, so it starts and resumes past the pool's
     # cap; on a `docker` pool its sandbox is fact's stock image unless `sandbox` names one
     light_workspace: ClassVar[bool] = False
@@ -165,7 +165,7 @@ class FactWorkflow(WorkflowNotices):
         """
         Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
 
-        AI edit's Open PR (`fact.sdk.planning`, `open_pr`): it checkpoints, pushes the work branch and opens its PR
+        Its Open PR (`fact.sdk.planning`, `open_pr`): it checkpoints, pushes the work branch and opens its PR
         with `description` (the session's output: the agent's title and summary), records the change set `open` and
         ends the session, so the run ends `succeeded`. fact never merges it, and sends no `prs_ready`: the person who
         asked reviews and merges it on GitHub. A failure raises `fact.sdk.planning.CommitError`, which the session says

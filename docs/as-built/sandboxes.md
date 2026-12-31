@@ -85,7 +85,7 @@ The check before a push runs the pinned Linux betterleaks from `fact-tools-bette
 
 `fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
 
-`fact-sdk` at the same SHA is installed beside it, with `fact-check`, for AI edit sessions ([built-in workflows](builtin-workflows.md)). The fill checks both start, so a volume holding only the harness is filled again.
+`fact-sdk` at the same SHA is installed beside it, with `fact-check`, for the chats that change `.fact/` ([built-in workflows](builtin-workflows.md#facts-tools-in-the-sandbox)). The fill checks both start, so a volume holding only the harness is filled again.
 
 Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
 
@@ -105,7 +105,7 @@ Only runners build images. A version can thus be made current on one runner whil
 
 An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
-The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so an AI edit fails before its PR.
+The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a chat that changes it fails before its PR.
 
 ### The stock image
 
@@ -175,7 +175,7 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 ## Chats share a container
 
-A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit, a gate's chat and a chat on results. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
+A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, a gate's chat and a chat on results. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

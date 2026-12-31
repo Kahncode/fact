@@ -70,7 +70,7 @@ async def add_comparison(app: FastAPI, setups: list[tuple[str, str]], reference:
 
 async def say(client: AsyncClient, subject: str, name: str, message: str = MESSAGE) -> Response:
     """Open a chat on the subject with its first message, as its page does."""
-    return await client.post(SESSIONS, json={"message": message, "about": {"subject": subject, "name": name}})
+    return await client.post(SESSIONS, json={"message": message, "results": {"subject": subject, "name": name}})
 
 
 async def open_chat(client: AsyncClient, subject: str, name: str) -> dict[str, str]:

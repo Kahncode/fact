@@ -10,6 +10,7 @@ import { NewComparisonView } from "@/components/improve/new-comparison";
 import { ScorerView } from "@/components/improve/scorer-page";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { parseNewComparison } from "@/lib/comparisons";
+import { aboutRef } from "@/lib/page-about";
 import { parseScorerSearch } from "@/lib/scorer-search";
 import { projectRoute } from "@/project-routes";
 
@@ -41,6 +42,7 @@ export const projectBenchmarksRoute = createRoute({
 export const projectBenchmarkRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "improve/benchmarks/$key",
+  staticData: { about: ({ key }) => aboutRef("benchmark", key) },
   component: function ProjectBenchmark() {
     const { project, key } = projectBenchmarkRoute.useParams();
     return <BenchmarkTaskView project={project} taskKey={key} />;
@@ -59,6 +61,7 @@ export const projectComparisonsRoute = createRoute({
 export const projectComparisonRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "improve/comparisons/$id",
+  staticData: { about: ({ id }) => aboutRef("comparison", id) },
   component: function ProjectComparison() {
     const { project, id } = projectComparisonRoute.useParams();
     return <ComparisonView key={id} project={project} id={Number(id)} />;
@@ -87,6 +90,7 @@ export const projectExperimentsRoute = createRoute({
 export const projectExperimentRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "improve/experiments/$name",
+  staticData: { about: ({ name }) => aboutRef("experiment", name) },
   component: function ProjectExperiment() {
     const { project, name } = projectExperimentRoute.useParams();
     return <ExperimentView project={project} name={name} />;

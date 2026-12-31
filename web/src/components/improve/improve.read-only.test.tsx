@@ -26,7 +26,7 @@ import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip; a member may click those that change `.fact/`.
+// A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip.
 
 // each view, its actions in view, and those behind `⋯`
 const VIEWS: [string, ReactElement, string[], string[]?][] = [

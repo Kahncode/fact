@@ -3,6 +3,7 @@ import { createRoute, redirect } from "@tanstack/react-router";
 import { NEW_CHAT } from "@/lib/chats";
 import { parseInsightsSearch, type InsightsSearch } from "@/lib/insights";
 import { useNarrow } from "@/lib/narrow";
+import { aboutRef } from "@/lib/page-about";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { rootRoute } from "@/root-route";
@@ -81,6 +82,7 @@ export const projectTasksRoute = createRoute({
 export const projectTaskRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks/$key",
+  staticData: { about: ({ key }) => aboutRef("task", key) },
   component: function ProjectTask() {
     const { project, key } = projectTaskRoute.useParams();
     return <TaskPage project={project} taskKey={key} />;
@@ -130,6 +132,10 @@ export const projectChatRoute = createRoute({
 export const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "runs/$runId",
+  staticData: {
+    about: ({ runId }, { step }) =>
+      typeof step === "string" && step ? aboutRef("step", step) : aboutRef("run", runId),
+  },
   validateSearch: (search: Record<string, unknown>): { step?: string | undefined } => ({
     step: typeof search.step === "string" && search.step ? search.step : undefined,
   }),

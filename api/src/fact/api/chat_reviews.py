@@ -6,10 +6,10 @@ which the task sync and GitHub's webhook record merged or closed (`fact.api.sync
 stays in the list (`fact.api.chat_rule`), its session task open, and a message to it starts a session on the PR's branch.
 """
 
-from fact.api.ai_edit import continuation, conversation
+from fact.api.chat_continuation import continuation, conversation
 from fact.api.counted_runs import last_open_or_started
-from fact.api.edit_prs import OpenPR
 from fact.api.mirror.store import find
+from fact.api.task_prs import OpenPR
 from fact.core.change_set_data import change_set_prs
 from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
 from fact.core.models import Project, RunOutputRow

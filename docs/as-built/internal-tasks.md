@@ -124,7 +124,7 @@ The task list and a task's page carry its schedule: the cron, the next fire and 
 
 `create_internal_task` (`api/src/fact/api/internal_tasks.py`) adds a task with a title, a body, a work type and a priority, ready at once. A key already taken raises `InternalTaskExistsError`.
 
-It has no route of its own. Its callers are planning sessions started from scratch, AI edit (a new project's setup included), analyses of experiments and comparisons, benchmark tasks and scorer tasks.
+It has no route of its own. Its callers are chats started from scratch, gates' chats, chats on results, analyses of experiments and comparisons, benchmark tasks and scorer tasks.
 
 The task sync never touches such a row.
 
@@ -134,7 +134,7 @@ A created task may name its workflow; else its project's `route` hook routes eac
 
 Four sorts are never offered to the scheduler as ready tasks, however open they are:
 
-- a planning session's task (`plan-<n>`, or `edit-<n>` for AI edit), which runs only its session ([interactive sessions](interactive-sessions.md));
+- a planning session's task (`plan-<n>`, or an old AI edit's `edit-<n>`), which runs only its session ([interactive sessions](interactive-sessions.md));
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
 - an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page;
 - a gate's chat and a [chat on results](gate-and-results-chats.md#a-chat-on-results), which only a person's message starts.
@@ -143,7 +143,7 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 
 Some internal tasks have a workspace of their own (`fact.api.run_start_internal`):
 
-- an AI edit's and an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
+- an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
 - a gate's chat and a chat on results get the project's repositories on a work branch of their own, as every chat of the project's does, and a gate's also reads the gated run's branch.
 
-The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit and an analysis are [built-in workflows](builtin-workflows.md): the project's own runs on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.
+The workspace and the run's GitHub tokens hold only the repositories the API admitted. An analysis is a [built-in workflow](builtin-workflows.md): the project's own run on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.

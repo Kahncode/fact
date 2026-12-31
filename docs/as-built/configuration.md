@@ -113,7 +113,7 @@ Commands are argument lists, never shell strings.
 | `task_source` | `{type: github, repo: owner/repo}`. Without one, the project has internal tasks only. |
 | `pools` | The project's runner pools, all used by its runs, the highest `priority` first ([runner pools](runner-pools.md)). None declared: one pool named `local`. |
 | `default_sandbox` | The sandbox of a workflow that names none, where a runner runs the pool in Docker; none set, fact's stock image, below. |
-| `workflows.chat` | The workflow of every chat but AI edit: New chat, New task, Plan, a [gate's chat and a chat on results](gate-and-results-chats.md); without one those are refused. |
+| `workflows.chat` | The workflow of every chat: New chat, New task, Plan, AI edit, a [gate's chat and a chat on results](gate-and-results-chats.md); without one those are refused. |
 | `step_defaults` | Overrides of the step limits, per executor. |
 | `classify` | `always_review_paths` and `review_before_merge_paths`, globs added to every change set's own rules, each once ([change sets](change-sets.md)). |
 | `planning.direct_paths` | The globs of the paths a planning run may land ([planning](planning.md)). |

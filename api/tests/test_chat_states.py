@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from chats_env import T0, add_edit, run_of, say, start_chat
+from chats_env import FACT_CHANGE, T0, add_fact_chat, run_of, say, start_chat
 from fact.core.capacity import GONE_AFTER
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, Step
@@ -60,8 +60,8 @@ async def _open(app: FastAPI, name: str, key: str, *, holds_slot: bool = False) 
 async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_last(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    edit = await add_edit(app, 1, outcome=None)
-    await say(app, await run_of(app, edit), "agent", "Its checks pass.", 6)
+    fact_chat = await add_fact_chat(app, 1, outcome=None)
+    await say(app, await run_of(app, fact_chat), "agent", "Its checks pass.", 6)
     statuses = {
         "committing": _doing(SessionState.COMMITTING),
         "opening": _doing(SessionState.COMMITTING, {"fact_pr": {"title": "chore: a check"}}),
@@ -73,9 +73,9 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
     }
     for number, name in enumerate([*statuses, "unread"], 100):
         await _open(app, name, f"gh:acme/app#{number}")
-    temporal.statuses = statuses | {"edit-1": _doing(SessionState.COMMITTING)}
+    temporal.statuses = statuses | {"fact-chat-1": _doing(SessionState.COMMITTING, FACT_CHANGE)}
     asked = await start_chat(app, client, 7, said=None)  # nobody spoke in it: its workflow is not asked
-    ended = await add_edit(app, 2, outcome="stopped")
+    ended = await add_fact_chat(app, 2, outcome="stopped")
     await say(app, await run_of(app, ended), "agent", "Stopped.", 8)
 
     listed = (await client.get(CHATS)).json()
@@ -90,7 +90,7 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
         "gone": "committing_plan",
         "waiting": "your_turn",
         "unread": "your_turn",
-        await run_of(app, edit): "opening_pr",
+        await run_of(app, fact_chat): "opening_pr",
         asked["run"]["run_id"]: "answering",
         await run_of(app, ended): "draft",
     }

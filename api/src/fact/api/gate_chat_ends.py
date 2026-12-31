@@ -30,7 +30,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow, Step
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import draft_branch, gate_of_chat, internal_key
+from fact.core.tasks import gate_of_chat, internal_key, planning_branch
 from fact.core.tasks.base import GATE_CHAT_TASK_PREFIX
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -167,5 +167,5 @@ async def _settle(state: State, session: AsyncSession, run_id: str) -> None:
         log.info("gate_chat_settled", run_id=run_id, task_key=chat.task_key, deleted=[])
         return
     repos = await project_repositories(session, project)
-    deleted = await delete_branches(github_app.shared_app(state.settings), repos, draft_branch(chat.task_key))
+    deleted = await delete_branches(github_app.shared_app(state.settings), repos, planning_branch(chat.task_key))
     log.info("gate_chat_settled", run_id=run_id, task_key=chat.task_key, deleted=deleted)

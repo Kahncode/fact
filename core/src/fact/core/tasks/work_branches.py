@@ -4,7 +4,7 @@ A chat session's work branch: a planning session's is its own, never the branch 
 `docs/spec/planning-sessions.md`, Spec and backlog edits stay in the session until its commit.
 """
 
-from fact.core.tasks.base import branch_name, is_edit_task
+from fact.core.tasks.base import branch_name
 
 PLANNING_PREFIX = "fact/plan/"
 SPEC_PREFIX = "fact/plan-spec/"
@@ -35,8 +35,3 @@ def spec_branch(work_branch: str) -> str:
 def pushed_branches(work_branch: str) -> list[str]:
     """Return the branches a draft on `work_branch` may have pushed: it, and a planning one's spec (`spec_branch`)."""
     return [work_branch, *([spec_branch(work_branch)] if work_branch.startswith(PLANNING_PREFIX) else [])]
-
-
-def draft_branch(key: str) -> str:
-    """Return the work branch of a draft on task `key`: an AI edit's own task's, any other chat's `planning_branch`."""
-    return branch_name(key) if is_edit_task(key) else planning_branch(key)

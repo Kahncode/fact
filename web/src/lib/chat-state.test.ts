@@ -10,7 +10,6 @@ const PR = {
   state: "open" as const,
   merge_review: null,
 };
-const EDIT = "fact:acme/edit-1";
 const RESULTS = "fact:acme/results-experiment.always.1";
 
 type Run = NonNullable<ChatReads["run"]>;
@@ -28,13 +27,6 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["ended", { status: "finished", outcome: "stopped" }, undefined, undefined, "draft"],
   ["planned", { status: "finished", outcome: "succeeded" }, undefined, undefined, "draft"],
   [
-    "opened its PR",
-    { status: "finished", outcome: "succeeded", task_key: EDIT },
-    undefined,
-    undefined,
-    "in_review",
-  ],
-  [
     "opened its .fact/ PR beside a plan",
     { status: "finished", outcome: "succeeded", prs: [PR] },
     undefined,
@@ -46,7 +38,6 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["thinks by itself", {}, doing("thinking"), says("agent"), "answering"],
   ["applies", {}, doing("applying"), says("agent"), "answering"],
   ["commits", {}, doing("committing"), says("agent"), "committing_plan"],
-  ["opens an edit's PR", { task_key: EDIT }, doing("committing"), says("agent"), "opening_pr"],
   [
     "commits a results chat's plan",
     { task_key: RESULTS },
@@ -57,7 +48,6 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["left its session", {}, "none", says("agent"), "committing_plan"],
   ["stops", {}, doing("stopping"), says("agent"), "saving_draft"],
   ["may commit", {}, doing("waiting"), says("fact"), "ready_to_commit"],
-  ["may open its PR", { task_key: EDIT }, doing("waiting"), says("agent"), "ready_for_pr"],
   [
     "may open its .fact/ PR and writes nothing else",
     {},

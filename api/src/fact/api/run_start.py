@@ -8,7 +8,7 @@ its project's `route` hook routes it, its runs share its branch and get the hand
 project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
 (`admitted_workspace`, `fact.api.repository_confirmations.admitted`), never one a refused version adds on the default branch.
 
-A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's) runs it on `builtin-<project>`, as a
+A task of a built-in workflow (an analysis's `fact:<project>/analyze-<experiment>`) runs it on `builtin-<project>`, as a
 run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. Its workspace is the project's home
 alone, from its registered row (`FoundTask.repositories`).
 
@@ -63,12 +63,12 @@ class FoundTask:
     config: ProjectConfig
     check: TaskCheck
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
-    # the workflow it runs: named by its schedule file (or planning, AI edit), else the one `route` chose for this start;
+    # the workflow it runs: named by its schedule file (or planning), else the one `route` chose for this start;
     # None: not routed yet
     workflow: str | None = None
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
-    # the repositories its workspace holds when not its project's config's: AI edit's and an analysis's home alone; None:
+    # the repositories its workspace holds when not its project's config's: an analysis's home alone; None:
     # its config's
     repositories: list[RepositoryConfig] | None = None
     built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
@@ -241,7 +241,7 @@ def workflow_type(found: FoundTask) -> str:
     """
     Return the workflow the task runs.
 
-    The one it names (a scheduled task, planning, AI edit), else the one its project's `route` hook chose for this
+    The one it names (a scheduled task, planning), else the one its project's `route` hook chose for this
     start (`fact.api.routing`, set by `start_task` before the run is built).
     """
     if found.workflow is None:

@@ -1,12 +1,11 @@
 """
 Find an internal task to start (`fact.api.run_start`): its mirror row, its body, and its workspace's repositories.
 
-A task of a built-in workflow (`fact.core.builtin_workflows`: AI edit, an analysis) runs it as a run of
+A task of a built-in workflow (`fact.core.builtin_workflows`: an analysis) runs it as a run of
 its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/.fact/workflows/`), never the project's,
-which are not even read: AI edit is how a person fixes an invalid one. Of its `.fact/`, only `project.yaml` is.
-AI edit's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
-never read for it. A gate's chat is the project's own workflow's, as any chat, and reads the gated run's branch
-(`gated_run`).
+which are not even read. Of its `.fact/`, only `project.yaml` is.
+An analysis's workspace is the project's home alone, from its registered row. A gate's chat
+is the project's own workflow's, as any chat, and reads the gated run's branch (`gated_run`).
 """
 
 from dataclasses import replace
@@ -25,12 +24,12 @@ from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, is_edit_task, parse_key
+from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, parse_key
 from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-HOME_ROLE = "home"  # an AI edit's one repository, its project's home, when its config does not say its role
+HOME_ROLE = "home"  # a built-in run's one repository, its project's home, when its config does not say its role
 DEFAULT_BRANCH = "main"  # its default branch when neither its registered row nor its config says
 
 
@@ -52,13 +51,19 @@ async def _builtin_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectCo
         raise TaskReadError(str(exc)) from exc
 
 
-async def find_internal(
-    settings: Settings, session: AsyncSession, registered: list[ProjectRef], task_key: str, project: str | None
+async def find_internal(  # noqa: PLR0913 - where to look, for what, and how it starts
+    settings: Settings,
+    session: AsyncSession,
+    registered: list[ProjectRef],
+    task_key: str,
+    project: str | None,
+    *,
+    plan: bool = False,
 ) -> FoundTask:
     """
     Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none.
 
-    A closed one is found closed (`TaskCheck.closed`).
+    A closed one is found closed (`TaskCheck.closed`). `plan`: a chat's start, which an invalid workflow file never stops.
     """
     owner = (parse_key(task_key).project or "").lower()
     ref = next((r for r in registered if r.name.lower() == owner), None)
@@ -67,7 +72,10 @@ async def find_internal(
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
     # a scheduled task names a workflow of its project's own `.fact/`, even one called as a built-in is
     built_in = row.cron is None and is_builtin_workflow(row.workflow)
-    config, workflows = await (_builtin_files if built_in else project_files)(settings, ref)
+    if built_in:
+        config, workflows = await _builtin_files(settings, ref)
+    else:
+        config, workflows = await project_files(settings, ref, skip_invalid=plan)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     found = FoundTask(
         ref,
@@ -81,7 +89,7 @@ async def find_internal(
     )
     if (chat := gate_of_chat(row.key)) is not None:
         return replace(found, gated=await gated_run(session, chat[0]))
-    if built_in and (is_edit_task(row.key) or is_analyze_task(row.key)):  # its home alone, from its registered row
+    if built_in and is_analyze_task(row.key):  # its home alone, from its registered row
         return replace(found, repositories=[await _home(session, ref, config)])
     return found
 

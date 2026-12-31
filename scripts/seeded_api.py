@@ -25,8 +25,7 @@ experiments and scorers (`seeded_improve`). The project's tasks are the fake Git
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (a planning run waits in its interactive step, whose actions `seeded_planning`
-takes as the `chat` workflow would, and an AI edit's run of `demo`, whose actions
-`seeded_edit` takes as the built-in `edit` workflow would).
+takes as the `chat` workflow would).
 """
 
 import argparse
@@ -43,7 +42,6 @@ from http import HTTPStatus
 from pathlib import Path
 
 import httpx
-import seeded_edit
 import seeded_github
 import seeded_improve
 import seeded_planning
@@ -161,7 +159,6 @@ class SeededServer:
         """Stop the stand-ins acting in the background, then the API."""
         self._ready.clear()
         await seeded_planning.stop()
-        seeded_edit.stop()
         if self._lifespan is not None:
             await self._lifespan.__aexit__(None, None, None)
         self._app, self._lifespan = None, None

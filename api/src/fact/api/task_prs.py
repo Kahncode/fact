@@ -4,7 +4,7 @@ The PRs a task's runs left open: read from their change set outputs, never from 
 A runner records those outputs, and the App reaches every project's repositories, so only the project's own runs count
 and a PR they name in a repository that is none of the project's is set apart, never acted on.
 
-An AI edit reads its own (`fact.api.ai_edit`); a plan that replaces its task closes them
+A chat on results reads its own (`fact.api.results_chat_states`); a plan that replaces its task closes them
 (`fact.api.routers.plan_endings`).
 """
 

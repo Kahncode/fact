@@ -1,5 +1,4 @@
 import type { Schemas } from "@/api/client";
-import { isEditKey } from "@/lib/chats";
 import type { Status } from "@/lib/status";
 
 // The open chat's state (docs/spec/ui-chats.md, The list), from what its page reads: the rule its row's state follows in
@@ -51,33 +50,29 @@ function opensPrAlone({ output }: Pick<Schemas["SessionStatus"], "output">): boo
   return output?.fact_pr != null && !writes && !output.commit_title;
 }
 
-function sessionState(
-  session: Exclude<ChatReads["session"], undefined>,
-  itsKey: boolean,
-): ChatState {
+function sessionState(session: Exclude<ChatReads["session"], undefined>): ChatState {
   if (session === "unknown") return "your_turn";
-  const ownPr = itsKey || (session !== "none" && opensPrAlone(session));
+  const prAlone = session !== "none" && opensPrAlone(session);
   if (session === "none" || session.state === "committing")
-    return ownPr ? "opening_pr" : "committing_plan";
+    return prAlone ? "opening_pr" : "committing_plan";
   if (session.state === "thinking" || session.state === "applying") return "answering";
   if (session.state === "stopping") return "saving_draft";
   if (session.can_commit && session.commit_error == null)
-    return ownPr ? "ready_for_pr" : "ready_to_commit";
+    return prAlone ? "ready_for_pr" : "ready_to_commit";
   return "your_turn";
 }
 
 function unpaused({ run, session, messages, sent }: ChatReads): ChatState | undefined {
   if (run?.status !== "finished" && sent) return "answering";
   if (!run) return undefined;
-  const ownPr = isEditKey(run.task_key);
   if (run.status === "finished") {
-    const inReview = ownPr || run.prs?.some((pr) => pr.state === "open");
+    const inReview = run.prs?.some((pr) => pr.state === "open");
     return inReview && run.outcome === "succeeded" ? "in_review" : "draft";
   }
   if (!messages) return undefined;
   const last = messages.at(-1);
   if (last?.run_id !== run.id || last.author_type === "person") return "answering";
-  return session && sessionState(session, ownPr);
+  return session && sessionState(session);
 }
 
 /** The state of a chat that has a run; none until what tells it is read. */

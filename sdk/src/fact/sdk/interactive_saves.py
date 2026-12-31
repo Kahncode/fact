@@ -108,7 +108,7 @@ class InteractiveSaveSteps(InteractiveRecords):
         """
         Whether the turn's checkpoint left every clone at its head of the turn's start, with nothing uncommitted.
 
-        Read only with a paths limit (`since`, AI edit's `.fact/**`) on a writing step; otherwise it may have changed.
+        Read only with a paths limit (`since`, such as `.fact/**`) on a writing step; otherwise it may have changed.
         """
         checkpoints = self.run.checkpoints
         return bool(writes and since) and checkpoints.heads_after == since and checkpoints.dirty == []

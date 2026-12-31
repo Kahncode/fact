@@ -13,7 +13,7 @@ from fact.api.counted_runs import open_or_started
 from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import MirroredTask, Run, RunOutputRow
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import EDIT_TASK_KEY, GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
+from fact.core.tasks import GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -39,19 +39,17 @@ def _pr_open(run: type[Run]) -> ColumnElement[bool]:
     return and_(run.status == RunStatus.FINISHED, run.outcome == RunOutcome.SUCCEEDED, is_open)
 
 
-def _task_closed(run: type[Run], own_pr: ColumnElement[bool]) -> ColumnElement[bool]:
+def _task_closed(run: type[Run]) -> ColumnElement[bool]:
     """
     Match the chats settled by their task: closed, once their run ended.
 
-    A gate's chat and one on results are settled even while their run still ends, and so is a PR in review.
+    A gate's chat and one on results are settled even while their run still ends.
     """
     # correlated to the run alone: a query may join the task itself
     task = exists().where(func.lower(MirroredTask.key) == func.lower(run.task_key)).correlate(run)
     is_open = task.where(MirroredTask.state == "open")
     ends_with_task = or_(*(run.task_key.regexp_match(key.pattern) for key in (GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY)))
-    finished = run.status == RunStatus.FINISHED
-    in_review = and_(own_pr, finished, run.outcome == RunOutcome.SUCCEEDED)
-    return and_(~is_open, or_(ends_with_task, in_review, and_(finished, task)))
+    return and_(~is_open, or_(ends_with_task, and_(run.status == RunStatus.FINISHED, task)))
 
 
 def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
@@ -62,13 +60,12 @@ def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
     the PR's end, or a newer session, settles it.
     """
     later = aliased(Run)
-    own_pr = run.task_key.regexp_match(EDIT_TASK_KEY.pattern)  # an AI edit stays once its run succeeded: its PR is open
-    pr_open = and_(~own_pr, _pr_open(run))
+    pr_open = _pr_open(run)
     uncommitted = or_(run.status.in_(OPEN_RUN_STATUSES), run.outcome.is_(None), run.outcome != RunOutcome.SUCCEEDED)
     return and_(
         run.trigger == RunTrigger.PLAN,
         open_or_started(run),
-        or_(uncommitted, own_pr, pr_open),
+        or_(uncommitted, pr_open),
         ~_proposal_is(run, *SETTLED_PROPOSALS),
         ~exists().where(
             same_task(later, run),
@@ -76,7 +73,7 @@ def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
             open_or_started(later),
             or_(~pr_open, later.trigger == RunTrigger.PLAN),
         ),
-        or_(pr_open, ~_task_closed(run, own_pr)),
+        or_(pr_open, ~_task_closed(run)),
     )
 
 

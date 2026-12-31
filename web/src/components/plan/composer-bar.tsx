@@ -9,7 +9,8 @@ import type { Dictation } from "@/components/plan/use-dictation";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 import { currentChoice, type ModelPick } from "@/lib/model-choice";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrow, useNarrowChat } from "@/lib/narrow";
+import { cn } from "@/lib/utils";
 
 // The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
 // Discard), the model picker, Attach files and Dictate at its left, then Send and the commit at its right. On a narrow
@@ -53,12 +54,18 @@ function NarrowBar({
   disabled,
 }: ComposerActions & SendState) {
   const { banner, hint } = useAllowed();
+  const thumb = useNarrow(); // a thumb's 44 px, or the popup's 36 px
   const more = Boolean(discard) || Boolean(pause) || Boolean(model && currentChoice(model));
   return (
     <>
-      <div className="flex flex-wrap items-center gap-1 [&_button]:h-11">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-1",
+          thumb ? "[&_button]:h-11" : "[&_button]:h-9",
+        )}
+      >
         {more && (
-          <MoreActions>
+          <MoreActions align="start" side="top">
             {pause}
             {model && <ModelPicker {...model} />}
             {discard}
@@ -79,7 +86,7 @@ function NarrowBar({
             size="icon"
             aria-label="Send"
             variant={sendPrimary ? "default" : "secondary"}
-            className="ml-auto w-11"
+            className={cn("ml-auto", thumb ? "w-11" : "w-9")}
             disabled={!sendable}
             pending={sending}
           >
@@ -94,7 +101,7 @@ function NarrowBar({
 }
 
 export function ComposerBar(props: ComposerActions & SendState) {
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   if (narrow) return <NarrowBar {...props} />;
   const { discard, pause, model, beside, after, sendable, sending, sendPrimary } = props;
   return (

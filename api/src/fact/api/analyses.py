@@ -3,7 +3,7 @@ Analyses, of an experiment or a comparison (`docs/spec/experiments.md`, Analysis
 
 Each experiment of a project has an *analysis task*, an internal task of the project,
 `fact:<project>/analyze-<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its workflow
-fact's built-in `analyze`. Its runs are the project's own, as AI edit's are (`runs.built_in`: its pool, its cost), in a
+fact's built-in `analyze`. Its runs are the project's own, as every built-in's are (`runs.built_in`: its pool, its cost), in a
 light workspace of its home; never ready for the scheduler, never in the Tasks list. A run of it reads the experiment
 (`GET /runner/runs/{id}/experiment`) and records its report as its `report` output
 (`fact.core.experiments.ExperimentReport`); an experiment's reports are those outputs, newest first. A comparison has one

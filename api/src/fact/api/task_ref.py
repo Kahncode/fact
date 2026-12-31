@@ -49,16 +49,23 @@ class ProjectTasks:
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)
 
 
-async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
-    """Read the project's config and workflow files, its base's included: from its checkout, else its home on GitHub."""
+async def project_files(
+    settings: Settings, ref: ProjectRef, *, skip_invalid: bool = False
+) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
+    """
+    Read the project's config and workflow files, its base's included: from its checkout, else its home on GitHub.
+
+    `skip_invalid`: leave out a workflow file that does not read, for a chat, which runs on the project's current
+    version whatever its newest `.fact/` is and is how a person has it fixed.
+    """
     path = project_path(ref)
     try:
         if path is None:
             config = await project_settings(settings, ref)
-            return config, await project_workflows(settings, ref, config)
+            return config, await project_workflows(settings, ref, config, skip_invalid=skip_invalid)
         config = await asyncio.to_thread(load_project_config, path)
-        if config.extends is not None:
-            return config, await project_workflows(settings, ref, config)
+        if config.extends is not None or skip_invalid:
+            return config, await project_workflows(settings, ref, config, skip_invalid=skip_invalid)
     except HomeError as exc:
         raise TaskReadError(str(exc)) from exc
     return config, await asyncio.to_thread(load_workflow_configs, path)

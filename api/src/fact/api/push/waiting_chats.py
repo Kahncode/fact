@@ -53,7 +53,7 @@ async def read_states(temporal: TemporalConnection, session: AsyncSession, run_i
     """Ask the workflow of each of these chats what its last reply asks of the person."""
     runs = list(await session.scalars(select(Run).where(Run.id.in_(set(run_ids)))))
     statuses = await read_statuses(temporal, session, runs)
-    return {run.id: reply_state(run.task_key, statuses.get(run.id)) for run in runs}
+    return {run.id: reply_state(statuses.get(run.id)) for run in runs}
 
 
 async def waiting_chats(session: AsyncSession, user: User, viewer: Viewer, states: States) -> list[WaitingChat]:

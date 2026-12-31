@@ -10,15 +10,14 @@ import { isScorerKey } from "@/lib/task-key";
 export type Change = Schemas["ChangeEvent"];
 type RunRef = { id: string } | null | undefined;
 type TaskRef = { last_run?: RunRef; runs?: { id: string }[] } | undefined;
-/** What a gate's chat and an AI edit say of their own run. */
-type ChatRef = { run_id?: string | null; running?: boolean; state?: string } | undefined;
+/** What a gate's chat says of its own run. */
+type ChatRef = { run_id?: string | null; running?: boolean } | undefined;
 
 /** The second level of the `runs` keys that are no run's own read. */
 const RUN_GROUPS: Record<string, RefreshGroup> = {
   session: "chat",
   conversation: "chat",
   "gate-chat": "chat",
-  edit: "chat",
   "chat-choices": "chat",
   "chat-count": "count",
   chats: "list",
@@ -67,9 +66,7 @@ export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup 
 /** The project a key names, where it does at a fixed level; undefined for one across projects. */
 function projectOf([root, second, third]: QueryKey): unknown {
   if (root !== "runs") return root === "notifications" ? undefined : second;
-  return ["chats", "chat-count", "chat-history", "active", "edit", "improve"].includes(
-    String(second),
-  )
+  return ["chats", "chat-count", "chat-history", "active", "improve"].includes(String(second))
     ? third
     : undefined;
 }
@@ -99,12 +96,12 @@ function aboutTask(client: QueryClient, query: Query, run: string): boolean {
 }
 
 /**
- * Whether a run hint may be about a gate's chat or an AI edit: its own run, or any while it has none going (its next
+ * Whether a run hint may be about a gate's chat: its own run, or any while it has none going (its next
  * one may just have started).
  */
 function aboutChat(query: Query, run: string): boolean {
   const chat = query.state.data as ChatRef;
-  return !(chat?.running ?? chat?.state === "running") || chat.run_id === run;
+  return !chat?.running || chat.run_id === run;
 }
 
 /** Whether a hint about `run`, its row or one of its steps, makes the `runs` query stale. */
@@ -119,8 +116,6 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
       return third === run;
     case "gate-chat": // `third`: the gated run, whose gate step says whether the gate is open
       return third === run || (!step && aboutChat(query, run));
-    case "edit":
-      return !step && aboutChat(query, run);
     case "session":
     case "conversation": // a message recorded is its run's hint
     case "scores":
@@ -142,7 +137,7 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
  */
 function staleByTask([, second, , view, , part]: QueryKey, task: string): boolean {
   if (second === "improve") return view === "scorers" && part === undefined && isScorerKey(task);
-  return ["chats", "chat-count", "chat-history", "gate-chat", "edit", "project-activity"].includes(
+  return ["chats", "chat-count", "chat-history", "gate-chat", "project-activity"].includes(
     String(second),
   );
 }

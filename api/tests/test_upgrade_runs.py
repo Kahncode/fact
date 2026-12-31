@@ -132,7 +132,12 @@ async def test_the_runs_of_a_project_the_new_version_refused_go_on_but_its_built
     client: AsyncClient, app: FastAPI, temporal: Temporal
 ) -> None:
     run = await _running(app, OLD)
-    built_in = {"workflow_id": "run-edit-1", "project": "acme", "task_key": "fact:acme/edit-1", "workflow_type": "edit"}
+    built_in = {
+        "workflow_id": "run-gate-1",
+        "project": "acme",
+        "task_key": "fact:acme/gate-r1.ask-1",
+        "workflow_type": "gate_chat",
+    }
     edit_id = (await client.post("/api/v1/run-records", json=built_in)).json()["id"]
     values = {"status": "running", "worker_version": f"{OLD[:12]}+{CONFIG}", "built_in": True}
     await _set(app, update(Run).where(Run.id == edit_id).values(**values))
@@ -141,7 +146,7 @@ async def test_the_runs_of_a_project_the_new_version_refused_go_on_but_its_built
     runner = await runner_headers(app, POOL)
 
     await served(client, NEW, runner)
-    assert temporal.cancelled == [("run-edit-1", "upgrade")]
+    assert temporal.cancelled == [("run-gate-1", "upgrade")]
     assert await _restart(app, run.id) is None
 
     temporal.workflow_service.refused.clear()  # a version of its loads

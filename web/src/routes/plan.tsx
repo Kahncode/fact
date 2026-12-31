@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { taskMessage } from "@/components/agent-prompt/default-messages";
+import { AboutRow } from "@/components/chats/about-row";
 import { ChatPage } from "@/components/plan/chat-page";
 import type { Rest } from "@/components/plan/chat-source";
 import { HeldRow } from "@/components/plan/held-row";
@@ -74,9 +75,16 @@ function TaskChat({
         taskKey: task.key,
         title: task.title,
         crumbs: <TaskCrumbs project={project} taskKey={task.key} />,
+        aboutRow: task.chat_about && <AboutRow project={project} about={task.chat_about} />,
         lead: <HeldRow task={task} />,
         opening:
-          own && task.body ? { body: task.body, author: task.body_author ?? undefined } : undefined,
+          own && task.body
+            ? {
+                body: task.body,
+                author: task.body_author ?? undefined,
+                recorded: task.chat_about != null,
+              }
+            : undefined,
         empty: (
           <Empty title="What would you like to know?" sketch="cups" size="section">
             Ask anything about this task.
@@ -93,7 +101,7 @@ function TaskChat({
         restart: {
           ...restart,
           // a committed chat's message starts a new one
-          prepares: (rest) => (rest === "committed" ? { chat: "plan" } : restart.prepares(rest)),
+          prepares: (rest) => (rest === "committed" ? {} : restart.prepares(rest)),
           first: own ? "" : (taskMessage(task) ?? ""),
         },
       }}

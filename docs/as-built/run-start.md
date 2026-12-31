@@ -4,7 +4,7 @@ What happens between a start and the first step: finding the task, the refusals,
 
 ## Who starts a run
 
-The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, AI edit, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler and an experiment's `analyze` cron call it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
+The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-and-benchmarks.md#run-on-a-task)), Plan, a chat, a restart, and the background starts of scorers and benchmarks all go through `start_task`. The scheduler and an experiment's `analyze` cron call it directly with `scheduled: true`, which is what makes the start the scheduler's and not a person's.
 
 `POST /runs` is open to the task's project's `member` and `admin`, a factory admin and the service. It takes `task_key`, and optionally:
 
@@ -24,7 +24,7 @@ A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `rest
 
 An internal task is found by its mirror row, in the project its key names. An issue is looked up in the task source of the project given, else of every registered project.
 
-While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422.
+While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422, but a chat's start skips a workflow settings file that is invalid ([AI edit](fact-chats.md#ai-edit)).
 
 A person's start that names its project first [catches it up](scheduler.md#a-quiet-project) from GitHub when it is quiet, for at most about 15 seconds. A catch-up that fails is logged and the start goes on.
 
@@ -68,7 +68,7 @@ A person's start and a restart ignore these (with no pool that has its harnesses
 
 ## Choosing the workflow
 
-A chat runs the project's chat workflow (`workflows.chat`), whatever it is about: a task, [a gate or results](gate-and-results-chats.md), or nothing yet. A task that names its workflow takes it: a scheduled task, a new project's setup, and AI edit and an analysis, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A chat runs the project's chat workflow (`workflows.chat`), whatever it is about: a task, [a gate or results](gate-and-results-chats.md), or nothing yet. A task that names its workflow takes it: a scheduled task, a new project's setup, and an analysis, whose workflow is [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 

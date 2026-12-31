@@ -4,7 +4,7 @@ import { NarrowSession, type PanelTab } from "@/components/plan/narrow-session";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { StatusDot } from "@/components/ui/status-dot";
 import { ToEndContext, useFollowEnd } from "@/lib/follow-end";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function PlanPanel({
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto pb-10">{children}</div>
       {foot && (
-        <div className="-mx-4 flex shrink-0 flex-wrap justify-end gap-2 border-t bg-paper-raised px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] [&_button]:h-11">
+        <div className="-mx-4 flex shrink-0 flex-wrap justify-end gap-2 border-t bg-paper-raised px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] max-lg:[&_button]:h-11">
           {foot}
         </div>
       )}
@@ -71,12 +71,15 @@ const PLAN_PANEL: PanelType = {
  * panel show one at a time (`NarrowSession`). What scrolls the conversation follows its end at every width.
  */
 export function PlanLayout({
+  about,
   header,
   conversation,
   composer,
   panel,
   tab,
 }: {
+  /** What the chat was opened on, over its conversation (`AboutRow`). */
+  about?: ReactNode;
   header: ReactNode;
   conversation: ReactNode;
   composer: ReactNode;
@@ -85,14 +88,14 @@ export function PlanLayout({
   /** The panel in the narrow layout's switch. */
   tab: PanelTab;
 }) {
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   const sized = usePanelWidth(PLAN_PANEL);
   const split = sized.windowWidth >= SPLIT_PX;
   const { ref: scrollRef, toEnd } = useFollowEnd();
   if (narrow) {
     return (
       <ToEndContext value={toEnd}>
-        <NarrowSession {...{ header, conversation, composer, panel, tab, scrollRef }} />
+        <NarrowSession {...{ about, header, conversation, composer, panel, tab, scrollRef }} />
       </ToEndContext>
     );
   }
@@ -107,6 +110,7 @@ export function PlanLayout({
           )}
         >
           <div className="pb-4">{header}</div>
+          {about}
           <div ref={scrollRef} data-scroll="conversation" className="min-h-0 flex-1 overflow-auto">
             {conversation}
           </div>

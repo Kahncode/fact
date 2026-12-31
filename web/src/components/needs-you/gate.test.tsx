@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, test } from "vitest";
 
 import { LIMITS } from "@/api/limits";
+import { chatOver } from "@/test/chat-over";
 import { renderWithRouter } from "@/test/render";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
 import type { ChoiceLabels } from "@/lib/answer-words";
@@ -146,7 +147,7 @@ test.each([
         });
       }),
     );
-    const { router } = renderWithRouter(
+    renderWithRouter(
       <GateCard
         question="Ship it?"
         need={need}
@@ -167,9 +168,7 @@ test.each([
 
     fireEvent.click(within(card).getByRole("button", { name: "Chat" }));
 
-    await expect
-      .poll(() => router.state.location.pathname)
-      .toBe(`/projects/acme/chats/${encodeURIComponent(CHAT_KEY)}`);
+    await expect.poll(chatOver).toBe(`/projects/acme/chats/${encodeURIComponent(CHAT_KEY)}`);
     expect(started).toEqual(["Help me answer this."]);
   },
 );

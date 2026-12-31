@@ -9,14 +9,14 @@ endings are taken in `fact.api.routers.results_endings`.
 
 from typing import Annotated
 
-from fact.api.ai_edit import Edit
 from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.results_chat_schemas import ResultsChat, ResultsChatPR
-from fact.api.results_chats import chat_state, find_chat, open_chat, proposed_ending, subject_title, taken_ending
+from fact.api.results_chat_states import ChatStands, chat_state
+from fact.api.results_chats import find_chat, open_chat, proposed_ending, subject_title, taken_ending
 from fact.api.results_endings import work_out
 from fact.core.models import Project
 from fact.core.settings import Settings
@@ -44,7 +44,7 @@ async def _read(
     out = ResultsChat(project=project.name, subject=chat.subject, name=chat.name, title=title or chat.name)
     if task is None:
         return out
-    now: Edit = await chat_state(session, project.name, task)
+    now: ChatStands = await chat_state(session, project.name, task)
     taken = await taken_ending(session, task.key)
     offer = None
     if now.run is not None and now.state in {"running", "draft"}:

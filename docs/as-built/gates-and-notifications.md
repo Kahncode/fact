@@ -161,7 +161,7 @@ A person's browser that turned on [Notify this device](web-app.md#notify-this-de
 
 A project's problems are one thing, as on Home: the most severe one's headline, opening the project. The device remembers each of them, so a new one alerts again and one that passes does not.
 
-**What a chat asks** (your turn, ready to commit, ready for PR) only its workflow knows, so a delivery asks it before it decides (`chat_states.reply_state`). A reply is recorded before its turn ends, so a plan its agent called complete already reads ready to commit. An AI edit, or a plan with a `.fact/` change, reads your turn until its check passed, as nothing knows sooner. A chat that goes on by itself after its reply, such as while it commits, waits on no one.
+**What a chat asks** (your turn, ready to commit, ready for PR) only its workflow knows, so a delivery asks it before it decides (`chat_states.reply_state`). A reply is recorded before its turn ends, so a plan its agent called complete already reads ready to commit. A chat with a `.fact/` change reads your turn until its check passed, as nothing knows sooner. A chat that goes on by itself after its reply, such as while it commits, waits on no one.
 
 No reply, question or error is read for a notification: a title says which thing waits, and for what.
 

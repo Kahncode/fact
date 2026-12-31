@@ -9,7 +9,7 @@ Each is about something that is not its own task, an internal task of the projec
 | Route, under `/api/v1` | What it does |
 | --- | --- |
 | `POST /projects/{project}/tasks/{key}/plan` | A message to the chat of that key, as for any chat: starts its first run, resumes its draft, or goes on with its open `.fact/` PR on that PR's branch. A blank message is refused (422). 409 while its run is open: the message goes to its session. |
-| `POST /projects/{project}/planning-sessions` with `about: {subject, name}` | Starts a chat on results. 409 while the subject has one open. |
+| `POST /projects/{project}/planning-sessions` with `results: {subject, name}` | Starts a chat on results. 409 while the subject has one open. Its `about` is another thing: what a chat [opened over a page](planning.md#session-tasks) is about, a session task's with no endings. |
 | `POST /projects/{project}/chat/prepare` with `task_key` | Prepares its session while the person types ([prepared sessions](interactive-sessions.md#prepared-sessions)). |
 | `POST /projects/{project}/tasks/{key}/draft/discard` | [Discards](interactive-sessions.md#discard) its draft. |
 | `GET /runs/{run_id}/gates/{gate_id}/chat` | A gate's chat: its task, its last run (none before it started) and its gate, with the question, the `human_need` and the names a choice's workflow gave its two buttons. |
@@ -49,7 +49,7 @@ A run that failed leaves its [question open](gates-and-notifications.md#a-run-th
 
 ## A chat on results
 
-Its task is `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks.results_keys`): `comparison.12`, `experiment.short_plan` or `benchmark.bench-3`, then which of the subject's chats it is. The key names the subject, so nothing else stores it. A subject has one open chat, the newest open task of its keys, which Chat opens. A message to one that ended starts the subject's next, with the old conversation when that one was committed.
+Its task is `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks.results_keys`): `comparison.12`, `experiment.short_plan` or `benchmark.bench-3`, then which of the subject's chats it is. The key names the subject, so nothing else stores it. A subject has one open chat, the newest open task of its keys, which Chat opens (where it stands: `fact.api.results_chat_states`). A message to one that ended starts the subject's next, with the old conversation when that one was committed.
 
 The API builds its first context (`fact.api.results_chat_context`): the results as the analysis reads them, the latest reports, the endings this chat may propose, and the experiments, variants and benchmark tasks they may name.
 

@@ -33,7 +33,7 @@ LABELS = {
     EndingName.COMPARE: "Compare",
     EndingName.RUN: "Run",
 }
-# the endings that change `.fact/`, in the same chat
+# the endings that change `.fact/`, in the same chat, which then opens a PR
 CHANGES = frozenset({EndingName.SHIP, EndingName.TRY_LIVE, EndingName.DROP})
 ENDINGS_OF = {
     ResultsSubject.COMPARISON: (EndingName.SHIP, EndingName.TRY_LIVE, EndingName.RUN_MORE, EndingName.DROP),

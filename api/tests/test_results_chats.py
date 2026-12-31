@@ -188,5 +188,5 @@ async def test_a_member_opens_a_chat_for_a_new_experiment_and_a_new_scorer_and_a
             assert (await viewer.post(SESSIONS, json=asked)).status_code == HTTPStatus.FORBIDDEN
             assert (await member.post(SESSIONS, json=asked)).status_code == HTTPStatus.CREATED
             assert temporal.started[-1][0] == "chat"
-        about = {"message": "Look", "about": {"subject": "experiment", "name": EXPERIMENT}}
-        assert (await viewer.post(SESSIONS, json=about)).status_code == HTTPStatus.FORBIDDEN
+        on_results = {"message": "Look", "results": {"subject": "experiment", "name": EXPERIMENT}}
+        assert (await viewer.post(SESSIONS, json=on_results)).status_code == HTTPStatus.FORBIDDEN

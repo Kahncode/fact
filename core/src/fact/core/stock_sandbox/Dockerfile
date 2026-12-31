@@ -1,10 +1,10 @@
 # fact's stock image (docs/spec/sandboxes.md, The stock image): the sandbox of every workflow whose project names none,
-# of every light workspace (planning, onboarding, AI edit) whatever the project's own sandboxes are, and the image a
+# of every light workspace (a chat, an analysis) whatever the project's own sandboxes are, and the image a
 # project's own sandbox builds on (`ARG FACT_STOCK_IMAGE` then `FROM ${FACT_STOCK_IMAGE}`: fact.core.sandboxes).
 # git and git-lfs for the clones (a light run's from the runner's repository cache, mounted read-only at /repos; fact
 # fills it in a container of its own from this image, which gives the volume /repos' owner the first time), a compiler
 # toolchain (build-essential) for the packages a repository installs, Node and the CLIs of the harnesses fact ships
-# (Claude Code, Codex, Pi) for the agent sessions, Python and uv for a repository's commands and AI edit's check
+# (Claude Code, Codex, Pi) for the agent sessions, Python and uv for a repository's commands and a chat's check of `.fact/`
 # (`fact-check`). No database, browser or other language: a project that needs one adds it in
 # its own image. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
 # Nothing is pinned but the major versions of Ubuntu, Node and Python: each build takes the latest uv, harness CLIs and

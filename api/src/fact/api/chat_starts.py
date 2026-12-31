@@ -4,7 +4,9 @@ How every chat's run starts (`docs/spec/planning-sessions.md`, Starting): on a n
 A chat's run is one of the project's chat workflow (`workflows.chat`), a person's start (`start_task` with `plan`). What
 it is about only decides its task and its first context (`RunInput.opening_context`):
 
-- nothing: a session task, `fact:<project>/plan-<n>`, its body the first message (`start_new`);
+- nothing, or the thing of the project's a page showed (`fact.api.chat_about`): a session task,
+  `fact:<project>/plan-<n>`, its body the first message, which keeps the thing (`start_new`). Each run of it opens on the
+  thing as it is then (`fact.api.chat_about_context`);
 - a task: that task, whose text says it all;
 - a gate: the gate's chat task, made at its first message (`fact.api.gate_chats`), and the gate, its run and its task
   (`fact.api.gate_chat_context`). 409 once the gate is closed, which ends its chat;
@@ -21,11 +23,14 @@ from dataclasses import dataclass
 
 from fact.api import chat_reviews, prepared_sessions
 from fact.api.authors import author_of
+from fact.api.chat_about_context import about_context
+from fact.api.chat_about_schemas import ChatAbout, kept_about
 from fact.api.counted_runs import last_open_or_started
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import chat_task, gate_of_key
 from fact.api.lookups import project_or_404
 from fact.api.mirror.store import find
+from fact.api.planning_schemas import PlanningStarted
 from fact.api.planning_sessions import (
     DROPPED,
     continuation_body,
@@ -45,7 +50,6 @@ from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import ResultsSubject, gate_of_chat, is_session_task, results_chat_of
 from fastapi import HTTPException, Request, status
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -61,11 +65,6 @@ class Said:
     choice: str | None = None
 
 
-class PlanningStarted(BaseModel):
-    key: str  # the task the chat's run works on: a new session task `fact:<project>/plan-<n>` for New chat
-    run: RunStarted  # its run
-
-
 @dataclass(frozen=True)
 class ChatStart:
     """A chat to start in `project`, by the person who made `request`."""
@@ -77,7 +76,7 @@ class ChatStart:
     async def _prepared(self, key: str | None) -> Prepared | None:
         """Take the session prepared while the person typed (`key` None: a new chat's)."""
         viewer = self.request.state.viewer.user_id
-        return await prepared_sessions.take(self.session, self.project, viewer, "chat", key)
+        return await prepared_sessions.take(self.session, self.project, viewer, key)
 
     async def _run(self, key: str, said: Said, context: str = "", prepared: Prepared | None = None) -> RunStarted:
         """Start the run of the chat on task `key`."""
@@ -116,11 +115,21 @@ class ChatStart:
         log.info("chat_started", task_key=key, run_id=run.run_id)
         return PlanningStarted(key=key, run=run)
 
-    async def start_new(self, body: str, said: Said, *, title: str | None = None) -> PlanningStarted:
-        """Start a chat about nothing: its session task, `body` its text, and its run (`said` its first prompt)."""
+    async def _about(self, about: ChatAbout | None) -> str:
+        """Return what a run is told of the thing its chat was opened on, as it is now; "" for nothing."""
+        if about is None:
+            return ""
+        project = await project_or_404(self.session, self.project)
+        return await about_context(self.request.app.state.settings, self.session, project, about)
+
+    async def start_new(
+        self, body: str, said: Said, *, title: str | None = None, about: ChatAbout | None = None
+    ) -> PlanningStarted:
+        """Start a chat on a session task of its own, `body` its text (`said`: its run's first prompt; `about`: a thing)."""
+        context = await self._about(about)
         prepared = await self._prepared(None)
-        key = (await create_session_task(self.session, self.project, body, title)).key
-        return await self._run_or_undo(key, said, prepared=prepared)
+        key = (await create_session_task(self.session, self.project, body, title, about)).key
+        return await self._run_or_undo(key, said, context, prepared)
 
     async def start_on_results(
         self, subject: ResultsSubject, name: str, said: Said, *, before: str = ""
@@ -147,19 +156,24 @@ class ChatStart:
         if row is not None and row.project == self.project and row.state == "closed":
             return await self._on_closed(row, said)
         prepared = await self._prepared(key)
-        return PlanningStarted(key=key, run=await self._run(key, said, await self._review(key), prepared))
+        about = await self._about(await kept_about(self.session, key))
+        context = "\n\n".join(filter(None, [about, await self._review(key)]))
+        return PlanningStarted(key=key, run=await self._run(key, said, context, prepared))
 
     async def _review(self, key: str) -> str:
         return await chat_reviews.review_context(self.request.app.state.settings, self.session, self.project, key)
 
     async def _on_closed(self, row: MirroredTask, said: Said) -> PlanningStarted:
         """Continue a closed session: an uncommitted one opens again, a committed one goes on in a new session task."""
+        about = await kept_about(self.session, row.key)
         if await session_committed(self.session, row):
-            return await self.start_new(await continuation_body(self.session, row), said, title=row.title)
+            body = await continuation_body(self.session, row)
+            return await self.start_new(body, said, title=row.title, about=about)
         key, closed = row.key, row.close_reason or DROPPED
+        context = await self._about(about)
         await reopen_session_task(self.session, row)
         await self.session.commit()
-        return await self._run_or_undo(key, said, closed=closed)
+        return await self._run_or_undo(key, said, context, closed=closed)
 
     async def _on_gate(self, key: str, said: Said) -> PlanningStarted:
         session = self.session

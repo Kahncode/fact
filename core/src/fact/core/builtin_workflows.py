@@ -1,15 +1,15 @@
 """
-fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `edit` and `analyze`.
+fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `analyze`.
 
-A third, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). The two
-ship with fact in `builtin/.fact/` (`BUILTIN_DIR`) and run on any project, as runs of that project: on its runner,
-in its namespace, on its pool, at its cost. A runner loads them, at the factory SHA it runs, for every project it serves
-whose `project.yaml` reads, as a worker deployment of their own, `builtin-<project>` (`builtin_queue`), so a `.fact/`
-change or refusal never moves or stops them (`fact.worker.builtin_loader`). A run of one records it (`runs.built_in`):
+A second, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). `analyze`
+ships with fact in `builtin/.fact/` (`BUILTIN_DIR`) and runs on any project, as runs of that project: on its runner,
+in its namespace, on its pool, at its cost. A runner loads it, at the factory SHA it runs, for every project it serves
+whose `project.yaml` reads, as a worker deployment of its own, `builtin-<project>` (`builtin_queue`), so a `.fact/`
+change or refusal never moves or stops it (`fact.worker.builtin_loader`). A run of one records it (`runs.built_in`):
 it is never scored, in an experiment or benchmarked.
 
-AI edit's (`edit-<n>`) and an analysis's (`analyze-<experiment>`) tasks are internal tasks of the project they work on
-(`fact.core.tasks`), each naming its workflow, so none routes.
+An analysis's tasks (`analyze-<experiment>`) are internal tasks of the project they work on (`fact.core.tasks`), each
+naming its workflow, so none routes.
 """
 
 from pathlib import Path
@@ -18,9 +18,8 @@ from fact.core.settings import REPO_ROOT
 
 BUILTIN_DIR = "builtin"  # the folder of fact's repository holding the built-in workflows' `.fact/`
 BUILTIN_QUEUE_PREFIX = "builtin-"  # `builtin-<project>`: each project's built-in workflows, a deployment of their own
-EDIT_WORKFLOW = "edit"  # AI edit (`builtin/.fact/workflows/edit.py`), its session tasks' workflow
 ANALYZE_WORKFLOW = "analyze"  # an experiment's analysis (`builtin/.fact/workflows/analyze.py`)
-BUILTIN_WORKFLOWS = frozenset({EDIT_WORKFLOW, ANALYZE_WORKFLOW})
+BUILTIN_WORKFLOWS = frozenset({ANALYZE_WORKFLOW})
 
 
 def builtin_root(root: Path | None = None) -> Path:

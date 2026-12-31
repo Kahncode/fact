@@ -40,6 +40,7 @@ export function FirstMessage({ source }: { source: ChatSource }) {
   );
   return (
     <PlanLayout
+      about={source.aboutRow}
       header={
         <PlanHeader
           project={project}

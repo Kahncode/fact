@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
+import { chatAboutQuery } from "@/api/chat-queries";
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { gateChatQuery } from "@/api/gate-chat-queries";
@@ -8,6 +9,7 @@ import { resultsChatQuery, type ResultsAbout } from "@/api/results-chat-queries"
 import { keepStart } from "@/api/started-chats";
 import { useRefetchTasks } from "@/api/task-queries";
 import { gateOfChatKey } from "@/lib/chats";
+import type { AboutRef } from "@/lib/page-about";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
@@ -46,11 +48,16 @@ export interface NewChatMessage {
   files?: readonly SentFile[] | undefined;
   /** The model picker's pick, else the step's default. */
   choice?: string | undefined;
-  /** The results it is about; none for a chat about nothing yet. */
-  about?: ResultsAbout | undefined;
+  /** The results it is on, a chat of theirs. */
+  results?: ResultsAbout | undefined;
+  /** What the chat was opened on, a page's. */
+  about?: AboutRef | undefined;
 }
 
-export function postSession(project: string, { message, choice, files, about }: NewChatMessage) {
+export function postSession(
+  project: string,
+  { message, choice, files, results, about }: NewChatMessage,
+) {
   return answered(
     api.POST("/api/v1/projects/{project}/planning-sessions", {
       params: { path: { project } },
@@ -58,7 +65,8 @@ export function postSession(project: string, { message, choice, files, about }: 
         message,
         choice: choice ?? null,
         files: fileIds(files),
-        about: about ? { subject: about.subject, name: about.name } : null,
+        results: results ? { subject: results.subject, name: results.name } : null,
+        about: about ?? null,
       },
     }),
   );
@@ -123,8 +131,9 @@ export function useNewTask(
   const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: (sent: NewChatMessage) => postSession(project, sent),
-    onSuccess: (started, { message, files }) => {
-      keepStart(client, started.key, started.run.run_id, message, files, true);
+    onSuccess: (started, { message, files, about }) => {
+      const named = about && client.getQueryData(chatAboutQuery(project, about).queryKey);
+      keepStart(client, started.key, started.run.run_id, message, files, true, named);
       show(started);
       return refetch();
     },

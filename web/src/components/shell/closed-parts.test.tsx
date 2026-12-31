@@ -73,7 +73,7 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
   // the page asks for its counts only once it is loaded and the session known
   await countsRead;
   expect(await screen.findByLabelText("3 your turn")).toBeInTheDocument();
-  expect(await screen.findByRole("link", { name: "Chats, 5 your turn" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Chats, 5 your turn" })).toBeInTheDocument();
   expect(await screen.findByLabelText("2 need you")).toBeInTheDocument();
   expect(await screen.findByText("No open tasks")).toBeInTheDocument();
   expect(

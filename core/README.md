@@ -48,7 +48,7 @@ uv run alembic -c core/alembic.ini upgrade head
 
 - Import a new model module in `fact.core.models`, which `migrations/env.py` reads, or autogenerate does not see its table.
 - Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp, so it reads back as aware UTC on SQLite too (`tests/test_timestamp_columns.py` fails on a plain `DateTime`). Convert only outside input (a request parameter, a file, another tool's text), with `as_utc`.
-- A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
+- A new text or JSON column goes in the scrubbed or the exempt list (`scrubbed_columns.py`, `exempt_columns.py` in `api/src/fact/api/`).
 - An unknown cost is NULL, never 0. Usage is what the harness returned or a script's `usage` events reported: only Codex's cost is an estimate, made in its adapter.
 - How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
 
@@ -64,7 +64,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 
 - `fact.core.agent_docs.AgentPage` is the one list of the pages. To add one: a value there, its source of the same name in `scripts/agent_docs_sources/`, a link to it in `index.md` there, then the script, `scripts/openapi_snapshot.py` and `pnpm gen:api`, which give the UI's prompts its name.
 - A page is about a domain, never about a use: a prompt links the pages it needs, and only through `AgentPage`.
-- What code decides is filled in by the script (a `$name` in a source), never typed: the authoring rules (`builtin/.fact/prompts/shared/authoring_*.md`, which AI edit's prompt holds too), the schemas, the SDK, the API's routes, the check's command. A literal `$` in a source is `$$`.
+- What code decides is filled in by the script (a `$name` in a source), never typed: the authoring rules (`builtin/.fact/prompts/shared/authoring_*.md`), the schemas, the SDK, the API's routes, the check's command. A literal `$` in a source is `$$`.
 - An example is `scripts/agent_docs_sources/examples/<name>/`: an `example.md` with its `title`, and a whole `.fact/`, which must pass `fact-check`.
 - A link between pages is relative, so the same file works on a factory and on sofact.dev.
 

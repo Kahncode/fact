@@ -1,7 +1,7 @@
 """
 A planning draft's work branch on GitHub, for Discard (`planning-sessions.md`, Drafts): refused while it has an open PR.
 
-The work branch is the draft's own (`fact.core.tasks.draft_branch`), in each of the project's repositories where a
+The work branch is the draft's own (`fact.core.tasks.planning_branch`), in each of the project's repositories where a
 checkpoint pushed it: a planning session's `fact/plan/<...>`, never the task's branch. Discard first reads every repository's open PRs from it (`open_prs`: one
 open refuses the whole Discard, before anything is deleted), then deletes the branch through the App in each one
 where it exists (`delete_branches`). A branch already gone is no error. Both take the branch a commit that did not

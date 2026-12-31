@@ -7,6 +7,7 @@ import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fi
 import { PROJECT } from "@/components/improve/improve.fixtures";
 import { VIEWER_HINT, type Access } from "@/lib/access";
 import { STARTED } from "@/routes/plan.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -34,7 +35,7 @@ function serveChat(chat: Partial<Schemas["ResultsChat"]> = {}, declared = true) 
       response(200).json({ ...about, state: "none", ...chat }),
     ),
     http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
-      const { message, about: of } = await request.json();
+      const { message, results: of } = await request.json();
       sent.push(`start on ${String(of?.subject)} ${String(of?.name)}: ${message}`);
       return response(201).json({ key: KEY, run: STARTED });
     }),
@@ -61,15 +62,11 @@ test.each([
   ["Drop", { ...RUNNING, state: "open_pr" as const }, ["go on: Drop this experiment."]],
 ])("%s opens the comparison's one chat (%o)", async (name, chat, expected) => {
   const sent = serveChat(chat);
-  const { router } = renderWithRouter(
-    asSignedIn("write", <ComparisonView project={PROJECT} id={1} />),
-  );
+  renderWithRouter(asSignedIn("write", <ComparisonView project={PROJECT} id={1} />));
 
   fireEvent.click(await screen.findByRole("button", { name }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/${PROJECT}/chats/${encodeURIComponent(KEY)}`);
+  await expect.poll(chatOver).toBe(`/projects/${PROJECT}/chats/${encodeURIComponent(KEY)}`);
   expect(sent).toEqual(expected);
 });
 

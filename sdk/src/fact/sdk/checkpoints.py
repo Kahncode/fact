@@ -21,7 +21,7 @@ commits hold a secret the runner holds (`CheckpointResult.secret`; the commits s
 Path limits are `PathLimitSteps`' (`fact.sdk.path_limits`), which `CheckpointSteps` extends.
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/planning-sessions.md`, The planner; set by its
-workflow), with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`), never a
+workflow), with a paths limit when its session has one (`Interactive(paths=...)`, such as `.fact/**`), never a
 read-only one: it commits what the clones hold and pushes the session's work branch (`fact/plan/<...>`, `fact.core.tasks.planning_branch`) as any run's
 task branch, never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose
 commit's merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next
@@ -208,7 +208,7 @@ class CheckpointSteps(PathLimitSteps):
         self, handle: WorkspaceHandle, wip: str, changes: StepChangesInput | None, attempt: int, *, before_wait: bool
     ) -> CheckpointInput:
         run = self.run
-        # a planning checkpoint takes a paths limit (`Interactive(paths=...)`, AI edit's), never a read-only one
+        # a planning checkpoint takes a paths limit (`Interactive(paths=...)`), never a read-only one
         limit = self.limit
         if limit is not None and self.planning and limit.read_only:
             limit = None

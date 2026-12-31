@@ -9,8 +9,6 @@ from fact.core.tasks.analysis_keys import (
 )
 from fact.core.tasks.base import (
     DROPPED,
-    EDIT_TASK_KEY,
-    EDIT_TASK_PREFIX,
     GATE_CHAT_TASK_KEY,
     GATE_CHAT_TASK_PREFIX,
     SESSION_TASK_KEY,
@@ -24,7 +22,6 @@ from fact.core.tasks.base import (
     gate_chat_name,
     gate_of_chat,
     internal_key,
-    is_edit_task,
     is_internal,
     is_issue,
     is_session_task,
@@ -47,13 +44,11 @@ from fact.core.tasks.results_keys import (
 )
 from fact.core.tasks.sources import source_for
 from fact.core.tasks.views import TaskState, TaskView
-from fact.core.tasks.work_branches import draft_branch, planning_branch, pushed_branches, spec_branch
+from fact.core.tasks.work_branches import planning_branch, pushed_branches, spec_branch
 
 __all__ = [
     "ANALYZE_TASK_PREFIX",
     "DROPPED",
-    "EDIT_TASK_KEY",
-    "EDIT_TASK_PREFIX",
     "GATE_CHAT_TASK_KEY",
     "GATE_CHAT_TASK_PREFIX",
     "RESULTS_CHAT_KEY",
@@ -76,14 +71,12 @@ __all__ = [
     "analyze_task_name",
     "branch_name",
     "dependency_key",
-    "draft_branch",
     "drop_comment",
     "gate_chat_name",
     "gate_of_chat",
     "internal_key",
     "is_analyze_task",
     "is_chat_task",
-    "is_edit_task",
     "is_internal",
     "is_issue",
     "is_session_task",

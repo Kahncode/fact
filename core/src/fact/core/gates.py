@@ -214,7 +214,7 @@ class SessionStatus(_Model):
     # Commit plan (Open PR) is on
     can_commit: bool = False
     commit_error: str | None = None  # why the last commit failed, until the next action; committing again retries
-    # a step with a check run after each turn (`Interactive(check=...)`, AI edit's `fact-check`): whether the last one
+    # a step with a check run after each turn (`Interactive(check=...)`, a chat's `fact-check`): whether the last one
     # passed, None before the first; Commit (Open PR) is refused until it did
     check_passed: bool | None = None
     check_summary: str | None = None  # what the last check said; None before the first

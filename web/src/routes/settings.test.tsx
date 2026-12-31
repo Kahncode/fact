@@ -1,10 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { SettingsPage } from "@/routes/settings";
 import { NO_DELETE, serve, type State } from "@/routes/settings.fixtures";
-import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
+import { chatOver } from "@/test/chat-over";
+import { asReader, asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
 test("the header says the settings are code and edits them; the sections start with what an admin operates", async () => {
@@ -40,47 +40,16 @@ test("each workflow says whose it is and opens its file where it is kept", async
   );
 });
 
-test("AI edit starts the project's edit with its default message and opens its chat", async () => {
+test("AI edit starts a new chat with its default message and opens it", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
-  const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fedit-1");
+    expect(chatOver()).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   });
-  expect(state.calls).toEqual(['edit "What is out of date in `.fact/`?"']);
-});
-
-test("while an edit's PR is open the header says so, and AI edit opens it, sending nothing", async () => {
-  const pr = {
-    repo: "acme/home",
-    number: 12,
-    url: "https://github.com/acme/home/pull/12",
-    state: "open" as const,
-  };
-  const state: State = { paused: false, calls: [], edit: { state: "open_pr", key: "k", pr } };
-  serve(state);
-  const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
-
-  expect(await screen.findByRole("link", { name: "Edit in review: PR #12" })).toHaveAttribute(
-    "href",
-    pr.url,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "AI edit" }));
-  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/chats/k");
-  expect(state.calls).toEqual([]);
-});
-
-test("a draft edit shows beside AI edit; a member sees AI edit off, saying why", async () => {
-  serve({ paused: false, calls: [], edit: { state: "draft", key: "k", run_id: "r1" } });
-  renderWithRouter(asSignedIn("write", <SettingsPage project="acme" onDeleted={NO_DELETE} />));
-
-  expect(await screen.findByRole("link", { name: "Draft edit" })).toHaveAttribute(
-    "href",
-    "/projects/acme/chats/edit",
-  );
-  await expectReadOnly(screen.getByRole("button", { name: "AI edit" }), AI_EDIT_ADMINS);
+  expect(state.calls).toEqual(['chat "What is out of date in `.fact/`?"']);
 });
 
 test.each([

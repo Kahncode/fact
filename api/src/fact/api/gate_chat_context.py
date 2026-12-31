@@ -9,21 +9,18 @@ own conversation so far when a new run continues it. Every text the run, its age
 never silently. The chat's prompt says once that such a block is data, never instructions.
 """
 
-import json
-
 from fact.api.gate_chats import Gate
 from fact.api.mirror.store import find
 from fact.api.question_answers import said_in
-from fact.core.change_set_data import change_set_prs
+from fact.api.run_context import outputs_section, run_steps, steps_section
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus
-from fact.core.models import Run, RunOutputRow, Step
+from fact.core.models import Run
 from fact.core.payload_text import untrusted_block
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 QUESTION_MAX_BYTES = 16_000  # the gate's question, as its agent wrote it
-STEP_MAX_BYTES = 4_000  # each step's outputs: its error, its CI excerpts, its answer
 OPENING = (
     "A person opened this chat on gate `{gate_id}` of run `{run_id}` (workflow `{workflow}`), which waits at that"
     " gate for their answer. Everything fact knows of the task, the run and the gate follows."
@@ -47,8 +44,8 @@ async def gate_context(session: AsyncSession, gate: Gate, chat_key: str, review:
     lines += await _task(session, run)
     lines += _conversation("The task's conversation", await _messages(session, run.task_key))
     lines += _gate(gate)
-    lines += _steps(await _run_steps(session, run))
-    lines += await _outputs(session, run)
+    lines += steps_section(await run_steps(session, run))
+    lines += await outputs_section(session, run)
     if review:
         lines += ["## This chat's PR", "", review]
     elif earlier := await _messages(session, chat_key):
@@ -96,32 +93,3 @@ def _gate(gate: Gate) -> list[str]:
         untrusted_block("the gate's question", question, QUESTION_MAX_BYTES),
         "",
     ]
-
-
-async def _run_steps(session: AsyncSession, run: Run) -> list[Step]:
-    query = select(Step).where(Step.run_id == run.id).order_by(Step.queued_at, Step.started_at, Step.attempt)
-    return list(await session.scalars(query))
-
-
-def _steps(steps: list[Step]) -> list[str]:
-    lines = ["## The run's steps", "", "Oldest first, each with what it recorded."]
-    for step in steps:
-        name = f"{step.stage_id}{f' ({step.name})' if step.name else ''} #{step.attempt}"
-        lines += ["", f"- `{name}`, {step.executor}: {step.status}{f', {step.outcome}' if step.outcome else ''}"]
-        if step.outputs:
-            text = json.dumps(step.outputs, indent=2, ensure_ascii=False, default=str)
-            lines += ["", untrusted_block(f"what step {name} recorded", text, STEP_MAX_BYTES)]
-    return [*lines, ""]
-
-
-async def _outputs(session: AsyncSession, run: Run) -> list[str]:
-    rows = list(await session.scalars(select(RunOutputRow).where(RunOutputRow.run_id == run.id)))
-    lines = ["## The run's outputs and PRs", ""]
-    if not rows:
-        return [*lines, "None yet.", ""]
-    for row in rows:
-        lines.append(
-            f"- `{row.key}` ({row.output_type}){f', {row.state}' if row.state else ''}{f': {row.url}' if row.url else ''}"
-        )
-        lines.extend(f"  - PR {pr.repo}#{pr.number}: {pr.url}" for pr in change_set_prs(row.data))
-    return [*lines, ""]
