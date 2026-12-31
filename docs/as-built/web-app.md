@@ -56,7 +56,11 @@ From `lg` the header holds the project switcher, the command box, the `?` button
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
-The switcher keeps the tab you are on when you pick another project.
+Picking a project in the switcher opens the page you are on in it, or its closest parent ([ui](../spec/ui.md#switching-project)). `projectTarget` and `homeTarget` (`src/lib/switch-project.ts`) work the link out from the location alone, so the switcher reads nothing to do it: a detail page gives its list, a filter that names something of one project is dropped, and each search goes through its page's own parser.
+
+What only the opened page can know is its own fallback. The link marks its navigation with the project picked (`switchedTo` in the history state), and `useSwitched` (`src/lib/switched.ts`) says whether this page was opened that way. Once the read the page already makes has succeeded, a marked page that lacks what was carried over replaces its history entry, which also clears the mark: Insights of a workflow the project does not define goes to the overview, Runs drops such workflows (and the stage filters when none is left), and a scorer it does not have goes to Scorers. An address opened by hand has no mark, so a link to a workflow no longer defined keeps its page.
+
+The mark names the project, not only that there was a switch: while a navigation is pending the location is already the new one, and the page being left must not act on it.
 
 ### The narrow layout
 

@@ -187,7 +187,7 @@ export function ProjectRows({ summaries }: { summaries: readonly ProjectSummary[
   );
 }
 
-/** The project switcher's row: the same summary, compact, linking where `link` says (the same tab of that project). */
+/** The project switcher's row: the same summary, compact, linking where `link` says (the page you are on, in that project). */
 export function ProjectMenuRow({
   summary,
   link,
