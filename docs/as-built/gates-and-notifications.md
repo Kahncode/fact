@@ -155,7 +155,7 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 ### The Inbox's rows
 
-`GET /api/v1/projects/{project}/inbox`, and `GET /api/v1/inbox` across the viewer's projects, give what the Inbox page lists: a page of rows (30 by default, `limit`, `offset`), how many the list has, and how many open rows each filter has. Who sees what is the lists' above. The query is `fact.api.inbox_rows`; the database groups, filters, searches, orders, counts and pages, so a page costs the same to read however long the history is.
+`GET /api/v1/projects/{project}/inbox`, and `GET /api/v1/inbox` across the viewer's projects, give what the Inbox page lists: a page of rows (30 by default, `limit`, `offset`), how many the list has, and how many open rows each filter has. Who sees what is the lists' above. The query is `fact.api.inbox_rows`; the database groups, filters, searches, orders, counts and pages, so the API reads one page's rows whatever the list holds. The database goes through the open notifications the viewer sees, and through the resolved ones only with `resolved=true`.
 
 - **A row** is a task's open notifications; a notification without a task goes with its run's, else alone. Its newest item is the one it shows and the one its filter follows. `resolved=true` adds the rows of tasks with nothing open.
 - **The order** is the items about no project, then the open rows by priority (or `sort=newest`), then the resolved ones, newest first. A row whose task the mirror does not hold comes after every priority.

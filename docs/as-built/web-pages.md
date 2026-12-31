@@ -26,7 +26,7 @@ The controls are in the left sidebar. The filters are the two needs (human actio
 
 The search, the filter, the sort and Resolved are in the address beside `?item=` (`lib/inbox-search.ts`), and changing one adds no history entry. The search is sent once its typing pauses, and the rows shown stay until the answer comes. Typed with nothing open, it opens nothing, until the person chooses an item or a control.
 
-In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. A search keeps the rows whose problem's title holds its words, the one thing the page still filters itself. Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. A search keeps the rows whose problem's title holds its words, which the page filters and counts itself (`holdsWords`). Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
 
 An item is opened by its id in the address (`?item=`). One no loaded row shows, such as an older one a device's notification names, is read by its id, and the API says whether the list has its row, the search aside (`useSelected`, `inbox/use-opened.ts`). So a search never closes the open item. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
@@ -36,7 +36,9 @@ Across projects, each item offers what its own project's role allows.
 
 ### On a narrow window
 
-Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
+Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`inbox/use-next-row.ts`; `inbox/use-kept-open.ts` when the item was answered elsewhere).
+
+The search is a button beside the views' button (`inbox/search-field.tsx`). It opens the field under both, and closing it clears the search. A search in the address shows the field.
 
 Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a device's notification, puts the list in the item's place.
 
