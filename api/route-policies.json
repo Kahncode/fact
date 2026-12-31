@@ -505,12 +505,6 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/projects/{project}/notifications",
-    "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/projects/{project}/notifications/{notification_id}",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"

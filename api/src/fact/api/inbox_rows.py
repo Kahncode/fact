@@ -3,7 +3,8 @@ The Inbox's rows, one per task, grouped, filtered, searched, ordered, counted an
 
 A row is what one task has open, else what it had (`docs/spec/ui-inbox.md`, The list): a notification about no task is
 with its run's others, else a row of its own. Its newest item is the one it shows and the one its filter follows. The
-rows are read a page at a time, however many notifications a project has.
+rows are read a page at a time, however many notifications a project has. Home reads its first rows that ask something
+of a person (`InboxQuery.asks`).
 """
 
 from collections.abc import Collection, Sequence
@@ -14,7 +15,13 @@ from fact.api.human_needs import GATE_KEY
 from fact.api.mirror.conditions import Condition, holds_text, is_background, priority_rank
 from fact.api.notification_out import NotificationOut, notifications_out
 from fact.api.project_problem_items import is_problem
-from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepExecutor
+from fact.core.enums import (
+    INFORMATIONAL_NOTIFICATION_TYPES,
+    HumanNeed,
+    NotificationSeverity,
+    NotificationType,
+    StepExecutor,
+)
 from fact.core.models import Notification, Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.types import PRIORITIES
@@ -63,6 +70,8 @@ class InboxQuery(BaseModel):
     q: Annotated[str, StringConstraints(max_length=300)] = ""
     filter: InboxFilter | None = None  # None: All
     sort: InboxSort = InboxSort.PRIORITY
+    # only what asks something of a person, chosen before the grouping: a question with news after it is still a row
+    asks: bool = False
     resolved: bool = False  # the resolved rows too, of tasks with nothing open, after the open ones
     item: int | None = None  # only the row that holds this notification: whether the list has it, on whatever page
     limit: Annotated[int, Field(ge=1, le=ROWS_MAX)] = ROWS_DEFAULT
@@ -107,6 +116,11 @@ def row_key() -> ColumnElement[str]:
     )
 
 
+def asks() -> Condition:
+    """Match the notifications that ask something of a person: every type but the informational ones."""
+    return Notification.notification_type.not_in(sorted(INFORMATIONAL_NOTIFICATION_TYPES))
+
+
 def _asks_action() -> Condition:
     """Whether a `gate_waiting`'s gate asks for an action, as its gate step's details say (`fact.api.human_needs`)."""
     gate_key = Step.run_id + GATE_KEY + Step.outputs["gate_id"].as_string()
@@ -138,7 +152,7 @@ def _row_filter() -> ColumnElement[str]:
     )
 
 
-def _items(visible: Condition | None, *, resolved: bool) -> CTE:
+def _items(visible: Condition | None, *, resolved: bool, asking: bool) -> CTE:
     """
     Return the scope's items, each with its row and its place in it (1: the one the row shows).
 
@@ -160,6 +174,8 @@ def _items(visible: Condition | None, *, resolved: bool) -> CTE:
         query = query.where(visible)
     if not resolved:
         query = query.where(Notification.resolved_at.is_(None))
+    if asking:
+        query = query.where(asks())
     return query.cte("items")
 
 
@@ -172,7 +188,7 @@ class _List(NamedTuple):
 
 
 def _matching(visible: Condition | None, query: InboxQuery) -> _List:
-    items = _items(visible, resolved=query.resolved)
+    items = _items(visible, resolved=query.resolved, asking=query.asks)
     task_key = func.coalesce(Notification.task_key, Run.task_key)
     # the task of the item's own project, as its lists show it: never another project's title
     mirrored = and_(
@@ -199,14 +215,18 @@ def _matching(visible: Condition | None, query: InboxQuery) -> _List:
     return _List(items, matching, _row_filter())
 
 
-def _ordered(items: CTE, sort: InboxSort) -> list[SQLColumnExpression[Any]]:
-    """Order the items about no project first, the open before the resolved, then by the sort; resolved by newest."""
+def _ordered(items: CTE, query: InboxQuery) -> list[SQLColumnExpression[Any]]:
+    """
+    Order the items about no project first, the open before the resolved, then by the sort; resolved by newest.
+
+    With `asks` those about no project have no place of their own: Home has no Factory section to group them in.
+    """
     last = len(PRIORITIES) + 1
     rank = case((or_(items.c.done, MirroredTask.id.is_(None)), last), else_=priority_rank())
     return [
-        case((Notification.project_id.is_(None), 0), else_=1),
+        *([] if query.asks else [case((Notification.project_id.is_(None), 0), else_=1)]),
         case((items.c.done, 1), else_=0),
-        *([rank] if sort == InboxSort.PRIORITY else []),
+        *([rank] if query.sort == InboxSort.PRIORITY else []),
         Notification.created_at.desc(),
         Notification.id.desc(),
     ]
@@ -256,7 +276,7 @@ async def inbox_page(session: AsyncSession, visible: Condition | None, query: In
     page = found.matching.add_columns(found.items.c.key, found.items.c.done, MirroredTask.title, MirroredTask.priority)
     if query.filter is not None:
         page = page.where(found.row_filter == query.filter)
-    page = page.order_by(*_ordered(found.items, query.sort)).offset(query.offset).limit(query.limit)
+    page = page.order_by(*_ordered(found.items, query)).offset(query.offset).limit(query.limit)
     rows = (await session.execute(page)).all()
     shown = await notifications_out(session, *(row[0] for row in rows))
     held = await _held(session, found.items, [row[1] for row in rows], [row[1] for row in rows if row[2]])

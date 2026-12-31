@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { inboxPage } from "@/components/inbox/inbox.server.fixtures";
 import { notification, runRow, task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
@@ -104,15 +105,41 @@ const RUNS = [
     status: "waiting",
   }),
   runRow({ id: "b", project_id: 2, task_key: "gh:shop/web#3", task_title: "Shop task" }),
-  runRow({ id: "q", task_key: "gh:acme/app#1", task_title: "Asks", status: "waiting" }),
+  runRow({
+    id: "q",
+    task_key: "gh:acme/app#1",
+    task_title: "Asks",
+    status: "waiting",
+    needs_you: true,
+  }),
 ];
 
 const ITEMS = [notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" })];
 
-/** Seed the API; return the query of every Finished request and the project of every inbox list, in order. */
-export function seed(): { finished: string[]; inbox: (string | null)[] } {
+/** Answer both inboxes with these items' rows; return the project of each read (null: every one) and its query. */
+export function seedInbox(
+  items: Parameters<typeof inboxPage>[0],
+  tasks: Parameters<typeof inboxPage>[1] = [],
+): [project: string | null, query: string][] {
+  const reads: [string | null, string][] = [];
+  server.use(
+    http.get("/api/v1/inbox", ({ request, response }) => {
+      reads.push([null, new URL(request.url).search]);
+      return response(200).json(inboxPage(items, tasks, new URL(request.url).searchParams));
+    }),
+    // one project's, under the project: what its home reads, whoever reads the project
+    http.get("/api/v1/projects/{project}/inbox", ({ params, request, response }) => {
+      reads.push([params.project, new URL(request.url).search]);
+      return response(200).json(inboxPage(items, tasks, new URL(request.url).searchParams));
+    }),
+  );
+  return reads;
+}
+
+/** Seed the API; return the query of every Finished request and every read of an inbox, in order. */
+export function seed(): { finished: string[]; inbox: ReturnType<typeof seedInbox> } {
   const finished: string[] = [];
-  const inbox: (string | null)[] = [];
+  const inbox = seedInbox(ITEMS);
   server.use(
     http.get("/api/v1/project-activity", ({ response }) =>
       response(200).json([
@@ -135,16 +162,6 @@ export function seed(): { finished: string[]; inbox: (string | null)[] } {
       response(200).json([{ project: "acme", tasks: 1 }]),
     ),
     http.get("/api/v1/problems-to-fix", ({ response }) => response(200).json([])),
-    http.get("/api/v1/notifications", ({ query, response }) => {
-      if (query.get("resolved") === "false" && query.get("limit") === null) inbox.push(null);
-      return response(200).json({ items: ITEMS, count: ITEMS.length });
-    }),
-    // one project's Inbox, under the project: what its home reads, whoever reads the project
-    http.get("/api/v1/projects/{project}/notifications", ({ params, query, response }) => {
-      if (query.get("resolved") === "false" && query.get("limit") === "200")
-        inbox.push(params.project);
-      return response(200).json({ items: ITEMS, count: ITEMS.length });
-    }),
     http.get("/api/v1/chats", ({ response }) => response(200).json([])),
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),

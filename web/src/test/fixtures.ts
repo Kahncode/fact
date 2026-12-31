@@ -127,6 +127,7 @@ export function runRow(fields: Partial<Schemas["RunRow"]>): Schemas["RunRow"] {
     outputs: [],
     prs: [],
     current_stage: { id: "implement", label: "Implement", status: "running" },
+    needs_you: false,
     ...fields,
   };
 }

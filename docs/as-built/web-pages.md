@@ -6,15 +6,15 @@ What each page reads and does, where the code alone does not make it plain. What
 
 `/` is Home's Overview: your projects, those needing you first, then what needs you across them. With no project, it sends you to New project.
 
-Needs you there is the first 5 rows of Home's Inbox, the projects with a [problem to fix](project-problems.md#homes-row) before the items by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
+Needs you there is 5 rows: the projects with a [problem to fix](project-problems.md#homes-row), then the first rows of Home's Inbox that ask something of the person, by priority, then the chats that are your turn while there is room. It says how many more of each there are. The API picks, orders and counts the Inbox's rows (`needsYouQuery`, [`asks`](gates-and-notifications.md#the-inboxs-rows)), so Home reads 5 at most. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
 Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`), the same list Projects shows there (`ProjectRows`). A card and a row have the same three lines ([what a project shows](../spec/ui-home.md#what-a-project-shows), `projects/project-summary.tsx`); the project switcher's rows are compact ones of their own. The heading opens Projects.
 
 Deleting a project lands here with a notice.
 
-A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out.
+A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out: its Inbox reads its rows as Needs you does.
 
-The queue names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
+The queue leaves out the tasks that wait on the person, as each run's row says (`needs_you`, [the runs list](api.md#the-runs-list)). It names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
 
 ## Inbox
 

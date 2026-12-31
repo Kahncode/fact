@@ -11158,6 +11158,11 @@
             "title": "Machine Seconds",
             "type": "number"
           },
+          "needs_you": {
+            "default": false,
+            "title": "Needs You",
+            "type": "boolean"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -18850,6 +18855,16 @@
           },
           {
             "in": "query",
+            "name": "asks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Asks",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "resolved",
             "required": false,
             "schema": {
@@ -21545,6 +21560,16 @@
           },
           {
             "in": "query",
+            "name": "asks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Asks",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "resolved",
             "required": false,
             "schema": {
@@ -21734,120 +21759,6 @@
           }
         },
         "summary": "Sync Project Labels"
-      }
-    },
-    "/api/v1/projects/{project}/notifications": {
-      "get": {
-        "description": "One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.\n\nA `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.",
-        "operationId": "list_project_notifications_api_v1_projects__project__notifications_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "resolved",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ResolvedFilter",
-              "default": "false"
-            }
-          },
-          {
-            "in": "query",
-            "name": "unread",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Unread",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "notification_type",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/NotificationType"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Notification Type"
-            }
-          },
-          {
-            "in": "query",
-            "name": "severity",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/NotificationSeverity"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Severity"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 500,
-              "minimum": 0,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Project Notifications"
       }
     },
     "/api/v1/projects/{project}/notifications/{notification_id}": {
@@ -25706,7 +25617,7 @@
     },
     "/api/v1/runs": {
       "get": {
-        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`\nor `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of\nthe viewer's own projects\n(`listed`).",
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage, its PRs, what paused it and whether its task waits on a person. `status` is `queued`, `running`, `waiting`\nor `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of\nthe viewer's own projects\n(`listed`).",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {

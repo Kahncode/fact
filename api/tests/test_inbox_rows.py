@@ -190,3 +190,33 @@ async def test_the_row_of_an_item_is_found_on_whatever_page_only_where_the_list_
     assert (await _page(client, item=older, filter="review"))["total"] == 1  # by its row's newest
     assert (await _page(client, item=older, filter="error"))["total"] == 0
     assert (await _page(client, item=resolved, resolved=True))["total"] == 0  # its task has something open
+
+
+@pytest.mark.parametrize("path", [PROJECT, "/api/v1/inbox"])
+async def test_only_what_asks_something_is_a_row_whatever_news_follows_it(
+    app: FastAPI, client: AsyncClient, path: str
+) -> None:
+    asking = {"notification_type": "gate_waiting", "severity": "warning"}
+    many = range(1, 206)
+    news = ("run_failed", "task_filed", "step_notice", "secret_scrubbed", "budget_warning")
+    await _add(app, _task(500, "urgent"), *(_task(n, "low") for n in many), _task(600, "urgent"))
+    await _add(app, _item(0, 500, title="question", **asking), _item(900, 500, title="news of its task"))
+    await _add(app, *(_item(n, n, title=f"asks {n}", **asking) for n in many))
+    await _add(app, *(_item(910 + at, 600, notification_type=each) for at, each in enumerate(news)))
+    await _add(app, _item(950, title="the factory's", notification_type="error"), project=None)
+
+    page = await _page(client, path, asks=True, limit=5)
+
+    # the factory's has no priority: across projects it comes last, as Home has no section for it
+    assert [row["item"]["title"] for row in page["rows"]] == [
+        "question",
+        "asks 205",
+        "asks 204",
+        "asks 203",
+        "asks 202",
+    ]
+    assert len(page["rows"][0]["item_ids"]) == 1
+    every = 1 + len(many) + (path != PROJECT)
+    assert (page["total"], page["counts"]["all"]) == (every, every)
+    last = await _titles(client, path, asks=True, offset=every - 1)
+    assert last == (["asks 1"] if path == PROJECT else ["the factory's"])

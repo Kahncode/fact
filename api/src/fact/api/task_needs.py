@@ -3,14 +3,18 @@ What a task or a run needs from a person, as far as fact knows, for the task's p
 
 The newest open notification of the task (its own, such as the hold of a task fact did not hold, or one of its runs')
 or of the run that asks for something: every notification type but the informational ones (`INFORMATIONAL_NOTIFICATION_TYPES`). Both pages
-render it with the inbox's Needs you card.
+render it with the inbox's Needs you card. The runs list says only whether something asks (`needing_you`).
 """
 
+from collections.abc import Collection
+
 from fact.api.human_needs import ItemNeed, gate_id_of, human_needs
+from fact.api.inbox_rows import asks
+from fact.api.project_problem_items import is_problem
 from fact.api.run_schemas import TaskNeeds
 from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationType
-from fact.core.models import Notification
-from sqlalchemy import ColumnElement, func, or_, select
+from fact.core.models import Notification, Run
+from sqlalchemy import ColumnElement, and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # named, not "all but the informational": an older row may hold a type fact no longer has, which `TaskNeeds` cannot show
@@ -60,3 +64,29 @@ async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -
 async def run_needs(session: AsyncSession, run_id: str) -> TaskNeeds | None:
     """Return what the run needs from a person; None when nothing asks."""
     return await _newest(session, Notification.run_id == run_id)
+
+
+async def needing_you(session: AsyncSession, runs: Collection[Run]) -> set[str]:
+    """
+    Return the ids of the runs that wait on a person: an open notification of the run, or of its task, asks something.
+
+    A task's are those that name it and those of any of its runs, of the run's own project alone: another project may
+    follow the same issue, and the viewer may not see that one.
+    """
+    if not runs:
+        return set()
+    task_key = func.lower(func.coalesce(Notification.task_key, Run.task_key))
+    of_tasks = and_(
+        Notification.project_id.in_({run.project_id for run in runs}),
+        task_key.in_({run.task_key.lower() for run in runs}),
+    )
+    query = (
+        select(Notification.run_id, Notification.project_id, task_key)
+        .outerjoin(Run, Run.id == Notification.run_id)
+        .where(Notification.resolved_at.is_(None), asks(), not_(is_problem()))
+        .where(or_(Notification.run_id.in_([run.id for run in runs]), of_tasks))
+    )
+    found = (await session.execute(query)).all()
+    waiting_runs = {run_id for run_id, _, _ in found}
+    waiting_tasks = {(project_id, key) for _, project_id, key in found}
+    return {run.id for run in runs if run.id in waiting_runs or (run.project_id, run.task_key.lower()) in waiting_tasks}

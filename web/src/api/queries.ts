@@ -2,7 +2,6 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
-import type { operations } from "@/api/schema";
 import { API_POLL_MS, RUNNER_POLL_MS } from "@/lib/refresh-times";
 
 // Query keys start with the sort of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
@@ -105,34 +104,6 @@ export const projectActivityQuery = queryOptions({
   queryFn: () =>
     answered(api.GET("/api/v1/project-activity"), "could not load the projects' activity"),
 });
-
-type NotificationQuery = NonNullable<
-  operations["list_notifications_api_v1_notifications_get"]["parameters"]["query"]
->;
-
-/**
- * A page of the inbox in `query`'s scope: one project's under the project (a project read, so a viewer and a public
- * view's visitor read it too), else every project's.
- */
-async function notificationPage(query: NotificationQuery) {
-  const { project, ...rest } = query;
-  return project
-    ? api.GET("/api/v1/projects/{project}/notifications", {
-        params: { path: { project }, query: rest },
-      })
-    : api.GET("/api/v1/notifications", { params: { query } });
-}
-
-/** The inbox: notifications in a scope (a project, or every one), newest first (a page of the list's `items`). */
-export function notificationsQuery(query: NotificationQuery) {
-  return queryOptions({
-    queryKey: ["notifications", "list", query],
-    queryFn: async () => {
-      const data = await answered(notificationPage(query), "could not load the notifications");
-      return data.items;
-    },
-  });
-}
 
 /** Every repository the GitHub App can reach: where a new project's home is picked from. */
 export const reachableRepositoriesQuery = queryOptions({
