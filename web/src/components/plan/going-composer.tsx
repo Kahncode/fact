@@ -71,18 +71,12 @@ export function GoingComposer({
       attached={session.attached}
       max={LIMITS.MessageIn.text}
       onChange={session.setComposing}
-      onSend={(text) => {
-        source.onSent?.();
-        session.onSend(text);
-      }}
+      onSend={session.onSend}
       asking={{
         questions: session.asked,
         sent: stale || live?.queued != null,
         refused: session.send.isError,
-        onAnswer: (answers) => {
-          source.onSent?.();
-          session.onAnswer(answers);
-        },
+        onAnswer: session.onAnswer,
       }}
       canSend={session.canSend}
       disabled={acting}

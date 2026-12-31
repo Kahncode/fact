@@ -134,7 +134,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_results_endings.test_run_fills_the_benchmark_task_once",
     ],
     ("/api/v1/runs/{run_id}/ending/change", "POST"): [
-        "test_results_chats.test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins",
+        "test_results_chats.test_an_ending_that_changes_files_goes_on_in_the_same_chat_for_whoever_writes",
         "test_results_chats.test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion",
     ],
     ("/api/v1/runs", "POST"): [

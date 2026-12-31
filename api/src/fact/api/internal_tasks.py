@@ -42,7 +42,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     """
     Create internal task `fact:<project>/<name>`, ready at once, and commit it; return its row.
 
-    `workflow` is the one its runs take (an AI edit's session task: `edit`); None: its project's `route` hook routes
+    `workflow` is the one its runs take (an analysis's: `analyze`); None: its project's `route` hook routes
     each run. `labels` and `complexity`: a benchmark task's, copied (`fact.api.benchmark_tasks`).
     `chat_about`: a session task's, what its chat was opened on (`fact.api.chat_about`).
     Raises ValueError when the key is not valid, and `InternalTaskExistsError` when the mirror already has it.

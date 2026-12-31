@@ -82,13 +82,12 @@ function Shown({
 
 function frameOf(chat: PopupChat, startNew: () => void): ChatFrame {
   return {
-    message: chat.message,
     about: chat.about,
     dropAbout: () => {
       changePopupChat(chat, { about: undefined });
     },
-    goTo: (key, { message } = {}) => {
-      changePopupChat(chat, { key, about: undefined, message });
+    goTo: (key) => {
+      changePopupChat(chat, { key, about: undefined });
     },
     startNew,
   };

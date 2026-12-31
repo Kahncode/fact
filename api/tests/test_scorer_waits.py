@@ -38,9 +38,13 @@ async def test_sample_takes_every_run_or_none_and_never_a_scoring_nor_a_built_in
         scoring.status, scoring.trigger, scoring.dry = RunStatus.FINISHED, RunTrigger.SCORE, True
         scoring.started_at, scoring.ended_at, scoring.holds_slot = FIRST, FIRST + timedelta(hours=1), False
         edit = Run(
-            id="edit", workflow_id="wf-e", project_id=project.id, task_key="fact:acme/edit-1", workflow_type="edit"
+            id="chat",
+            workflow_id="wf-e",
+            project_id=project.id,
+            task_key="fact:acme/gate-r1.ask-1",
+            workflow_type="gate_chat",
         )
-        edit.status, edit.outcome, edit.built_in = RunStatus.FINISHED, RunOutcome.SUCCEEDED, True  # an AI edit's
+        edit.status, edit.outcome, edit.built_in = RunStatus.FINISHED, RunOutcome.SUCCEEDED, True  # a gate's chat
         edit.started_at, edit.ended_at, edit.holds_slot = FIRST, FIRST + timedelta(hours=1), False
         session.add_all([scoring, edit])
         await session.commit()

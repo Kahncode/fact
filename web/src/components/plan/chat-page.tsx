@@ -35,14 +35,13 @@ function useChat(source: ChatSource, keep: KeptDrafts) {
     source.runStatus,
     source.offers,
     source.started,
-    source.handed,
   );
   const { live, stale } = session;
   const chat = useOpenChat(source, session);
   const { answer, off } = useAnswerPart(source, session, chat, keep);
   const request = useCommitPlan(session.runId);
   const held = commitOf(chat, source.taskKey, live, stale);
-  const commit = held && { ...held, why: source.refused ?? held.why ?? answer?.commitWhy };
+  const commit = held && { ...held, why: held.why ?? answer?.commitWhy };
   const commitNow = () => {
     if (answer?.commitWhy === undefined) request.mutate();
   };

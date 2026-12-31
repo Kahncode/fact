@@ -11,8 +11,7 @@ import { NEXT_STEPS } from "@/lib/comparisons";
 import { DEFAULT_ARM, dropMessage, shipMessage, tryLiveMessage } from "@/lib/improve";
 
 // A comparison's next steps, under its report (docs/spec/benchmarks.md, Results: The report): the one it recommends
-// first and primary. Each opens the comparison's chat with its request sent, so there is one way to do it. Those that
-// change `.fact/` are an admin's; none is offered once the experiment ended. A comparison of runner pools alone has no
+// first and primary. Each opens the comparison's chat with its request sent, so there is one way to do it. None is offered once the experiment ended. A comparison of runner pools alone has no
 // variant to act on, so it offers Run more, when its report recommends it, and nothing else.
 
 type Comparison = Schemas["ComparisonOut"];
@@ -74,7 +73,6 @@ export function NextSteps({
       about={{ subject: "comparison", name: String(comparison.id) }}
       label={NEXT_STEPS[step]}
       {...asks(step, comparison, report)}
-      admins={step !== "run_more"}
       variant={step === first ? "default" : "secondary"}
       size="sm"
       disabled={!comparison.declared}

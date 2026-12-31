@@ -30,10 +30,10 @@ ChatOutcome = Literal["planned", "updated", "committed", "answered", "pr_merged"
 class ChatOut(BaseModel):
     """One chat of the list: its task, project, workflow, state and last message, and whether the reader read it."""
 
-    key: str  # its task: a session task, an issue being planned, an AI edit's `fact:<project>/edit-<n>`
+    key: str  # its task: a session task, an issue being planned, a gate's or a results chat's
     title: str
     project: str  # the project it is about: its task's
-    workflow: ChatWorkflow  # `edit` an AI edit, `gate` a gate's chat, `improve` a chat on results
+    workflow: ChatWorkflow  # `edit` it changes `.fact/` alone, `gate` a gate's chat, `improve` a chat on results
     state: ChatState
     paused: RunPause | None = None  # what paused its run, while its state is `paused`
     run_id: str  # its last run: the open one, or the draft's

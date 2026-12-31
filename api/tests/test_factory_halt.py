@@ -110,7 +110,6 @@ async def test_halted_every_start_is_refused_naming_the_halt(client: AsyncClient
         await client.post("/api/v1/runs", json={"task_key": issue}),
         await client.post(f"/api/v1/projects/{PROJECT}/tasks/{issue.replace('#', '%23')}/plan", json={}),
         await client.post(f"/api/v1/projects/{PROJECT}/planning-sessions", json={"message": "Plan a thing"}),
-        await client.post(f"/api/v1/projects/{PROJECT}/edit", json={"message": "Add a pool"}),
     ]
 
     for response in refused:

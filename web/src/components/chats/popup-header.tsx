@@ -137,7 +137,7 @@ export function PopupHeader({
 }) {
   const navigate = useNavigate();
   const page = usePage();
-  const { project, key, about, message } = chat;
+  const { project, key, about } = chat;
   // a new chat is new already, unless the page is now another project's or about something else
   const same = isNew(chat) && samePage(chat, page);
   return (
@@ -157,7 +157,7 @@ export function PopupHeader({
           void navigate({
             to: "/projects/$project/chats/$key",
             params: { project, key },
-            state: { about, message },
+            state: { about },
           })
         }
       >

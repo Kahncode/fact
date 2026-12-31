@@ -19,9 +19,9 @@ export interface AgentStart {
 }
 
 /** Where the main part of a chat's button starts it: the remembered choice, while fact can run the chat. */
-export function useMainPlace(project: string, chat: ChatSubject["chat"]) {
+export function useMainPlace(project: string) {
   const remembered = useChatPlace();
-  const off = useChatOff(project, chat);
+  const off = useChatOff(project);
   const place: ChatPlace = off ? "your_agent" : remembered;
   return { place, off };
 }
@@ -38,7 +38,7 @@ export function useAgentStart({
   chat: ChatSubject;
   inFact: () => void;
 }): AgentStart {
-  const { place, off } = useMainPlace(project, chat.chat);
+  const { place, off } = useMainPlace(project);
   const [open, setOpen] = useState(false);
   return {
     place,

@@ -80,7 +80,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
+| Built-in workflows | `builtin/.fact/` | The analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.local.yaml`, `fact.production.yaml` | The defaults, one machine's own (git-ignored) and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
@@ -215,6 +215,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Harness adapters](harness-adapters.md): Claude Code, Codex and Pi.
 - [Gates and notifications](gates-and-notifications.md): answering a run, and what reaches the Inbox.
 - [Interactive sessions](interactive-sessions.md): conversations with an agent, drafts and chats.
+- [Chats that change `.fact/`](fact-chats.md): AI edit, going on with an open PR, and the commit that only opens one.
 - [Chat history](chat-history.md): the chats that ended, and their search.
 - [Planning](planning.md): planning runs, proposals and landing a plan.
 - [Pushes](pushes.md): checkpoints, pushing, path limits.
@@ -244,4 +245,4 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web pages](web-pages.md): what each page shows and reads.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
-- [Built-in workflows](builtin-workflows.md): `edit`, `analyze`, `gate_chat` and `results`, the project's own runs on its runner.
+- [Built-in workflows](builtin-workflows.md): `analyze`, `gate_chat` and `results`, the project's own runs on its runner.

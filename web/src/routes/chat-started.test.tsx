@@ -19,7 +19,6 @@ const CHATS = "/projects/acme/chats/";
 /** Where a button starts a chat in the page itself: over any other page it opens the popup. */
 const LIST = "/projects/acme/chats";
 const KEY = "fact:acme/plan-7";
-const EDIT_KEY = "fact:acme/edit-1";
 const MESSAGE = "Add an export";
 
 /** An answer held back until the test lets it go. */
@@ -183,54 +182,6 @@ test("the red default branch's Plan shows the message it sent at once", async ()
   await screen.findByText("Getting ready…");
   expect(within(conversation()).getByText(/lint/)).toBeInTheDocument();
   expect(screen.queryByText(/^Loading/)).toBeNull();
-});
-
-test("a just-started AI edit shows its message until the edit and its task are read", async () => {
-  const edit = held();
-  const task = held();
-  serveRun();
-  let started = false;
-  server.use(
-    http.get("/api/v1/projects/{project}/edit", async ({ request, response }) => {
-      const key = new URL(request.url).searchParams.get("key");
-      if (key === null && !started) return response(200).json({ state: "none" });
-      if (key !== null) await edit.until;
-      return response(200).json({ state: "running", key: EDIT_KEY, run_id: STARTED.run_id });
-    }),
-    http.post("/api/v1/projects/{project}/chat/prepare", ({ response }) =>
-      response(200).json({ prepared: false }),
-    ),
-    http.post("/api/v1/projects/{project}/edit", ({ response }) => {
-      started = true;
-      return response(201).json({ key: EDIT_KEY, run: STARTED, resumed: false });
-    }),
-    http.get("/api/v1/projects/{project}/tasks/{key}", async ({ response }) => {
-      await task.until;
-      return response(200).json({ ...TASK, key: EDIT_KEY, body: MESSAGE, body_author: "grace" });
-    }),
-  );
-  const { router } = renderWithRouter(<Page />, `${CHATS}edit`);
-
-  fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
-    target: { value: MESSAGE },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await expect.poll(() => conversation().textContent).toContain(MESSAGE);
-  expectShown(MESSAGE);
-
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(CHATS + encodeURIComponent(EDIT_KEY));
-  await screen.findByText("Getting ready…");
-  expectShown(MESSAGE);
-  await expectKept(
-    () => {
-      edit.release();
-      task.release();
-    },
-    () => screen.findByText("grace"),
-  );
-  expectShown(MESSAGE);
 });
 
 test("a just-started chat on results shows its message until the chat is read", async () => {

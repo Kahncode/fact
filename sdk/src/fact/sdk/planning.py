@@ -40,10 +40,10 @@ a `.fact/` change). The same commit then ends with one more step, `fact_pr`: the
 alone, opens as a PR under the proposal's `fact_pr`, which a person merges; the change set is `open`. No PR opens when
 the landing found the default branch has that change already. Before anything lands, the commit saves what the clones
 hold and refuses a `.fact/` that is not the one its check passed on. With no spec change and no plan it opens the PR
-alone, as AI edit does. A PR that could not be opened leaves `left`, the proposal without what was written: the session
+alone, as an editing session does. A PR that could not be opened leaves `left`, the proposal without what was written: the session
 takes it as its own, so committing again, from a resumed draft too, only opens the PR.
 
-An editing session commits differently (AI edit, `open_pr`): its work branch becomes a PR that a person reviews and
+An editing session commits differently (a chat on results, `open_pr`): its work branch becomes a PR that a person reviews and
 merges on GitHub. fact checks nothing on it and never merges it; the run ends `succeeded` with its change set `open`.
 It uses the run's `checkpoints` and `pull_requests` too.
 """
@@ -88,7 +88,7 @@ class PlanningSteps(Component):
 
     async def open_pr(self, description: PRDescription) -> str:
         """
-        Open a session's work branch as a PR (AI edit's Open PR): checkpoint, push, open it; never merge it.
+        Open a session's work branch as a PR (Open PR): checkpoint, push, open it; never merge it.
 
         The checkpoint pushes what the clones hold; `pull_requests.push` pushes the work branch again, opens its PR with
         `description` (or updates the one open already: a later session on the same branch) and records the change

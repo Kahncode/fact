@@ -37,7 +37,7 @@ A session task never queues, and only a planning start may run it.
 
 Plan on a closed session task is Continue. A dropped one reopens and starts afresh. A committed one, whatever became of its PR, stays as it was: a new session task starts, whose first context is the old conversation and the keys of the tasks it created.
 
-A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`), as for an [AI edit](interactive-sessions.md#ai-edit).
+A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`, [Going on with an open PR](fact-chats.md#going-on-with-an-open-pr)).
 
 A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
 
@@ -47,7 +47,7 @@ A project's list of closed tasks leaves session tasks out unless it asks for `st
 
 A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
 
-A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. That PR's end deletes it too. No planning run writes the task's branch. The API chooses it when it starts the project's chat workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
+A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. That PR's end deletes it too. No planning run writes the task's branch. The API chooses it when it starts the project's chat workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); a chat on results works on its own task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
 
 Why its own: once a run worked on the task, its branch holds that run's code, and a plan committed from there carried the code with it, so the commit was refused for files outside the planning paths.
 
@@ -99,7 +99,7 @@ A chat may change its home's `.fact/` beside the spec (`Interactive(chat_paths=T
 
 Before anything lands, the commit saves what the clones hold and refuses a `.fact/` that is not the one its check passed on. The proposal's `fact_pr` words the PR; a complete plan without it is asked for by itself, as a missing `commit_title` is.
 
-- **A `.fact/` change alone** opens the PR and does nothing else, as AI edit's Open PR. It needs no `subject`.
+- **A `.fact/` change alone** opens the PR and does nothing else. It needs no `subject`.
 - **A PR that could not be opened** leaves the spec and the tasks as they landed. The session's proposal becomes what is left, its `fact_pr` alone, stored on the run: committing again only opens the PR, and so does a draft resumed by a later run, whose markers would not find the tasks of the first.
 - The run's change set is `open` until a person merges or closes the PR, and the chat is In review. The PR says `Part of owner/repo#12`, never `Closes`: the plan's `subject` decides what becomes of the task.
 - **The end of the PR**, merged or closed, deletes the work branch (`fact.api.chat_branches`, as its change set is recorded ended), so the next chat on the task starts from the default branch and not from a change refused or landed already. It stays while a newer session goes on or left a draft there. A GitHub error leaves the change set open for the next pass.
@@ -111,7 +111,7 @@ Why a branch for the spec and not for `.fact/`: the work branch is the chat's dr
 
 ### Its steps
 
-Commit plan and AI edit's Open PR are actions whose steps the session's status carries (`SessionStatus.action`, `fact.core.action_steps`): each with its state (pending, running, passed, failed, skipped), when it started and ended, its result and link, or its error. Commit plan's are `land` (the started-task check and the push), `open_pr`, `merge` (its result says what it waits on while it runs) and `tasks`, then `fact_pr` with a `.fact/` change; Open PR's are `save` and `open_pr`. They are workflow state, so a worker restart replays them, and each change is recorded as the run's `action` output, which a reload and a run that ended read. The last action stays in the status until the next one starts.
+Commit plan and Open PR are actions whose steps the session's status carries (`SessionStatus.action`, `fact.core.action_steps`): each with its state (pending, running, passed, failed, skipped), when it started and ended, its result and link, or its error. Commit plan's are `land` (the started-task check and the push), `open_pr`, `merge` (its result says what it waits on while it runs) and `tasks`, then `fact_pr` with a `.fact/` change; Open PR's are `save` and `open_pr`. They are workflow state, so a worker restart replays them, and each change is recorded as the run's `action` output, which a reload and a run that ended read. The last action stays in the status until the next one starts.
 
 ### What can stop it
 
@@ -141,7 +141,7 @@ A commit that fails is said in the conversation and in the session's `commit_err
 
 A work branch whose tree equals the default branch's opens no PR, and is deleted on the remote. That test only spares an empty PR; it is never a check of what the plan changes.
 
-Opening a PR for a person to review and nothing else is the commit of a `.fact/` change alone, and AI edit's ([Interactive sessions](interactive-sessions.md)).
+Opening a PR for a person to review and nothing else is the commit of a `.fact/` change alone, and a chat's on results ([Chats that change `.fact/`](fact-chats.md#a-commit-that-only-opens-a-pr)).
 
 ## Proposals
 

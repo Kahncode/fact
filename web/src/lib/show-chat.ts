@@ -34,11 +34,11 @@ export function useShowChat() {
     // a chat over a chat takes its place, so Back still returns to the page under both
     const over = onChats ? location.state.over : narrow ? pageOf(matches) : undefined;
     if (over) writePopup({ ...readPopup(), chat });
-    const { project, key, about, message } = chat;
+    const { project, key, about } = chat;
     void navigate({
       to: "/projects/$project/chats/$key",
       params: { project, key },
-      state: { about, message, over },
+      state: { about, over },
       replace: onChats && over !== undefined,
     });
   };

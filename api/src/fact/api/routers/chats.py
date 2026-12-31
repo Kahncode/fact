@@ -1,7 +1,7 @@
 """
 Chats (`docs/spec/ui-chats.md`, Chats; `fact.api.chats`): the list of a person's unsettled chats, and its History.
 
-`GET /projects/{project}/chats` lists a project's (an AI edit counts for its subject; anyone's on a public project, none
+`GET /projects/{project}/chats` lists a project's (anyone's on a public project, none
 unread for a visitor), `GET /chats` those of every project the person's pages list (`access.listed`), newest message
 first. `GET /projects/{project}/chat-count` and `GET /chat-count` count those that are the person's turn, by the same
 access rules, so a page showing the count alone never loads the list.
@@ -44,7 +44,7 @@ async def _only(session: AsyncSession, name: str) -> frozenset[int]:
 
 @router.get("/projects/{project}/chats", dependencies=[project("read", by_project(), anonymous=True)])
 async def project_chats(project: str, request: Request, session: Session) -> list[ChatOut]:
-    """List the project's unsettled chats (its AI edits included), newest message first."""
+    """List the project's unsettled chats, newest message first."""
     return await list_chats(request, session, await _only(session, project))
 
 
@@ -79,7 +79,7 @@ async def what_chat_is_about(
 async def project_chat_history(
     project: str, session: Session, q: Search = "", limit: Limit = 30, after: After = None
 ) -> ChatHistoryPage:
-    """List the project's chats that ended (its AI edits included), newest ended first."""
+    """List the project's chats that ended, newest ended first."""
     return await chat_history(session, await _only(session, project), q=q, limit=limit, after=after)
 
 

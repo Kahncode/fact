@@ -10,7 +10,6 @@ import { Refusal } from "@/api/refusal";
 import { isSaid, type StartedChat } from "@/api/started-chats";
 import type { SentMessage } from "@/components/plan/conversation";
 import { useAttachments } from "@/components/plan/use-attachments";
-import { useComposing } from "@/components/plan/use-composing";
 import {
   openQuestions,
   sameAnswers,
@@ -37,9 +36,8 @@ interface Pending extends SentMessage {
 
 /**
  * The session, in `project`, of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
- * until the run itself is read. `withChoices`: the chat may offer choices of model (planning's; AI edit and a gate's
- * chat offer none). `started`: the first message that just started the run, shown until the conversation records it.
- * `handed`: what a button asked, nothing sent: its composer takes it.
+ * until the run itself is read. `withChoices`: the chat may offer choices of model (a gate's chat and one on results
+ * offer none). `started`: the first message that just started the run, shown until the conversation records it.
  */
 export function useSession(
   project: string,
@@ -47,7 +45,6 @@ export function useSession(
   status: string | undefined,
   withChoices = false,
   started?: StartedChat,
-  handed?: string,
 ) {
   const id = runId ?? "";
   const run = useQuery({ ...runQuery(id), enabled: runId !== undefined });
@@ -61,7 +58,7 @@ export function useSession(
   const [picked, setPicked] = useState<string>();
   const cancel = useCancelQueued(id);
   const pause = usePause(id);
-  const [composing, setComposing] = useComposing(handed);
+  const [composing, setComposing] = useState("");
   const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>

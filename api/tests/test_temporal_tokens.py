@@ -2,7 +2,7 @@
 Temporal JWTs: a pool token gets a short-lived `<namespace>:worker` JWT that the published JWKS verifies.
 
 It reaches the namespaces of its pools' projects alone: never another project's, nor the factory's (a built-in workflow,
-AI edit included, runs in its project's own namespace).
+the built-ins' included, runs in its project's own namespace).
 """
 
 from datetime import UTC, datetime, timedelta

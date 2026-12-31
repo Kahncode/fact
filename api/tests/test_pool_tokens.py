@@ -154,7 +154,7 @@ async def test_a_token_of_one_projects_pool_is_refused_for_another_projects_pool
     pause = {"until": "2099-01-01T00:00:00Z", "reason": "five_hour at 91%"}
     assert (await client.put("/api/v1/pools/fact/docker/pause", json=pause, headers=acme)).status_code == 403  # noqa: PLR2004
     projects = (await client.get("/api/v1/runner/projects", headers=acme)).json()
-    assert {p["name"] for p in projects} == {"acme"}  # never the factory's: AI edit is the project's own run
+    assert {p["name"] for p in projects} == {"acme"}  # never the factory's: a built-in's run is its project's own
     own = {"machine_id": "machine-1", "pools": [{"pool": ACME_POOL, "slots": 1, "free": 1}]}
     assert (await client.put("/api/v1/runner/heartbeat", json=own, headers=acme)).status_code == HTTPStatus.OK
 

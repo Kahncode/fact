@@ -6,18 +6,15 @@ A chat on a comparison, an experiment or a benchmark task (`docs/spec/experiment
 `POST` is the person's message: it starts the subject's chat, resumes its draft or goes on with its open PR
 (`fact.api.results_chats`), a run of fact's built-in `results` workflow on the subject's context
 (`fact.api.results_chat_context`), the message its first turn's prompt. 409 while the chat's run is open: a message goes
-to its session. `POST .../discard` ends the chat without its draft, as an AI edit's Discard.
+to its session. `POST .../discard` ends the chat without its draft, as planning's Discard.
 
-Anyone who writes in the project chats. Once a person took an ending that changes `.fact/`, only its admins go on with
-the chat (`fact.api.results_rights`). The endings are taken in `fact.api.routers.results_endings`.
+Anyone who writes in the project chats, also once the chat changes `.fact/`. The endings are taken in `fact.api.routers.results_endings`.
 """
 
 from typing import Annotated
 
 from fact.api import audit
-from fact.api.ai_edit import Edit
 from fact.api.auth import USER
-from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
@@ -30,9 +27,9 @@ from fact.api.projects import is_onboarding
 from fact.api.question_answers import message_text, refuse_blank
 from fact.api.results_chat_context import chat_context
 from fact.api.results_chat_schemas import ResultsChat, ResultsChatIn, ResultsChatPR, ResultsChatStarted
+from fact.api.results_chat_states import ChatStands, chat_state
 from fact.api.results_chats import (
     can_take,
-    chat_state,
     create_chat,
     find_chat,
     open_chat,
@@ -41,7 +38,6 @@ from fact.api.results_chats import (
     taken_ending,
 )
 from fact.api.results_endings import work_out
-from fact.api.results_rights import changes_files
 from fact.api.routers.planning_drafts import discard
 from fact.api.start_task import RunStart, start_task
 from fact.core.models import Project
@@ -70,7 +66,7 @@ async def _read(
     out = ResultsChat(project=project.name, subject=chat.subject, name=chat.name, title=title or chat.name)
     if task is None:
         return out
-    now: Edit = await chat_state(session, project.name, task)
+    now: ChatStands = await chat_state(session, project.name, task)
     taken = await taken_ending(session, task.key)
     offer = None
     if now.run is not None and now.state in {"running", "draft"}:
@@ -113,15 +109,8 @@ async def read_results_chat(  # noqa: PLR0913, PLR0917 - the route's parameters
     return await _read(settings, session, row, ResultsChatKey(row.name, subject, name, 0), task)
 
 
-async def _refuse_member(request: Request, session: AsyncSession, project: Project, key: str) -> None:
-    """Refuse (403) who may not change `.fact/` on a chat that changes it (module docstring)."""
-    if await changes_files(session, key) and not can(request.state.viewer, project, Action.ADMIN):
-        detail = f"This chat changes {project.name}'s .fact/: only its admins go on with it"
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
-
-
 async def start_chat_run(  # noqa: PLR0913, PLR0917 - the start's own parts
-    request: Request, session: AsyncSession, project: Project, task: MirroredTask, now: Edit, body: ResultsChatIn
+    request: Request, session: AsyncSession, project: Project, task: MirroredTask, now: ChatStands, body: ResultsChatIn
 ) -> ResultsChatStarted:
     """Start the chat's next run on the person's message; a chat task no run took goes. The caller commits."""
     key, state = task.key, request.app.state  # read now: a refusal's rollback expires the row
@@ -171,7 +160,6 @@ async def message_results_chat(
     if task is None:
         task = await create_chat(session, row.name, body.subject, body.name, title)
         await session.refresh(row)  # another start of the chat won: the rollback expired the row
-    await _refuse_member(request, session, row, task.key)
     now = await chat_state(session, row.name, task)
     if now.state == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This chat is open: send it the message")
@@ -189,7 +177,6 @@ async def discard_results_chat(
     """End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR."""
     row = await project_or_404(session, project)
     await find_chat(session, row.name, key)
-    await _refuse_member(request, session, row, key)
     discarded = await discard(request, session, row.id, key, [row.home_repo])
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
     await audit.record(session, request, "results_chat.discard", key, project=row, detail=detail)

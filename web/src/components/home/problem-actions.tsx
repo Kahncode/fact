@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { RUNNERS_ANCHOR } from "@/lib/runners";
 
-// The actions of a project problem (docs/spec/project-problems.md, Project problems), an admin's, on its
+// The actions of a project problem (docs/spec/project-problems.md, Project problems), on its
 // banner.
 
 /** What a Resume resumes: the project, or its pool paused by fact (a machine not set up), its usage reserve or a person. */

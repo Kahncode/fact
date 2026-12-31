@@ -248,7 +248,7 @@ async def plan_task(
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+    if is_results_chat_task(key):  # its own route continues it, on its subject's results
         raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: its page continues it")
     await ref_or_404(session, project)
     row = await _closed_session(session, project, key)

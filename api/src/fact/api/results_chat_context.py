@@ -7,16 +7,16 @@ one. Text an agent or an outsider wrote goes in as untrusted data (`untrusted_bl
 the run writes them in its workspace itself.
 """
 
-from fact.api.ai_edit import continuation, conversation
 from fact.api.analyses import reports
 from fact.api.benchmark_points import PointOut, PointSpread, task_points
 from fact.api.benchmark_tasks import benchmark_task, benchmark_tasks
+from fact.api.chat_continuation import continuation, conversation
 from fact.api.comparison_analysis import comparison_data
 from fact.api.comparison_reports import latest_report
-from fact.api.edit_prs import OpenPR
 from fact.api.experiments import declared, experiment_data
 from fact.api.projects import ref_of
 from fact.api.results_chats import comparison_of
+from fact.api.task_prs import OpenPR
 from fact.core.benchmarks import MAX_REPETITIONS
 from fact.core.comparison_context import comparison_context
 from fact.core.experiment_context import analysis_context

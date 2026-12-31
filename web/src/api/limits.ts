@@ -12,7 +12,6 @@ export const LIMITS = {
   ComparisonAsk: { experiment: 100 },
   DeviceIn: { browser: 64 },
   DropIn: { note: 4000 },
-  EditIn: { message: 16000 },
   ExperimentRunIn: { pool: 200, task_key: 300, variant: 100 },
   ExposureIn: { stage: 100, variant: 100 },
   GateAnswerIn: { note: 4000 },

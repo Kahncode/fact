@@ -3,9 +3,8 @@ Start the project's workflow for a task: `start_task`, for `POST /api/v1/runs` (
 
 `start_task` with `plan` starts the project's chat workflow (`workflows.chat`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
-refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's
-session task (`fact:<project>/edit-<n>`) runs its own workflow, the built-in `edit`, as its planning: a built-in
-workflow's run goes to the project's `builtin-<project>` queue (`fact.core.builtin_workflows`), recorded `built_in`.
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). A gate's
+chat and one on results run the built-in workflow their task names as their planning: a built-in workflow's run goes to the project's `builtin-<project>` queue (`fact.core.builtin_workflows`), recorded `built_in`.
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only

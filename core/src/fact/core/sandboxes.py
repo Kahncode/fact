@@ -6,7 +6,7 @@ contents, and labeled `fact.sandbox=true`. A run's container is `fact-run-<run_i
 both labeled `fact.run=<run_id>`. Anything in Docker without these names or labels is not fact's.
 
 fact ships one image, the stock image (`stock_sandbox/` beside this module), tagged `fact-sandbox/fact-stock/stock:<hash>`:
-the sandbox of every light workspace (planning, onboarding, AI edit) and of every workflow whose project names none
+the sandbox of every light workspace (a chat, an analysis) and of every workflow whose project names none
 (`chosen_sandbox`), named `stock` in a version's images. A project's own image builds on it when its Dockerfile
 declares `ARG FACT_STOCK_IMAGE` (`builds_on_stock`): the runner passes the stock image's tag there, and that image's tag
 also covers the stock folder's hash, so it is built again when the stock image's files change. A runner's repository cache on a

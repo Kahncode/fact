@@ -4,15 +4,14 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import type { Fix } from "@/components/needs-you/fix-message";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
-import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { chatOver } from "@/test/chat-over";
-import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
+import { serveSessionStart } from "@/test/chat-start";
 import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
-import { asSignedIn, expectReadOnly } from "@/test/read-only";
+import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Fix with AI (docs/spec/project-problems.md, Refusals): what AI edit starts with, for a refused `.fact/` and for an
+// Fix with AI (docs/spec/project-problems.md, Refusals): what its chat starts with, for a refused `.fact/` and for an
 // error a workflow's code raised.
 
 const SHA = "a".repeat(40);
@@ -53,11 +52,11 @@ function serveProjects() {
   );
 }
 
-/** Press Fix with AI as an admin; return the message AI edit starts with. */
+/** Press Fix with AI as a member; return the message its chat starts with. */
 async function messageOf(fix: Fix): Promise<string> {
   serveProjects();
-  const sent = serveEditStart();
-  renderWithRouter(asSignedIn("admin", <FixWithAi project="acme" fix={fix} />));
+  const sent = serveSessionStart("fact:acme/plan-7");
+  renderWithRouter(asSignedIn("write", <FixWithAi project="acme" fix={fix} />));
   const button = await screen.findByRole("button", { name: "Fix with AI" });
   // off until the factory's version is known, so the message always holds it
   await waitFor(() => {
@@ -65,13 +64,13 @@ async function messageOf(fix: Fix): Promise<string> {
   });
   fireEvent.click(button);
   await waitFor(() => {
-    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`);
+    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`);
   });
   expect(sent).toHaveLength(1);
   return sent[0] ?? "";
 }
 
-test("a refusal starts AI edit on the whole error, the file, the SHA and what fixed means", async () => {
+test("a refusal starts a chat on the whole error, the file, the SHA and what fixed means", async () => {
   const message = await messageOf({
     refusal: { class: "project", home_sha: SHA, file: FILE, line: 12, sandbox: "default" },
     error: ERROR,
@@ -91,7 +90,7 @@ test("a refusal starts AI edit on the whole error, the file, the SHA and what fi
   expect(message).toContain("includes 0.4.1, and the workflows pass the check at it");
 });
 
-test("a workflow code error starts AI edit saying a run raised it", async () => {
+test("a workflow code error starts a chat saying a run raised it", async () => {
   const error = `${FILE}, line 41: TypeError: got an unexpected keyword argument 'level'`;
 
   const message = await messageOf({
@@ -102,12 +101,4 @@ test("a workflow code error starts AI edit saying a run raised it", async () => 
 
   expect(message).toContain(error);
   expect(message).toContain("raised an error in its code");
-});
-
-test("a member who is not an admin sees it off, saying why", async () => {
-  serveProjects();
-  const fix = { refusal: { class: "project", home_sha: SHA }, error: ERROR } satisfies Fix;
-  renderWithRouter(asSignedIn("write", <FixWithAi project="acme" fix={fix} />));
-
-  await expectReadOnly(await screen.findByRole("button", { name: "Fix with AI" }), AI_EDIT_ADMINS);
 });

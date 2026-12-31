@@ -23,7 +23,7 @@ async def delete_ended_branch(session: AsyncSession, app: GitHubApp, run_id: str
     Delete the work branch of the chat run `run_id`, whose PRs in `repos` all ended; raises the GitHub errors.
 
     Kept while a newer session of the chat goes on or left a draft there (its own end, or Discard, deletes it), or
-    while a PR is open from it. A chat that opens its own PR (an AI edit's, on results) has a branch no other takes.
+    while a PR is open from it. A chat that opens its own PR (one on results) has a branch no other takes.
     """
     run = await session.get(Run, run_id)
     if run is None or run.trigger != RunTrigger.PLAN or opens_own_pr(run.task_key):

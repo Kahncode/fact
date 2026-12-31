@@ -13,8 +13,6 @@ export interface PopupChat {
   key: string;
   /** What a new chat is about; once started, its task says it. */
   about?: AboutRef | undefined;
-  /** What a button asked of a chat already going, for its field. */
-  message?: string | undefined;
   /** It has had a run: without one it is no settled chat, though no list holds it. */
   begun?: boolean | undefined;
 }

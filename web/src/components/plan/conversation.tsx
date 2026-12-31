@@ -166,7 +166,7 @@ export function Conversation({
   cancelling?: boolean;
   /** Rows placed at their time among the messages: the session's action. */
   rows?: readonly TimedRow[];
-  /** What ends the conversation: an AI edit's PR, a refused action. */
+  /** What ends the conversation: its PR, a refused action. */
   tail?: ReactNode;
 }) {
   const listed = useMemo(() => items(messages, run, rows), [messages, run, rows]);
