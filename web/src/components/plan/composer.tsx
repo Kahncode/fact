@@ -1,10 +1,13 @@
 import { useContext, useState, type ReactNode, type RefObject } from "react";
 
+import type { Schemas } from "@/api/client";
 import { useChatCommands } from "@/api/command-queries";
 import { AttachedFiles } from "@/components/plan/attached-files";
 import { CommandMenu } from "@/components/plan/command-menu";
 import { ComposerBar, type ComposerActions } from "@/components/plan/composer-bar";
 import { QuestionCard } from "@/components/plan/question-card";
+import { AllowAllOn, AllowAllSwitch } from "@/components/plan/allow-all";
+import { RequestCard } from "@/components/plan/request-card";
 import type { Attachments } from "@/components/plan/use-attachments";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
 import { useDictation } from "@/components/plan/use-dictation";
@@ -23,7 +26,7 @@ import { useNarrowChat } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
-// the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
+// the person can do now: what the agent needs allowed (`RequestCard`), else what it asks (`QuestionCard`), the message field, then every action on one bar
 // (`ComposerBar`). While a question shows, Send answers it, or with an empty field shows the
 // next open one; files alone answer the last. An error that stops a message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
 // field (`AttachedFiles`); a message may be files alone. While an action runs, the field and Send are off (`disabled`). Enter sends,
@@ -36,7 +39,16 @@ import { cn } from "@/lib/utils";
 
 const MIN_PX = 60; // two rows
 const MAX_SHARE = 0.45;
+const NO_ASKS: readonly Schemas["ChatRequestOut"][] = [];
 const NO_COMMANDS: ReturnType<typeof useChatCommands> = []; // an answer is no command
+/** What the agent of a chat's run asks to be allowed. */
+export interface Acting {
+  runId: string;
+  requests: Schemas["ChatRequests"] | undefined;
+  /** The chat goes on with this run, or resumes it: Allow all actions is offered. */
+  switches: boolean;
+}
+
 const OWN_WORDS = "Or answer in your own words…";
 
 export function Composer({
@@ -53,6 +65,7 @@ export function Composer({
   fieldRef,
   commandsOf,
   asking,
+  acting,
   disabled = false,
   ...actions
 }: ComposerActions & {
@@ -76,6 +89,8 @@ export function Composer({
   commandsOf?: string | undefined;
   /** What the agent asks, until it is answered. */
   asking?: Asking | undefined;
+  /** What its agent asks to do in fact, which shows before any question. */
+  acting?: Acting | undefined;
   /** An action runs: the field and Send are off until it ends. */
   disabled?: boolean;
 }) {
@@ -91,7 +106,9 @@ export function Composer({
       asking.onAnswer(answers);
     },
   };
-  const questions = useQuestions(answering, value, onChange);
+  const asks = acting?.requests?.asks ?? NO_ASKS;
+  const walk = useQuestions(answering, value, onChange);
+  const questions = asks.length > 0 ? undefined : walk; // a request goes first, and the field then holds a message
   const commands = useChatCommands(commandsOf);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
   const dictation = useDictation({ value, onText: onChange, off: readOnlyPage || disabled });
@@ -129,6 +146,7 @@ export function Composer({
         if (!readOnlyPage && !disabled) attached.add(files);
       }}
     >
+      <RequestCard asks={asks} />
       {/* an option picked may send the answers, which wait for the files as Send does */}
       {questions && (
         <QuestionCard questions={questions} disabled={disabled || !canSend || !attached.ready} />
@@ -199,6 +217,10 @@ export function Composer({
       </div>
       <ComposerBar
         {...actions}
+        allow={
+          acting?.switches &&
+          acting.requests && <AllowAllSwitch runId={acting.runId} on={acting.requests.allow_all} />
+        }
         sendable={sendable}
         sending={sending}
         sendPrimary={sendPrimary}
@@ -206,6 +228,7 @@ export function Composer({
         dictation={dictation}
         disabled={disabled}
       />
+      {acting?.requests?.allow_all && <AllowAllOn runId={acting.runId} />}
       {attached.refused.map((why, index) => (
         <p key={index} role="alert" className="text-sm wrap-anywhere text-status-failed">
           {why}

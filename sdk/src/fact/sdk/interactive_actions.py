@@ -4,7 +4,8 @@ The person's actions on an `Interactive` step (the `send_message` update): which
 One action at a time. A message sent before the agent's first reply joins the first turn (`Session.early`,
 `fact.sdk.interactive_early`). While a later turn runs (or a message waits to start the next one), a message is held as
 the next turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it;
-everything else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the
+everything else is refused, but what the person answered to a request of the agent's (`ANSWERED`), which is held for a
+turn of its own (`Session.answered`) (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the
 session waits for the person: a message is taken as sent, and its turn starts once the save ended
 (`fact.sdk.interactive`).
 """
@@ -60,8 +61,8 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             return SessionAck(queued=queues, replaced=replaced)
         if session is None:  # refused by `_refusal`
             return SessionAck()
-        if action.action == SessionActionType.CANCEL:
-            session.queued = None
+        if action.action in {SessionActionType.CANCEL, SessionActionType.ANSWERED}:
+            self._beside(session, action)
             return SessionAck()
         if action.action == SessionActionType.SEND and session.early is not None:
             session.choice = action.choice or session.choice
@@ -89,9 +90,19 @@ class InteractiveActionSteps(InteractiveTurnSteps):
         self._actions.append(action)
         return SessionAck()
 
+    def _beside(self, session: Session, action: SessionAction) -> None:
+        """Take an action no turn refuses: Cancel, or the person's answer to a request, held behind what runs."""
+        if action.action == SessionActionType.CANCEL:
+            session.queued = None
+        elif session.state == SessionState.WAITING and not self._actions:
+            self._actions.append(action)
+        else:
+            session.answered.append(action)
+
     def _busy(self, session: Session) -> bool:
         """Say whether a turn runs or a message waits to start the next one: a message now is queued behind it."""
-        pending = bool(self._actions) and self._actions[0].action == SessionActionType.SEND
+        starts = {SessionActionType.SEND, SessionActionType.ANSWERED}
+        pending = bool(self._actions) and self._actions[0].action in starts
         return session.state == SessionState.THINKING or pending
 
     def _refusal(self, action: SessionAction) -> str | None:
@@ -101,7 +112,8 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             return None if action.text.strip() or action.files else "the message is blank"
         if session is None:
             return "no interactive step is waiting for you"
-        queues = action.action == SessionActionType.CANCEL or (typed and self._busy(session))
+        held = action.action in {SessionActionType.CANCEL, SessionActionType.ANSWERED}
+        queues = held or (typed and self._busy(session))
         if self._actions and not queues:
             return "wait for the last action to finish"
         return action_refusal(session, action, self.run.input)

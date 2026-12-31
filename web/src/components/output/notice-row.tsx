@@ -21,6 +21,7 @@ export function NoticeRow({
   className,
   mark,
   glyph,
+  children,
 }: {
   notice: Notice;
   className?: string;
@@ -28,6 +29,8 @@ export function NoticeRow({
   mark?: ((text: string) => ReactNode) | undefined;
   /** Replaces its type's glyph; null shows none (a command's notice in a chat's conversation). */
   glyph?: string | null;
+  /** Replaces its text, for one that holds a link (what a chat's agent did in fact). */
+  children?: ReactNode;
 }) {
   const unknown = notice.noticeType === "unknown";
   const text =
@@ -49,7 +52,7 @@ export function NoticeRow({
         )}
       >
         {glyph !== null && <span aria-hidden="true">{glyph ?? GLYPHS[notice.noticeType]}</span>}
-        <span className="min-w-0">{mark ? mark(text) : text}</span>
+        <span className="min-w-0">{children ?? (mark ? mark(text) : text)}</span>
       </div>
     </div>
   );

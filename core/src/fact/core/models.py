@@ -1,9 +1,8 @@
 """
 ORM models: projects, runs and their records, and notifications.
 
-Projects, repositories, runs, run outputs, steps and notifications; the audit log is in `fact.core.audit_models`,
-the projects' owners in `fact.core.organization_models`,
-the runs' scores in `fact.core.score_models`, the task mirror (tasks and task cursors, `fact.api.mirror`) in
+Projects, repositories, runs, run outputs, steps and notifications; the audit log is in `fact.core.audit_models`, the
+projects' owners in `fact.core.organization_models`, the runs' scores in `fact.core.score_models`, the task mirror in
 `fact.core.task_mirror_models`, the scheduler switch, locks and pool grants in `fact.core.scheduler_models`, the column
 types they share in `fact.core.model_columns`; the users and their project access are in `fact.core.access_models`,
 the sign-in codes, pool tokens and API tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the
@@ -23,6 +22,7 @@ from fact.core.audit_models import AuditEntry, PoolAuditEntry  # noqa: F401 (reg
 from fact.core.auth_models import ApiToken, ChatWriter, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.chat_request_models import ChatGrant, ChatRequest  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.command_models import ReportedCommands  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base

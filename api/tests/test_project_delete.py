@@ -11,6 +11,7 @@ from fact.core.attached_files import upload_key
 from fact.core.audit_models import AuditEntry
 from fact.core.auth_models import ApiToken, ChatWriter
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
+from fact.core.chat_request_models import ChatGrant, ChatRequest
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
@@ -99,6 +100,11 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
                 ),
             ]
         )
+        asks = {"project_id": project_id, "chat_run_id": run.id, "user_id": user.id}
+        call = {"level": "easy", "state": "done", "route": "r", "call_hash": "h", "call": {}, "words": {}}
+        at = datetime.now(UTC)
+        session.add(ChatRequest(**asks, **call, run_id=run.id, about_id=project_id, starts_run=False, created_at=at))
+        session.add(ChatGrant(**asks, route="r", granted_at=at))
         await session.commit()
         return run.id
 
@@ -136,7 +142,16 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "scoring_run_targets": select(func.count()).where(ScoringRunTarget.run_id.in_(runs)),
             **{
                 model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)
-                for model in (AnalysisRequest, Comparison, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask)
+                for model in (
+                    ChatRequest,
+                    ChatGrant,
+                    AnalysisRequest,
+                    Comparison,
+                    BenchmarkPoint,
+                    BenchmarkFill,
+                    BenchmarkState,
+                    BenchmarkTask,
+                )
             },
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}

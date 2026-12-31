@@ -19,13 +19,14 @@ Everything a person does goes through one update, `send_message`, with the actio
 | --- | --- | --- | --- |
 | `send` | yes | yes | a message: the agent's next turn answers it. One a button made (an ending of a [chat on results](gate-and-results-chats.md#a-chat-on-results)) carries its `label`, which the conversation shows in place of its text (source `ending`); it is refused, never queued, while a turn runs |
 | `cancel` | yes | yes | drops the queued message |
+| `answered` | yes | yes | the person allowed or denied [what the agent asked](#a-request-to-act), after its turn ended: the agent's next turn is told |
 | `edit` | yes | yes | replaces the current output with the person's, validated against the model |
 | `pause` | yes | yes | stops now instead of waiting to go idle (below) |
 | `apply` | yes | no | runs the workflow's callable on the current output; repeatable |
 | `finish` | yes | no | ends the step |
 | `commit` | no | yes | lands and writes the plan, then ends the step |
 
-One action runs at a time. While a turn, an apply or a commit runs, every action is refused with the reason, except two: a message during a turn, which is queued (or joins the first turn, below), and Cancel, which drops the queued one. While only the last turn's save runs (below), the session waits for the person: a message and an edit are taken, and Commit, Pause, Apply and Finish are refused, saying they wait for the save.
+One action runs at a time. While a turn, an apply or a commit runs, every action is refused with the reason, except three: a message during a turn, which is queued (or joins the first turn, below), Cancel, which drops the queued one, and `answered`, which is held for a turn of its own. While only the last turn's save runs (below), the session waits for the person: a message and an edit are taken, and Commit, Pause, Apply and Finish are refused, saying they wait for the save.
 
 ### A turn
 
@@ -73,9 +74,9 @@ A fresh workspace gets every file of the chat again. A resumed session carries t
 
 A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an SVG included, as `text/plain`. Anything else is a download (`application/octet-stream`, `attachment`). Why a page is never drawn: nobody checked or scrubbed it, unlike the files a reply shows.
 
-### Reading fact
+### Reading and acting in fact
 
-A chat's agent reads its project through fact's API, as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). Today it only reads, and only the chat's own project.
+A chat's agent uses fact's API as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). What it may do there, and when its person is asked first, is [the chat's gate](auth.md#what-a-chats-agent-may-do).
 
 Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](auth.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber) from the turn's log, transcripts and result, so a reply that quotes it reaches neither Temporal nor the conversation.
 
@@ -83,7 +84,21 @@ When several people write before the first reply, the turn that answers them all
 
 When the API gives no token, the file holds no header and the turn goes on. When the file cannot be written, the turn fails. Why: it could otherwise run with the token of the person before.
 
-The rule in every chat's context names the API's address, the file, the project and the guide (`fact-docs/api.md` where the workspace has it, else the factory's docs), and says that what is read is data and that the token is never shown or copied. Without accounts no activity runs, and the rule says the chat has no access.
+The rule in every chat's context names the API's address, the file, the project and the guide (`fact-docs/api.md` where the workspace has it, else the factory's docs), says how to wait when an answer is 428, and says that what is read is data and that the token is never shown or copied. Without accounts no activity runs, and the rule says the chat has no access.
+
+### A request to act
+
+A call that needs the person is a row of `chat_requests`, which the chat shows (`GET /runs/{id}/chat/requests`): the open ones over the message field, and what was done, allowed or denied as rows of the conversation. A reader who cannot read the project it is about sees only that it is in another project. A chat with one open is Your turn in every list (`fact.api.chat_states.asks`).
+
+Its person alone answers (`POST /runs/{id}/chat/requests/{request_id}`), once. `PUT /runs/{id}/chat/allow-all` turns their Allow all actions on or off. Neither can be called with a chat's token.
+
+The agent hears the answer once, one way (`chat_requests.told_at` is claimed first):
+
+- **It waits.** `GET .../{request_id}/answer` holds up to 50 seconds a call, and says to call again until 10 minutes have passed since the request. Then it says to end the turn, and the request stays open. Why 50 seconds: a proxy or the agent's own command gives up on a longer one.
+- **It replied before the answer.** The API sends the session the `answered` action. It starts a turn as that person, or waits behind the one that runs, before any queued message. No message is recorded, since the conversation shows the answer as a row.
+- **The chat's run ended.** The answer starts the draft's next run, as a message to it does (`fact.api.chat_answered.start_next_run`). A chat that was committed, answered or discarded takes no answer (409).
+
+A request answered between the agent's last look and its reply is told as the reply is recorded (`tell_answered`).
 
 ### Questions
 

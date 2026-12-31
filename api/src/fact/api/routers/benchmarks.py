@@ -23,6 +23,8 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.benchmark_config import benchmark_config
@@ -88,7 +90,17 @@ async def _copy(request: Request, session: AsyncSession, project: Project, body:
     return replace(copy, base_sha=check_bases(config, bases))
 
 
-@router.post("/projects/{project}/benchmarks", status_code=status.HTTP_201_CREATED, dependencies=WRITE)
+@router.post(
+    "/projects/{project}/benchmarks",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        *WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Add a benchmark task to {}", "Added a benchmark task to {}", words.WRITTEN),
+        ),
+    ],
+)
 async def add_benchmark_task(project: str, body: BenchmarkAdd, request: Request, session: Session) -> BenchmarkTaskOut:
     """Add a benchmark task: a copy of a task of the project, or written by hand."""
     row = await project_or_404(session, project)
@@ -143,7 +155,18 @@ async def read_benchmark_task(project: str, key: str, session: Session) -> Bench
     return BenchmarkTaskOut.of(bench, task, progress[bench.task_key], used[bench.task_key])
 
 
-@router.delete("/projects/{project}/benchmarks/tasks/{key:path}", dependencies=TASK_WRITE)
+@router.delete(
+    "/projects/{project}/benchmarks/tasks/{key:path}",
+    dependencies=[
+        *TASK_WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Delete the benchmark task {}", "Deleted the benchmark task {}", "It runs no more. Its runs stay."
+            ),
+        ),
+    ],
+)
 async def delete_benchmark_task(project: str, key: str, request: Request, session: Session) -> BenchmarkTaskOut:
     """Delete the benchmark task: it runs no more, and its runs and points stay as history."""
     row = await project_or_404(session, project)
@@ -154,7 +177,17 @@ async def delete_benchmark_task(project: str, key: str, request: Request, sessio
     return out
 
 
-@router.post("/projects/{project}/benchmarks/run", dependencies=WRITE)
+@router.post(
+    "/projects/{project}/benchmarks/run",
+    dependencies=[
+        *WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Run the benchmarks of {}", "Ran the benchmarks of {}", words.SPENDS),
+            starts_run=True,
+        ),
+    ],
+)
 async def run_benchmarks(
     project: str, body: BenchmarkRunAsk, request: Request, session: Session, background: BackgroundTasks
 ) -> FillOut:

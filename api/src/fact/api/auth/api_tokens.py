@@ -7,8 +7,8 @@ narrowed by its rights (`narrow`): a Read token only reads (`fact.api.auth.guard
 person's admin rights are left out. It ends at `expires_at`; revoking one refuses it from then on, and the row stays.
 Each use sets its `last_used_at` (at most every `TOUCH_EVERY`).
 
-One with a run is a chat's (`fact.api.auth.chat_tokens`): it reaches that run's project alone, is refused once the run is
-finished, and is neither listed nor revoked here.
+One with a run is a chat's (`fact.api.auth.chat_tokens`): it reaches the chat's projects alone (`fact.api.auth.chat_scope`),
+is refused once the run is finished, and is neither listed nor revoked here.
 """
 
 import hashlib
@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
 
 from fact.api.auth.access import TokenGrant, Viewer
+from fact.api.auth.chat_scope import scope_of
 from fact.core.access_models import User
 from fact.core.auth_models import ApiToken
 from fact.core.enums import AccessRole, RunStatus
@@ -107,7 +108,7 @@ async def use(sessions: async_sessionmaker[AsyncSession], token: str, now: datet
     async with sessions() as session:
         found = (
             await session.execute(
-                select(ApiToken, User.supabase_id, Run.project_id, Run.status)
+                select(ApiToken, User.supabase_id, Run)
                 .join(User, User.id == ApiToken.user_id)
                 .outerjoin(Run, Run.id == ApiToken.run_id)
                 .where(ApiToken.token_hash == token_hash(token))
@@ -115,14 +116,17 @@ async def use(sessions: async_sessionmaker[AsyncSession], token: str, now: datet
         ).first()
         if found is None:
             return None
-        row, supabase_id, project_id, status = found
-        if row.revoked_at is not None or expired(row, now) or status == RunStatus.FINISHED:
+        row, supabase_id, run = found
+        if row.revoked_at is not None or expired(row, now):
             return None
+        if run is not None and run.status == RunStatus.FINISHED:
+            return None
+        chat = await scope_of(session, run, row.user_id) if run is not None else None
         used = row.last_used_at
         if used is None or now - used >= TOUCH_EVERY:
             row.last_used_at = now
             await session.commit()
-        grant = TokenGrant(row.id, row.name, write=row.write, admin=row.admin, project_id=project_id)
+        grant = TokenGrant(row.id, row.name, write=row.write, admin=row.admin, chat=chat)
         return Used(row.user_id, supabase_id, grant)
 
 
@@ -131,16 +135,16 @@ def narrow(viewer: Viewer) -> Viewer:
     Return the person as their token may act (`docs/spec/access.md`, API tokens).
 
     With Admin, unchanged; without it, with no factory admin flag and each `admin` role counted as `member`.
-    A chat's token keeps the role on its own project alone.
+    A chat's token keeps the role on the chat's projects alone, `admin` included, and a factory admin is `admin` there:
+    what it needs its person for is asked at each call (`fact.api.auth.chat_gate`).
     """
     if viewer.token is None or viewer.token.admin:
         return viewer
-    only = viewer.token.project_id
-    roles = {
-        project: AccessRole.MEMBER if role == AccessRole.ADMIN else role
-        for project, role in viewer.roles.items()
-        if only is None or project == only
-    }
+    if (chat := viewer.token.chat) is not None:
+        mine = {project: role for project, role in viewer.roles.items() if project in chat.projects}
+        roles = dict.fromkeys(chat.projects, AccessRole.ADMIN) if viewer.factory_admin else mine
+        return replace(viewer, factory_admin=False, roles=MappingProxyType(roles), internal=frozenset(), whole=viewer)
+    roles = {project: AccessRole.MEMBER if role == AccessRole.ADMIN else role for project, role in viewer.roles.items()}
     return replace(viewer, factory_admin=False, roles=MappingProxyType(roles), internal=frozenset())
 
 

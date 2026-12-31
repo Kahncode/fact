@@ -60,7 +60,7 @@ API_TOKENS: dict[str, tuple[str, bool, bool]] = {
     "token_member": ("admin", True, False),
     "token_operator": ("factory_admin", True, False),
     "token_factory_admin": ("factory_admin", True, True),
-    "token_chat": ("admin", False, False),
+    "token_chat": ("admin", True, False),
 }
 PROJECT_YAML = """name: {name}
 fact: ">=0.0.0"
@@ -258,6 +258,7 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "version": "0.0.0",  # of the docs for agents: another version's, the handler's 404
         "page": "sdk.md",
         "experiment": "e",  # an experiment's name: a run's exposure to it
+        "request_id": "none",  # no request: the handler's 404
         "api_token_id": "999999",  # no one's: revoking it is the handler's 404, and no token of the matrix goes
         "device_id": "999999",  # no one's, as well
         "comparison_id": "999999",  # no project's: the handler's 404

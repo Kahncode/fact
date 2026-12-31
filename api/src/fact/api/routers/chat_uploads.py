@@ -12,6 +12,7 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.chat_uploads import file_of, forget_upload
@@ -62,7 +63,7 @@ class _Counted:
 
 @router.post(
     "/projects/{project}/chat/files",
-    dependencies=[project("write", by_project())],
+    dependencies=[project("write", by_project()), chat_act(ChatLevel.NEVER)],
     status_code=HTTPStatus.CREATED,
     openapi_extra=BODY,
 )
@@ -104,7 +105,7 @@ async def upload_file(
 
 @router.delete(
     "/projects/{project}/chat/files/{file_id}",
-    dependencies=[project("write", by_project())],
+    dependencies=[project("write", by_project()), chat_act(ChatLevel.NEVER)],
     status_code=HTTPStatus.NO_CONTENT,
 )
 async def delete_file(project: str, file_id: str, request: Request, store: Store, session: Session) -> None:

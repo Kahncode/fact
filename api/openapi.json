@@ -245,6 +245,19 @@
         "title": "AgentsOut",
         "type": "object"
       },
+      "AllowAll": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AllowAll",
+        "type": "object"
+      },
       "AnalysisAsked": {
         "properties": {
           "run_id": {
@@ -279,6 +292,19 @@
         ],
         "title": "AnswerAction",
         "type": "string"
+      },
+      "AnswerIn": {
+        "properties": {
+          "allow": {
+            "title": "Allow",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allow"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
       },
       "ApiTokenCreate": {
         "properties": {
@@ -1257,6 +1283,45 @@
         "title": "ChatAboutIn",
         "type": "object"
       },
+      "ChatAllowance": {
+        "description": "How a chat's action was allowed, for its row in the chat and the audit log.",
+        "enum": [
+          "once",
+          "chat",
+          "allow_all"
+        ],
+        "title": "ChatAllowance",
+        "type": "string"
+      },
+      "ChatAnswer": {
+        "description": "What the agent hears of its request.",
+        "properties": {
+          "say": {
+            "title": "Say",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "allowed",
+              "denied"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waits": {
+            "title": "Waits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "waits",
+          "say"
+        ],
+        "title": "ChatAnswer",
+        "type": "object"
+      },
       "ChatChoices": {
         "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
         "properties": {
@@ -1562,6 +1627,134 @@
           "meaning"
         ],
         "title": "ChatQuestionOption",
+        "type": "object"
+      },
+      "ChatRequestLevel": {
+        "description": "Why a chat's agent asks its person, or would: how much the call matters.",
+        "enum": [
+          "easy",
+          "consequences",
+          "admin",
+          "project"
+        ],
+        "title": "ChatRequestLevel",
+        "type": "string"
+      },
+      "ChatRequestOut": {
+        "description": "One request of a chat's agent, or what it did, in fact's own words.",
+        "properties": {
+          "allowed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAllowance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ChatRequestLevel"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Thing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "allowed",
+              "denied",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "at",
+          "level",
+          "state",
+          "allowed_by",
+          "ask",
+          "done",
+          "object",
+          "detail",
+          "person",
+          "mine"
+        ],
+        "title": "ChatRequestOut",
+        "type": "object"
+      },
+      "ChatRequests": {
+        "properties": {
+          "acts": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRequestOut"
+            },
+            "title": "Acts",
+            "type": "array"
+          },
+          "allow_all": {
+            "title": "Allow All",
+            "type": "boolean"
+          },
+          "asks": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRequestOut"
+            },
+            "title": "Asks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allow_all",
+          "asks",
+          "acts"
+        ],
+        "title": "ChatRequests",
         "type": "object"
       },
       "ChatTokenIn": {
@@ -16664,6 +16857,31 @@
         "title": "TemporalTokenOut",
         "type": "object"
       },
+      "Thing": {
+        "description": "What an action is about, as fact names it: a task's number, a project's name, linked to its page.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Thing",
+        "type": "object"
+      },
       "TimeDay": {
         "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
@@ -25046,7 +25264,7 @@
     },
     "/api/v1/runner/runs/{run_id}/chat-token": {
       "post": {
-        "description": "Answer the token of the person whose message the chat's turn answers; it only reads the chat's project.",
+        "description": "Answer the token of the person whose message the chat's turn answers; it asks them before it writes.",
         "operationId": "issue_chat_token_api_v1_runner_runs__run_id__chat_token_post",
         "parameters": [
           {
@@ -26333,6 +26551,56 @@
         "summary": "Update Run"
       }
     },
+    "/api/v1/runs/{run_id}/chat/allow-all": {
+      "put": {
+        "description": "Turn the person's Allow all actions in this chat on or off: admin actions and another project still ask.",
+        "operationId": "set_allow_all_api_v1_runs__run_id__chat_allow_all_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowAll"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Allow All"
+      }
+    },
     "/api/v1/runs/{run_id}/chat/choices": {
       "get": {
         "description": "Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started.",
@@ -26404,6 +26672,166 @@
           }
         },
         "summary": "Read Chat"
+      }
+    },
+    "/api/v1/runs/{run_id}/chat/requests": {
+      "get": {
+        "description": "List what the chat's agent asks its person to allow, oldest first, and what it did or was denied.",
+        "operationId": "chat_requests_api_v1_runs__run_id__chat_requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRequests"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Requests"
+      }
+    },
+    "/api/v1/runs/{run_id}/chat/requests/{request_id}": {
+      "post": {
+        "description": "Allow or deny what the chat's agent asked: its person alone, once (409 when answered already).\n\nAllow lets the agent make that exact call once, or holds in the chat for an action easy to undo and for another\nproject. A chat whose run ended starts its next one with the answer, refused as a message to it would be.",
+        "operationId": "answer_request_api_v1_runs__run_id__chat_requests__request_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Request"
+      }
+    },
+    "/api/v1/runs/{run_id}/chat/requests/{request_id}/answer": {
+      "get": {
+        "description": "Wait for the person's answer to a request of the chat's agent, up to `wait` seconds and 10 minutes in all.",
+        "operationId": "request_answer_api_v1_runs__run_id__chat_requests__request_id__answer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": 50.0,
+              "maximum": 50.0,
+              "minimum": 0,
+              "title": "Wait",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Answer"
       }
     },
     "/api/v1/runs/{run_id}/conversation": {

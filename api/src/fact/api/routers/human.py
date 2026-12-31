@@ -17,6 +17,8 @@ from typing import Annotated, Any
 
 from fact.api import analytics_runs, audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.authors import author_of
@@ -99,7 +101,10 @@ async def send_answer(run: Run, handle: WorkflowHandle, answer: GateAnswer) -> N
     log.info("gate_answered", run_id=run.id, gate_id=answer.gate_id, decision=answer.decision)
 
 
-@router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
+@router.post(
+    "/runs/{run_id}/gates/{gate_id}",
+    dependencies=[project("write", by_gate()), chat_act(ChatLevel.CONSEQUENCES, words.answer_gate, own=True)],
+)
 async def answer_gate(  # noqa: PLR0913, PLR0917 - the route's parameters
     run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session, background: BackgroundTasks
 ) -> Touched:
@@ -118,7 +123,17 @@ async def answer_gate(  # noqa: PLR0913, PLR0917 - the route's parameters
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/instructions", dependencies=[project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/instructions",
+    dependencies=[
+        project("write", by_run()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Send instructions to the run of {}", "Sent instructions to the run of {}", words.WRITTEN),
+            own=True,
+        ),
+    ],
+)
 async def steer(run_id: str, body: InstructionIn, request: Request, session: Session) -> Touched:
     """Send instructions to the run: its running agent session takes them where it can, else its next one."""
     run, handle = await run_handle(request, session, run_id)
@@ -147,7 +162,11 @@ async def live_status(run_id: str, request: Request, session: Session) -> Workfl
         raise rpc_error(run, exc) from exc
 
 
-@router.post("/runs/{run_id}/stop", dependencies=[project("write", by_run())], status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/runs/{run_id}/stop",
+    dependencies=[project("write", by_run()), chat_act(ChatLevel.CONSEQUENCES, words.stop_run, own=True)],
+    status_code=status.HTTP_202_ACCEPTED,
+)
 async def stop(run_id: str, body: StopIn, request: Request, session: Session, background: BackgroundTasks) -> Stopped:
     """
     Cancel the run's workflow with a reason; it ends `stopped`, leaving a handoff note, its branch and its PRs.

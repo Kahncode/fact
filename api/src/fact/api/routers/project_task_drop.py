@@ -23,6 +23,8 @@ from typing import Annotated
 from fact.api import analytics_tasks, audit
 from fact.api.analytics import AnalyticsEvent
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
@@ -120,7 +122,13 @@ async def _refuse_unless_droppable(session: AsyncSession, project: str, view: Ta
         raise HTTPException(status.HTTP_409_CONFLICT, f"{view.task.key} cannot be dropped: {why}")
 
 
-@router.post("/projects/{project}/tasks/{key:path}/drop", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/drop",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(ChatLevel.CONSEQUENCES, words.says("Drop {}", "Dropped {}", "It is closed as not planned."), own=True),
+    ],
+)
 async def drop_task(  # noqa: PLR0913 - the route's parameters
     project: str,
     key: str,

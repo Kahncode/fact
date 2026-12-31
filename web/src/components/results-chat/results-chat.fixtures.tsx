@@ -3,6 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { ResultsChatPage } from "@/components/results-chat/results-chat";
 import type { Access } from "@/lib/access";
+import { noRequests } from "@/test/chat-requests";
 import { runDetail, step } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -104,6 +105,7 @@ export function serve(
     http.get("/api/v1/runs/{run_id}/session", ({ response }) =>
       response(200).json({ ...SESSION, ...session }),
     ),
+    noRequests,
     http.get("/api/v1/runs/{run_id}/conversation", ({ response }) => response(200).json(messages)),
     http.post("/api/v1/runs/{run_id}/ending/start", async ({ request, response }) => {
       calls.push({ start: await request.json() });

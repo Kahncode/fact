@@ -12,6 +12,7 @@ from typing import Annotated
 
 from fact.api import prepared_sessions
 from fact.api.auth import USER
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -34,7 +35,9 @@ class Prepared(BaseModel):
     prepared: bool  # a session waits for the first message; False: it prepares its own
 
 
-@router.post("/projects/{project}/chat/prepare", dependencies=[project("write", by_project())])
+@router.post(
+    "/projects/{project}/chat/prepare", dependencies=[project("write", by_project()), chat_act(ChatLevel.NEVER)]
+)
 async def prepare_chat(project: str, request: Request, session: Session, body: ChatPrepareIn | None = None) -> Prepared:
     """Prepare the person's session of a new chat, or of the one on `task_key`."""
     key = body.task_key if body is not None else None

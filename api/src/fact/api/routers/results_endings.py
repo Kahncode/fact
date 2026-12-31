@@ -18,6 +18,8 @@ from typing import Annotated, NoReturn
 from fact.api import audit
 from fact.api.analysis_requests import start_scored
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_run
 from fact.api.authors import author_of
@@ -112,7 +114,22 @@ def _record(session: AsyncSession, run: Run, taken: TakenEnding) -> None:
     )
 
 
-@router.post("/runs/{run_id}/ending/start", dependencies=[project_policy("write", by_run())])
+@router.post(
+    "/runs/{run_id}/ending/start",
+    dependencies=[
+        project_policy("write", by_run()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Start the runs that the chat of {} proposes",
+                "Started the runs that the chat of {} proposed",
+                words.SPENDS,
+            ),
+            own=True,
+            starts_run=True,
+        ),
+    ],
+)
 async def start_ending(
     run_id: str, body: EndingStartIn, request: Request, session: Session, background: BackgroundTasks
 ) -> EndingStarted:
@@ -184,7 +201,17 @@ async def _run_task(session: AsyncSession, project: Project, chat: ResultsChatKe
         _refuse(f"{key} is no benchmark task any more")
 
 
-@router.post("/runs/{run_id}/ending/change", dependencies=[project_policy("write", by_run())])
+@router.post(
+    "/runs/{run_id}/ending/change",
+    dependencies=[
+        project_policy("write", by_run()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Have the chat of {} change .fact/", "Had the chat of {} change .fact/", ""),
+            own=True,
+        ),
+    ],
+)
 async def change_ending(run_id: str, body: EndingChangeIn, request: Request, session: Session) -> EndingChanged:
     """Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring)."""
     if body.name not in CHANGES:

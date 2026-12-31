@@ -78,6 +78,7 @@ export function GoingComposer({
         refused: session.send.isError,
         onAnswer: session.onAnswer,
       }}
+      acting={{ runId: session.runId, requests: session.requests, switches: true }}
       canSend={session.canSend}
       disabled={acting}
       sending={session.send.isPending}

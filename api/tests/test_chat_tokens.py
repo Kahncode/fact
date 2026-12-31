@@ -117,14 +117,14 @@ async def world(app: FastAPI) -> AsyncIterator[World]:
         yield World(app, http, people, cookies, pools)
 
 
-async def test_it_reads_the_chats_project_whole_and_no_other(world: World) -> None:
+async def test_it_reads_the_chats_project_whole_and_another_only_once_its_person_allows_it(world: World) -> None:
     mine = await world.token()
     get = world.http.get
     assert (await get(f"/api/v1/runs/{RUN}", headers=mine)).json()["id"] == RUN
     assert (await get(f"/api/v1/artifacts/runs/{RUN}/steps/chat/1/log.txt", headers=mine)).text == LOG
     assert (await get("/api/v1/projects/fact/tasks", headers=mine)).status_code == HTTPStatus.OK
     assert [each["name"] for each in (await get("/api/v1/projects", headers=mine)).json()] == ["fact"]
-    assert await world.status("/api/v1/projects/remote", mine) == HTTPStatus.NOT_FOUND
+    assert await world.status("/api/v1/projects/remote", mine) == HTTPStatus.PRECONDITION_REQUIRED
     assert await world.status("/api/v1/projects/remote", cookie_headers(world.cookies["ada"])) == HTTPStatus.OK
 
 

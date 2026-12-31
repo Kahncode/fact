@@ -33,6 +33,8 @@ from typing import Annotated
 
 from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.chat_about import chat_about
@@ -55,7 +57,14 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 @router.post(
     "/projects/{project}/planning-sessions",
-    dependencies=[project("write", by_project())],
+    dependencies=[
+        project("write", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Start a new chat in {}", "Started a new chat in {}", words.WRITTEN),
+            starts_run=True,
+        ),
+    ],
     status_code=status.HTTP_201_CREATED,
 )
 async def new_session(project: str, body: SessionIn, request: Request, session: Session) -> PlanningStarted:
@@ -90,7 +99,15 @@ async def new_session(project: str, body: SessionIn, request: Request, session: 
 
 @router.post(
     "/projects/{project}/tasks/{key:path}/plan",
-    dependencies=[project("write", by_task())],
+    dependencies=[
+        project("write", by_task()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Start a chat on {}", "Started a chat on {}", ""),
+            own=True,
+            starts_run=True,
+        ),
+    ],
     status_code=status.HTTP_201_CREATED,
 )
 async def plan_task(

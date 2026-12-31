@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import { PlanningChat } from "@/routes/plan";
 import { RUN, SENT, SESSION, STARTED, TASK } from "@/routes/plan.fixtures";
+import { noRequests } from "@/test/chat-requests";
 import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -42,6 +43,7 @@ function serveStarting() {
     http.get("/api/v1/runs/{run_id}/session", ({ response }) =>
       response(200).json({ ...STARTING, phase: state.phase }),
     ),
+    noRequests,
     http.get("/api/v1/runs/{run_id}/conversation", ({ response }) => response(200).json([])),
     http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
       sent.push((await request.json()).text);

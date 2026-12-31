@@ -15,7 +15,7 @@ visitor reads a public one.
 from enum import StrEnum
 
 from route_matrix_client import PEOPLE, Outcome, Who
-from route_matrix_seed import API_TOKENS, CHAT_TOKEN
+from route_matrix_seed import API_TOKENS
 
 PASS, UNAUTHORIZED, FORBIDDEN, NOT_FOUND = Outcome.PASS, Outcome.UNAUTHORIZED, Outcome.FORBIDDEN, Outcome.NOT_FOUND
 
@@ -112,19 +112,36 @@ def _token(rule: Rule, who: Who, case: ProjectCase, method: str) -> Outcome:
     Return what a person's API token gets: what its person gets, without Admin as if they had no admin right.
 
     A Read token is refused every method but GET and HEAD on a route that reads a credential; no token makes a token,
-    and registering a project takes Admin. A chat's has its person's role on the chat's project, the private one, alone.
+    and registering a project takes Admin. A chat's is `_chat`'s.
     """
     name, write, admin = API_TOKENS[who]
     person = Who(name)
     acts_as = person if admin else _ACTS_AS.get(person, person)
-    if who == CHAT_TOKEN and case is not ProjectCase.PRIVATE:
-        acts_as = Who.USER
     found = expect(rule, acts_as, case, method)
     if found is not UNAUTHORIZED and not write and method not in _READS:
         return FORBIDDEN
     if rule in _NEVER_TOKENS or (rule is Rule.HOME_ADMIN and not admin):
         return FORBIDDEN
     return found
+
+
+_ASKABLE = {*_PROJECT_RULES, *_POOL_RULES}  # what a chat's token may write through
+
+
+def chat_expects(rule: Rule, case: ProjectCase, method: str, *, never: bool, itself: bool) -> Outcome:
+    """
+    Return what a chat's token gets, its person an admin of the public and the private project, the chat's own.
+
+    Reads and writes pass auth as theirs do, or ask first (428, which is no refusal of auth's), another project too;
+    `never`: a write no chat makes, `itself`: none on the chat itself. The factory's controls are never a chat's.
+    """
+    found = expect(rule, Who.ADMIN, case, method)
+    if rule in _NEVER_TOKENS or rule is Rule.HOME_ADMIN:
+        return FORBIDDEN
+    writes = method not in _READS and found is PASS and rule is not Rule.OPEN
+    mine = case is ProjectCase.PRIVATE
+    refused = rule not in _ASKABLE or (mine and (never or itself))
+    return FORBIDDEN if writes and refused else found
 
 
 def expect(rule: Rule, who: Who, case: ProjectCase, method: str) -> Outcome:

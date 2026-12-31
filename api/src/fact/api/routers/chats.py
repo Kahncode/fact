@@ -16,6 +16,7 @@ from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.chat_about import chat_about
@@ -93,7 +94,7 @@ async def every_chat_history(
 
 @router.post(
     "/runs/{run_id}/chat/read",
-    dependencies=[project("write", by_run())],
+    dependencies=[project("write", by_run()), chat_act(ChatLevel.NEVER)],
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def read_chat(run_id: str, request: Request, session: Session) -> Response:

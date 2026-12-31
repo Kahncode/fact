@@ -29,7 +29,9 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
 from fact.api.auth.access import Action, Viewer, access_of, listed_ids
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.budgets import now, spends
@@ -117,7 +119,20 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
     return await projects_out(session, projects, request.state.viewer, request.app.state.settings)
 
 
-@router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
+@router.get(
+    "/projects/{project}",
+    dependencies=[
+        project("read", by_project(), anonymous=True),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Delete the project {}",
+                "Deleted the project {}",
+                f"Everything fact holds of it goes. GitHub stays. This cannot be undone. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await project_or_404(session, project)
     out = await project_out(session, row, request.state.viewer, request.app.state.settings)
@@ -174,7 +189,20 @@ async def delete_project(
     background.add_task(delete_namespace, state.temporal, project)
 
 
-@router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/pause",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Pause the project {}",
+                "Paused the project {}",
+                f"Nothing starts by itself until someone resumes it. Runs already going continue. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def pause_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Start nothing in the project by itself; runs already going continue, and Run now still starts."""
     row = await project_or_404(session, project, lock=True)
@@ -188,7 +216,20 @@ async def pause_project(project: str, request: Request, session: Session, backgr
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
-@router.post("/projects/{project}/resume", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/resume",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Resume the project {}",
+                "Resumed the project {}",
+                f"fact starts its work by itself again. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response."""
     row = await project_or_404(session, project, lock=True)
@@ -204,7 +245,20 @@ async def resume_project(project: str, request: Request, session: Session, backg
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
-@router.post("/projects/{project}/budget/lift", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/budget/lift",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Lift the budget of {} for today",
+                "Lifted the budget of {} for the day",
+                f"What it held goes on, and spends past the daily budget. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def lift_budget(project: str, request: Request, session: Session, background: BackgroundTasks) -> DaySpend | None:
     """Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response."""
     row = await project_or_404(session, project)

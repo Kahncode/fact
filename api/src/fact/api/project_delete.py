@@ -2,7 +2,7 @@
 Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
-upgrade restarts, lost-run records, chats' tokens and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
+upgrade restarts, lost-run records, chats' tokens, requests (another project's chats' about it too) and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its pools' heartbeats, its checks due (`push_checks`), its audit log rows, its repositories and the project row. Its pools' tokens are revoked, their rows
 kept, so that the API can tell the runners still holding them. It refuses (`ProjectBusyError`) a project with an open run; the project row
@@ -28,6 +28,7 @@ from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.auth_models import ApiToken, ChatWriter
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
+from fact.core.chat_request_models import ChatGrant, ChatRequest
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import ChatUpload, PendingInstruction, TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES
@@ -96,6 +97,10 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
         PoolAuditEntry,
     ):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
+    asked = (ChatRequest.project_id == project.id) | (ChatRequest.about_id == project.id)
+    await _bulk(session, delete(ChatRequest).where(asked))
+    given = (ChatGrant.project_id == project.id) | (ChatGrant.granted_project_id == project.id)
+    await _bulk(session, delete(ChatGrant).where(given))
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     given = ScoringRunTarget.run_id.in_(runs) | ScoringRunTarget.scoring_run_id.in_(runs)
     await _bulk(session, delete(ScoringRunTarget).where(given))

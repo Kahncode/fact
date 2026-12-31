@@ -20,6 +20,8 @@ allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here d
 A person by an API token passes as their narrowed viewer (`fact.api.auth.api_tokens`); a policy marked `session`
 (`account()`, making a pool token) refuses it with 403, and so does `home_admin()` without Admin.
 
+A chat's token passes as its person in the chat's projects, asking them first when it must (`fact.api.auth.chat_gate`).
+
 An anonymous visitor (no credential) passes only `project(read, resolver, anonymous=True)`, the reads a public
 project's pages make, and `stream()` for one public project's topic (`docs/spec/access.md`, Public projects); on every
 other route it is 401. Every response about a public project is marked `no_store` on the request's state, which
@@ -38,6 +40,7 @@ from http import HTTPStatus
 from fact.api.auth import api_tokens
 from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.chat_gate import pass_or_ask, require_project
 from fact.api.auth.deploy_job import refuse_unless_deploy
 from fact.api.auth.guard import INVALID, READ_METHODS, SIGNED_OUT, presigned_url, unauthorized
 from fact.api.auth.pool_writer import _pool_writer
@@ -112,6 +115,15 @@ class Policy:
         """Whether a request without a credential reaches this policy (the class guard reads it)."""
         return self.policy_type is PolicyType.STREAM or (self.policy_type is PolicyType.PROJECT and self.anonymous)
 
+    @property
+    def admits_chat(self) -> bool:
+        """Whether a chat's token may ever write through it: a project's, never the factory's or the person's account."""
+        return self.policy_type in {PolicyType.PROJECT, PolicyType.POOL_WRITER} and not self.session
+
+    @property
+    def needs(self) -> Action | None:  # a pool's pause is its project's `admin`'s
+        return Action.ADMIN if self.policy_type is PolicyType.POOL_WRITER else self.action
+
     async def __call__(self, request: Request) -> Viewer:
         caller: Caller | None = getattr(request.state, "caller", None)
         self._limited(caller)
@@ -135,6 +147,8 @@ class Policy:
             _require(self.policy_type, viewer)
         if self.pool and viewer.pools is None:
             raise HTTPException(HTTPStatus.FORBIDDEN, SERVES_NO_POOL)
+        if request.method not in READ_METHODS:
+            viewer = await pass_or_ask(request, viewer, self.needs, reachable=self.admits_chat)
         request.state.viewer = viewer
         return viewer
 
@@ -176,6 +190,7 @@ class Policy:
             if is_factory_admin(viewer):
                 return
             raise not_found()
+        await require_project(request, viewer, found)
         if not can(viewer, found, self.action):
             if self.action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
                 raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")

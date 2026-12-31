@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
 import type { Schemas } from "@/api/client";
+import { noRequests } from "@/test/chat-requests";
 import { runDetail, step, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
@@ -213,6 +214,7 @@ export function serve(
     ),
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
     http.get("/api/v1/runs/{run_id}/session", ({ response }) => response(200).json(session)),
+    noRequests,
     http.get("/api/v1/runs/{run_id}/conversation", ({ response }) => response(200).json(MESSAGES)),
     http.get("/api/v1/projects/{project}/commands", ({ response }) =>
       response(200).json({ harness: null, commands: [] }),

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { runChoicesQuery } from "@/api/chat-choice-queries";
+import type { Schemas } from "@/api/client";
 import { NewChatButton } from "@/components/chats/new-chat";
 import type { ChatSource, Rest } from "@/components/plan/chat-source";
 import { Composer } from "@/components/plan/composer";
@@ -25,6 +26,7 @@ export function RestingComposer({
   source,
   rest,
   asked,
+  requests,
   reading,
   buttons,
   refusal,
@@ -34,6 +36,8 @@ export function RestingComposer({
   rest: Rest;
   /** What a draft's agent asked and nobody answered. */
   asked: readonly ChatQuestion[];
+  /** What its agent asked to do in fact; answering starts the chat's next run. */
+  requests: Schemas["ChatRequests"] | undefined;
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
   /** What sends the answer a draft proposes. */
@@ -72,6 +76,7 @@ export function RestingComposer({
             }
           : undefined
       }
+      acting={source.runId ? { runId: source.runId, requests, switches: draft } : undefined}
       canSend
       sending={restart.isPending}
       sendPrimary={rest !== "in_review" && !after}

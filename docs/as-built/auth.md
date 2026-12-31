@@ -175,15 +175,46 @@ The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**
 
 ### A chat's token
 
-A chat's agent reads its project through the API with an API token fact makes for it ([what a chat may do in fact](../spec/chat-access.md)). It is an `api_tokens` row with a `run_id`, the chat's run. `fact.api.auth.chat_tokens` makes it, one per person and run, when the run's runner asks ([runner credentials](runner-access.md#a-chats-token)).
+A chat's agent reads and acts in fact through the API with an API token fact makes for it ([what a chat may do in fact](../spec/chat-access.md)). It is an `api_tokens` row with a `run_id`, the chat's run. `fact.api.auth.chat_tokens` makes it, one per person and run, when the run's runner asks ([runner credentials](runner-access.md#a-chats-token)).
 
-It only reads, without Admin. `api_tokens.narrow` keeps the person's role on the run's project alone, so another private project is 404, a list across projects shows that one, and a public project reads as for any visitor. A factory admin with no role on the project gets no more from it than a visitor.
+It writes, with the person's admin role, on the projects its chat has: the run's, and those the person allowed in that chat. `api_tokens.narrow` keeps their roles on these alone, so a list across projects shows only them. A factory admin counts as `admin` on them and as nothing elsewhere, so the factory's own controls refuse it (403).
+
+A call about another project asks the person for that project when they can read it, a public one included, and is 404 otherwise. Every write goes through [the chat's gate](#what-a-chats-agent-may-do).
 
 It ends with its run: `api_tokens.use` reads the run's status at each call and refuses the token (401) once it is finished, however it ended. Why at the call: no path that ends a run can forget to revoke. It also expires a day after it was last asked for, so a run that never ends leaves none alive.
 
 Its value is an HMAC of the run and the person, keyed by the API's session secret, and not random. Why: a later turn or a retry gets the same token, while the database still holds only its hash.
 
 The API tokens page and its routes neither list nor revoke it. Deleting the project deletes it with its run.
+
+### What a chat's agent may do
+
+Each write route declares its level for a chat beside its policy, with `chat_act(level, wording)` (`fact.api.auth.chat_acts`):
+
+| Level | The gate |
+| --- | --- |
+| `EASY` | asks once per route, chat and person |
+| `CONSEQUENCES` | asks each time; a route that declares nothing is this |
+| `NEVER` | refuses (403): the person does it in fact |
+
+A route whose policy needs `admin` asks each time, whatever it declares. `own=True` also refuses the chat's own run, task or gate, and `starts_run=True` counts toward the 10 runs after which each start asks. A call that starts several runs, such as a comparison, counts as one. `api/route-policies.json` lists every write route with its level, and a test compares it.
+
+`wording` builds fact's words for the call from the database: a sentence and its linked object. Without one, the words are the route's description and its object. A text the agent wrote is said to be there, never quoted. Why: a steered agent cannot describe an action as another.
+
+The gate (`fact.api.auth.chat_gate`) runs in the route's policy, after the person's role allowed the call:
+
+1. It checks the body as the route will, so a call the route refuses (422) is never asked about.
+2. It locks the chat's first run, then looks for the same call: method, path, query and body, hashed. An allowed one goes through once, and an open one answers the same request again.
+3. Otherwise what the person allowed before in the chat decides (`chat_grants`): that action, or Allow all actions.
+4. When none does, nothing happens. The call is kept in `chat_requests` and answered 428, with the request's id (`needs_person`) and the path to wait at (`wait`).
+
+Why 428: an agent must tell it from a refusal (403), and no other route of fact's answers it.
+
+A call let through is a row too, `acting` until `ChatActMiddleware` records it as `done` or `failed`. A failed call has used its Allow, and asks again. The audit entry is under the person's name, with the chat, the request and how it was allowed (`once`, `chat` or `allow_all`) in its `detail`. When the route wrote no entry, the middleware writes `chat.act`.
+
+A chat is named by its first run (`fact.api.auth.chat_scope`), so what was allowed holds over the runs its messages start. A later chat on the same task starts with nothing allowed.
+
+How the person answers and how the agent hears of it: [a request to act](interactive-sessions.md#a-request-to-act).
 
 ## The session cookie
 

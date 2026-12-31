@@ -10,6 +10,8 @@ quiet, or caught up a few minutes ago. A project still onboarding goes live if i
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -34,7 +36,10 @@ class CatchUpOut(BaseModel):
 @router.post(
     "/projects/{project}/catch-up",
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[project("write", by_project())],
+    dependencies=[
+        project("write", by_project()),
+        chat_act(ChatLevel.EASY, words.says("Read {} again from GitHub", "Read {} again from GitHub", words.AGAIN)),
+    ],
 )
 async def catch_up_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> CatchUpOut:
     """Read a quiet project again from GitHub after the response, at most once every few minutes."""

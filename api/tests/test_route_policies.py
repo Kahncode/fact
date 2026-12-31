@@ -89,6 +89,7 @@ def _mismatched(route: Route) -> str:
         "token_id": "1",
         "comparison_id": "1",
         "file_id": "nope",
+        "request_id": "nope",
         "owner": "nope",  # a repository, as `{owner}/{name}`
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)

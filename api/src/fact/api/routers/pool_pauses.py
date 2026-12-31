@@ -20,7 +20,9 @@ from typing import Annotated
 
 from fact.api import audit, pool_pauses
 from fact.api.auth import POOL, USER
+from fact.api.auth import chat_words as words
 from fact.api.auth.authenticator import MACHINE_HEADER, Caller
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.policy import pool_writer
 from fact.api.authors import LOCAL_AUTHOR, author_of
@@ -88,7 +90,18 @@ async def pause_pool(  # noqa: PLR0913, PLR0917 - the route's parameters
 
 
 @router.delete(
-    "/pools/{project}/{pool}/pause", status_code=status.HTTP_204_NO_CONTENT, dependencies=[USER, pool_writer()]
+    "/pools/{project}/{pool}/pause",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        USER,
+        pool_writer(),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Resume a runner pool of {}", "Resumed a runner pool of {}", f"Its waiting work starts. {words.ADMIN}"
+            ),
+        ),
+    ],
 )
 async def clear_pool_pause(
     project: str, pool: str, request: Request, session: Session, background: BackgroundTasks

@@ -1,11 +1,12 @@
 // Chats: one chat in full (web/src/components/chats/open-chat.tsx, plan/chat-page.tsx; docs/spec/ui-chats.md,
 // Planning view, AI edit; docs/spec/planning-sessions.md): a planning session with its plan, an AI edit ending with its
 // PR's card, a gate's chat, a chat on a task or on results. Its states are in chat-states.js,
-// chat-live.js, chat-states-more.js, chat-files.js, chat-attach.js, chat-gate.js and chat-results.js, by name.
+// chat-live.js, chat-states-more.js, chat-files.js, chat-attach.js, chat-requests.js, chat-gate.js and chat-results.js, by name.
 (() => {
   const M = MK_CHATS;
   const ORDER = [
     "New chat", "New chat: model picker open", "New chat: no pool can run it", "First message sent", "Answering", "Background work", "Your turn with a question", "Your turn: back on an answered question", "Your turn: the question folded", "Your turn: several options", "Your turn: an open question",
+    "Asks to act: consequences", "Asks to act: easy to undo", "Asks to act: another project", "Asks to act: admin, Allow all on", "Allow all actions in the menu",
     "Dictating", "Dictating: microphone refused", "Command menu", "Other chats are ready", "Ready to commit", "Ready to commit: spec alone", "Ready to commit: tasks and a .fact/ change", "Ready to update its task", "Plan: a task opened", "Committing", "Paused", "Commit failed", "Plan committed", "Plan committed, its PR in review", "Draft", "Turn failed",
     "Shows a picture", "Shows a page", "Page full screen", "Shows a text and another file", "Text full screen", "File uploading", "File deleted", "File not shown",
     "Files attached", "Attached file uploading", "Attached file refused", "Message with files",
