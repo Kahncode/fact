@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useRevokePoolToken } from "@/api/pool-queries";
+import { CodeSpans } from "@/components/code-spans";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Field, Fields } from "@/components/settings/fields";
@@ -16,7 +17,7 @@ import { harnessSignIns, runnerState, runTypeLabel, type Pool, type Runner } fro
 import { cn } from "@/lib/utils";
 
 // A pool card's runners (docs/spec/ui-settings.md, Runners): one row per runner, which is one connection and its token
-// (its machine id, its free slots, a harness that cannot sign in, the runs it holds, its state and Remove), then one per
+// (its machine id, its free slots, a harness that cannot sign in, the runs it holds, its state, over what stops it, and Remove), then one per
 // token made and never joined, "Waiting to connect", with Cancel. A runner's chevron opens the rest: how it runs the
 // pool, its version, how its harnesses sign in. The row of one not connected opens what connects it (`onOpen`), from
 // anywhere in it but its own button. While the project is quiet its runners are all Idle, and their rows lead nowhere.
@@ -148,9 +149,9 @@ function RunnerRow({
   const { runner, token } = row;
   const name = token ? token.name : runner.machine_id;
   const leads = opens(row, onOpen, quiet);
-  const state = runner
+  const state: ReturnType<typeof runnerState> = runner
     ? runnerState(runner, quiet)
-    : { status: "queued" as const, label: "Waiting to connect" };
+    : { status: "queued", label: "Waiting to connect" };
   return (
     <li
       aria-label={name}
@@ -208,6 +209,11 @@ function RunnerRow({
           </Button>
         )}
       </div>
+      {state.why && (
+        <p className="w-full text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+          <CodeSpans text={state.why} />
+        </p>
+      )}
       {runner && detailed && <RunnerDetails id={details} runner={runner} />}
     </li>
   );

@@ -75,16 +75,22 @@ export function nextRunnerName(pool: Pool | undefined): string {
 export const IDLE = { status: "queued", label: "Idle" } as const;
 
 /**
- * A runner's state: Connected, Disconnected, Loading the project, why the project does not run, what holds it (Docker
- * down), or Idle while its project is `quiet`.
+ * A runner's state in a word or two (Connected, Disconnected, Loading the project, Failed to load, Stopped, On hold, or
+ * Idle while its project is `quiet`), and in `why` the runner's own text on what stops it, of any length.
  */
-export function runnerState(runner: Runner, quiet = false): { status: Status; label: string } {
+export function runnerState(
+  runner: Runner,
+  quiet = false,
+): { status: Status; label: string; why?: string | null | undefined } {
   if (quiet) return IDLE;
   if (!runner.connected) return { status: "queued", label: "Disconnected" };
   if (runner.serving_state === "loading")
     return { status: "running", label: "Loading the project" };
-  if (runner.serving_state) return { status: "failed", label: runner.hold ?? "Not running" };
-  if (runner.hold) return { status: "waiting", label: runner.hold };
+  if (runner.serving_state) {
+    const label = runner.serving_state === "failed" ? "Failed to load" : "Stopped";
+    return { status: "failed", label, why: runner.hold };
+  }
+  if (runner.hold) return { status: "waiting", label: "On hold", why: runner.hold };
   return { status: "passed", label: "Connected" };
 }
 
