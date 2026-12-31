@@ -47,8 +47,9 @@ with that one's variant or default. Every session of `ship` stays on the workflo
 harness given to its call would move classify too.
 
 `ship`'s classifier (`_classifier.py`) asks a decision model on OpenRouter, the classify session's questions about the
-same change. The PR's `## Review` compares the two; the model decides nothing, and without `OPENROUTER_API_KEY` on the
-runner, or without a valid answer, the section says why there is none (`fact.sdk.classifier`).
+same change. The PR's `## Review` compares the two, and a change both ask a review for waits for a person. Without
+`OPENROUTER_API_KEY` on the runner, or without a valid answer, the section says why there is none
+(`fact.sdk.classifier`).
 """
 
 import json
@@ -147,8 +148,8 @@ class Standard(Workflow):
         ),
         classifier=Script(
             "Classify (Jev)",
-            description="Asks Jev, a decision model, whether the change needs a person's review, to compare its answer"
-            " with the LLM's. It decides nothing.",
+            description="Asks Jev, a decision model, whether the change needs a person's review. When it and the LLM"
+            " both say yes, a person reviews it.",
             run=["python3", "-I", "-c", ASK_CLASSIFIER, json.dumps(CLASSIFIER)],
             input=ClassifierInput,
             output=ClassifierAnswer,

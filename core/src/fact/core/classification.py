@@ -4,7 +4,8 @@ What classify decides for a change set, and what it decides from (`docs/spec/cha
 `classify_signals` raises `ClassifySignal`s with no LLM; a read-only agent session rates risk, door and security; the
 workflow combines them into a `Classification`, which labels the PRs and fills their `## Review` section. What it
 decides by is the `ChangeSet` step's `classify` argument, a `ClassifyRules`. A classifier model may answer the same
-questions beside the session (`ClassifierAnswer`): it is shown in the PR and decides nothing.
+questions beside the session (`ClassifierAnswer`): alone it decides nothing, but a change set both ask a review for
+waits for a person whatever the step's `on_green` (`both_ask_for_review`).
 """
 
 from typing import Annotated, Literal, Self
@@ -41,7 +42,7 @@ class ClassifyRules(_Model):
     always_review_paths: list[str] = Field(default_factory=list)  # never merged without a person: `.github/**`
     review_spec_ambiguous: bool = True  # a change whose implementation found the spec ambiguous needs a person
     # wait for a person before they merge, even under `on_green="merge_all"`: the deploy's own code, such as
-    # `.railway/**`; `always_review_paths` still merges under `merge_all`, with a comment after the merge
+    # `.railway/**`; `always_review_paths` still merges under `merge_all`
     review_before_merge_paths: list[str] = Field(default_factory=list)
 
 
@@ -160,4 +161,16 @@ class Classification(_Model):
     door_confidence: Confidence | None = None
     security_findings: list[SecurityFinding] = Field(default_factory=list)
     security_confidence: Confidence | None = None  # in there being a security problem, or none
-    classifier: ClassifierAnswer | None = None  # shown beside the session's answers; it decided nothing
+    classifier: ClassifierAnswer | None = None  # beside the session's answers; the route is decided without it
+
+
+def both_ask_for_review(classification: Classification) -> bool:
+    """Whether the classify session and the classifier each ask for a review by their own answers, signals aside."""
+    session, classifier = classification, classification.classifier
+    if session.risk is None or session.door is None or classifier is None:
+        return False
+    if classifier.risk is None or classifier.door is None:
+        return False
+    return asks_for_review(
+        session.risk, session.door, security_concern=bool(session.security_findings)
+    ) and asks_for_review(classifier.risk, classifier.door, security_concern=bool(classifier.security_concern))

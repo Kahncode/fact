@@ -40,7 +40,7 @@ Why: filled from earlier answers, a description said a criterion was unmet after
 
 | Argument | Default | What it decides |
 | --- | --- | --- |
-| `on_green` | `merge` | `merge`: classify, merge an `auto_merge` change set, wait for a review otherwise. `merge_all`: classify, then merge, and ask for the review afterwards. `wait`: no classify, always wait for a review |
+| `on_green` | `merge` | `merge`: classify, merge an `auto_merge` change set, wait for a review otherwise. `merge_all`: classify, then merge whatever it says, telling nobody. `wait`: no classify, always wait for a review |
 | `auto_merge` | on | Off, even a change set routed `auto_merge` waits for a review |
 | `merge_method` | `squash` | `squash`, `merge` or `rebase` |
 | `classify` | no paths | The `ClassifyRules`: `schema_paths`, `api_paths`, `always_review_paths`, `review_before_merge_paths`, and `review_spec_ambiguous` (on) |
@@ -48,7 +48,7 @@ Why: filled from earlier answers, a description said a criterion was unmet after
 | `max_ci_fixes` | 2 | Fix sessions for CI |
 | `max_approved_syncs` | 5 | Base merges after an approval |
 
-The project's own `classify:` paths in `project.yaml` are added to the step's: both apply. A path in `review_before_merge_paths` waits for a person even under `merge_all`, and so does an unmet acceptance criterion.
+The project's own `classify:` paths in `project.yaml` are added to the step's: both apply. A path in `review_before_merge_paths` waits for a person even under `merge_all`, and so do an unmet acceptance criterion and a change set both the classify session and the classifier ask a review for.
 
 ## CI
 
@@ -123,7 +123,9 @@ Assumptions alone never force a review.
 
 - **Rules first, with no model.** The path globs match the files GitHub lists for each PR, never the workspace's git, which the agent controls. The globs come from the version the run runs, never from its branch: a run must not edit the rules it is judged by.
 - **Then one read-only session** with the project's prompt (`.fact/prompts/classify.md`), the diff, the task, its criteria as last judged and the review's result. It answers risk, door and security findings, each with a reason.
-- **A classifier model is tried beside it** on the same change sets, asked the same risk, door and security questions at the same moment. It decides nothing, and it never fails or holds a run: without its key, or when its call fails or the diff does not fit, the `## Review` section says it gave no answer and why. It runs as part of the project's workflow, on the project's own key, and what it costs counts in the run. Why: a decision model costs far less than a session, but gives no reasons and can be steered by the text it judges, so it is compared before anything relies on it.
+- **A classifier model is asked beside it** on the same change sets, asked the same risk, door and security questions at the same moment. Alone it decides nothing, and it never fails a run: without its key, or when its call fails or the diff does not fit, the `## Review` section says it gave no answer and why. It runs as part of the project's workflow, on the project's own key, and what it costs counts in the run. Why: a decision model costs far less than a session, but gives no reasons and can be steered by the text it judges, so it never sends a change to a person by itself.
+- **When both ask for a review, a person reviews it**, even under `merge_all`. Why: rules on paths flagged most changes and were ignored, while the two judges together picked out the few risky ones. Up to 31 Dec 2026 they agreed on 6 of the 48 change sets both had rated.
+- **Size is no risk by itself**: neither is told that a large change is risky, since a large change is the one a person reviews least well. The mistake feared must be named.
 - **The two are compared in the PR**: the `## Review` section shows the session's and the classifier's answers side by side, each with its confidence and whether it would ask for a review. The session states its confidence itself, so it is not a probability like the classifier's, and the section says so.
 - **What it writes**: the label `fact:auto-merge` or `fact:needs-review` on every PR, and the `## Review` section with the signals, the ratings and their reasons, the assumptions and the findings.
 
