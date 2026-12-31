@@ -55,7 +55,7 @@ class SandboxError(RuntimeError):
 
 
 class DockerUnavailableError(RuntimeError):
-    """`docker info` fails: a runner cannot serve the `docker` pool until it answers (it holds its slots meanwhile)."""
+    """Docker does not work: a runner cannot serve the `docker` pool until it does (it holds its slots meanwhile)."""
 
 
 @dataclass(frozen=True)

@@ -105,7 +105,7 @@ Only runners build images. A version can thus be made current on one runner whil
 
 An image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the folder's file paths and contents, and carries fact's labels. A tag that exists is not built again, so a rebuild with nothing changed is free. The names are in `core/src/fact/core/sandboxes.py`, which `fact cleanup` and a runner's own cleanup share: an image no remaining project version names goes once its version drained ([the factory CLI](factory-cli.md), What a runner removes by itself).
 
-The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a chat that changes it fails before its PR.
+The folders are checked before Docker is asked, so a missing one is refused even without Docker. A folder missing or a build that fails for its own reasons refuses the version ([workflow versions](workflow-versions.md), Refused versions). Build output goes to the worker's log. `fact.sdk.check` reports a sandbox a workflow or `default_sandbox` names that has no `Dockerfile`, so a chat that changes it fails before its PR.
 
 ### The stock image
 
@@ -133,11 +133,22 @@ In a GitHub runners job every image comes from GitHub's cache. One whose layers 
 
 ## Without Docker
 
-A runner without Docker stays up. It runs `docker info` at its start and at each config round, when it serves a `docker` pool.
+A runner without Docker stays up. It runs `docker info` at its start and every `worker.config_poll_seconds`, when it serves a `docker` pool (`docker_watch.py`, a loop of its own: a config round can wait an hour for an image build).
 
-While that fails, it holds those pools: 0 free slots in its heartbeat, with the reason, and no poll for a run. It sends one `machine` refusal for itself, however many projects it cannot load.
+`docker info` can answer while no container starts, so the runner also tries one test container (`container_check.py`, of an image fact built, never pulled):
 
-Once Docker answers, it lifts the hold and resolves the refusal, and the round loads the projects it could not load before.
+- at its start;
+- as soon as a `docker` command hangs for 60 s or is failed by Docker: a 5xx, no daemon, or `docker run` exiting 125 (`runners/docker_failures.py`). One that starts means a one-off, and nothing changes;
+- before an image build, and after one that fails;
+- at each check while the pools are held.
+
+A command that starts a container is given 60 s, one that deletes or fills a volume 300 s. A check in a throwaway container that does not answer fails the step, and is never read as "the tool is missing".
+
+While either fails, it holds those pools: 0 free slots in its heartbeat, with the reason, and no poll for a run. It sends one `machine` refusal for itself, however many projects it cannot load.
+
+Once a container starts, it lifts the hold and resolves the refusal, and the next config round loads the projects it could not load before.
+
+An image build fails for Docker's sake when its own error says so or when no test container starts after it: a `machine` refusal, tried again each round (`sandbox_builds.py`). Any other failed build is the project's, settled until its next commit.
 
 ## The repository cache
 

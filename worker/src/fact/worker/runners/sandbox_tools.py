@@ -47,8 +47,8 @@ async def _runs(volume: str, image: str) -> bool:
     """Whether the volume's betterleaks runs and is the pinned version, checked in a throwaway container."""
     readonly = f"type=volume,source={volume},target={TOOLS},readonly"
     args = ["run", "--rm", "--network", "none", "--mount", readonly, "--entrypoint", str(BETTERLEAKS), image, "version"]
-    code, lines = await docker_cli.docker(args)
-    return code == 0 and any(line.strip() == betterleaks.VERSION for line in lines)
+    ran, lines = await docker_cli.runs(args)
+    return ran and any(line.strip() == betterleaks.VERSION for line in lines)
 
 
 async def ensure_volume(settings: Settings, image: str) -> str:
@@ -75,7 +75,9 @@ async def _fill(settings: Settings, image: str, volume: str, platform: str) -> s
     fill = ["container", "create", "--name", filler, "--mount", f"type=volume,source={volume},target={_FILL}"]
     await docker_cli.docker_ok([*fill, image, "true"])  # never started: it only receives the file
     try:
-        await docker_cli.docker_ok(["cp", str(binary), f"{filler}:{_FILL / BETTERLEAKS.name}"])
+        await docker_cli.docker_ok(
+            ["cp", str(binary), f"{filler}:{_FILL / BETTERLEAKS.name}"], docker_cli.REMOVE_TIMEOUT
+        )
     finally:
         await docker_cli.docker(["rm", "--force", filler])
     if not await _runs(volume, image):

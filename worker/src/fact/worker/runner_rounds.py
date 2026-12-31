@@ -1,14 +1,13 @@
 """
-A runner's config rounds (`config_versions.py`), each first checking its machine.
+A runner's config rounds (`config_versions.py`), each first bringing its pools up to date.
 
-Each round checks Docker, switches its pools' types, serves the versions running here on the pools joined since
+Each round switches its pools' types, serves the versions running here on the pools joined since
 (`joined_pools.py`) and the built-in workflows of its projects (`builtin_versions.py`), then looks for each project's new version.
 """
 
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import BuiltinVersions
 from fact.worker.config_versions import ConfigVersions
-from fact.worker.docker_watch import DockerWatch
 from fact.worker.generation import Served, still_newest
 from fact.worker.joined_pools import join_pools
 from fact.worker.pool_switch import switch_pools
@@ -25,14 +24,13 @@ def config_rounds(  # noqa: PLR0913 - what its rounds act on
     bases: Bases,
     factory: str,
     *,
-    parts: tuple[RunnerPools, DockerWatch, BuiltinVersions],
+    parts: tuple[RunnerPools, BuiltinVersions],
 ) -> ConfigVersions:
-    """Return the runner's config rounds: each first checks Docker, switches pools and serves the built-in workflows."""
-    (pools, docker_watch, builtins), settings = parts, workers.settings
+    """Return the runner's config rounds: each first switches pools and serves the built-in workflows."""
+    (pools, builtins), settings = parts, workers.settings
     machine_ = workers.machine
 
     async def before_round() -> None:
-        await docker_watch.check()
         served_now = [*versions.current.values(), *versions.draining.values(), *builtins.on_pools.values()]
         await switch_pools(pools, served_now, machine_.images)
         await join_pools(workers)
