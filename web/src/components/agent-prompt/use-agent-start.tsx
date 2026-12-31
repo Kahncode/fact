@@ -54,6 +54,7 @@ export function useAgentStart({
         title={label}
         project={project}
         chat={chat}
+        why={off}
         onClose={() => {
           setOpen(false);
         }}
