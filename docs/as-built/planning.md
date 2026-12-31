@@ -6,8 +6,8 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 
 | Route | What it does |
 | --- | --- |
-| `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
-| `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it |
+| `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run. With `about`, a [chat on results](gate-and-results-chats.md#a-chat-on-results) |
+| `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it. A [gate's chat and a chat on results](gate-and-results-chats.md) go on by it too |
 
 Both run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
 

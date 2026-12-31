@@ -147,7 +147,7 @@ The worker reports each version's choices with its repositories, and what each n
 
 ## One of several harnesses
 
-A chat without `choices` may run on `first_usable([...])`, as fact's built-in chats do: Opus, else Astra (`sdk/src/fact/sdk/interactive_harness.py`). The project check wants `resume` of each harness listed, and refuses a function there.
+A chat without `choices` may run on `first_usable([...])`, as AI edit does: Opus, else Astra (`sdk/src/fact/sdk/interactive_harness.py`). The project check wants `resume` of each harness listed, and refuses a function there.
 
 The machine is asked before each turn, the harness that ran the session first, so the chat stays on it while its machine has it. The draft's saved session names it (`SavedSession.harness`), for the next run and for a prepared session.
 
@@ -197,7 +197,7 @@ A person's name there is their GitHub login, `factory admin` for someone without
 
 ## Commands
 
-The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of a planning chat shows as its menu, before the chat's first message too. AI edit, a gate's chat and a chat on results run at the workspace root, where the repository's skills do not load, so they have no menu.
+The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of every chat but AI edit shows as its menu, before the chat's first message too. AI edit runs at the workspace root, where the repository's skills do not load, so it has no menu.
 
 ## Routes
 
