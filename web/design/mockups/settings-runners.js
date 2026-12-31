@@ -5,14 +5,14 @@
   const P = SETTINGS_PARTS;
   const SINCE = "Dec 23, 2026, 10:42:05 AM";
   const run = (id, title) => `<li><a class="fx-link-mono" href="#"${go("run")}>${id.slice(0, 8)}</a> ${title}</li>`;
-  /** atlas's runners: [machine, name, runs as, slots, free, shared, runs, last seen, version, state, status, how each harness signs in]. */
+  /** atlas's runners: [machine, name, runs as, slots, free, shared, runs, last seen, version, state, status, how each harness signs in, why it is held]. */
   const RUNNERS = {
     mbp: ["ada-mbp", "Runner 1", "Docker", 2, 1, false, [run("run_01JF3Q8Z", "Wire the settings form to the API")], "12 s ago", "0.28.3", "Connected", "passed", ["Claude Code: subscription"]],
     build: ["build-01", "Runner 2", "Docker", 4, 3, true, [run("run_01JF3K7P", "Show merged PRs per day on Insights")], "8 s ago", "0.28.3", "Connected", "passed", ["Claude Code: api key", "Codex: api key"]],
     studio: ["studio-mac", "Runner 3", "Local", 2, 2, false, [], "30 s ago", "0.28.1", "Connected", "passed", ["Claude Code: api key", "Codex: missing"]],
-    ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "Docker is not running", "waiting", ["Claude Code: api key"]],
+    ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "On hold", "waiting", ["Claude Code: api key"], "Docker is not available on this runner"],
     fresh: ["new-pc", "Runner 7", "Docker", 2, 0, false, [], "4 s ago", "0.28.3", "Loading the project", "running", ["Claude Code: api key"]],
-    broke: ["full-disk", "Runner 8", "Docker", 2, 0, false, [], "9 s ago", "0.28.3", "it could not get the atlas project running, and tries again shortly: no space left on device", "failed", ["Claude Code: api key"]],
+    broke: ["full-disk", "Runner 8", "Docker", 2, 0, false, [], "9 s ago", "0.28.3", "Failed to load", "failed", ["Claude Code: api key"], "Could not get the atlas project running, trying again shortly: no space left on device"],
     old: ["old-laptop", "Runner 5", "Docker", 2, 0, false, [], "3 days ago", "0.27.4", "Disconnected", "queued", ["Claude Code: subscription"]],
   };
   const TOKEN = "Runner 6";
@@ -23,7 +23,7 @@
   const last = (html) => `<div class="row" style="gap:0;flex-wrap:nowrap">${html}</div>`;
   /** A runner's row: its slots, the runs it holds, its state, Remove and its chevron. o.details: whose details are open. */
   function runnerRow(key, o, n) {
-    const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns] = shownRunner(key, o);
+    const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns, why] = shownRunner(key, o);
     const off = state === "Disconnected";
     const open = o.details === key;
     const who = off ? `<button class="fx-btn link" style="height:auto;padding:0;font-family:var(--font-mono)">${machine}</button>` : mono(machine);
@@ -36,7 +36,7 @@
     const details = open
       ? `<div class="in">${P.fields([["Name", name], ["Runs as", as], ["Harnesses", signIns.join(", ")], ["fact version", version], ["Last seen", seen]], n)}<p class="fx-help"><code>fact runner configure</code>, on the machine, changes the slots and the sign-ins.</p></div>`
       : "";
-    return `<li${off ? go("settings-runners", "Reconnect a runner") : ""}><div class="x">${who}<small>${facts}</small>${held}</div><div class="row" style="gap:6px;flex-wrap:wrap">${missing}${chip(status, state)}</div>${last(remove + chevron)}${error}${details}</li>`;
+    return `<li${off ? go("settings-runners", "Reconnect a runner") : ""}><div class="x">${who}<small>${facts}</small>${held}</div><div class="row" style="gap:6px;flex-wrap:wrap">${missing}${chip(status, state)}</div>${last(remove + chevron)}${why ? `<div style="width:100%">${callout(status === "failed" ? "error" : "attention", status === "failed" ? "failed" : "error", why)}</div>` : ""}${error}${details}</li>`;
   }
   const tokenRow = () =>
     `<li${go("settings-connect", "Replacing a token")}><div class="x"><button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button></div>${chip("queued", "Waiting to connect")}${last(btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: `Cancel ${TOKEN}` }))}</li>`;
@@ -78,7 +78,7 @@
 
   /** A Disconnected runner's panel; `local`: a local factory's, whose runner is `fact dev`'s. */
   const reconnect = (local = false) =>
-    card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. The runner's token still works. ${local ? "Start fact dev in your checkout of fact, on this machine:" : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}</p>${P.copyBox(local ? "uv run fact dev" : "fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? ${local ? "The output of fact dev says what the runner misses." : "<code>fact runner status</code> says what it misses."}</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
+    card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. The runner's token still works. ${local ? "Start fact dev in your checkout of fact, on this machine:" : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}</p>${P.copyBox(local ? "uv run fact dev" : "fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? ${local ? "The output of fact dev says what the runner misses." : "<code>fact runner status</code> says what the runner misses."}</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
 
   const ALL = ["mbp", "build", "studio", "ci", "fresh", "broke", "old"];
   const gpu = (n) => poolCard("gpu", { cap: 3 }, n);
