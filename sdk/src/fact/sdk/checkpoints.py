@@ -221,6 +221,8 @@ class CheckpointSteps(PathLimitSteps):
             attempt=attempt,
             planning=self.planning,
             allowed_paths=list(limit.paths) if limit is not None else [],
+            fact_home=self.fact_home,
+            chat_paths=limit is not None and limit.chat,
             read_only=limit is not None and limit.read_only,
             since=dict(limit.since) if limit is not None else {},
             since_trees=dict(limit.trees) if limit is not None else {},
@@ -274,6 +276,7 @@ class CheckpointSteps(PathLimitSteps):
         self.problem = result.warning or result.refused or result.conflict
         self.heads_after = dict(result.heads)
         self.work_files = result.work_files if result.work_files is not None else self.work_files
+        self.fact_tree = result.fact_tree if result.fact_tree is not None else self.fact_tree
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
             workflow.logger.warning(
                 "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside

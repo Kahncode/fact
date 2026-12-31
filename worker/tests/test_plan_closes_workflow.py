@@ -13,7 +13,7 @@ from fact.core.settings import Settings
 from fact.core.started_tasks import StartedRun, StartedTasks
 from fact.worker.activities import task_status
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
-from plan_env import Plan, Planner, _act, _start, _waiting
+from plan_env import Chat, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import issue_run_input, run_input
@@ -32,7 +32,7 @@ async def test_a_plan_that_only_closes_tasks_is_committed_once_no_run_is_on_them
     gated = StartedRun(task_key=STARTED, run_id="impl-1", open=True, waiting=True, created_at=at)
     planner.started = [StartedTasks(runs=[gated])]  # the first commit's check; then its run ended
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-closes")
         try:
             await _waiting(handle, 1)
@@ -95,7 +95,7 @@ async def test_a_retry_refused_after_a_partial_write_leaves_the_next_commit_able
         tasks = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
         real = [planner.agent_step, planner.record_message, planner.land_plan]
         real += [tasks.apply_proposal, tasks.read_started_tasks]
-        async with workers(env.client, FakeActivities(), Plan, real=real):
+        async with workers(env.client, FakeActivities(), Chat, real=real):
             handle = await _start(env, issue_run_input(), "run-plan-halfway")
             try:
                 await _waiting(handle, 1)

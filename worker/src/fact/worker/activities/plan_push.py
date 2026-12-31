@@ -30,6 +30,7 @@ from fact.worker.activities.push_common import (
     last_attempt,
     push_checkpoint_branch,
 )
+from fact.worker.fact_change import fact_tree, spec_files
 from fact.worker.git_push import PushError, took
 from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.path_limit import refuse_outside
@@ -47,8 +48,23 @@ class PlanPushActivities(LandPlanActivities):
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
-        limited = bool(spec.allowed_paths) or spec.read_only  # to nothing at all while a chat discusses first
-        if limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+        result = await self._checkpointed(spec)
+        if spec.fact_home is None or result.warning is not None:
+            return result
+        return result.model_copy(update=await self._work_state(spec))
+
+    async def _work_state(self, spec: CheckpointInput) -> dict[str, object]:
+        """Read what a chat's work branches change now: its spec's files, and its home's `.fact/` (`CheckpointResult`)."""
+        files, tree = 0, ""
+        for clone in [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]:
+            home, default = clone.repo.full_name == spec.fact_home, clone.repo.default_branch
+            files += await spec_files(clone.git, default, home=home)
+            tree = await fact_tree(clone.git, default) if home else tree
+        return {"work_files": files, "fact_tree": tree}
+
+    async def _checkpointed(self, spec: CheckpointInput) -> CheckpointResult:
+        # `limited` to nothing at all while a chat discusses first
+        if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused  # a session limited to paths (AI edit's `.fact/**`) changed another: restored, not pushed
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
         stopped = {c.repo.full_name: files for c in clones if (files := await stopped_merge(c.git)) is not None}

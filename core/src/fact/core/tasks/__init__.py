@@ -48,7 +48,7 @@ from fact.core.tasks.results_keys import (
 )
 from fact.core.tasks.sources import source_for
 from fact.core.tasks.views import TaskState, TaskView
-from fact.core.tasks.work_branches import draft_branch, opens_own_pr, planning_branch
+from fact.core.tasks.work_branches import draft_branch, opens_own_pr, planning_branch, pushed_branches, spec_branch
 
 __all__ = [
     "ANALYZE_TASK_PREFIX",
@@ -92,6 +92,7 @@ __all__ = [
     "opens_own_pr",
     "parse_key",
     "planning_branch",
+    "pushed_branches",
     "results_chat_name",
     "results_chat_of",
     "results_chats_prefix",
@@ -99,4 +100,5 @@ __all__ = [
     "session_task_number",
     "short_key",
     "source_for",
+    "spec_branch",
 ]

@@ -68,6 +68,7 @@ async def test_a_reply_is_a_card_in_the_browser_still_in_use_once_the_last_used_
 
 
 PLAN, EDIT = "fact:acme/plan-1", "fact:acme/edit-1"
+FACT_CHANGE = {"fact_pr": {"title": "chore: x", "body": "y"}}
 REPLYING = {"state": SessionState.THINKING, "phase": SessionPhase.ANSWERING}
 
 
@@ -77,6 +78,8 @@ REPLYING = {"state": SessionState.THINKING, "phase": SessionPhase.ANSWERING}
         (PLAN, REPLYING, "your_turn"),
         (PLAN, {**REPLYING, "plan_complete": True}, "ready_to_commit"),  # its save has not ended yet
         (PLAN, {"state": SessionState.WAITING, "saving": True, "plan_complete": True}, "ready_to_commit"),
+        (PLAN, {**REPLYING, "plan_complete": True, "output": FACT_CHANGE}, "your_turn"),  # its check has not passed yet
+        (PLAN, {"state": SessionState.WAITING, "can_commit": True, "output": FACT_CHANGE}, "ready_to_commit"),
         (PLAN, {"state": SessionState.WAITING, "plan_complete": True}, "your_turn"),  # the commit is refused
         (EDIT, {"state": SessionState.WAITING, "can_commit": True}, "ready_for_pr"),
         (PLAN, {"state": SessionState.THINKING, "phase": SessionPhase.STARTING_AGENT}, None),  # the agent's own turn

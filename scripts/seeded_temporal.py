@@ -68,7 +68,7 @@ class _SeededHandle:
         return None
 
     async def cancel(self, **_: object) -> None:
-        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
+        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `chat` workflow would."""
         async with _client(self._app) as client:
             await seeded_planning.cancel(client, self._workflow_id)
             await seeded_edit.cancel(client, self._workflow_id)

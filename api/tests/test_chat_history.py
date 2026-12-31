@@ -50,6 +50,8 @@ def _merged(state: str) -> dict[str, tuple[str | None, dict[str, Any]]]:
         (f"fact:{PROJECT}/plan-1", "succeeded", planned("gh:a/b#1", "gh:a/b#2", edited=("gh:a/b#3",)), ("planned", 2)),
         (f"fact:{PROJECT}/plan-1", "succeeded", planned(edited=("gh:a/b#3",)), ("updated", 1)),
         (f"fact:{PROJECT}/plan-1", "succeeded", {}, ("committed", None)),
+        (f"fact:{PROJECT}/plan-1", "succeeded", _merged("merged"), ("pr_merged", None)),
+        (f"fact:{PROJECT}/plan-1", "succeeded", {**planned("gh:a/b#1"), **_merged("closed")}, ("planned", 1)),
         (f"fact:{PROJECT}/plan-1", "stopped", {}, ("closed", None)),
         (f"fact:{PROJECT}/gate-r1.needs_human-1", "stopped", ANSWERED, ("answered", None)),
         (ISSUE, "stopped", ANSWERED, ("answered", None)),

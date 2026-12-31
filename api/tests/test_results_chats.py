@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from fact.api import results_chats
-from fact.api.planning_sessions import edit_change_set_ended
+from fact.api.planning_sessions import chat_change_set_ended
 from fact.core.comparisons import Comparison
 from fact.core.enums import ChangeSetState
 from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
@@ -254,7 +254,7 @@ async def test_a_chat_ends_with_its_pr_and_the_next_one_is_new(
     await finish(client, chat["run_id"])
     await add_output(app, chat["run_id"], CHANGE_SET_KEY, {"prs": [PR]})
     async with app.state.sessions() as session, session.begin():
-        await edit_change_set_ended(session, chat["run_id"], ChangeSetState.MERGED)
+        await chat_change_set_ended(session, chat["run_id"], ChangeSetState.MERGED)
 
     assert (await task_row(app, chat["key"]))[:2] == ("closed", "completed")
     ended = await read_chat(client, chat["key"])

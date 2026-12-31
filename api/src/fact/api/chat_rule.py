@@ -10,9 +10,9 @@ last run did. Discard marks that last run alone, so a draft that a later, discar
 """
 
 from fact.api.counted_runs import open_or_started
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import MirroredTask, Run, RunOutputRow
-from fact.core.run_output_keys import ANSWERED, DISCARDED, PROPOSAL_KEY, SETTLED_PROPOSALS
+from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import EDIT_TASK_KEY, GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
@@ -32,6 +32,13 @@ def _proposal_is(run: type[Run], *states: str) -> ColumnElement[bool]:
     return query.where(RunOutputRow.state.in_(states)).correlate(run)
 
 
+def _pr_open(run: type[Run]) -> ColumnElement[bool]:
+    """Match the committed sessions whose `.fact/` PR is open: their change set, which only its PR's end settles."""
+    query = exists().where(RunOutputRow.run_id == run.id, RunOutputRow.key == CHANGE_SET_KEY)
+    is_open = query.where(RunOutputRow.state == ChangeSetState.OPEN).correlate(run)
+    return and_(run.status == RunStatus.FINISHED, run.outcome == RunOutcome.SUCCEEDED, is_open)
+
+
 def _task_closed(run: type[Run], own_pr: ColumnElement[bool]) -> ColumnElement[bool]:
     """
     Match the chats settled by their task: closed, once their run ended.
@@ -48,18 +55,29 @@ def _task_closed(run: type[Run], own_pr: ColumnElement[bool]) -> ColumnElement[b
 
 
 def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
-    """Match the last run of each chat not settled: its task's newest run that is open or started, a session's."""
+    """
+    Match the last run of each chat not settled: its task's newest run that is open or started, a session's.
+
+    A committed chat whose `.fact/` PR is open stays whatever its plan did to its task: closed, or started since. Only
+    the PR's end, or a newer session, settles it.
+    """
     later = aliased(Run)
     # a chat that opens its own PR stays once its run succeeded: an AI edit's, a results chat's
     own_pr = or_(*(run.task_key.regexp_match(key.pattern) for key in (EDIT_TASK_KEY, RESULTS_CHAT_KEY)))
+    pr_open = and_(~own_pr, _pr_open(run))
     uncommitted = or_(run.status.in_(OPEN_RUN_STATUSES), run.outcome.is_(None), run.outcome != RunOutcome.SUCCEEDED)
     return and_(
         run.trigger == RunTrigger.PLAN,
         open_or_started(run),
-        or_(uncommitted, own_pr),
+        or_(uncommitted, own_pr, pr_open),
         ~_proposal_is(run, *SETTLED_PROPOSALS),
-        ~exists().where(same_task(later, run), _newer(later, run), open_or_started(later)),
-        ~_task_closed(run, own_pr),
+        ~exists().where(
+            same_task(later, run),
+            _newer(later, run),
+            open_or_started(later),
+            or_(~pr_open, later.trigger == RunTrigger.PLAN),
+        ),
+        or_(pr_open, ~_task_closed(run, own_pr)),
     )
 
 

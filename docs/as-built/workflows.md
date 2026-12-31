@@ -26,6 +26,7 @@ Class attributes set how the run works:
 - `sandbox`: a folder of the home's `.fact/sandboxes/`, or `stock`, fact's stock image. None means the project's `default_sandbox`, else the stock image.
 - `sandbox_args`: extra `docker run` arguments. They come last, after fact's hardening and the runner's own; a runner refuses those that weaken the isolation unless its pool's owner allows them, and `fact.sdk.check` reports them ([sandboxes.md](sandboxes.md)).
 - `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, AI edit, a gate's chat, a chat on results).
+- `fact_docs`: fact's [docs for agents](../spec/site.md#docs) as files in the workspace's `fact-docs/`, beside the clones, each time one is prepared (`write_fact_docs`). The stock `chat` has it: its agent reads the SDK reference and the authoring rules only when it changes `.fact/`.
 - `planning`: the run's branch lands only through its commit ([planning.md](planning.md)).
 - `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([builtin-workflows.md](builtin-workflows.md#a-gates-chat)).
 
@@ -231,7 +232,7 @@ When a start routes, and what happens when routing fails, is in [run-start.md](r
 - the workflows import and their manifests derive;
 - every prompt, and every repository file a `Script` command names, exists;
 - every step declaration is valid, a harness that must resume included;
-- `workflows.plan`, the workflow files and the schedule files name things that exist;
+- `workflows.chat`, the workflow files and the schedule files name things that exist;
 - there is one `route` hook, and it returns a workflow for each of a set of sample tasks;
 - the types of the workflow, scorer and hook files are right (`fact.sdk.check_types`, below).
 

@@ -244,4 +244,4 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web pages](web-pages.md): what each page shows and reads.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
-- [Built-in workflows](builtin-workflows.md): `edit`, `analyze`, `chat` and `results`, the project's own runs on its runner.
+- [Built-in workflows](builtin-workflows.md): `edit`, `analyze`, `gate_chat` and `results`, the project's own runs on its runner.

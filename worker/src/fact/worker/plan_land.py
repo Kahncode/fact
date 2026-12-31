@@ -79,6 +79,27 @@ async def fetch_default(
     await run_logged(git, ["fetch", "--no-tags", url, ref], push_env(token), log, redactor(token))
 
 
+async def fetch_branch(git: WorkspaceGit, url: str, branch: str, token: str | None, log: Callable[[str], None]) -> None:
+    """Bring `origin/<branch>` up to date from `url`, or remove it when the remote has no such branch."""
+    await refuse_unsafe_clone(git, url, f"fetch {branch!r}")
+    ref = f"refs/remotes/origin/{branch}"
+    if await _on_remote(git, url, branch, token):
+        await run_logged(
+            git, ["fetch", "--no-tags", url, f"+refs/heads/{branch}:{ref}"], push_env(token), log, redactor(token)
+        )
+    else:
+        await git("update-ref", "-d", ref)  # none is fine
+
+
+async def _on_remote(git: WorkspaceGit, url: str, branch: str, token: str | None) -> bool:
+    env, redact = push_env(token), redactor(token)
+    code, lines = await git("ls-remote", "--heads", url, f"refs/heads/{branch}", env=env, redact=redact)
+    if code != 0:
+        msg = f"git ls-remote failed ({code}): {' '.join(lines)[-1000:]}"
+        raise PushError(msg)
+    return any(line.strip() for line in lines)
+
+
 async def adds_nothing(git: WorkspaceGit, default_branch: str) -> bool:
     """
     Whether HEAD's tree is `origin/<default branch>`'s: the work, merged with the default branch, adds nothing.
@@ -117,13 +138,9 @@ async def delete_remote_branch(
     config could take the token over (`refuse_unsafe_clone`).
     """
     await refuse_unsafe_clone(git, url, f"delete {branch!r}")
-    env, redact = push_env(token), redactor(token)
-    code, lines = await git("ls-remote", "--heads", url, f"refs/heads/{branch}", env=env, redact=redact)
-    if code != 0:
-        msg = f"git ls-remote failed ({code}): {' '.join(lines)[-1000:]}"
-        raise PushError(msg)
-    if not any(line.strip() for line in lines):
+    if not await _on_remote(git, url, branch, token):
         return False
-    await run_logged(git, ["push", "--no-verify", url, "--delete", f"refs/heads/{branch}"], env, log, redact)
+    args = ["push", "--no-verify", url, "--delete", f"refs/heads/{branch}"]
+    await run_logged(git, args, push_env(token), log, redactor(token))
     await git("update-ref", "-d", f"refs/remotes/origin/{branch}")  # as a push to `origin` would; none is fine
     return True

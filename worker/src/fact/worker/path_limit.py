@@ -4,7 +4,7 @@ The path limit of a step's checkpoint (`Agent(paths=...)`, `CheckpointInput.allo
 Before anything is pushed, `refuse_outside` lists, in each clone, the paths the commits since the step's start
 (`CheckpointInput.since`) touch (each commit's and the net change, renames as both paths) and the uncommitted and
 untracked ones (ignored files aside). A path no glob matches (`fact.core.project_config.path_allowed`; with
-`read_only`, any path) fails a `checkpoint` step: every clone is reset to its head at the step's start and its
+`read_only`, any path; with `chat_paths`, any but the planning paths and the home's `.fact/`) fails a `checkpoint` step: every clone is reset to its head at the step's start and its
 untracked files removed (`git reset --hard`, `git clean -fd`), so only the step's local commits go, never one the run
 pushed (a clone whose commits since its start include a pushed one, from a long wait's checkpoint during the step, is
 reset to the newest of them instead). It returns `outside` (paths per repository) and `refused`, and the caller
@@ -24,7 +24,7 @@ from collections.abc import Callable
 
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
-from fact.core.project_config import path_allowed
+from fact.core.project_config import in_fact_dir, path_allowed, planning_path_allowed
 from fact.core.types import WorkspaceHandle
 from fact.worker.reporting import StepReporter
 from fact.worker.runners.base import Runner, RunnerError
@@ -32,6 +32,15 @@ from fact.worker.workspace_git import WorkspaceGit
 
 CHECKPOINT_STAGE = "checkpoint"
 STATE_INDEX = "fact-worktree-state-index"  # the scratch index `worktree_state` hashes the files in, under `.git`
+
+
+def _allows(spec: CheckpointInput, repo: str, path: str) -> bool:
+    """Whether the step may change `path` of `repo`: a chat, the planning paths and its home's `.fact/` (`chat_paths`)."""
+    if spec.read_only:
+        return False
+    if not spec.chat_paths:
+        return path_allowed(path, spec.allowed_paths)
+    return (repo == spec.fact_home and in_fact_dir(path)) or planning_path_allowed(path, spec.allowed_paths)
 
 
 async def worktree_state(git: WorkspaceGit) -> str:
@@ -71,7 +80,7 @@ async def refuse_outside(spec: CheckpointInput, runner: Runner, reporter: StepRe
     trees = spec.since_trees if spec.read_only else {}
     for repo, git in clones:
         paths = await step_paths(git, spec.since.get(repo.full_name), trees.get(repo.full_name))
-        if bad := [p for p in paths if spec.read_only or not path_allowed(p, spec.allowed_paths)]:
+        if bad := [p for p in paths if not _allows(spec, repo.full_name, p)]:
             outside[repo.full_name] = bad
     if not outside:
         return None
@@ -81,7 +90,7 @@ async def refuse_outside(spec: CheckpointInput, runner: Runner, reporter: StepRe
         if spec.read_only:
             refused = f"the read-only step changed the workspace, nothing was pushed: {listed}"
         else:
-            allowed = ", ".join(spec.allowed_paths)
+            allowed = ", ".join([*spec.allowed_paths, *([".fact/**"] if spec.chat_paths else [])])
             refused = f"the step touched paths outside its allowed paths ({allowed}), nothing was pushed: {listed}"
         step.log(refused)
         pushed = set(spec.pushed_heads)
@@ -166,7 +175,7 @@ async def undo_outside(spec: CheckpointInput, runner: Runner) -> tuple[dict[str,
             continue
         name, git = repo.full_name, WorkspaceGit(runner, spec.handle, worktree)
         paths = await step_paths(git, spec.since.get(name), trees.get(name))
-        bad = [p for p in paths if spec.read_only or not path_allowed(p, spec.allowed_paths)]
+        bad = [p for p in paths if not _allows(spec, name, p)]
         if not bad:
             continue
         outside[name] = bad

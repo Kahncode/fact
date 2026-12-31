@@ -104,7 +104,7 @@ export function useNewTask(
 }
 
 /**
- * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
+ * Plan: start the project's chat workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
  * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
  * again, unless the person has left the page.

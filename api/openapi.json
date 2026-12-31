@@ -20134,7 +20134,7 @@
     },
     "/api/v1/projects/{project}/chat-choices": {
       "get": {
-        "description": "Return a new chat's choices: its planning workflow's step, the default picked; none without one.",
+        "description": "Return a new chat's choices: its project's chat workflow's step, the default picked; none without one.",
         "operationId": "new_chat_choices_api_v1_projects__project__chat_choices_get",
         "parameters": [
           {
@@ -23887,7 +23887,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
+        "description": "Plan: start the project's chat workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {

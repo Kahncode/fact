@@ -1,4 +1,4 @@
-"""The `plan` workflow's checkpoint after each turn: after the reply, in the background, refusing Commit plan; a stop."""
+"""The stock `chat` workflow's checkpoint after each turn: after the reply, in the background, refusing Commit plan; a stop."""
 
 import asyncio
 
@@ -11,7 +11,7 @@ from fact.core.gates import SessionActionType, SessionState
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RunResult
 from gate_harness import until_status
-from plan_env import PROPOSAL, Plan, Planner, _act, _proposals, _start, _waiting
+from plan_env import PROPOSAL, Chat, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
@@ -65,7 +65,7 @@ async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_co
         FakeActivities(),
     )
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-held-checkpoint")
         try:
             await asyncio.wait_for(planner.held.wait(), timeout=10)
@@ -92,7 +92,7 @@ async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_co
 async def test_a_stop_during_a_turns_checkpoint_waits_for_its_push_before_the_handoff() -> None:
     planner, fakes = HeldCheckpoint([{"reply": "Proposed.", "output": PROPOSAL}]), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-stop-checkpoint")
         try:
             await asyncio.wait_for(planner.held.wait(), timeout=10)

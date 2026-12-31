@@ -13,8 +13,10 @@ task holds in a change set recorded `merged` (a later run that reused and merged
 the App's bot user merged that no run recorded yet is left for a later pass, the run that merged it records it once its
 step returns; any other was merged by a person after its run ended, a human review (`MergeReview.HUMAN_REVIEW`).
 Recording the end resolves the run's `prs_ready` if it sent one (`fact.api.notification_resolve.output_recorded`), and
-closes an AI edit's session task, `completed` once its PR merged and `dropped` once it was closed unmerged
-(`fact.api.planning_sessions.edit_change_set_ended`). A change set recorded ended is not read again, so an Undo stays,
+closes the session task of an AI edit, or of a chat that opened a `.fact/` PR, `completed` once it merged and `dropped`
+once it was closed unmerged with no plan written
+(`fact.api.planning_sessions.chat_change_set_ended`). That chat's work branch is deleted first
+(`fact.api.chat_branches`). A change set recorded ended is not read again, so an Undo stays,
 and the second path to see a PR changes nothing. A repository under the rate floor, or a PR the token cannot read, is
 left for a later pass. A change set naming a repository that is none of its run's project's
 (`fact.api.repository_confirmations.project_repositories`) is never read: its runner recorded it, and the App would
@@ -26,8 +28,9 @@ from typing import Any
 
 import httpx
 from fact.api import analytics_runs
+from fact.api.chat_branches import delete_ended_branch
 from fact.api.notification_resolve import output_recorded
-from fact.api.planning_sessions import edit_change_set_ended
+from fact.api.planning_sessions import chat_change_set_ended
 from fact.api.repository_confirmations import outside_project
 from fact.api.sync.budget import Budgets, SyncContext
 from fact.api.sync.github import repo_client
@@ -180,13 +183,15 @@ async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
     ended = await _ended(ctx, row)
     if ended is None:
         return False
+    repos = sorted({pr.repo for pr in change_set_prs(row.data)})
+    await delete_ended_branch(ctx.session, ctx.app, row.run_id, repos)  # first: refused, a later pass does it all again
     state, was = ended.state, row.state
     row.state, row.updated_at = state, utcnow()
     if ended.merge_review is not None:
         row.data = {**row.data, MERGE_REVIEW_FIELD: ended.merge_review.value}
     await output_recorded(ctx.session, row.run_id, row.output_type, state)
     await analytics_runs.change_set_merged(ctx.session, row, was)
-    await edit_change_set_ended(ctx.session, row.run_id, state)
+    await chat_change_set_ended(ctx.session, row.run_id, state)
     return True
 
 

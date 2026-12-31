@@ -3,7 +3,7 @@ Starting a planning session (`planning-sessions.md`, The planner): New task, and
 
 `POST /projects/{project}/planning-sessions` (New task) creates the project's next session task
 (`fact.api.planning_sessions`), its body the person's first message, and starts its planning run at once.
-`POST /projects/{project}/tasks/{key}/plan` (Plan) starts the project's planning workflow (`workflows.plan`) on any of
+`POST /projects/{project}/tasks/{key}/plan` (Plan) starts the project's chat workflow (`workflows.chat`) on any of
 its tasks: an issue, an idea, a session task. Both are a person's start (`start_task` with `plan`), so neither waits for
 its pool's cap nor for the task's dependencies or ancestors, and both are refused (409) while the task has a run going,
 as any start is. Both answer the session task the run works on and the run.
@@ -26,7 +26,7 @@ A new chat's run, and a draft's, takes the session prepared while the person typ
 from collections.abc import Sequence
 from typing import Annotated
 
-from fact.api import analytics_tasks, audit, prepared_sessions
+from fact.api import analytics_tasks, audit, chat_reviews, prepared_sessions
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
@@ -36,11 +36,11 @@ from fact.api.deps import get_session
 from fact.api.lookups import ref_or_404
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import (
-    COMPLETED,
     DROPPED,
     continuation_body,
     create_session_task,
     reopen_session_task,
+    session_committed,
     session_not_started,
 )
 from fact.api.question_answers import Answers, message_text, refuse_blank
@@ -92,6 +92,7 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
     key: str,
     message: str = "",
     *,
+    opening_context: str = "",
     answers: Sequence[QuestionAnswer] = (),
     files: Sequence[ChatFile] = (),
     choice: str | None = None,
@@ -108,6 +109,7 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
         plan=True,
         user=viewer,
         author=author,
+        opening_context=opening_context,
         message=message,
         answers=answers,
         files=files,
@@ -128,7 +130,7 @@ async def _start_new(  # noqa: PLR0913 - its first context, title and the person
     choice: str | None = None,
 ) -> PlanningStarted:
     """Create a session task with `message` as its body and start its run (`said` its first prompt); undone on failure."""
-    prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", None)
+    prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "chat", None)
     key = (await create_session_task(session, project, message, title)).key
     try:
         started = await _plan(request, session, project, key, said, files=files, choice=choice, prepared=prepared)
@@ -202,9 +204,10 @@ async def plan_task(
     project: str, key: str, request: Request, session: Session, body: PlanIn | None = None
 ) -> PlanningStarted:
     """
-    Plan: start the project's planning workflow on the task; 409 while it has a run going.
+    Plan: start the project's chat workflow on the task; 409 while it has a run going.
 
-    A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+    A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
+    new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
     conversation and the keys it created as its first context.
     """
@@ -220,20 +223,22 @@ async def plan_task(
     row = await _closed_session(session, project, key)
     async with sending(request, session, project, body.files) as files:
         if row is None:
-            prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", key)
+            prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "chat", key)
+            context = await chat_reviews.review_context(request.app.state.settings, session, project, key)
             run = await _plan(
                 request,
                 session,
                 project,
                 key,
                 message,
+                opening_context=context,
                 answers=answers,
                 files=files,
                 choice=choice,
                 prepared=prepared,
             )
             started = PlanningStarted(key=key, run=run)
-        elif row.close_reason == COMPLETED:
+        elif await session_committed(session, row):
             context = await continuation_body(session, row)
             started = await _start_new(
                 request, session, project, context, title=row.title, said=message, files=files, choice=choice

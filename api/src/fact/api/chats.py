@@ -7,7 +7,8 @@ settled, and left out, once that run succeeded (a plan committed,
 a gate answered), its draft was discarded or an answer on its task settled it (its `proposal` output `discarded` or
 `answered`, `fact.api.chat_answers`); a later run of another sort settles
 it too. An AI edit whose run succeeded opened its PR: it stays, `in_review`, while its task is open, until the PR
-merges or closes and the task sync closes it. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
+merges or closes and the task sync closes it. So does a chat whose commit also opened a `.fact/` PR, until its change
+set is recorded merged or closed, whatever became of its task. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
 AI edit stopped after its PR merged, an abandoned setup). A gate's chat is settled as soon as its task closed: its gate
 was answered, or its run ended (`fact.api.gate_chats`). So is a chat on results: the runs it asked for started, or its
 PR ended (`fact.api.results_chats`). `fact.api.chat_rule` is that rule, in SQL; the settled ones are the list's History

@@ -20,7 +20,8 @@ the person is told, and the check counts as not run, so the next turn runs it (`
 
 The check runs after a turn unless the turn changed nothing: a step limited to paths whose planning checkpoint left
 every clone at its head of the turn's start (`CheckpointResult.heads`), nothing uncommitted, keeps the last check's
-result, and Open PR stays as it was. The first turn's check always runs.
+result, and Open PR stays as it was. The first turn's check always runs. A chat's runs only on a `.fact/` it has not
+checked yet (`fact.sdk.interactive_fact.note_change`).
 """
 
 import asyncio
@@ -34,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.payload_text import untrusted_block
     from fact.core.types import StepResult
+    from fact.sdk.interactive_fact import allowed, note_change
     from fact.sdk.interactive_records import InteractiveRecords
     from fact.sdk.interactive_session import Session
     from fact.sdk.runner_configuration import RunnerConfigurationError
@@ -75,11 +77,9 @@ class InteractiveSaveSteps(InteractiveRecords):
                 await self._outside(session, outside)
             if step.writes:
                 await self._checkpoint_problem(session)
-            unchanged = session.check_passed is not None and self._unchanged(step.writes, since)
-            if (
-                step.check is not None and not unchanged and not session.discussing
-            ):  # a turn that changed nothing keeps the last result
+            if step.check is not None and self._check_due(session, since, undone=bool(outside)):
                 await self._check(session)
+            session.checked_tree = "" if step.check is not None and session.check_passed is None else session.fact_tree
             if clock is not None and (step.writes or step.check is not None):  # a read-only turn has no checkpoint
                 clock.checkpointed(checkpoint_at)
             if clock is not None and result is not None:
@@ -97,6 +97,13 @@ class InteractiveSaveSteps(InteractiveRecords):
         finally:
             outside = checkpoints.unlimit() if limited else {}
         return outside
+
+    def _check_due(self, session: Session, since: dict[str, str], *, undone: bool) -> bool:
+        """Whether the turn's check runs: not in a discussion, nor when what it checks is as it last was."""
+        if session.step.chat_paths:
+            return note_change(session, self.run.checkpoints.fact_tree, undone=undone)
+        unchanged = session.check_passed is not None and self._unchanged(session.step.writes, since)
+        return not unchanged and not session.discussing
 
     def _unchanged(self, writes: bool, since: dict[str, str]) -> bool:  # noqa: FBT001 - the step's `writes`
         """
@@ -142,10 +149,10 @@ class InteractiveSaveSteps(InteractiveRecords):
             session.notes.append(note)
             await self._message(session, AuthorType.FACT, "fact", note)
             return
-        allowed = ", ".join(session.step.paths)
+        paths = allowed(self.run.input, session)
         note = (
-            f"Your turn changed paths outside {allowed}, so its changes were undone and nothing was pushed: {listed}. "
-            f"Change only {allowed}, and make this turn's changes again."
+            f"Your turn changed paths outside {paths}, so its changes were undone and nothing was pushed: {listed}. "
+            f"Change only {paths}, and make this turn's changes again."
         )
         session.notes.append(note)
         await self._message(session, AuthorType.FACT, "fact", note)

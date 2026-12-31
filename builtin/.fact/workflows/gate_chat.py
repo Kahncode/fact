@@ -1,12 +1,12 @@
 """
-Chat: a person talks a gate through with an agent before answering it (`docs/spec/asking-a-person.md`, Talking it through).
+Gate chat: a person talks a gate through with an agent before answering it (`docs/spec/asking-a-person.md`, Talking it through).
 
 A built-in workflow: its run is the gated run's project's own, of the gate's chat task
 `fact:<project>/gate-<run id>.<gate id>`, one per gate; the person's first message, which Chat on the gate's card sends
 with the click, starts the run and is its first turn's prompt (`RunInput.resume_message`, `fact.api.gate_chats`). It runs on
 the project's runner and pool, at its cost, in the pool's shared light sandbox as any chat's.
 
-One `Interactive` step on fact's prompt `chat`, opened on the API's context (`RunInput.opening_context`: the task,
+One `Interactive` step on fact's prompt `gate_chat`, opened on the API's context (`RunInput.opening_context`: the task,
 its conversation, the gate's question, the gated run's steps, outputs and PRs, its untrusted text wrapped as data). Each
 answer may carry a proposal: the gate's answer alone (`Proposal.gate_answer`), which the person edits in the chat and
 sends to the gate as their own; or, when they ask for new tasks or a spec change, a plan.
@@ -31,8 +31,8 @@ AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 CODEX_ARGS = ("-c", 'web_search="disabled"')
 
 
-@workflow("chat")
-class Chat(Workflow):
+@workflow("gate_chat")
+class GateChat(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the session's own work branch, never the gated run's; only the commit lands it
     notify_end = False  # it ends with its gate: no notification, nothing reported to its task
@@ -40,12 +40,12 @@ class Chat(Workflow):
         [claude_code(model="opus", tools=AGENT_TOOLS), codex(model="gpt-6.3-astra", args=CODEX_ARGS)]
     )
 
-    chat = Interactive(
+    gate_chat = Interactive(
         "Talk the gate through",
         description="Talks the question a run asked through with a person, and proposes an answer.",
-        prompt="chat",
+        prompt="gate_chat",
         output=Proposal,
     )
 
     async def steps(self) -> None:
-        await self.chat(self.input.opening_context, commit=self.commit_plan)
+        await self.gate_chat(self.input.opening_context, commit=self.commit_plan)

@@ -10,7 +10,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.planning_sessions import edit_change_set_ended
+from fact.api.planning_sessions import chat_change_set_ended
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
@@ -260,5 +260,5 @@ async def test_an_edit_read_by_its_task_keeps_its_pr_once_it_merged(app: FastAPI
 async def _close_as_merged(app: FastAPI, run_id: str) -> None:
     """Close the edit's task as the task sync does once its PR merged."""
     async with app.state.sessions() as session:
-        await edit_change_set_ended(session, run_id, ChangeSetState.MERGED)
+        await chat_change_set_ended(session, run_id, ChangeSetState.MERGED)
         await session.commit()

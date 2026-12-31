@@ -219,13 +219,13 @@ def _names(workflows: Iterable[type[FactWorkflow]]) -> list[str]:
 
 
 def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
-    """Each workflow must be defined once, and `workflows.plan`, if set, must name one."""
+    """Each workflow must be defined once, and `workflows.chat`, if set, must name one."""
     names = _names(workflows)
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    plan = config.workflows.plan
-    if plan is not None and plan not in names:
-        message = f"workflows.plan names workflow {plan!r}, which no workflow defines"
+    chat = config.workflows.chat
+    if chat is not None and chat not in names:
+        message = f"workflows.chat names workflow {chat!r}, which no workflow defines"
         problems.append(Problem(f"{FACT_DIR}/{PROJECT_FILE}", message))
     return problems

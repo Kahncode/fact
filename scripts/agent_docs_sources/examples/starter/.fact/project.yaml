@@ -11,7 +11,7 @@ task_source:
   type: github
   repo: acme/inventory
 workflows:
-  plan: plan
+  chat: chat
 planning:
   direct_paths: ["docs/**", "*.md"]
 pools:

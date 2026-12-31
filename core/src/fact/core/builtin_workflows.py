@@ -1,5 +1,5 @@
 """
-fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `edit`, `analyze`, `chat` and `results`.
+fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `edit`, `analyze`, `gate_chat` and `results`.
 
 A fifth, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). The four
 ship with fact in `builtin/.fact/` (`BUILTIN_DIR`) and run on any project, as runs of that project: on its runner,
@@ -20,7 +20,7 @@ BUILTIN_DIR = "builtin"  # the folder of fact's repository holding the built-in 
 BUILTIN_QUEUE_PREFIX = "builtin-"  # `builtin-<project>`: each project's built-in workflows, a deployment of their own
 EDIT_WORKFLOW = "edit"  # AI edit (`builtin/.fact/workflows/edit.py`), its session tasks' workflow
 ANALYZE_WORKFLOW = "analyze"  # an experiment's analysis (`builtin/.fact/workflows/analyze.py`)
-GATE_CHAT_WORKFLOW = "chat"  # a gate's chat (`builtin/.fact/workflows/chat.py`)
+GATE_CHAT_WORKFLOW = "gate_chat"  # a gate's chat (`builtin/.fact/workflows/gate_chat.py`), never a project's `chat`
 # a chat on a comparison, an experiment or a benchmark task (`builtin/.fact/workflows/results.py`)
 RESULTS_CHAT_WORKFLOW = "results"
 BUILTIN_WORKFLOWS = frozenset({EDIT_WORKFLOW, ANALYZE_WORKFLOW, GATE_CHAT_WORKFLOW, RESULTS_CHAT_WORKFLOW})

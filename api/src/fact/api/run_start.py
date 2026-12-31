@@ -80,7 +80,7 @@ class FoundTask:
     gated: GatedRun | None = (
         None  # a gate's chat: the run at the gate, which its plan is about and whose branch it reads
     )
-    # a planning session on it (the project's planning workflow): it works on a branch of its own (`planning_branch`)
+    # a planning session on it (the project's chat workflow): it works on a branch of its own (`planning_branch`)
     planning: bool = False
 
 

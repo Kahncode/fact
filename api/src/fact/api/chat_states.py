@@ -3,7 +3,7 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 
 `chat_state` is the one rule, the first match first, which the open chat's header applies too (`web/src/lib/chat-state.ts`):
 
-- its run opened its PR: `in_review`; its run ended, however it ended: `draft`;
+- its run succeeded, which leaves a chat in the list only while its PR is open: `in_review`; it ended otherwise: `draft`;
 - nobody spoke yet in this run, or the person spoke last: `answering`;
 - the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
   `committing_plan`, or `opening_pr` for a chat that opens its own PR; it saves its draft: `saving_draft`;
@@ -85,10 +85,9 @@ def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) ->
 
     `agent_spoke`: the agent or fact spoke last in it. `status`: its workflow's, None when it was not or cannot be read.
     """
-    own_pr = opens_own_pr(run.task_key)
     if run.status == RunStatus.FINISHED:
-        return "in_review" if own_pr and run.outcome == RunOutcome.SUCCEEDED else "draft"
-    return _session_state(status, own_pr=own_pr) if agent_spoke else "answering"
+        return "in_review" if run.outcome == RunOutcome.SUCCEEDED else "draft"
+    return _session_state(status, own_pr=opens_own_pr(run.task_key)) if agent_spoke else "answering"
 
 
 def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | None:
@@ -96,7 +95,8 @@ def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | No
     Return the state the last reply of an open chat leaves it in, None while the chat goes on by itself.
 
     A reply is recorded before its turn ends and is saved after it, so a plan its agent called complete is ready to
-    commit from then on. `status`: its workflow's, None when it cannot be read.
+    commit from then on, unless it has a `.fact/` change, whose check runs first. `status`: its workflow's, None when it
+    cannot be read.
     """
     if status is None:
         return "your_turn"
@@ -108,7 +108,8 @@ def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | No
     if opens_own_pr(task_key):
         return "ready_for_pr" if live.can_commit else "your_turn"
     unsaved = live.state == SessionState.THINKING or live.saving
-    completes = live.plan_complete and not live.questions and unsaved
+    changes_fact = (live.output or {}).get("fact_pr") is not None
+    completes = live.plan_complete and not live.questions and unsaved and not changes_fact
     return "ready_to_commit" if live.can_commit or completes else "your_turn"
 
 

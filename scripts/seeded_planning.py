@@ -1,9 +1,9 @@
 """
 The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Discard).
 
-There is no worker: a planning start (`workflows.plan: plan` in the demo project) is recorded running at its `plan`
+There is no worker: a planning start (`workflows.chat: chat` in the demo project) is recorded running at its `chat`
 step, with the planner's opening reply and its two questions in the task's conversation, and its interactive step is kept here, in memory, as
-the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
+the `chat` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
 plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
 (`outputs.changes`); an edit replaces the proposal; Pause ends the run `stopped`, keeping its draft; Commit plan says
 what it created (made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends
@@ -25,9 +25,9 @@ from fact.core.gates import SessionAction, SessionActionType, SessionState, Sess
 from fact.core.types import RunInput
 from fastapi import HTTPException
 
-WORKFLOW = "plan"
-STAGE = "plan"
-MANIFEST = [{"id": STAGE, "label": "Plan", "executor": "agent"}]
+WORKFLOW = "chat"
+STAGE = "chat"
+MANIFEST = [{"id": STAGE, "label": "Chat", "executor": "agent"}]
 OPENING = "I read the task against the code. The spec says nothing of archived items."
 QUESTIONS = [
     ChatQuestion.model_validate(
@@ -203,7 +203,7 @@ def status(workflow_id: str) -> SessionStatus | None:
 
 
 async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -> None:
-    """Take a person's action as the `plan` workflow's interactive step would, its turn answered at once."""
+    """Take a person's action as the `chat` workflow's interactive step would, its turn answered at once."""
     session = SESSIONS.get(workflow_id)
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")

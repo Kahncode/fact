@@ -12,7 +12,7 @@ const TITLE = "Archive old runs"; // answering: its run is open, a turn running
 const OTHER = "Rename the queue states";
 const LAST = { [TITLE]: "The last word on the runs", [OTHER]: "The last word on the states" };
 const LONG = "A line of a long conversation, long enough to fill the window.\n\n".repeat(4);
-const STAGE = "plan";
+const STAGE = "chat";
 
 /** Records the agent's `body` in the run's conversation, after what it holds. */
 async function say(request: APIRequestContext, runId: string, n: number, body: string) {

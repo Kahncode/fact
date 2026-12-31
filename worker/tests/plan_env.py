@@ -1,4 +1,4 @@
-"""The `plan` workflow's test world: the workflow, a fake planner for its turns and its commit, and session helpers."""
+"""The stock `chat` workflow's test world: the workflow, a fake planner for its turns and its commit, and session helpers."""
 
 from fact.core.activity_contract import (
     AGENT_STEP,
@@ -33,7 +33,7 @@ from temporalio import activity
 from temporalio.client import WorkflowHandle
 from temporalio.exceptions import ApplicationError
 
-Plan = load_workflow_module("plan").Plan
+Chat = load_workflow_module("chat").Chat
 
 TITLE = "docs(spec): widgets have a route"
 PROPOSAL = {"create": [{"ref": "api", "title": "feat(api): the widget route", "ready": True}], "commit_title": TITLE}
@@ -146,4 +146,4 @@ def _proposals(fakes: FakeActivities) -> list[dict]:
 
 
 async def _start(env: object, run: RunInput, run_id: str) -> WorkflowHandle:
-    return await env.client.start_workflow(Plan.run, run, id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult)
+    return await env.client.start_workflow(Chat.run, run, id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult)

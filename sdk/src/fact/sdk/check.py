@@ -11,7 +11,7 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
 - the step declarations are valid (each harness a `Harness`, one declaring `resume` wherever a step resumes its
-  session: an `Interactive` step, an `Agent` that asks), and `workflows.plan`, when set, in `.fact/project.yaml` names a
+  session: an `Interactive` step, an `Agent` that asks), and `workflows.chat`, when set, in `.fact/project.yaml` names a
   workflow that exists;
 - each sandbox a workflow (`sandbox`) or `.fact/project.yaml` (`default_sandbox`) names has its folder with a
   `Dockerfile`, `.fact/sandboxes/<name>/Dockerfile`, but `stock`, fact's stock image;
