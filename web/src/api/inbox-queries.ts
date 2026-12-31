@@ -41,7 +41,10 @@ export function inboxPagesQuery(project: string | undefined, listed: InboxListed
   });
 }
 
-/** Home's: the first `limit` rows that ask something of a person, by priority, and how many there are (`total`). */
+/**
+ * Home's: the first `limit` rows that ask something of a person, by priority, and how many there are (`total`). A
+ * task's hint refetches them too (`isStaleBy`).
+ */
 export function needsYouQuery(project: string | undefined, limit: number) {
   return queryOptions({
     queryKey: ["notifications", "asks", project ?? null, limit],

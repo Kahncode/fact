@@ -65,7 +65,8 @@ export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup 
 
 /** The project a key names, where it does at a fixed level; undefined for one across projects. */
 function projectOf([root, second, third]: QueryKey): unknown {
-  if (root !== "runs") return root === "notifications" ? undefined : second;
+  if (root === "notifications") return second === "asks" ? third : undefined;
+  if (root !== "runs") return second;
   return ["chats", "chat-count", "chat-history", "active", "improve"].includes(String(second))
     ? third
     : undefined;
@@ -160,6 +161,8 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
     }
     case "task":
       if (root === "runs") return staleByTask(key, change.id);
+      // Home's rows show their task's title, and its priority orders them
+      if (root === "notifications") return key[1] === "asks";
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":
