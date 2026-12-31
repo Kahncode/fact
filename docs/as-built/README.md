@@ -215,6 +215,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Harness adapters](harness-adapters.md): Claude Code, Codex and Pi.
 - [Gates and notifications](gates-and-notifications.md): answering a run, and what reaches the Inbox.
 - [Interactive sessions](interactive-sessions.md): conversations with an agent, drafts and chats.
+- [Chats that change `.fact/`](fact-chats.md): AI edit, going on with an open PR, and the commit that only opens one.
 - [Chat history](chat-history.md): the chats that ended, and their search.
 - [Planning](planning.md): planning runs, proposals and landing a plan.
 - [Pushes](pushes.md): checkpoints, pushing, path limits.

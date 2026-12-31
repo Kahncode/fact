@@ -47,7 +47,7 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 A line's actions are an admin's, except **Fix with AI** and a red branch's **Plan**, for whoever may write. Plan starts a chat on the failed checks with the click, or opens the one still open on the same checks (`home/plan-red-branch.tsx`).
 
-**Fix with AI** (`needs-you/fix-with-ai.tsx`) starts a new [chat](interactive-sessions.md#ai-edit) whose first message holds the whole error, the commit when known and the factory's fact version. With the person's agent, the prompt holds the same.
+**Fix with AI** (`needs-you/fix-with-ai.tsx`) starts a new [chat](fact-chats.md#ai-edit) whose first message holds the whole error, the commit when known and the factory's fact version. With the person's agent, the prompt holds the same.
 
 ## Stored as notifications
 

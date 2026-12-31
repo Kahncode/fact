@@ -24,7 +24,7 @@ A run records what started it: its trigger (`manual`, `scheduler`, `plan`, `rest
 
 An internal task is found by its mirror row, in the project its key names. An issue is looked up in the task source of the project given, else of every registered project.
 
-While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422, but a chat's start skips a workflow settings file that is invalid ([AI edit](interactive-sessions.md#ai-edit)).
+While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422, but a chat's start skips a workflow settings file that is invalid ([AI edit](fact-chats.md#ai-edit)).
 
 A person's start that names its project first [catches it up](scheduler.md#a-quiet-project) from GitHub when it is quiet, for at most about 15 seconds. A catch-up that fails is logged and the start goes on.
 

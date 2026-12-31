@@ -19,7 +19,7 @@ What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`
 | `runs_started` | a results chat's `ending` output |
 | `closed` | none of these |
 
-A chat that ended by its PR alone is tagged `AI edit`, whatever button opened it.
+A chat that ended by its PR alone is tagged `AI edit`, whatever button opened it; a gate's keeps `gate` and one on results `improve`.
 
 ## The search
 
