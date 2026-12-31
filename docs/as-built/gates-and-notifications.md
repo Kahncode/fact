@@ -31,7 +31,7 @@ In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run other than `failed`, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -52,13 +52,29 @@ Their known keys are the fields of `GateDetails` (`core/src/fact/core/gate_detai
 
 `retry` exists because Approve and Reject say nothing true where nothing is approved, and because an instruction gate requires an answer, while a person who only wants another try has nothing to say. It is fact's own need: an agent's answer schema offers only `action` and `instruction`.
 
+### A run that fails with a gate open
+
+The question outlives the run ([spec](../spec/asking-a-person.md#a-run-that-fails-while-it-asks)). The unresolved `gate_waiting` is the open question; no other row keeps it (`fact.api.failed_questions`). The gate's step stays `waiting`, even once answered, as the run never took an answer: a failed run with such a step is known to have failed asking.
+
+In the workflow (`fact.sdk.lifecycle`), once `steps()` ended, `answer_gate` refuses every answer, which would be taken and lost. A failed end with a gate not recorded as answered reports `failed_asking` to the task, before the end is recorded, and sends no `run_failed`. A gate answered in the seconds the run was failing counts as open: nothing recorded the answer, so it is asked again.
+
+`POST gates/{gate_id}` on such a run sends nothing to Temporal (`fact.api.routers.failed_gates`). It settles the task's open chat as a release does, then, in one transaction:
+
+1. resolves the `gate_waiting`: the answer that resolved it is the one that counts, and any other gets a 409, as does one after the task was released;
+2. stores the question, whole, with the answer as a [pending instruction](task-holds.md#instructions-for-the-next-run), and the decision and note on the gate's step, for the run's page. The question is wrapped as data (`untrusted_block`), since the failed run wrote it and an instruction reads as the person's own words;
+3. removes `fact:needs-human`. A tracker that refuses rolls the rest back, and the question stays open.
+
+The note's limit is checked alone, before the question is added, so a long question never makes a permitted answer too long.
+
+The card is the same one, without Stop, since its run is finished.
+
 ## Routes
 
 All are under `/api/v1/runs/{id}`.
 
 | Route | What it does |
 | --- | --- |
-| `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate` |
+| `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate`, or answers [a failed run's question](#a-run-that-fails-with-a-gate-open) |
 | `POST gates/{gate_id}/chat` | starts the gate's chat on the person's first message ([built-in workflows](builtin-workflows.md#a-gates-chat)) |
 | `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
 | `GET status` | the `status` query |
@@ -96,7 +112,7 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `gate_waiting` | warning | a gate opens, once per gate; its body is the gate's summary alone |
 | `prs_ready` | info | a change set needs a review, once per review round; also when a run ends `succeeded` with its change set open |
 | `deployment_approval` | warning | an approval is held until a person approves a deployment ([change sets](change-sets.md#deployment-approvals)) |
-| `run_failed` | error | a run ends `failed` or `needs_human` |
+| `run_failed` | error | a run ends `failed` or `needs_human`, but not `failed` with a gate open |
 | `task_held` | warning | a task is held for a person (below) |
 | `chat_open` | warning | a chat nobody wrote in for 24 hours keeps a ready task from starting |
 | `task_filed` | info | a run filed its [follow-ups](planning.md#follow-ups) as an idea |
@@ -140,11 +156,15 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 ## On a device
 
-A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
+A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds two notifications at most of what waits on them: one for the chats, one for everything else. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
 
-**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `push_checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last. All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `push_checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last (`waiting_chats`). All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
 
 A project's problems are one thing, as on Home: the most severe one's headline, opening the project. The device remembers each of them, so a new one alerts again and one that passes does not.
+
+**What a chat asks** (your turn, ready to commit, ready for PR) only its workflow knows, so a delivery asks it before it decides (`chat_states.reply_state`). A reply is recorded before its turn ends, so a plan its agent called complete already reads ready to commit. An AI edit, or a plan with a `.fact/` change, reads your turn until its check passed, as nothing knows sooner. A chat that goes on by itself after its reply, such as while it commits, waits on no one.
+
+No reply, question or error is read for a notification: a title says which thing waits, and for what.
 
 No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_open`.
 
@@ -155,17 +175,21 @@ No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_ope
 
 Why the foreman: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
 
-**What a device is sent** compares what waits with the device's row (`decision.decide`):
+**What a device is sent** compares what waits with the device's row (`decision.decide`), for each group alone. The group of a thing is told by its key: a chat's starts with `chat:`.
 
-- `known` is what it needs no alert for any more, and `shown` what its notification counts.
-- Something new alerts, with everything that waits. An item counts as new only once it waited a minute.
-- Something new the person has before them (the chat in view, or fact in use for any other item) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
+- `known` is what it needs no alert for any more, and `shown` what its notifications count.
+- Something new alerts, with everything of its group that waits. An item counts as new only once it waited a minute.
+- Something new the person has before them (fact in use, or the chat in view) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
 - What waits already when a browser is turned on is `known` from the start: the person is looking at fact.
-- When something shown is dealt with, the notification is updated without an alert, or closed at zero.
+- When something shown is dealt with, its group's notification is updated without an alert, or closed at zero.
+
+**Which device first.** `last_uses` holds the browser each person last used fact in, by an id the browser makes and keeps, and a device's row holds its browser's. That device is decided as above, and the person's others 5 minutes later (`decision.OTHERS_WAIT`). That moment is a `push_checks` row of the person (`delivery._look_again`), so a restart of the API loses none. When no device of theirs has that browser, all are decided at once.
+
+**The cards** are `GET /account/ready-chats`: the same chats, each with whether it shows a card in the browser that asks. It does while the person uses fact, with the chat in view nowhere: exactly when no device is notified of it. The browser is that of the view last used among those in use now (`delivery.in_view`), never the one of `last_uses`: that one may have left fact while another is still in use, and the reply would then be neither a card nor a notification. A reply publishes a `chat` hint on `/stream`, which the `notifications` topic carries to every page. The page's side is in [web-app.md](web-app.md#the-cards-of-chats-that-are-ready).
 
 **What is in view** is what each tab last said (`open_views`, `web/src/lib/in-view.ts`). A tab sends one word at a time, only its latest, because two requests at once could be stored in either order and an opened chat be taken as not in view.
 
-**Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts the state back. When the push service was out of reach or busy (429, 5xx), it also asks for a check later, 1 minute after the first failure and up to an hour apart; any other refusal waits for the person's next check. A subscription the push service says is gone (404, 410) is deleted. No failure reaches the request that caused it.
+**Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts its group's state back. When the push service was out of reach or busy (429, 5xx), it also asks for a check later, 1 minute after the first failure and up to an hour apart; any other refusal waits for the person's next check. A subscription the push service says is gone (404, 410) is deleted, and the person's other devices are looked at again at once. No failure reaches the request that caused it.
 
 **Web Push** (`web_push.py`) is the standard one: the message encrypted for the browser (RFC 8291), the request signed with the factory's key pair (VAPID). The pair is derived from the secret that signs sessions, with a label of its own, and is never stored or logged. A factory with no such secret notifies no device. Only the push services of the known browsers are accepted as an endpoint (Google, Mozilla, Apple, Microsoft). Why: the API posts to that address, so a free choice would let a person make it call anything.
 
@@ -181,7 +205,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 
 | Notification type | Resolved when |
 | --- | --- |
-| `gate_waiting` | its gate step finishes, or its run ends |
+| `gate_waiting` | its gate step finishes, or its run ends other than `failed`. A failed run's: it is answered, or what resolves a `task_held` happens |
 | `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
 | `deployment_approval` | its job finishes, its PR merges or closes or its head moves, a newer one for the PR arrives, its run ends, or the change set is recorded `merged` or `closed` |
 | `run_failed` | read, its run ends `stopped`, or a later run of the task is created (not a planning run) |
@@ -196,7 +220,7 @@ Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`)
 
 A run that ended with its change set open records nothing more. A `pull_request` `closed` webhook for one of its PRs records the end at once, and the task sync's pass is the backstop; both read its PRs through the same code and record the end once none is open, which resolves its `prs_ready` ([Change sets](change-sets.md)).
 
-Each task sync pass also sweeps its project from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches a `gate_waiting`.
+Each task sync pass also sweeps its project from state alone, for what an event missed: held tasks released (their failed run's question with them), failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches the `gate_waiting` of a run going.
 
 ### Refusals
 

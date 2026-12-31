@@ -1,7 +1,6 @@
 import { HttpResponse } from "msw";
 
 import type { Schemas } from "@/api/client";
-import { task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
@@ -76,26 +75,6 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   ],
 };
 
-const INSIGHTS: Schemas["ProjectInsights"] = {
-  from: "1970-01-01T00:00:00Z",
-  to: "2026-12-01T12:00:00Z",
-  project: "acme",
-  runs: 12,
-  days: [],
-  merged_days: [],
-  cost_days: [],
-  action_days: [],
-  tasks_done: 4,
-  cost_usd: "42.50",
-  cost_unknown_steps: 0,
-  cost_per_task_usd: null,
-  needed_person_share: null,
-  auto_merged_share: null,
-  stages: [],
-  tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
-  models: [],
-};
-
 export function serve(state: State) {
   const current = (): Schemas["ProjectDetail"] => ({
     ...project(state.paused, state.openRuns, state.name, state.visibility),
@@ -149,7 +128,6 @@ export function serve(state: State) {
       };
       return response(201).json({ key: "fact:acme/edit-1", run, resumed: false });
     }),
-    http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),
     ),
@@ -169,11 +147,6 @@ export function serve(state: State) {
     ),
     http.get("/api/v1/projects/{project}/repository-confirmations", ({ response }) =>
       response(200).json({ waiting: [] }),
-    ),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(
-        taskPage([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
-      ),
     ),
     http.delete("/api/v1/projects/{project}", async ({ request, response }) => {
       const body = await request.json();

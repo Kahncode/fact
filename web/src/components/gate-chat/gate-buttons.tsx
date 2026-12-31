@@ -31,7 +31,7 @@ export function GateButtons({
   request: GateSend;
   size?: "sm" | undefined;
 }) {
-  return buttons.map((button) => {
+  const shown = buttons.map((button) => {
     const off = why ?? whyNot(button, text);
     return (
       <WhyOff key={button.send} why={off}>
@@ -52,6 +52,13 @@ export function GateButtons({
       </WhyOff>
     );
   });
+  if (buttons.length < 2) return shown;
+  // on a narrow window a choice's two buttons have a row of their own, after the bar's others
+  return (
+    <div className="contents max-lg:order-1 max-lg:flex max-lg:basis-full max-lg:justify-end max-lg:gap-2">
+      {shown}
+    </div>
+  );
 }
 
 /** The click as a row of the conversation: sending, failed with Try again, or sent. */

@@ -77,9 +77,7 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
       }
       placeholder="Message the planner…"
       commit={
-        held ? undefined : (
-          <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
-        )
+        held ? undefined : <CommitButton why={notComplete("planner")} onCommit={() => undefined} />
       }
       panel={
         held ? undefined : (
@@ -98,7 +96,6 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
           />
         )
       }
-      panelCount={0}
     />
   );
 }

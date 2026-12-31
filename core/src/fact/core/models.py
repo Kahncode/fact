@@ -41,7 +41,7 @@ from fact.core.model_columns import USD, UTCDateTime, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.project_sync_models import ProjectSync
-from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.push_models import LastUse, OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,

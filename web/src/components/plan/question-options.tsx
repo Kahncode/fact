@@ -45,7 +45,7 @@ function OptionRow({
   const look = cn(
     ROW,
     disabled ? "opacity-50" : "cursor-pointer hover:bg-paper-sunken",
-    chosen && !several && "bg-paper-sunken", // what Back shows was picked
+    chosen && !several && "bg-sage-soft hover:bg-sage-soft", // chosen before, on a question looked back at
   );
   const cap = (
     <span aria-hidden="true" className="max-lg:hidden">
@@ -82,13 +82,24 @@ function OptionRow({
 }
 
 /** The frame of what the agent asks; past 45% of the window's height it scrolls. */
-export function AskSurface({ children }: { children: ReactNode }) {
+export function AskSurface({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  /** The card folded: a press anywhere on it, and its padding is that of one line. */
+  onClick?: () => void;
+}) {
   return (
     <Surface
       role="group"
       aria-label="The agent asks"
       padding="compact"
-      className="flex max-h-[45vh] flex-col gap-1 overflow-y-auto"
+      className={cn(
+        "flex max-h-[45vh] flex-col gap-1 overflow-y-auto",
+        onClick && "cursor-pointer py-1 pr-2 pl-3",
+      )}
+      onClick={onClick}
     >
       {children}
     </Surface>

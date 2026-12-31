@@ -74,20 +74,24 @@ async function dispatch(name: string, event: Omit<Work, "waitUntil">) {
 }
 
 const push = (sent: object) =>
-  dispatch("push", { data: { json: () => ({ body: "", url: "/", ...sent }) } });
+  dispatch("push", { data: { json: () => ({ group: "tasks", body: "", url: "/", ...sent }) } });
 
-test("one notification is replaced, updated without an alert, then closed at zero", async () => {
+const tasks = () => held.filter((each) => each.options.tag === "fact-tasks");
+
+test("a group's notification is replaced, updated without an alert, then closed at zero, the other's kept", async () => {
+  await push({ group: "chats", count: 1, title: "Export runs: your turn", alert: true });
+  const chats = held[0];
   await push({ count: 1, title: "Pick a name", alert: true });
-  await push({ count: 2, title: "fact: 2 need you", alert: true });
-  expect(held.map((each) => [each.title, each.options.silent, each.options.renotify])).toEqual([
-    ["fact: 2 need you", false, true],
+  await push({ count: 2, title: "2 tasks need you", alert: true });
+  expect(tasks().map((each) => [each.title, each.options.silent, each.options.renotify])).toEqual([
+    ["2 tasks need you", false, true],
   ]);
   await push({ count: 1, title: "Pick a name", alert: false });
-  expect(held.map((each) => [each.title, each.options.silent, each.options.renotify])).toEqual([
+  expect(tasks().map((each) => [each.title, each.options.silent, each.options.renotify])).toEqual([
     ["Pick a name", true, false],
   ]);
   await push({ count: 0, title: "", alert: false });
-  expect(held).toEqual([]);
+  expect(held).toEqual([chats]);
 });
 
 test("opening it goes to its page in the open window, else in a new one", async () => {

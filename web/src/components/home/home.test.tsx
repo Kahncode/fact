@@ -31,7 +31,7 @@ test("the user home: project cards lead to their project, those needing you firs
   );
 });
 
-test("a project's Queue: what runs and what it does, what is up next in order, and what is held", async () => {
+test("a project's Queue: what runs and what it does, and what is up next in order", async () => {
   seed();
 
   renderWithRouter(<ProjectHomeView project="acme" />);
@@ -57,9 +57,6 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
     expect.stringMatching(/^3After the first#7.*after #5/),
   ]);
   expect(within(next).getAllByRole("link", { name: "#5" })).toHaveLength(2); // its row, and "after #5"
-  expect(screen.getByText(/^Held/).parentElement).toHaveTextContent(
-    "Held 2:1 needs you1 waiting on other tasks",
-  );
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   // a project's week adds its cost and human actions per day, which the user home leaves to each project
   expect(screen.getByRole("heading", { name: "Cost per day" })).toBeInTheDocument();
@@ -106,15 +103,47 @@ test("a project's Queue shows its paused runs apart, and only the parts with som
   expect(screen.getByRole("link", { name: /^Queue/ })).toHaveTextContent("1");
 });
 
+test.each([
+  { running: 4, paused: 3, lists: { Running: 4, Paused: 1 }, more: "5 more" },
+  { running: 6, paused: 0, lists: { Running: 5 }, more: "4 more" },
+])(
+  "a project's Queue shows 5 rows, what runs first: $running running, $paused paused, 3 next up",
+  async ({ running, paused, lists, more }) => {
+    seed();
+    const pause = { cause: "person", until: null, pool: "acme/linux", machine_id: null } as const;
+    const runs = Array.from({ length: running + paused }, (_, index) =>
+      runRow({
+        id: `run-${String(index)}`,
+        task_key: `gh:acme/app#${String(100 + index)}`,
+        ...(index >= running && { paused: pause }),
+      }),
+    );
+    server.use(
+      http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json(runs)),
+    );
+    renderWithRouter(<ProjectHomeView project="acme" />);
+
+    const queue = await screen.findByRole("region", { name: /^Queue/ });
+    expect(await within(queue).findByRole("link", { name: more })).toHaveAttribute(
+      "href",
+      "/projects/acme/tasks",
+    );
+    const shown = within(queue)
+      .getAllByRole("list")
+      .map((list) => [
+        list.getAttribute("aria-label"),
+        within(list).getAllByRole("listitem").length,
+      ]);
+    expect(Object.fromEntries(shown)).toEqual(lists);
+  },
+);
+
 test("a project's Queue with nothing in it says so once", async () => {
   seed();
   server.use(
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
-    ),
-    http.get("/api/v1/projects/{project}/task-queue", ({ response }) =>
-      response(200).json({ groups: [], optimistic: 0, open_tasks: 0 }),
     ),
   );
   renderWithRouter(<ProjectHomeView project="acme" />);

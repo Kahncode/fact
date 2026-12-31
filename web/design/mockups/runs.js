@@ -38,7 +38,7 @@
   }
   const chipOf = (label, value) => `<button class="fx-filter" aria-pressed="true" aria-label="Remove ${label}: ${value}">${label} <b style="font-family:var(--font-mono)">${value}</b>${icon("close")}</button>`;
   const fromInsights = () =>
-    `<div class="fx-callout attention"><div class="row" role="group" aria-label="From Insights" style="gap:8px;flex:1"><span style="font-weight:500">From Insights</span>${chipOf("Workflow", "standard")}${chipOf("Failed stage", "Checks")}${chipOf("Range", "30 days")}</div>${btn("Clear filters", { variant: "link", size: "sm" })}</div>`;
+    `<div class="fx-callout attention"><div class="row" role="group" aria-label="From Insights" style="gap:8px;flex:1"><span style="font-weight:500">From Insights</span>${chipOf("Workflow", "standard")}${chipOf("Failed stage", "Checks")}${chipOf("Range", "7 days")}</div>${btn("Clear filters", { variant: "link", size: "sm" })}</div>`;
   const showing = (first, last, total) => `<p class="cap" style="font-size:14px;line-height:20px">Showing ${first}–${last} of <b style="font-family:var(--font-mono);color:var(--ink)">${total}</b> runs</p>`;
   const pager = (n, older = true) =>
     `<nav aria-label="Pages" class="row" style="justify-content:flex-end;gap:12px">${btn("Newer", { size: "sm", disabled: n === 1 })}${mono(`Page ${n}`)}${btn("Older", { size: "sm", disabled: !older })}</nav>`;

@@ -16,24 +16,22 @@
     hrow({ html: dot(status) }, byKey(k).title, `${key(k)}<span class="${status === "waiting" ? "w" : ""}">${doing}</span>`, time, true);
   const nextRow = ([k, after], i) =>
     hrow({ html: i + 1, cls: after ? "pos after" : "pos" }, byKey(k).title, key(k) + (after ? `<span>after ${key(after)}</span>` : ""), byKey(k).priority);
-  /** A part of the card, shown only with something in it. */
-  const part = (name, title, rows = []) =>
-    rows.length ? `<div class="fx-qpart"><h3>${icon(name)}${title} <b>${rows.length}</b></h3>${rows.join("")}</div>` : "";
-  const held = (chips) =>
-    chips.length ? `<p class="fx-held"><span>Held ${mono(chips.reduce((s, c) => s + c[1], 0))}:</span>${chips.map(([status, n, label]) => `<a href="#"${go("tasks")}>${dot(status)}${n} ${label}</a>`).join("")}</p>` : "";
+  /** A part of the card, shown only with something in it; `more` counts those past the card's 5 rows. */
+  const part = (name, title, rows = [], more = 0) =>
+    rows.length ? `<div class="fx-qpart"><h3>${icon(name)}${title} <b>${rows.length + more}</b></h3>${rows.join("")}</div>` : "";
 
   const QUEUES = {
-    busy: { running: [["#231", "running", "Implement", "6m"], ["#228", "waiting", "Waiting for you at Review", "38m"], ["#226", "running", "Wait for CI", "52m"]], next: [["#233"], ["#236", "#228"]], held: [["failed", 1, "failed too often"], ["waiting", 1, "needs you"]] },
-    quiet: { running: [], next: [], held: [["queued", 1, "waiting on other tasks"]] },
-    empty: { running: [], next: [], held: [] },
-    noRunner: { running: [], next: [["#233"], ["#226"]], held: [] },
-    paused: { running: [["#231", "running", "Implement", "6m"]], next: [], held: [["queued", 2, "project paused"]] },
-    runsPaused: { running: [], paused: [["#231", "paused", "until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", "2h"], ["#226", "paused", "runner build-01 is disconnected", "3h"]], next: [], held: [["queued", 2, "runner pool paused"]] },
-    pausedQuiet: { running: [], next: [], held: [["queued", 3, "project paused"]] },
+    busy: { running: [["#231", "running", "Implement", "6m"], ["#228", "waiting", "Waiting for you at Review", "38m"], ["#226", "running", "Wait for CI", "52m"]], next: [["#233"], ["#236", "#228"]], more: 4 },
+    quiet: { running: [], next: [] },
+    empty: { running: [], next: [] },
+    noRunner: { running: [], next: [["#233"], ["#226"]] },
+    paused: { running: [["#231", "running", "Implement", "6m"]], next: [] },
+    runsPaused: { running: [], paused: [["#231", "paused", "until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", "2h"], ["#226", "paused", "runner build-01 is disconnected", "3h"]], next: [] },
+    pausedQuiet: { running: [], next: [] },
   };
   function queue(q) {
-    const body = part("runs", "Running", q.running.map(runningRow)) + part("held", "Paused", q.paused?.map(runningRow)) + part("queue", "Next up", q.next.map(nextRow)) + held(q.held);
-    return H.hsec("Queue", q.running.length + (q.paused?.length ?? 0) + q.next.length, ["tasks"], body ? `<div class="fx-queue">${body}</div>` : empty("ticked", "The queue is empty", "", "small"));
+    const body = part("runs", "Running", q.running.map(runningRow)) + part("held", "Paused", q.paused?.map(runningRow)) + part("queue", "Next up", q.next.map(nextRow), q.more) + (q.more ? `<a class="fx-more" style="margin-top:auto" href="#"${go("tasks")}>${q.more} more</a>` : "");
+    return H.hsec("Queue", q.running.length + (q.paused?.length ?? 0) + q.next.length + (q.more ?? 0), ["tasks"], body ? `<div class="fx-queue">${body}</div>` : empty("ticked", "The queue is empty", "", "small"));
   }
 
   /** The week: the Insights tiles, then merged and runs per day, then cost and human actions per day. */

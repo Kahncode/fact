@@ -89,7 +89,7 @@ test("a message sent while a turn runs is queued in the conversation, and Cancel
     target: { value: "Rather the widget" },
   });
   expect(screen.getByRole("button", { name: "Send" })).toBeEnabled(); // a turn runs: it would be queued
-  expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Commit / })).toBeDisabled();
 
   fireEvent.click(within(message).getByRole("button", { name: "Cancel" }));
   await waitFor(() => {

@@ -14,6 +14,7 @@ It is a planning session, whose proposal is the gate's answer or a plan (`fact.c
 
 from dataclasses import dataclass
 
+from fact.api.failed_questions import still_asks
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
@@ -38,14 +39,11 @@ class Gate:
     run: Run
     step: Step
     gate_id: str
+    is_open: bool  # it waits for its answer, from its run or, once that failed, for the task's next one
 
     @property
     def details(self) -> GateDetails:
         return gate_details(self.step.outputs)
-
-    @property
-    def is_open(self) -> bool:
-        return self.step.status != StepStatus.FINISHED and self.run.status != RunStatus.FINISHED
 
     @property
     def question(self) -> str:
@@ -64,7 +62,8 @@ async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
     )
     if run is None or step is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no gate {gate_id}")
-    return Gate(run, step, gate_id)
+    waits = run.status != RunStatus.FINISHED or await still_asks(session, run_id, gate_id)
+    return Gate(run, step, gate_id, is_open=waits and step.status != StepStatus.FINISHED)
 
 
 def chat_key(project: str, run_id: str, gate_id: str) -> str:

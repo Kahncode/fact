@@ -64,9 +64,7 @@ export function NewPlanningChat({ project }: { project: string }) {
           </Empty>
         }
         placeholder="Message the planner…"
-        commit={
-          <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
-        }
+        commit={<CommitButton why={notComplete("planner")} onCommit={() => undefined} />}
         panel={
           <Plan
             project={project}
@@ -82,7 +80,6 @@ export function NewPlanningChat({ project }: { project: string }) {
             onAsk={setComposing}
           />
         }
-        panelCount={0}
       />
     </SessionVariantContext>
   );

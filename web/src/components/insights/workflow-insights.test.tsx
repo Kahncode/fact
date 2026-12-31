@@ -24,11 +24,11 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
   const all = [...document.body.querySelectorAll("*")];
   const positions = order.map((element) => all.indexOf(element));
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
-  expect(runs).toHaveTextContent("5+1 vs previous 30 days");
+  expect(runs).toHaveTextContent("5+1 vs previous 7 days");
   expect(screen.getByRole("group", { name: "Succeeded" })).toHaveTextContent("80%+30 pts");
   expect(screen.getByRole("group", { name: "Median total time" })).toHaveTextContent("-25%");
   expect(screen.getByRole("group", { name: "Average cost per run" })).toHaveTextContent(
-    "$2.48++24% vs previous 30 days1 run with unknown cost",
+    "$2.48++24% vs previous 7 days1 run with unknown cost",
   );
   expect(document.body).not.toHaveTextContent(/wall time|human wait/i);
 });

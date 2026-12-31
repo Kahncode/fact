@@ -132,7 +132,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
     names = dict((await session.execute(select(Project.id, Project.name))).all())
     spoke = {run.id for run in runs if _agent_spoke(run, messages.get((run.project_id, run.task_key.lower())))}
     waiting = [run for run in runs if run.status != RunStatus.FINISHED and run.id in spoke]
-    statuses = await read_statuses(request, session, waiting)
+    statuses = await read_statuses(request.app.state.temporal, session, waiting)
     states = {run.id: chat_state(run, statuses.get(run.id), agent_spoke=run.id in spoke) for run in runs}
     pauses = await _pauses(request, session, states)
     chats = []
@@ -187,7 +187,7 @@ async def count_your_turn(request: Request, session: AsyncSession, projects: fro
     """Count the chats `list_chats` gives as `your_turn`, reading only what tells them."""
     runs = await _open_runs(session, projects, only_open=True)
     waiting = await _agent_spoke_last(session, runs)
-    statuses = await read_statuses(request, session, waiting)
+    statuses = await read_statuses(request.app.state.temporal, session, waiting)
     states = [chat_state(run, statuses.get(run.id), agent_spoke=True) for run in waiting]
     return ChatCount(your_turn=states.count("your_turn"))
 

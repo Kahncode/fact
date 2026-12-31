@@ -96,8 +96,10 @@ function reasonsList(reasons: readonly string[]): ReactNode {
   );
 }
 
-function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | "gate">) {
+function Gate({ need, project, run, gate }: Omit<NeedsYouProps, "here">) {
   const question = need.body.trim();
+  // a run that failed while it asked keeps its question: there is no run left to stop
+  const stoppable = run?.status !== "finished";
   if (gate)
     return (
       <GateCard
@@ -108,6 +110,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
         project={project}
         runId={need.run_id}
         gateId={need.gate_id}
+        stoppable={stoppable}
         controls={gate}
       />
     );
@@ -120,6 +123,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
       need={need.human_need}
       options={need.options ?? undefined}
       details={need}
+      stoppable={stoppable}
     />
   ) : null;
 }
@@ -208,7 +212,7 @@ function NeedCard(props: NeedsYouProps) {
     );
   }
   if (need.notification_type === "gate_waiting")
-    return <Gate need={need} project={project} gate={gate} />;
+    return <Gate need={need} project={project} run={run} gate={gate} />;
   if (!project) return null;
   if (need.notification_type === "task_held") {
     const taskKey = need.task_key ?? run?.task_key;

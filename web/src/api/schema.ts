@@ -91,6 +91,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/ready-chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready Chats
+         * @description List the chats that wait on the person who wrote in them, for the cards of fact in front (`fact.api.push`).
+         *
+         *     `card` is false in every browser but the one they use fact in: elsewhere, and while they use none, their devices
+         *     are notified instead.
+         */
+        get: operations["ready_chats_api_v1_account_ready_chats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/views/{view_id}": {
         parameters: {
             query?: never;
@@ -3005,7 +3028,7 @@ export interface paths {
         put?: never;
         /**
          * Answer Gate
-         * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         * @description Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -3709,8 +3732,8 @@ export interface paths {
          * @description Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
          *
          *     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
-         *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
-         *     for the shell's badge on any page); no topic, or an unknown one, is refused (400).
+         *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification
+         *     and chat reply, for what the shell shows on any page); no topic, or an unknown one, is refused (400).
          *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
          *     the client refetches what it shows.
          *
@@ -4499,7 +4522,7 @@ export interface components {
          * ChangeType
          * @enum {string}
          */
-        ChangeType: "run" | "step" | "notification" | "project" | "task";
+        ChangeType: "run" | "step" | "notification" | "project" | "task" | "chat";
         /**
          * ChatChoices
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
@@ -5253,6 +5276,8 @@ export interface components {
         };
         /** DeviceIn */
         DeviceIn: {
+            /** Browser */
+            browser: string;
             credentials: components["schemas"]["PushCredentials"];
         };
         /** DeviceOut */
@@ -7597,6 +7622,31 @@ export interface components {
             full_name: string;
             /** Project */
             project?: string | null;
+        };
+        /**
+         * ReadyChatOut
+         * @description A chat the person wrote in that waits on them, and whether its last reply shows as a card where they asked from.
+         */
+        ReadyChatOut: {
+            /** Card */
+            card: boolean;
+            /** Key */
+            key: string;
+            /** Message Id */
+            message_id: number;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /** Said S Ago */
+            said_s_ago: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "your_turn" | "ready_to_commit" | "ready_for_pr";
+            /** Title */
+            title: string;
         };
         /**
          * ReadyTask
@@ -10414,10 +10464,12 @@ export interface components {
         };
         /** ViewIn */
         ViewIn: {
+            /** Browser */
+            browser: string;
             /** Chat Run Id */
             chat_run_id?: string | null;
-            /** In Use */
-            in_use: boolean;
+            /** Used S Ago */
+            used_s_ago: number;
         };
         /** VisibilityChange */
         VisibilityChange: {
@@ -10801,6 +10853,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushKeyOut"];
+                };
+            };
+        };
+    };
+    ready_chats_api_v1_account_ready_chats_get: {
+        parameters: {
+            query: {
+                browser: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyChatOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -13092,7 +13175,7 @@ export interface operations {
     get_project_insights_api_v1_projects__project__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;
@@ -14506,7 +14589,7 @@ export interface operations {
     get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;

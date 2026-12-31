@@ -179,7 +179,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "POST"): [
         "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project",
-        "test_gate_chats.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
+        "test_gate_chat_ends.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", "POST"): [
         "test_gate_chats.test_opening_a_gates_chat_prepares_its_session_once_and_the_first_message_takes_it",

@@ -15,6 +15,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/account/devices/{device_id}"): Rule.ACCOUNT,
     ("PUT", "/api/v1/account/devices/{device_id}"): Rule.ACCOUNT,
     ("GET", "/api/v1/account/push-key"): Rule.ACCOUNT,
+    ("GET", "/api/v1/account/ready-chats"): Rule.ACCOUNT,
     ("DELETE", "/api/v1/account/views/{view_id}"): Rule.ACCOUNT,
     ("PUT", "/api/v1/account/views/{view_id}"): Rule.ACCOUNT,
     ("DELETE", "/api/v1/admin/halt"): Rule.ADMIN,

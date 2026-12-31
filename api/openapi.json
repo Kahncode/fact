@@ -1184,7 +1184,8 @@
           "step",
           "notification",
           "project",
-          "task"
+          "task",
+          "chat"
         ],
         "title": "ChangeType",
         "type": "string"
@@ -3038,12 +3039,20 @@
       },
       "DeviceIn": {
         "properties": {
+          "browser": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Browser",
+            "type": "string"
+          },
           "credentials": {
             "$ref": "#/components/schemas/PushCredentials"
           }
         },
         "required": [
-          "credentials"
+          "credentials",
+          "browser"
         ],
         "title": "DeviceIn",
         "type": "object"
@@ -9187,6 +9196,60 @@
           "full_name"
         ],
         "title": "ReachableRepository",
+        "type": "object"
+      },
+      "ReadyChatOut": {
+        "description": "A chat the person wrote in that waits on them, and whether its last reply shows as a card where they asked from.",
+        "properties": {
+          "card": {
+            "title": "Card",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "said_s_ago": {
+            "title": "Said S Ago",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "your_turn",
+              "ready_to_commit",
+              "ready_for_pr"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "run_id",
+          "message_id",
+          "state",
+          "said_s_ago",
+          "card"
+        ],
+        "title": "ReadyChatOut",
         "type": "object"
       },
       "ReadyTask": {
@@ -17293,6 +17356,13 @@
       },
       "ViewIn": {
         "properties": {
+          "browser": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Browser",
+            "type": "string"
+          },
           "chat_run_id": {
             "anyOf": [
               {
@@ -17305,13 +17375,15 @@
             ],
             "title": "Chat Run Id"
           },
-          "in_use": {
-            "title": "In Use",
-            "type": "boolean"
+          "used_s_ago": {
+            "minimum": 0.0,
+            "title": "Used S Ago",
+            "type": "number"
           }
         },
         "required": [
-          "in_use"
+          "browser",
+          "used_s_ago"
         ],
         "title": "ViewIn",
         "type": "object"
@@ -18030,6 +18102,53 @@
           }
         },
         "summary": "Push Key"
+      }
+    },
+    "/api/v1/account/ready-chats": {
+      "get": {
+        "description": "List the chats that wait on the person who wrote in them, for the cards of fact in front (`fact.api.push`).\n\n`card` is false in every browser but the one they use fact in: elsewhere, and while they use none, their devices\nare notified instead.",
+        "operationId": "ready_chats_api_v1_account_ready_chats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "browser",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Browser",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadyChatOut"
+                  },
+                  "title": "Response Ready Chats Api V1 Account Ready Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ready Chats"
       }
     },
     "/api/v1/account/views/{view_id}": {
@@ -21393,7 +21512,7 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 30 days",
+            "description": "Runs created at or after; default `to` - 7 days",
             "in": "query",
             "name": "from",
             "required": false,
@@ -21407,7 +21526,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Runs created at or after; default `to` - 30 days",
+              "description": "Runs created at or after; default `to` - 7 days",
               "title": "From"
             }
           },
@@ -24338,7 +24457,7 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 30 days",
+            "description": "Runs created at or after; default `to` - 7 days",
             "in": "query",
             "name": "from",
             "required": false,
@@ -24352,7 +24471,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Runs created at or after; default `to` - 30 days",
+              "description": "Runs created at or after; default `to` - 7 days",
               "title": "From"
             }
           },
@@ -26466,7 +26585,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
+        "description": "Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {
@@ -28079,7 +28198,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
+        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification\nand chat reply, for what the shell shows on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
         "operationId": "change_stream_api_v1_stream_get",
         "parameters": [
           {

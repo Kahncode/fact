@@ -13,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
-from fact.api.insight_versions import read_history
+from fact.api.insight_versions import version_shapes
 from fact.api.run_predicates import (
     Bucket,
     Merge,
@@ -152,15 +152,15 @@ def _bounds(since: datetime | None, until: datetime | None) -> tuple[datetime | 
 
 
 async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[bool] | None:
-    """Return the runs of `scope.version` of its one workflow in its project; None without a version."""
+    """Match `scope.version`'s runs among those of its project and one workflow (`filtered`); None without a version."""
     if scope.version is None:
         return None
     workflow_type = scope.workflow_type if isinstance(scope.workflow_type, str) else (scope.workflow_type or [""])[0]
     project_id = await session.scalar(select(Project.id).where(Project.name == scope.project))
     if project_id is None:
         return false()
-    history = await read_history(session, project_id, workflow_type)
-    return Run.id.in_([run_id for run_id, number in history.of_run.items() if number == scope.version])
+    shapes = await version_shapes(session, project_id, workflow_type)
+    return Run.manifest_shape == shapes[scope.version - 1] if scope.version <= len(shapes) else false()
 
 
 async def matching[*Ts](

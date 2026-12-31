@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { NoScorerError, scorerQuery } from "@/api/scorer-queries";
@@ -17,6 +18,7 @@ import { formatUsd } from "@/lib/format";
 import { scoreLabel } from "@/lib/improve";
 import { useNarrowFrame } from "@/lib/narrow";
 import { orderedScores, type ScorerSearch } from "@/lib/scorer-search";
+import { useSwitched } from "@/lib/switched";
 
 // A scorer's page (docs/spec/experiments.md, The Improve tab), `improve/scorers/<name>`, laid out as a task's: its name,
 // how it scores and its cost over Score past runs, then what asks for it, one of its scores over the last 90 days and the
@@ -169,6 +171,7 @@ export function ScorerView({
 }) {
   const scorer = useQuery(scorerQuery(project, name));
   const data = scorer.data;
+  const switched = useSwitched(project);
   useNarrowFrame({
     back: { label: "Scorers", to: "/projects/$project/improve/scorers", params: { project } },
   });
@@ -182,6 +185,10 @@ export function ScorerView({
       }}
     />
   );
+  // a switch of project carried the name over, and this one has no scorer of it
+  if (switched && scorer.error instanceof NoScorerError) {
+    return <Navigate to="/projects/$project/improve/scorers" params={{ project }} replace />;
+  }
   return (
     <Page
       sidebar={sidebar}

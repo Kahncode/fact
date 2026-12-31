@@ -28,7 +28,7 @@ import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { isDiscarded, isSettled } from "@/lib/planning-draft";
-import { asApplied, asProposal, onlyUpdates, taskCount } from "@/lib/proposal";
+import { asApplied, asProposal, commitLabel, taskCount } from "@/lib/proposal";
 import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { startedTask } from "@/lib/started-task";
@@ -171,8 +171,7 @@ function Planning({
         ) : bare ? undefined : (
           <CommitButton
             why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
-            count={`${String(changes.length)} + ${String(tasksWritten)}`}
-            label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
+            label={commitLabel(proposal, task.key, changes.length)}
             pending={commit.isPending}
             onCommit={() => {
               commit.mutate();
@@ -192,7 +191,7 @@ function Planning({
         />
       }
       panelName={answer.alone && "Answer"}
-      panelCount={answer.alone ? undefined : changes.length + tasksWritten}
+      panelCount={answer.alone ? undefined : tasksWritten || undefined}
       panel={
         bare ? undefined : answer.alone ? (
           <TaskAnswerPanel

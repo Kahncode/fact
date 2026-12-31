@@ -101,6 +101,8 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
                 raise
             return _out(row, deleted_at)
         changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
+        if body.author_type != AuthorType.PERSON:
+            changed(session, ChangeType.CHAT, [run_id], run.project_id, run_id)
         await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
         await session.commit()
         background.add_task(deliver_soon, request.app.state)

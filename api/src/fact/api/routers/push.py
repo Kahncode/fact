@@ -9,7 +9,8 @@ The person's own session alone (`account()`): an API token and the service, whic
 - `PUT /account/devices/{device_id}`: the browser's subscription as it is now, at each visit; 404 once it is gone.
 - `DELETE /account/devices/{device_id}`: notify it no more.
 - `PUT` and `DELETE /account/views/{view_id}`: what one tab has in view, said again while it is, and that it is hidden.
-  Kept only for a person with a device: nobody else's is read.
+  It also says which browser the person last used fact in, which is notified first.
+- `GET /account/ready-chats`: the chats that wait on the person, and which of them that browser shows a card for.
 
 Another person's device is not found. A browser is one device, its last person's: a subscription sent with the keys
 only that browser holds moves to who signed in there last.
@@ -17,22 +18,25 @@ only that browser holds moves to who signed in there last.
 `POST /push/deliveries` (`service`) does the checks due: the foreman calls it, as the API has no timers.
 """
 
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import account, service
+from fact.api.chat_schemas import ReadyChatOut
 from fact.api.deps import get_session
-from fact.api.push.delivery import SEEN_FOR, deliver
+from fact.api.push.delivery import SEEN_FOR, deliver, in_view
 from fact.api.push.waiting import waiting_on
+from fact.api.push.waiting_chats import read_states, waiting_chats
 from fact.api.push.web_push import refused_subscription
 from fact.core.access_models import User
 from fact.core.db import changed_rows
 from fact.core.model_columns import utcnow
-from fact.core.push_models import OpenView, PushDevice
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fact.core.push_models import LastUse, OpenView, PushDevice
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +44,10 @@ router = APIRouter(prefix="/api/v1")
 OWN = [USER, account()]
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-ViewId = Annotated[str, Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")]
+ID_CHARS = r"^[A-Za-z0-9-]+$"
+ViewId = Annotated[str, Path(min_length=8, max_length=64, pattern=ID_CHARS)]
+BrowserId = Annotated[str, Field(min_length=8, max_length=64, pattern=ID_CHARS)]  # the browser makes it, and keeps it
+IN_USE_FOR = timedelta(minutes=2)  # how long after a key, a click or a scroll the person still uses fact
 
 
 class PushKeyOut(BaseModel):
@@ -63,6 +70,7 @@ class PushCredentials(BaseModel):
 
 class DeviceIn(BaseModel):
     credentials: PushCredentials  # by this name, no log keeps them (`fact.api.body_capture`)
+    browser: BrowserId
 
 
 class DeviceOut(BaseModel):
@@ -71,7 +79,8 @@ class DeviceOut(BaseModel):
 
 class ViewIn(BaseModel):
     chat_run_id: str | None = Field(default=None, max_length=64)  # the run of the chat in view
-    in_use: bool  # the person used the page in the last moments
+    browser: BrowserId
+    used_s_ago: float = Field(ge=0)  # since the person last used the page: by the browser's clock alone, as a span
 
 
 def _user_id(request: Request) -> int:
@@ -102,14 +111,17 @@ async def add_device(body: DeviceIn, request: Request, response: Response, sessi
         same_browser = (known.p256dh, known.auth_secret) == (sent.p256dh, sent.auth_secret)
         if known.user_id == user_id and same_browser:
             response.status_code = HTTPStatus.OK
+            known.browser = body.browser
+            await session.commit()
             return DeviceOut(id=known.id)
         if not same_browser:
             raise HTTPException(HTTPStatus.CONFLICT, "This browser is another device: subscribe it again")
         await session.delete(known)  # whoever signed in before is not notified here any more
         await session.flush()
     user = await session.get_one(User, user_id)
-    waiting = await waiting_on(session, user, request.state.viewer)
-    device = PushDevice(user_id=user_id, **sent.model_dump(), known=[each.key for each in waiting], shown=[])
+    waiting = await waiting_on(session, user, request.state.viewer, {})
+    keys = [key for each in waiting for key in each.keys]
+    device = PushDevice(user_id=user_id, browser=body.browser, **sent.model_dump(), known=keys, shown=[])
     session.add(device)
     try:
         await session.commit()
@@ -123,6 +135,7 @@ async def update_device(device_id: int, body: DeviceIn, request: Request, sessio
     device = await _own(session, request, device_id)
     for name, value in body.credentials.model_dump().items():
         setattr(device, name, value)
+    device.browser = body.browser
     try:
         await session.commit()
     except IntegrityError:
@@ -139,9 +152,15 @@ async def remove_device(device_id: int, request: Request, session: Session) -> N
 @router.put("/account/views/{view_id}", dependencies=OWN, status_code=HTTPStatus.NO_CONTENT)
 async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Session) -> None:
     user_id, now = _user_id(request), utcnow()
-    if not await session.scalar(select(exists().where(PushDevice.user_id == user_id))):
-        return
-    word = {"chat_run_id": body.chat_run_id, "in_use": body.in_use, "seen_at": now}
+    used = timedelta(seconds=body.used_s_ago)
+    in_use = used < IN_USE_FOR
+    word = {
+        "chat_run_id": body.chat_run_id,
+        "in_use": in_use,
+        "browser": body.browser,
+        "used_at": now - used if in_use else None,
+        "seen_at": now,
+    }
     said_again = update(OpenView).where(OpenView.user_id == user_id, OpenView.id == view_id).values(word)
     if not await changed_rows(session, said_again):
         old = delete(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at <= now - SEEN_FOR)
@@ -151,13 +170,56 @@ async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Ses
                 session.add(OpenView(user_id=user_id, id=view_id, **word))
         except IntegrityError:  # the tab's word before this one was stored at the same moment
             await session.execute(said_again)
+    if in_use:
+        await _used_in(session, user_id, body.browser, now - used)
     await session.commit()
+
+
+async def _used_in(session: AsyncSession, user_id: int, browser: str, used_at: datetime) -> None:
+    """Record that the person used fact in `browser` then, unless they used it later in another."""
+    later = update(LastUse).where(LastUse.user_id == user_id, LastUse.used_at <= used_at)
+    if await changed_rows(session, later.values(browser=browser, used_at=used_at)):
+        return
+    if await session.get(LastUse, user_id) is None:
+        try:
+            async with session.begin_nested():
+                session.add(LastUse(user_id=user_id, browser=browser, used_at=used_at))
+        except IntegrityError:  # another tab's first word, at the same moment
+            await session.execute(later.values(browser=browser, used_at=used_at))
 
 
 @router.delete("/account/views/{view_id}", dependencies=OWN, status_code=HTTPStatus.NO_CONTENT)
 async def close_view(view_id: ViewId, request: Request, session: Session) -> None:
     await session.execute(delete(OpenView).where(OpenView.user_id == _user_id(request), OpenView.id == view_id))
     await session.commit()
+
+
+@router.get("/account/ready-chats", dependencies=OWN)
+async def ready_chats(browser: Annotated[BrowserId, Query()], request: Request, session: Session) -> list[ReadyChatOut]:
+    """
+    List the chats that wait on the person who wrote in them, for the cards of fact in front (`fact.api.push`).
+
+    `card` is false in every browser but the one they use fact in: elsewhere, and while they use none, their devices
+    are notified instead.
+    """
+    user_id, viewer, now = _user_id(request), request.state.viewer, utcnow()
+    user = await session.get_one(User, user_id)
+    asked = {chat.run_id for chat in await waiting_chats(session, user, viewer, {})}
+    states = await read_states(request.app.state.temporal, session, asked)
+    view = await in_view(session, user_id, now)
+    return [
+        ReadyChatOut(
+            key=chat.key,
+            title=chat.title,
+            project=chat.project,
+            run_id=chat.run_id,
+            message_id=chat.message_id,
+            state=chat.state,
+            said_s_ago=max((now - chat.said_at).total_seconds(), 0),
+            card=browser == view.browser and chat.run_id not in view.chats,
+        )
+        for chat in await waiting_chats(session, user, viewer, states)
+    ]
 
 
 @router.post("/push/deliveries", dependencies=[SERVICE, service()], status_code=HTTPStatus.NO_CONTENT)

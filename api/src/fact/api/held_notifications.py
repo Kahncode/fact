@@ -6,7 +6,7 @@ also carry the label without fact holding it: the planner creates issues with it
 sync holds one it cannot read the parent or dependency of, or whose text is untrusted. Such a task gets one run-less
 `task_held` (its `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror_writes.save`), and
 the task sync's sweep (`notify_held_tasks`) adds it for any held row still without one. A task with an unresolved
-`task_held` (its own or one of its runs'), or with a run in progress (whose end sends its own; a chat's planning run
+`task_held` (its own or one of its runs'), or the open question of a run that failed (`fact.api.failed_questions`), or with a run in progress (whose end sends its own; a chat's planning run
 does not count, as a chat never releases a hold), or whose latest run a person stopped, gets none. The usual release rules resolve it: the label removed or the issue closed
 (`notification_resolve.task_released`), or a later run (`notification_resolve.run_created`).
 
@@ -22,6 +22,7 @@ releases it (`fact.core.tasks.issue_trust.describe`); any other says to do what 
 from dataclasses import dataclass
 from datetime import datetime
 
+from fact.api.failed_questions import of_failed_run
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.trust import distrust_of
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
@@ -71,10 +72,10 @@ def held_task_key(task_key: str, now: datetime) -> str:
 
 
 async def _covered(session: AsyncSession, task_key: str) -> bool:
-    """Whether the task has an unresolved `task_held` (its own or a run's), or a run whose end will say."""
+    """Whether the task has an unresolved `task_held` or question of a failed run, or a run whose end will say."""
     runs = select(Run.id).where(func.lower(Run.task_key) == task_key.lower())
     open_hold = select(Notification.id).where(
-        Notification.notification_type == NotificationType.TASK_HELD,
+        or_(Notification.notification_type == NotificationType.TASK_HELD, of_failed_run()),
         Notification.resolved_at.is_(None),
         or_(func.lower(Notification.task_key) == task_key.lower(), Notification.run_id.in_(runs)),
     )

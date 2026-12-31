@@ -1,7 +1,8 @@
 """
 A gate's chat ends with its gate (`docs/spec/asking-a-person.md`, Talking it through; `fact.api.gate_chats`).
 
-Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run ends, `close_chats` closes
+Once the gate's step finishes (answered from the chat, the card or anywhere else) or its run ends other than `failed`,
+or the question a failed run left is answered (`fact.api.routers.failed_gates`), `close_chats` closes
 the chat task `completed`, which takes it out of the Chats list. `end_chats` then settles what the chat did not commit,
 as an answer on a task settles its chat (`fact.api.chat_answers`): it marks its `proposal` output `answered`, stops the
 open run (`answered`; its end notifies no one, the workflow's `notify_end`) and deletes its work branch, which closes
@@ -10,11 +11,14 @@ the PR a failed commit left open. The conversation stays.
 A chat whose plan is being committed is left alone: its own commit answers the gate or stops the gated run, so it closes
 the gate it then ends on. When that commit fails after all, the run waits for no one: its end settles it
 (`closing_chats`, from `PATCH /runs/{run_id}`).
+
+A failed run's question also resolves with no answer (its task released, closed or started again, where no chat can be
+ended): each of the foreman's passes ends the chats still open on a gate that is not (`end_closed_gates`).
 """
 
 from fact.api.counted_runs import last_open_or_started
 from fact.api.draft_branches import delete_branches
-from fact.api.gate_chats import chat_key
+from fact.api.gate_chats import chat_key, find_gate
 from fact.api.mirror.store import find
 from fact.api.planning_drafts import cancel_run, mark_proposal
 from fact.api.planning_sessions import COMPLETED, close_session_task, proposal_settled
@@ -26,7 +30,8 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow, Step
 from fact.core.run_output_keys import ANSWERED
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import draft_branch, gate_of_chat, is_gate_chat_task
+from fact.core.tasks import draft_branch, gate_of_chat, internal_key, is_gate_chat_task
+from fact.core.tasks.base import GATE_CHAT_TASK_PREFIX
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -71,6 +76,8 @@ async def answered_gate_chats(session: AsyncSession, step: Step, was: str) -> li
 async def closing_chats(session: AsyncSession, run: Run) -> list[str]:
     """Return the chats to settle as `run` ends: those of its gates, or itself, a chat whose gate closed meanwhile."""
     if not is_gate_chat_task(run.task_key):
+        if run.outcome == RunOutcome.FAILED:  # its question outlives it, and so does the chat about it
+            return []
         return await close_chats(session, run.id)
     task = await find(session, run.task_key)
     over = task is not None and task.state != "open"
@@ -80,6 +87,24 @@ async def closing_chats(session: AsyncSession, run: Run) -> list[str]:
 async def _unsettled(session: AsyncSession, chat: Run) -> bool:
     """Whether the chat's run is open, or holds a draft: it did not commit, and nothing settled it."""
     return chat.outcome != RunOutcome.SUCCEEDED and not await proposal_settled(session, chat.id)
+
+
+async def end_closed_gates(state: State, project: str) -> None:
+    """End each of the project's open gate chats whose gate waits no more (module docstring)."""
+    async with state.sessions() as session:
+        keys = await session.scalars(
+            select(MirroredTask.key).where(
+                MirroredTask.project == project,
+                MirroredTask.key.startswith(internal_key(project, GATE_CHAT_TASK_PREFIX), autoescape=True),
+                MirroredTask.state == "open",
+            )
+        )
+        chats: list[str] = []
+        for run_id, gate_id in filter(None, map(gate_of_chat, keys.all())):
+            if not (await find_gate(session, run_id, gate_id)).is_open:
+                chats += await close_chats(session, run_id, gate_id)
+        await session.commit()
+    await end_chats(state, chats)
 
 
 def _of_gate(key: str, run_id: str, gate_id: str | None) -> bool:

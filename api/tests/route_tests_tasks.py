@@ -60,7 +60,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning.test_a_failed_start_leaves_nothing_new",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
-        "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
+        "test_planning.test_plan_starts_the_projects_chat_workflow_and_is_refused_while_the_task_has_a_run",
         "test_planning.test_a_message_sent_to_a_draft_starts_a_new_run_from_it_whose_first_prompt_is_the_message",
         "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
     ],

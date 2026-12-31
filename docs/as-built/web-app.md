@@ -34,7 +34,7 @@ Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and C
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
-What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, the notice of a deleted project, and that the project switcher opened the page ([the shell](#the-shell)). It survives a reload and Back, and a copied link does not carry it.
 
 ## Calling the API
 
@@ -56,7 +56,11 @@ From `lg` the header holds the project switcher, the command box, the `?` button
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
-The switcher keeps the tab you are on when you pick another project.
+Picking a project in the switcher opens the page you are on in it, or its closest parent ([ui](../spec/ui.md#switching-project)). `projectTarget` and `homeTarget` (`src/lib/switch-project.ts`) work the link out from the location alone, so the switcher reads nothing to do it: a detail page gives its list, a filter that names something of one project is dropped, and each search goes through its page's own parser.
+
+What only the opened page can know is its own fallback. The link marks its navigation with the project picked (`switchedTo` in the history state), and `useSwitched` (`src/lib/switched.ts`) says whether this page was opened that way. Once the read the page already makes has succeeded, a marked page that lacks what was carried over replaces its history entry, which also clears the mark: Insights of a workflow the project does not define goes to the overview, Runs drops such workflows (and the stage filters when none is left), and a scorer it does not have goes to Scorers. An address opened by hand has no mark, so a link to a workflow no longer defined keeps its page.
+
+The mark names the project, not only that there was a switch: while a navigation is pending the location is already the new one, and the page being left must not act on it.
 
 ### The narrow layout
 
@@ -107,9 +111,9 @@ A shortcut that did not act lets the key keep its default, so Enter on a focused
 
 ## Live updates
 
-The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification, project or task changed, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md#change-hints)). How fast is [the spec's table](../spec/ui.md), How fresh a page is.
+The app holds one stream on `/api/v1/stream`, which sends hints that a run, step, notification, project or task changed, or that a chat got a reply, never the change itself. The UI refetches what shows it ([artifacts and streams](artifacts-and-streams.md#change-hints)). How fast is [the spec's table](../spec/ui.md), How fresh a page is.
 
-The stream names the page's topics and reopens when they change: the project on every page of a project, a run's included since its tabs count the project's chats, else `home`. A project's page also takes `notifications`, since the shell's counts are about every project. A visitor not signed in gets the project's topic alone.
+The stream names the page's topics and reopens when they change: the project on every page of a project, a run's included since its tabs count the project's chats, else `home`. A project's page also takes `notifications`, since the shell's counts, and the [cards of chats that are ready](#the-cards-of-chats-that-are-ready), are about every project. A visitor not signed in gets the project's topic alone.
 
 Every refresh time and poll is a constant of `web/src/lib/refresh-times.ts`; nothing else in `web/src` states one.
 
@@ -119,7 +123,7 @@ Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts
 
 | Group | Window |
 | --- | --- |
-| The open chat or planning session, its run's state included | 2 s |
+| The open chat or planning session, its run's state included, and the chats that are ready | 2 s |
 | The open run or task, and a project's onboarding and runner pools | 5 s |
 | The inbox and every count | 10 s |
 | Lists (tasks, runs, chats, projects, Home's sections) | 30 s |
@@ -129,7 +133,7 @@ The end of the window, so the last hint is never lost. Why windows: an agent ste
 
 Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes. A scorer's own task also concerns the reads that say whether a scorer is held: the scorers' list and a scorer's own, not its scores.
 
-The list of projects and one project's own reads refetch only on a project's hint.
+The list of projects and one project's own reads refetch only on a project's hint, and the chats that are ready only on a chat's.
 
 What the person does (a message, an answer, a reschedule) refetches at once: the mutation invalidates the queries itself, outside the windows. So does opening a page or changing a filter.
 
@@ -213,13 +217,22 @@ The user menu's switch (`components/shell/notify-device.tsx`, over `lib/notified
 
 - **At each load** the app compares its subscription's key with the API's, and subscribes again when the key changed or the API no longer has the device.
 - **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret.
-- **In view**: each open tab says every 30 seconds, and as soon as it changes, whether it is visible and was used in the last 2 minutes, and which chat it shows (`lib/in-view.ts`). A tab that closes or is hidden takes its word back.
+- **In view**: each visible tab that is in use or shows a chat says every 30 seconds, and as soon as it changes, in which browser it is, how long ago it was used, and which chat it shows (`lib/in-view.ts`). Fact is in use for 2 minutes after the last key, click, scroll or pointer move. A use after a pause of 30 seconds is said at once, as the person may come from another device. A tab that closes, is hidden, or is neither in use nor on a chat takes its word back.
 
-The service worker, `web/public/sw.js`, shows, replaces and closes the one notification, whose tag is always `fact`, and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.
+The service worker, `web/public/sw.js`, shows, replaces and closes a notification per group, its tag the group's (`fact-chats`, `fact-tasks`), and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.
 
-At zero it shows the notification once more, silently, before it closes it. Why: Safari ends the subscription of a site whose push messages show nothing.
+At zero it shows the group's notification once more, silently, before it closes it. Why: Safari ends the subscription of a site whose push messages show nothing.
 
 `web/public/manifest.webmanifest` and the worker make fact installable. Browsers offer push and installing only over HTTPS or on localhost.
+
+## The cards of chats that are ready
+
+The shell reads the chats that wait on the person (`lib/ready-chats.ts`) and shows a card for each new reply the API marks for this browser (`components/chats/ready-cards.tsx`). A reply's hint reads them again within 2 seconds. It needs no permission and no push key.
+
+- **A reply shows once.** The page remembers the replies it has met, shown or not. One said before the tab came in view shows none: a device was told of it.
+- **A press opens the chat's page**, at every width.
+- **A reply's age is the API's** (`said_s_ago`), never the difference of two clocks.
+- **Only a person has them.** An API token or a local `fact dev` session is refused the list, and its tabs then say nothing of what is in view.
 
 ## Install fact
 

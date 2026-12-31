@@ -11,7 +11,6 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { openProjectSwitcher } from "@/lib/shortcuts";
-import { tabRoute } from "@/lib/switch-tab";
 import { http, server } from "@/test/server";
 
 function project(id: number, name: string): Schemas["ProjectOut"] {
@@ -30,19 +29,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
   };
 }
 
-test.each([
-  ["/projects/acme/tasks/gh%3Aacme%2Fapp%2312", "acme", "/projects/$project/tasks"],
-  ["/projects/acme/runs", "acme", "/projects/$project/runs"],
-  ["/projects/acme", "acme", "/projects/$project"],
-  ["/projects/acme/onboarding", "acme", "/projects/$project"], // not a tab: the project's home
-  ["/projects/projects/runs", "projects", "/projects/$project/runs"], // a project named as the namespace
-  ["/projects", "projects", "/projects/$project"], // the Projects page, not the project `projects`
-  ["/projects", undefined, "/projects/$project"],
-])("switching from %s keeps its tab", (pathname, current, expected) => {
-  expect(tabRoute(pathname, current)).toBe(expected);
-});
-
-test("the switcher opens on g p and lists Home, each project on the same tab, and All projects, read as it opens", async () => {
+test("the switcher opens on g p and lists Home, each project on the same page, and All projects, read as it opens", async () => {
   const read: string[] = [];
   server.use(
     http.get("/api/v1/projects", ({ response }) => {
@@ -63,7 +50,11 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
   const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });
   const router = createRouter({
     routeTree: root,
-    history: createMemoryHistory({ initialEntries: ["/projects/acme/runs/r1"] }),
+    history: createMemoryHistory({
+      initialEntries: [
+        "/projects/acme/insights?range=7d&workflow=standard&version=2&stage=implement",
+      ],
+    }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -82,7 +73,7 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
   expect(within(menu).getByRole("menuitem", { name: /^Home/ })).toHaveAttribute("href", "/");
   expect(await within(menu).findByRole("menuitem", { name: /^shop/ })).toHaveAttribute(
     "href",
-    "/projects/shop/runs",
+    "/projects/shop/insights?range=7d&workflow=standard&stage=implement",
   );
   expect(within(menu).getByRole("menuitem", { name: "All projects →" })).toHaveAttribute(
     "href",

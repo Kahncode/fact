@@ -7,6 +7,7 @@ import { ComposerBar, type ComposerActions } from "@/components/plan/composer-ba
 import { QuestionCard } from "@/components/plan/question-card";
 import type { Attachments } from "@/components/plan/use-attachments";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
+import { useDictation } from "@/components/plan/use-dictation";
 import { useQuestions, type Asking } from "@/components/plan/use-questions";
 import { Writes } from "@/components/read-only";
 import { HeightHandle } from "@/components/ui/height-handle";
@@ -24,11 +25,12 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
 // the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
-// (`ComposerBar`). While a question shows, Send answers it. An error that stops a
-// message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
+// (`ComposerBar`). While a question shows, Send answers it, or with an empty field shows the
+// next open one; files alone answer the last. An error that stops a message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
 // field (`AttachedFiles`); a message may be files alone. While an action runs, the field and Send are off (`disabled`). Enter sends,
 // but on a touch screen (`enterSubmits`), and Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
+// Dictate (`useDictation`) writes into the field, read-only while it listens.
 // On a narrow window the field starts as one row, in 16 px so that iOS does not zoom into it, and has no handle.
 // In a planning chat, `/` at the start of the message opens the menu of the repository's commands above the field
 // (`CommandMenu`), with the keyboard of `useCommandMenu`.
@@ -94,17 +96,18 @@ export function Composer({
   const questions = useQuestions(answering, value, onChange);
   const commands = useChatCommands(project);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
+  const dictation = useDictation({ value, onText: onChange, off: readOnlyPage || disabled });
   const unread = asking?.reading === true && asking.questions.length === 0;
-  const sendable =
-    canSend &&
-    !unread &&
-    !disabled &&
-    (Boolean(value.trim()) || attached.files.length > 0) &&
-    attached.ready &&
-    !overLimit(value, max);
+  const filed = attached.files.length > 0;
+  // while the agent asks, Send with an empty field shows the next open question, or sends files with the last answer
+  const hasMessage =
+    Boolean(value.trim()) || (questions ? questions.moves || (filed && questions.last) : filed);
+  const open = canSend && !unread && !disabled && !dictation.listening;
+  const sendable = open && hasMessage && attached.ready && !overLimit(value, max);
   const send = () => {
     if (!sendable) return;
-    if (questions) questions.next();
+    dictation.cancel(); // no late words in the field once sent
+    if (questions) questions.submit(filed);
     else {
       toEnd();
       onSend(value);
@@ -146,6 +149,7 @@ export function Composer({
                 aria-activedescendant={menu.open ? `${menu.id}-${String(menu.active)}` : undefined}
                 value={value}
                 disabled={readOnly || disabled}
+                readOnly={dictation.listening}
                 placeholder={questions ? OWN_WORDS : placeholder}
                 style={height === undefined ? undefined : { height }}
                 className={cn(
@@ -200,6 +204,7 @@ export function Composer({
         sending={sending}
         sendPrimary={sendPrimary}
         onAttach={attached.add}
+        dictation={dictation}
         disabled={disabled}
       />
       {attached.refused.map((why, index) => (
@@ -207,6 +212,11 @@ export function Composer({
           {why}
         </p>
       ))}
+      {dictation.error && (
+        <p role="alert" className="text-sm text-status-failed">
+          {dictation.error}
+        </p>
+      )}
       {error}
     </form>
   );

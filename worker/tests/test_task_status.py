@@ -81,6 +81,7 @@ HELD = ("set_labels", (KEY, [NEEDS_HUMAN], []))
         ),
         ("gate_opened", {"detail": "approve the plan"}, [("set_labels", (KEY, [NEEDS_HUMAN], [])), ("comment", None)]),
         ("gate_answered", {}, [("set_labels", (KEY, [], [NEEDS_HUMAN]))]),
+        ("failed_asking", {"run_url": "http://ui/runs/r1"}, [HELD, ("comment", None)]),
         ("prs_opened", {"prs": [PR]}, [("link_prs", (KEY, [PR])), ("advance_status", (KEY, TaskStatus.in_review))]),
         ("merged", {}, [("close", KEY), ENDED]),
         ("completed", {"detail": "gh:acme/widget#570"}, [("comment", None), ("close", KEY), ENDED]),

@@ -153,18 +153,6 @@ export function seed(): { finished: string[]; inbox: (string | null)[] } {
     http.get("/api/v1/projects/{project}/runs", ({ params, response }) =>
       response(200).json(RUNS.filter((run) => params.project !== "acme" || run.project_id === 1)),
     ),
-    http.get("/api/v1/projects/{project}/task-queue", ({ response }) =>
-      response(200).json({
-        groups: [
-          { group: "running", count: 1 },
-          { group: "next", count: 2 },
-          { group: "needs_you", count: 1 },
-          { group: "waiting", count: 1 },
-        ],
-        optimistic: 1,
-        open_tasks: 6,
-      }),
-    ),
     http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
       if (query.get("scope") !== "closed") return response(200).json(taskPage(NEXT));
       finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);

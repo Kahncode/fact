@@ -6,6 +6,7 @@ A run labels nothing while it goes: `run_started` comments the run link, and whe
 from the runs in the database, never from a label.
 A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds `fact:needs-human`, keeps
 `fact:ready`, and comments why and how to release it. No event removes `fact:needs-human` but a gate's answer.
+A run that failed with a gate open (`failed_asking`) keeps it, and comments that the answer is given in fact.
 A run that succeeded with no change set, only the tasks it filed (`completed`: a design or an investigation whose
 deliverable is its follow-ups), closes the task as completed and comments what it filed (`detail`), as `merged` does;
 so does a run that ended `nothing_to_do` (the work was already there, or a person did it), its comment naming the run
@@ -65,6 +66,15 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
             await source.comment(key, f"Run {_run_link(spec)} is waiting for you: {need}.", marker)
         case "gate_answered":
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+        case (
+            "failed_asking"
+        ):  # added again: the gate's own report is best effort, and nothing may start before the answer
+            where = f"[its Needs you card in fact]({spec.run_url})" if spec.run_url else "its Needs you card in fact"
+            text = (
+                f"Run {_run_link(spec)} failed while it waited for an answer. The question is still open: answer it on"
+                f" {where}. No run reads the answers given here any more; the task's next run gets the one given in fact."
+            )
+            await hold(source, key, text, marker)
         case "prs_opened":
             await source.link_prs(key, spec.prs, marker)
             await source.advance_status(key, TaskStatus.in_review)

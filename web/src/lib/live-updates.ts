@@ -7,7 +7,7 @@ import type { Change } from "@/lib/refresh-groups";
 import { hidden, StaleQueries } from "@/lib/stale-queries";
 
 // The app's one `EventSource` (docs/spec/ui.md, How fresh a page is): `/api/v1/stream` sends a hint
-// `{type, id, project, run}` for each changed run, step, notification, project or task, and the client refetches what
+// `{type, id, project, run}` for each changed run, step, notification, project, task or chat reply, and the client refetches what
 // shows it, once per window of its group, and never while the tab is hidden (`@/lib/stale-queries`). There is no
 // replay, so after the stream was lost everything refetches when it is back. The stream sends only the hints of the
 // topics it names (docs/spec/access.md, Auth): the page's, so it moves when the page changes.
@@ -21,6 +21,7 @@ const CHANGE_TYPES: readonly Schemas["ChangeType"][] = [
   "notification",
   "project",
   "task",
+  "chat",
 ];
 
 function parseChange(data: unknown): Change | undefined {
@@ -35,7 +36,8 @@ function parseChange(data: unknown): Change | undefined {
 /**
  * The stream topics of the page at these route parameters: a project page's project (a run's page too: its tabs count
  * the project's chats), else `home` (every project's hints: Home, the global inbox, the Projects page). Every page but
- * `home`, which has them already, adds `notifications`: the shell's counts are about every project, whatever page shows.
+ * `home`, which has them already, adds `notifications`: the shell's counts, and the cards of the chats that
+ * are ready, are about every project, whatever page shows.
  */
 export function pageTopics(params: {
   project?: string | undefined;
