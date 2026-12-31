@@ -5,7 +5,6 @@ A chat session's work branch: a planning session's is its own, never the branch 
 """
 
 from fact.core.tasks.base import branch_name, is_edit_task
-from fact.core.tasks.results_keys import is_results_chat_task
 
 PLANNING_PREFIX = "fact/plan/"
 SPEC_PREFIX = "fact/plan-spec/"
@@ -38,11 +37,6 @@ def pushed_branches(work_branch: str) -> list[str]:
     return [work_branch, *([spec_branch(work_branch)] if work_branch.startswith(PLANNING_PREFIX) else [])]
 
 
-def opens_own_pr(key: str) -> bool:
-    """Whether `key` names a chat that changes `.fact/` on its own task's branch and opens it as a PR: an AI edit, a results chat."""
-    return is_edit_task(key) or is_results_chat_task(key)
-
-
 def draft_branch(key: str) -> str:
-    """Return the work branch of a draft on task `key`: its own task's for a chat that opens its PR, a planning one's its own."""
-    return branch_name(key) if opens_own_pr(key) else planning_branch(key)
+    """Return the work branch of a draft on task `key`: an AI edit's own task's, any other chat's `planning_branch`."""
+    return branch_name(key) if is_edit_task(key) else planning_branch(key)
