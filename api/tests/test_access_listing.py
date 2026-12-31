@@ -32,6 +32,7 @@ LISTS = [
     "/api/v1/search?q=hush",
     "/api/v1/search?q=task",
     "/api/v1/notifications?resolved=all",
+    "/api/v1/inbox?resolved=true",
     "/api/v1/project-activity",
     "/api/v1/needs-you-counts",
     "/api/v1/problems-to-fix",
@@ -73,6 +74,8 @@ async def test_a_role_lists_its_projects_and_never_the_internal_one(seeded: Seed
     assert INTERNAL not in await _lists(seeded, Who.VIEWER)
     inbox = json.loads((await send(seeded, Who.VIEWER, "GET", "/api/v1/notifications?resolved=all")).body)
     assert inbox["count"] == len([PRIVATE, PUBLIC])
+    rows = json.loads((await send(seeded, Who.VIEWER, "GET", "/api/v1/inbox")).body)
+    assert (rows["total"], rows["counts"]["all"]) == (inbox["count"], inbox["count"])
 
 
 @pytest.mark.parametrize(

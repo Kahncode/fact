@@ -6,6 +6,7 @@ from typing import Any
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conditions import (
     Condition,
+    holds_text,
     human,
     is_background,
     is_internal,
@@ -21,7 +22,7 @@ from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskState
 from fact.core.types import COMPLEXITIES, HUMAN_TYPE
-from sqlalchemy import ColumnElement, SQLColumnExpression, and_, case, func, not_, or_, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, and_, case, func, not_, select
 
 Order = SQLColumnExpression[Any]
 
@@ -54,13 +55,6 @@ def _shown_type(name: str) -> Condition:
     return and_(not_(human()), func.coalesce(MirroredTask.work_type, _DEFAULT_TYPE) == name)
 
 
-def _text(words: str) -> Condition:
-    """Match `words` in the key or the title, in any case (a letter SQLite does not fold, as it is written)."""
-    columns = (MirroredTask.key, MirroredTask.title)
-    folded = [func.lower(column).contains(words.lower(), autoescape=True) for column in columns]
-    return or_(*folded, *(column.contains(words, autoescape=True) for column in columns if not words.isascii()))
-
-
 def _fields(filters: TaskFilter) -> list[Condition]:
     found: list[Condition] = []
     if filters.key:
@@ -74,7 +68,7 @@ def _fields(filters: TaskFilter) -> list[Condition]:
     if filters.label is not None:
         found.append(labels_name(filters.label))
     if filters.text:
-        found.append(_text(filters.text))
+        found.append(holds_text((MirroredTask.key, MirroredTask.title), filters.text))
     if filters.scheduled is not None:
         scheduled = MirroredTask.cron.is_not(None)
         found.append(scheduled if filters.scheduled else not_(scheduled))

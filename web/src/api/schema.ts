@@ -423,6 +423,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inbox
+         * @description List a page of the inbox across projects, one row per task, with how many open rows each filter has.
+         */
+        get: operations["list_inbox_api_v1_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations": {
         parameters: {
             query?: never;
@@ -1308,6 +1328,26 @@ export interface paths {
          * @description Count what each view of the project's Improve tab lists.
          */
         get: operations["improve_counts_api_v1_projects__project__improve_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Inbox
+         * @description List a page of one project's inbox, one row per task, with how many open rows each filter has.
+         */
+        get: operations["list_project_inbox_api_v1_projects__project__inbox_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5993,6 +6033,62 @@ export interface components {
             /** Scorers */
             scorers: number;
         };
+        /**
+         * InboxCounts
+         * @description How many open rows match the search under each filter, whatever filter is chosen.
+         */
+        InboxCounts: {
+            /** Action */
+            action: number;
+            /** All */
+            all: number;
+            /** Error */
+            error: number;
+            /** Info */
+            info: number;
+            /** Instruction */
+            instruction: number;
+            /** Review */
+            review: number;
+            /** Warning */
+            warning: number;
+        };
+        /**
+         * InboxFilter
+         * @description The filters of the Inbox besides All: each row is under exactly one, by its newest item (`_row_filter`).
+         * @enum {string}
+         */
+        InboxFilter: "action" | "instruction" | "review" | "error" | "warning" | "info";
+        /** InboxPage */
+        InboxPage: {
+            counts: components["schemas"]["InboxCounts"];
+            /** Rows */
+            rows: components["schemas"]["InboxRow"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * InboxRow
+         * @description One row: a task's open notifications, or its resolved ones when it has none open.
+         */
+        InboxRow: {
+            item: components["schemas"]["NotificationOut"];
+            /** Item Ids */
+            item_ids: number[];
+            /** Key */
+            key: string;
+            /** Priority */
+            priority: string | null;
+            /** Task Title */
+            task_title: string | null;
+            /** Unread */
+            unread: boolean;
+        };
+        /**
+         * InboxSort
+         * @enum {string}
+         */
+        InboxSort: "priority" | "newest";
         /**
          * InstructionDelivery
          * @description How an instruction reached the step's session.
@@ -11273,6 +11369,43 @@ export interface operations {
             };
         };
     };
+    list_inbox_api_v1_inbox_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                filter?: components["schemas"]["InboxFilter"] | null;
+                sort?: components["schemas"]["InboxSort"];
+                resolved?: boolean;
+                item?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     invite_api_v1_invitations_post: {
         parameters: {
             query?: never;
@@ -12908,6 +13041,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImproveCounts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_inbox_api_v1_projects__project__inbox_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                filter?: components["schemas"]["InboxFilter"] | null;
+                sort?: components["schemas"]["InboxSort"];
+                resolved?: boolean;
+                item?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxPage"];
                 };
             };
             /** @description Validation Error */

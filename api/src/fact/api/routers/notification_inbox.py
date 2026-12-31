@@ -6,7 +6,8 @@ A person sees only the notifications of their own projects (`listed`), and a fac
 under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
 on a public project, an anonymous visitor read the same items a member sees (`docs/spec/access.md`, Public
 projects). `GET /needs-you-counts` counts the tasks that need a person in each project,
-which the switcher, the tabs and Home's cards show without loading the inbox. Marking an item read changes it for
+which the switcher, the tabs and Home's cards show without loading the inbox. The Inbox page's rows, one per task, are
+`fact.api.routers.inbox`'s. Marking an item read changes it for
 everyone, so it is a write: a person who may not write its project gets 403.
 
 A project's problem (`fact.api.project_problem_items.is_problem`) is stored as a notification but is in none of these,
@@ -23,16 +24,17 @@ from fact.api.auth.access import Action, Principal, Viewer, acts_in, can, listed
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.inbox_rows import row_key
+from fact.api.notification_out import NotificationOut, notifications_out
 from fact.api.notification_resolve import read_resolves
 from fact.api.project_problem_items import is_problem
 from fact.api.project_problem_rows import ProblemRow, to_fix
-from fact.api.routers.notifications import NotificationOut, _out
 from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, String, cast, false, func, literal, not_, or_, select
+from sqlalchemy import ColumnElement, Select, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -86,7 +88,7 @@ class NeedsYouCount(BaseModel):
 Filter = Annotated[NotificationFilter, Query()]
 
 
-def _visible(viewer: Viewer) -> ColumnElement[bool] | None:
+def visible_to(viewer: Viewer) -> ColumnElement[bool] | None:
     """Return what the viewer may see of the notifications (`listed`), None for every one (the service)."""
     ids = listed_ids(viewer)
     if ids is None:
@@ -131,7 +133,7 @@ async def list_notifications(
     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
     (the badge).
     """
-    return await _page(session, scope, _visible(request.state.viewer), limit, offset)
+    return await _page(session, scope, visible_to(request.state.viewer), limit, offset)
 
 
 @router.get("/needs-you-counts", dependencies=[USER, listed()])
@@ -142,12 +144,8 @@ async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouC
     A task counts once however many unresolved notifications ask about it, an item about no task as one of its own (its
     run's items together), and what only informs not at all.
     """
-    task = func.coalesce(Notification.task_key, Run.task_key)
-    row = func.coalesce(
-        "task:" + func.lower(task), literal("run:") + Notification.run_id, cast(Notification.id, String)
-    )
     query = (
-        select(Project.name, func.count(row.distinct()))
+        select(Project.name, func.count(row_key().distinct()))
         .select_from(Notification)
         .join(Project, Project.id == Notification.project_id)
         .outerjoin(Run, Run.id == Notification.run_id)
@@ -155,7 +153,7 @@ async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouC
         .group_by(Project.name)
         .order_by(Project.name)
     )
-    rows = await session.execute(_filtered(query, NotificationFilter(), _visible(request.state.viewer)))
+    rows = await session.execute(_filtered(query, NotificationFilter(), visible_to(request.state.viewer)))
     return [NeedsYouCount(project=name, tasks=tasks) for name, tasks in rows]
 
 
@@ -184,7 +182,7 @@ async def _page(
         return NotificationList(items=[], count=count)
     order = (Notification.created_at.desc(), Notification.id.desc())
     query = _filtered(select(Notification), scope, visible).order_by(*order).offset(offset).limit(limit)
-    return NotificationList(items=await _out(session, *(await session.scalars(query)).all()), count=count)
+    return NotificationList(items=await notifications_out(session, *(await session.scalars(query)).all()), count=count)
 
 
 @router.get("/projects/{project}/notifications", dependencies=[USER, project("read", by_project(), anonymous=True)])
@@ -225,8 +223,8 @@ async def _notification_or_404(
 @router.get("/notifications/{notification_id}", dependencies=[USER, listed()])
 async def get_notification(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
-    visible = _visible(request.state.viewer)
-    return (await _out(session, await _notification_or_404(session, notification_id, visible)))[0]
+    visible = visible_to(request.state.viewer)
+    return (await notifications_out(session, await _notification_or_404(session, notification_id, visible)))[0]
 
 
 @router.get(
@@ -240,7 +238,7 @@ async def get_project_notification(
     del project  # the policy resolved it
     found: Project = request.state.project
     visible = Notification.project_id == found.id
-    return (await _out(session, await _notification_or_404(session, notification_id, visible)))[0]
+    return (await notifications_out(session, await _notification_or_404(session, notification_id, visible)))[0]
 
 
 async def _may_write(session: AsyncSession, viewer: Viewer, notification: Notification) -> None:
@@ -260,7 +258,7 @@ async def mark_read(notification_id: int, request: Request, session: Session) ->
     Read is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.
     """
     viewer = request.state.viewer
-    notification = await _notification_or_404(session, notification_id, _visible(viewer))
+    notification = await _notification_or_404(session, notification_id, visible_to(viewer))
     await _may_write(session, viewer, notification)
     if notification.read_at is None:
         notification.read_at = utcnow()
@@ -269,4 +267,4 @@ async def mark_read(notification_id: int, request: Request, session: Session) ->
             item = (notification.project_id, notification.notification_type, notification.created_at)
             inbox_items_resolved(session, [item], Resolution.READ, viewer.user_id)
         await session.commit()
-    return (await _out(session, notification))[0]
+    return (await notifications_out(session, notification))[0]
