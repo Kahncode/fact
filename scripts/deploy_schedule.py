@@ -1,7 +1,7 @@
 """
-Check what the hourly `Deploy` checks and a run by hand does not: `scripts/deploy_choice.py --scheduled`.
+Check what the hourly deploy checks and a run by hand does not, for `scripts/deploy_cron.py`.
 
-The `Deploy` workflow (`.github/workflows/deploy.yaml`) runs every hour on `schedule` (`docs/spec/upgrades.md`, Deploys):
+Every hour it starts the `Deploy` workflow when there is a commit to deploy (`docs/spec/upgrades.md`, Deploys):
 
 - `busy`: a job of the deploys' concurrency group, `railway-<environment>`, running or waiting: CI's `deploy`,
   or another `Deploy`'s `deploy <sha>`. GitHub keeps one waiting job per group and cancels the one
@@ -43,23 +43,23 @@ def in_group(job: dict) -> bool:
     return job["name"] == railway_deploy.DEPLOY_JOB or job["name"].startswith(DEPLOY_PREFIX)
 
 
-def busy(runs: list[dict], jobs: Jobs, own_run: int | None) -> list[str]:
-    """Return the jobs of the group that `runs` (CI's and `Deploy`'s) have running or waiting, but `own_run`'s."""
+def busy(runs: list[dict], jobs: Jobs) -> list[str]:
+    """Return the jobs of the group that `runs` (CI's and `Deploy`'s) have running or waiting."""
     found = []
     for run in runs:
-        if run["status"] == "completed" or run["id"] == own_run:
+        if run["status"] == "completed":
             continue
         found += [job["name"] for job in jobs(run["id"]) if in_group(job) and job["status"] != "completed"]
     return found
 
 
-def open_group_jobs(own_run: int | None) -> list[str]:
+def open_group_jobs() -> list[str]:
     """Return the jobs of the group running or waiting now, among CI's and `Deploy`'s newest runs on `main`."""
     runs = []
     for workflow in (railway_deploy.WORKFLOW, DEPLOY_WORKFLOW):
         path = f"actions/workflows/{workflow}/runs?branch=main&per_page={RECENT_RUNS}"
         runs += railway_deploy.github(path)["workflow_runs"]
-    return busy(runs, railway_deploy.run_jobs, own_run)
+    return busy(runs, railway_deploy.run_jobs)
 
 
 def names(job: dict, commit: str) -> bool:

@@ -52,6 +52,7 @@ flowchart LR
 | `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: one namespace per project |
 | `temporal-db` | Railway Postgres, private, with backups | Temporal's own database. Nothing else uses it |
 | `temporal-ui` | Railway, private, `temporal-admin.sofact.dev` through a Cloudflare Tunnel and Cloudflare Access | For admins only, by an email allowlist |
+| `deploy-cron` | Railway, private, runs every hour and exits | Starts the [`Deploy` workflow](upgrades.md#deploys) when `main` has a commit to deploy |
 | Factory database, Auth, Storage | Supabase | fact's own data, sign-in, and the artifact store |
 | Email | Resend | [Invitations](access.md#sign-in-is-github-by-invitation), the site's [signup](site.md#signup) and any email Supabase Auth sends. Every email comes from `sofact.dev`, in one look. Notification email waits for user accounts |
 | Runner | A machine the project brings | Its project's workflows and fact's built-in ones, control activities, workspaces, agents and checks, the fires of its schedules and its runs' restarts after an upgrade |

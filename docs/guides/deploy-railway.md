@@ -13,13 +13,13 @@ Run the CLI through `scripts/railway_config.py`, which gives it this repository'
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply would create, change and delete. Read every `Delete` line: an apply deletes whatever the file leaves out, a service, a volume or a variable.
 4. **Add the custom domains.** Railway does not register one from its configuration, and the plan fails on one it does not know. Add `app.sofact.dev` and `api.sofact.dev`, port 8000, on the `api` service's **Settings > Networking** first; the file's `domains` then match them.
 5. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates every service and volume. The file names no branch for the services Railway has, and Railway refuses to create one without: for a new project, pass `first_deploy=True` to each `from_repository` call first ([A new service](#a-new-service)).
-6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `foreman`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
+6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `foreman`, `temporal-ui`, `cloudflared` and `deploy-cron`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
 7. **Set the secrets** listed in [Service variables](deploy-railway-variables.md), on the dashboard (**Variables**) or with `railway variables --service <service> --set "NAME=value"`. Each change redeploys the service.
 8. **Back up `temporal-db`**: turn on Railway's daily backups (**Backups**, daily) and nothing more, no other schedule and no copy elsewhere. Recovery never depends on them ([Backup and recovery](operate-hosted.md#backup-and-recovery)).
 
 The file declares each secret with `preserve()`: an apply keeps the value Railway holds and never sees it.
 
-`temporal` refuses to start until its certificate is set, `api` until its database URL is, and `cloudflared` until its tunnel token is. Their first deploys fail, which is expected.
+`temporal` refuses to start until its certificate is set, `api` until its database URL is, and `cloudflared` until its tunnel token is. `deploy-cron` fails each hour until its GitHub token is. Their first deploys fail, which is expected.
 
 Once the variables are set, the services come up in this order by themselves:
 
@@ -42,7 +42,7 @@ Never create a service from Railway's Temporal or Postgres template. They add va
 
 ## Deploys
 
-A commit of `main` reaches production within the hour once its CI is green: every hour, at minute 23, the `Deploy` workflow deploys the newest green commit of `main` by itself ([The hourly deploy](#the-hourly-deploy)). A version bump goes sooner, as soon as its CI is green: CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green. To get a commit out before the hour, run `Deploy` by hand ([Deploying by hand](#deploying-by-hand)).
+A commit of `main` reaches production within the hour once its CI is green: every hour, at minute 23, the newest green commit of `main` is deployed by itself ([The hourly deploy](#the-hourly-deploy)). A version bump goes sooner, as soon as its CI is green: CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green. To get a commit out before the hour, run `Deploy` by hand ([Deploying by hand](#deploying-by-hand)).
 
 The job applies the pushed commit's `.railway/railway.py` ([Changing the project](#changing-the-project)), then deploys that commit with `railway redeploy --commit`: to `api` always, and to the services other than `foreman` only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, it deploys `foreman`, always too. Its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
 
@@ -62,14 +62,16 @@ A commit older than the one the API runs is skipped, so pushes deploy in order.
 
 ### The hourly deploy
 
-`Deploy` runs on a `schedule` at minute 23 of every hour, away from minute 0, when GitHub delays scheduled jobs most. It deploys to `production` what a run by hand with no commit named would ([With no commit named](#with-no-commit-named)): the newest green commit of `main` after the one the API runs, never an older one. With nothing new, the run ends green and its deploy job is skipped.
+The `deploy-cron` service runs `scripts/deploy_cron.py` at minute 23 of every hour, and exits. It chooses what a run by hand with no commit named would ([With no commit named](#with-no-commit-named)): the newest green commit of `main` after the one the API runs, never an older one. It starts `Deploy` with that commit, for `production`; with nothing new it starts nothing, so GitHub shows a run only for a deploy. Its log on Railway says what it chose, or why nothing.
 
-Two rules hold for the hour alone (`scripts/deploy_schedule.py`, `deploy_choice.py --scheduled`):
+It holds one secret, a GitHub token that can start workflows ([`deploy-cron`](deploy-railway-variables.md#deploy-cron)), and none of production's: the deploy runs in `Deploy`, whose job holds those and the concurrency group. A `schedule` of the workflow did this before, but GitHub ran it every 6 hours on average.
 
-- **It never queues behind another deploy.** While a job of the `railway-production` group runs or waits (CI's `deploy`, another `Deploy`'s `deploy <sha>`), it chooses nothing and the next hour looks again. GitHub keeps one waiting job per group and cancels the one before when another queues, so queueing could cancel a version bump's deploy.
+Two rules hold for the hour alone (`scripts/deploy_schedule.py`):
+
+- **It never queues behind another deploy.** While a job of the `railway-production` group runs or waits (CI's `deploy`, a `Deploy`'s `deploy <sha>`), it starts nothing and the next hour looks again. GitHub keeps one waiting job per group and cancels the one before when another queues, so queueing could cancel a version bump's deploy.
 - **It never tries again a commit whose last deploy failed**, by CI's `deploy` job of its push or a `Deploy` job named after it, whichever ended last: a commit that cannot start would disturb the factory every hour. It deploys the newest green commit before it instead, when one is after the deployed commit, and a newer green commit once one is pushed. A person may run `Deploy` with that commit by hand; once that deploy succeeds, it counts as the commit's last.
 
-There is no setting for the hour and no switch to pause it; to keep a commit out, revert it on `main`.
+To keep a commit out, revert it on `main`. The hour is `deploy-cron`'s `cronSchedule` in `.railway/railway.py`.
 
 ### A breaking deploy
 
@@ -117,7 +119,7 @@ Leave the SHA empty to deploy what the hour would, without its two rules of its 
 
 The run's summary says which commit was chosen, or why there is nothing to deploy. With nothing to deploy, the API running that commit or a later one included, the run ends green and its deploy job is skipped. The deploy job is named after its commit (`deploy <sha>`), so a later run can tell what was deployed and how it ended.
 
-The `choose` job runs outside the `railway-production` concurrency group and without the `production` environment: it reads only CI's runs and the API's public version, never a production secret. Once the deploy job holds the group, it checks again that the chosen commit is still ahead of the one the API runs, and does nothing when another deploy went as far or further meanwhile. It refuses what a commit named by hand is refused, and it never goes back.
+The `choose` job runs outside the `railway-production` concurrency group and without the `production` environment: it reads only CI's runs and the API's public version, never a production secret. Once the deploy job holds the group, it checks again that the chosen commit is still ahead of the one the API runs, and does nothing when another deploy went as far or further meanwhile. A commit the hourly deploy chose is checked the same way (`chosen`). It refuses what a commit named by hand is refused, and it never goes back.
 
 ### Adding an environment
 

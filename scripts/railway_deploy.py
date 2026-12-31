@@ -6,7 +6,7 @@ Deploy a version bump of `main` to Railway: what CI's `deploy` job runs (`deploy
 The deploys share one concurrency group, where GitHub keeps one job running and one pending, and cancels the pending one
 when another queues: a version bump's deploy can be canceled before it starts. So each run deploys the newest of
 `<commit>` (the push) and every version bump whose `deploy` job was canceled with the rest of its CI green
-(`lost_deploys`); one no later bump follows is deployed by the hourly `Deploy`, as any green commit of `main`. A commit
+(`lost_deploys`); one no later bump follows is deployed by the hourly deploy, as any green commit of `main`. A commit
 older than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
 `put_in_place` is the one step that puts a commit in place, the `Deploy` workflow's too (`scripts/manual_deploy.py`).
@@ -15,7 +15,7 @@ then applies it and deploys the code; going back, it deploys the code alone. Whe
 runs is breaking, both go inside one (`scripts/breaking_deploy.py`): every open run is stopped first, once, and the
 upgrade is withdrawn when either fails.
 
-The code is deployed (`railway redeploy --commit`) to `api`, and to `temporal`, `temporal-ui` and `cloudflared` when
+The code is deployed (`railway redeploy --commit`) to `api`, and to each service of `IMAGE_SOURCES` when
 what their image is built from changed since the commit the API runs (or the API cannot say), and it waits until the API
 runs it (`GET /api/v1/version`), so the next job in the group starts from it. Only then is it deployed to `foreman`,
 whose code needs the schema `api`'s pre-deploy migrates to. Last, it sets Supabase's sign-in emails to the commit's
@@ -56,11 +56,12 @@ FOREMAN = "foreman"
 EVERY_BUMP = ("api", FOREMAN)
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
 # runs Temporal's server, whose restart drops every worker's connection;
-# `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
+# `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone; `deploy-cron` runs scripts
 IMAGE_SOURCES = {
     "temporal": ("docker/temporal.Dockerfile", "deploy/temporal"),
     "temporal-ui": ("docker/temporal-ui.Dockerfile",),
     "cloudflared": ("docker/cloudflared.Dockerfile",),
+    "deploy-cron": ("docker/deploy-cron.Dockerfile", "scripts"),
 }
 
 

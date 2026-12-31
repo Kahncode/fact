@@ -21,6 +21,15 @@ def download(path: str) -> bytes:
         return response.read()
 
 
+def start_workflow(workflow: str, inputs: dict[str, str]) -> None:
+    """Start `workflow`, a file of `.github/workflows/`, from `main` with `inputs` (`GITHUB_TOKEN` with `actions: write`)."""
+    url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/{workflow}/dispatches"
+    headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
+    body = json.dumps({"ref": "main", "inputs": inputs}).encode()
+    with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=30):
+        pass
+
+
 def github(path: str) -> Any:  # noqa: ANN401 - GitHub's JSON, an object or a list
     """Return GitHub's JSON answer to `GET /repos/<this repository>/<path>`."""
     return json.loads(download(path))

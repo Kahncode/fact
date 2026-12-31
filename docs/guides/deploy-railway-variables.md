@@ -99,6 +99,16 @@ All are in the file:
 
 Set `TUNNEL_TOKEN`, the [Tunnel's token](deploy-accounts.md#temporals-ui-behind-access). Until then the service fails to start.
 
+### `deploy-cron`
+
+`GITHUB_REPOSITORY` is in the file. Set `GITHUB_TOKEN`, a token that can start this repository's workflows and nothing else:
+
+1. On GitHub, [create a fine-grained token](https://github.com/settings/personal-access-tokens/new) named `fact deploy-cron`: **Only select repositories**, `Kahncode/fact`; **Repository permissions > Actions: Read and write**.
+2. Give it no expiration, or note the date: once it expires, the hourly deploy stops until it is replaced.
+3. Set it as `GITHUB_TOKEN` on `deploy-cron`.
+
+Until then each run fails, naming the missing variable, and nothing is deployed on the hour. Why not the GitHub App's key: it opens every project's repositories, and [only the API and the foreman hold it](../spec/hosting.md).
+
 ## Sentry and PostHog
 
 fact's own bugs go to Sentry and product analytics to PostHog, both in the EU and both off until their keys are set. What is sent, and what never is, is in [Telemetry](../spec/telemetry.md).
