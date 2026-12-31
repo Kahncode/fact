@@ -30,6 +30,7 @@
     "New chat from a list": () => fresh(LIST),
     "Your turn": () => ofRun(RUN),
     "On another page": () => ofRun(TASK),
+    "Moved and resized": () => ({ ...ofRun(TASK), box: "left:72px;right:auto;top:180px;width:560px;height:480px" }),
     "Recent chats": () => ({ ...ofRun(TASK), menu: true }),
     "Asks a question": () => drawn("Your turn with a question", RUN),
     "Ready to commit": () => drawn("Ready to commit", TASK),
@@ -50,14 +51,14 @@
   function popup(s) {
     const tools = btn("New chat", { size: "sm", icon: "add", disabled: s.readOnly || s.title === "New chat", to: ["chat-popup", "New chat about a run"] }) + btn("", { variant: "ghost", size: "icon-sm", icon: "fullScreen", aria: "Open the chat's page", to: ["chat"] }) + btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close", to: ["chat-popup", "Closed"] });
     const title = `<button class="t" aria-haspopup="menu" aria-expanded="${Boolean(s.menu)}"${go("chat-popup", "Recent chats")}><b>${s.title}${icon("picker")}</b><small>${line(s)}</small></button>`;
-    return `<section class="fx-chatpop" role="dialog" aria-label="${s.title}"><header>${title}${tools}${s.menu ? menu(s.title) : ""}</header>${chat(s)}</section>`;
+    return `<section class="fx-chatpop"${s.box ? ` style="${s.box}"` : ""} role="dialog" aria-label="${s.title}"><header>${title}${tools}${s.menu ? menu(s.title) : ""}</header>${chat(s)}</section>`;
   }
 
   screen({
     id: "chat-popup",
     area: "Chats",
     name: "A chat over a page",
-    note: "From any page, the header's chats icon opens a chat over it, about that page. It follows the person from page to page until they close it. On a phone it fills the window, and Back returns to the page.",
+    note: "From any page, the header's chats icon opens a chat over it, about that page. It follows the person from page to page until they close it. It is dragged by its header and resized from its edges. On a phone it fills the window, and Back returns to the page.",
     states: Object.keys(STATES),
     frameFor: (state) => ({ tab: behind(STATES[state]().at).tab }),
     desktop: (state) => {

@@ -319,10 +319,11 @@ Any other image of a reply is a link, never loaded.
 
 ### ChatPopup
 
-`chats/chat-popup` (`fx-chatpop` in the mockup). A chat over the page, from 1024 px ([spec](../spec/ui-chats.md#a-chat-over-any-page)). 400 px wide and 600 px high, less when the window is shorter, 20 px from the right edge under the tab row, on `card` with a border and the popover's shadow. It sits under dialogs, menus and [ReadyCards](#readycards). It is a dialog that is not modal: the page behind stays in use, and the focus moves to the message field when it opens and back to the icon when it closes.
+`chats/chat-popup` (`fx-chatpop` in the mockup). A chat over the page, from 1024 px ([spec](../spec/ui-chats.md#a-chat-over-any-page)). It opens 400 px wide and 600 px high, less when the window is shorter, 20 px from the right edge under the tab row, on `card` with a border and the popover's shadow. It sits under dialogs, menus and [ReadyCards](#readycards). It is a dialog that is not modal: the page behind stays in use, and the focus moves to the message field when it opens and back to the icon when it closes.
 
 - **Its header**: the chat's title in medium weight with the `picker` icon, a button that opens the recent chats (a menu, each with its `StatusDot` and state, then All chats); project, state and cost under it in Small muted; then New chat (secondary, `sm`, `add`), Open the chat's page (`fullScreen`) and Close, both ghost icon buttons.
 - **Its body** is the narrow layout's chat, with 36 px controls in place of 44.
+- **Moved and resized** (`chats/popup-window`): dragged by its header, the title included (a press that moves less than 4 px is a click), and resized from its edges and corners, a 6 px grip just outside the border that shows only as the pointer's cursor. From 360 × 400 px to 960 px wide and the window's height, always 8 px inside the window. The left and bottom edges take the keyboard's focus, `sage` then, and move 32 px by the arrow keys, as a [PanelHandle](components.md#panelhandle).
 
 **What a chat is about** (`fx-about`), in the popup and in a chat's page alike: a 36 px row over the conversation with the thing's icon and "About" with its name, a link. Before the first message it has × instead of the link.
 

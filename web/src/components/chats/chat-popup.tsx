@@ -8,6 +8,7 @@ import { chatId, type Chat } from "@/components/chats/model";
 import { useNewOver } from "@/components/chats/new-over";
 import { OpenChat } from "@/components/chats/open-chat";
 import { PopupHeader } from "@/components/chats/popup-header";
+import { PopupWindow } from "@/components/chats/popup-window";
 import { useOpened, useOpenedHead } from "@/components/chats/use-opened";
 import { ChatHeadContext, type ChatHead } from "@/lib/chat-head";
 import { PopupFrameContext, type ChatFrame } from "@/lib/chat-frame";
@@ -101,14 +102,20 @@ function Popup({ chat }: { chat: PopupChat }) {
   const { start, ask } = useNewOver();
   const title = head?.title ?? listed?.title ?? (isNew(chat) ? "New chat" : "Chat");
   return (
-    <section
-      role="dialog"
-      aria-label={title}
-      tabIndex={-1}
+    <PopupWindow
+      title={title}
       onKeyDown={onEscape}
-      className="fixed top-26 right-5 z-40 flex h-150 max-h-[calc(100dvh-7.75rem)] w-100 flex-col overflow-hidden rounded-md border bg-card text-card-foreground shadow-popover outline-none"
+      header={
+        <PopupHeader
+          chat={chat}
+          title={title}
+          head={head}
+          onNew={start}
+          ask={ask}
+          onClose={close}
+        />
+      }
     >
-      <PopupHeader chat={chat} title={title} head={head} onNew={start} ask={ask} onClose={close} />
       <PopupFrameContext value={frameOf(chat, start)}>
         <InPopupContext value>
           <ChatHeadContext value={setHead}>
@@ -118,7 +125,7 @@ function Popup({ chat }: { chat: PopupChat }) {
           </ChatHeadContext>
         </InPopupContext>
       </PopupFrameContext>
-    </section>
+    </PopupWindow>
   );
 }
 
