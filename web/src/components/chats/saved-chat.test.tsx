@@ -83,6 +83,27 @@ function holdAll(refusal?: number) {
   };
 }
 
+/** The keys the database itself holds: `loadChat` also answers nothing for a chat that is there but someone else's. */
+async function keysOnDisk() {
+  const done = <T,>(request: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(request.error ?? new Error("IndexedDB failed"));
+      };
+    });
+  const database = await done(indexedDB.open("fact-chats"));
+  const stores = database.transaction(["chats", "owner"]);
+  const [chats, owner] = await Promise.all([
+    done(stores.objectStore("chats").getAllKeys()),
+    done(stores.objectStore("owner").getAllKeys()),
+  ]);
+  database.close();
+  return { chats, owner };
+}
+
 const conversation = () => screen.getByRole("region", { name: "Conversation" }).textContent;
 
 beforeEach(async () => {
@@ -169,10 +190,9 @@ test("signing out leaves nothing saved, and a tab still open saves nothing after
   await otherTab.signOut();
 
   expect(assign).toHaveBeenCalled();
+  expect(await keysOnDisk()).toEqual({ chats: [], owner: [] });
   await saveChat({ id: "acme:late", openedAt: 1, answers: [] });
-  claimSavedChats("7");
-  expect(await loadChat(ID)).toBeUndefined();
-  expect(await loadChat("acme:late")).toBeUndefined();
+  expect(await keysOnDisk()).toEqual({ chats: [], owner: [] });
 });
 
 test("another person signed in on the browser never sees a saved chat, nor does a visitor", async () => {
