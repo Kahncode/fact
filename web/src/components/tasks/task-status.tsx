@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { Task } from "@/api/task-queries";
+import { ChatLink } from "@/components/chats/chat-link";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { MoreKeys } from "@/components/tasks/more-keys";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -80,13 +81,9 @@ function Detail({ detail, project, own }: { detail: StatusDetail; project: strin
       return <PullRequestLink pr={detail.pr} />;
     case "chat":
       return (
-        <Link
-          to="/projects/$project/chats/$key"
-          params={{ project, key: detail.taskKey }}
-          className="hover:underline"
-        >
+        <ChatLink project={project} chatKey={detail.taskKey} className="hover:underline">
           a chat is open on it
-        </Link>
+        </ChatLink>
       );
     case "position":
       return <span className="font-mono">#{detail.position} in queue</span>;

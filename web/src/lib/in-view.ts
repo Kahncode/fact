@@ -17,7 +17,8 @@ type View = Schemas["ViewIn"] | null; // null: nothing
 
 const tab = newId();
 
-let chatRunId: string | undefined;
+let views: readonly { runId: string }[] = [];
+let chatRunId: string | undefined; // the last of `views`
 const followers = new Set<() => void>(); // of `chatRunId`
 let usedAt = 0;
 let said = false; // whether the API holds something in view for this tab
@@ -42,18 +43,23 @@ async function send(view: View) {
   sending = false;
 }
 
-/** The chat this page shows, by its run, for as long as the calling component is mounted. */
+/** The chat this page, or the popup over it, shows, by its run, for as long as the calling component is shown. */
 export function useChatInView(runId: string | undefined) {
   useEffect(() => {
-    show(runId);
+    if (runId === undefined) return undefined;
+    // the popup's chat and a Chats page's take turns, and the one going may leave after the other came
+    const view = { runId };
+    views = [...views, view];
+    showLast();
     return () => {
-      show(undefined);
+      views = views.filter((each) => each !== view);
+      showLast();
     };
   }, [runId]);
 }
 
-function show(runId: string | undefined) {
-  chatRunId = runId;
+function showLast() {
+  chatRunId = views.at(-1)?.runId;
   for (const each of followers) each();
   say?.();
 }

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useEffectEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { editQuery, useDiscardEdit, useStartEdit } from "@/api/edit-queries";
@@ -12,8 +12,8 @@ import { ChatPage } from "@/components/plan/chat-page";
 import type { Rest } from "@/components/plan/chat-source";
 import { PrLink } from "@/components/plan/pr-card";
 import { ErrorState, Loading } from "@/components/states";
+import { useChatFrame } from "@/lib/chat-frame";
 import { EDIT_CHAT } from "@/lib/chats";
-import { asSearch, filterOf } from "@/lib/chats-search";
 import { PAGE_CLASSES } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 // the project's current edit (`GET /projects/{project}/edit`), or at a task's address that task's edit, the current one
 // or one that ended. Its workflow ends in a PR of `.fact/` alone. Every link to it is `/projects/<project>/chats/edit`,
 // which needs no task key. AI edit, Fix with AI and the others start it with the click; opened by its link, or once
-// discarded, it starts nothing and the default message is in the field. The navigation's `message` (`HistoryState`) is
+// discarded, it starts nothing and the default message is in the field. The `message` it was opened with (`useChatFrame`) is
 // what such a button asked while an edit was already going: in the field, editable, for the person to send.
 
 type Edit = Schemas["CurrentEdit"];
@@ -183,42 +183,30 @@ function EditSession({
  * `chats/edit` it has no task yet, or goes to its task's own address, the message to prefill with it.
  */
 export function EditChat({ project, chatKey }: { project: string; chatKey: string }) {
-  const search = useSearch({ strict: false });
-  // only this value: reading the whole location would render, so redirect, again on every navigation
-  const message = useLocation({ select: ({ state }) => state.message });
-  const navigate = useNavigate();
+  const { message, goTo } = useChatFrame(project);
   const edit = useQuery(editQuery(project)).data;
   const going = edit && edit.state !== "none" ? edit.key : undefined;
   const moveTo = chatKey === EDIT_CHAT ? going : undefined;
-  const filter = filterOf(search);
-  // an effect on its values, not `Navigate`, which goes again on every render while the navigation is pending
+  const move = useEffectEvent((key: string) => {
+    goTo(key, { replace: true, message });
+  });
+  // an effect on its value, not `Navigate`, which goes again on every render while the navigation is pending
   useEffect(() => {
-    if (!moveTo) return;
-    void navigate({
-      to: "/projects/$project/chats/$key",
-      params: { project, key: moveTo },
-      search: asSearch(filter),
-      state: true,
-      replace: true,
-    });
-  }, [project, moveTo, filter, navigate]);
-  // without the navigation's `message`: once sent, the history entry forgets it, so no field takes it again
-  const goTo = (key: string) =>
-    void navigate({
-      to: "/projects/$project/chats/$key",
-      params: { project, key },
-      search: asSearch(filter),
-      replace: true,
-    });
+    if (moveTo) move(moveTo);
+  }, [moveTo]);
+  // without the `message`: once sent it is forgotten, so no field takes it again
+  const goOn = (key: string) => {
+    goTo(key, { replace: true });
+  };
   return (
     <EditSession
       project={project}
       chatKey={chatKey === EDIT_CHAT ? undefined : chatKey}
       message={message}
       onSent={() => {
-        if (message !== undefined) goTo(chatKey);
+        if (message !== undefined) goOn(chatKey);
       }}
-      onStarted={goTo}
+      onStarted={goOn}
     />
   );
 }

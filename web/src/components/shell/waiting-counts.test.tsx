@@ -111,8 +111,10 @@ function counted(place: string): (string | null)[] {
     .filter((text) => /Inbox|Chats/.test(text));
 }
 
-function icon(name: RegExp) {
-  return within(screen.getByRole("banner")).queryByRole("link", { name });
+/** The header's icon of the inbox, a link, or of the chats, which opens one over the page. */
+function icon(what: "Notifications" | "Chats") {
+  const role = what === "Chats" ? "button" : "link";
+  return within(screen.getByRole("banner")).queryByRole(role, { name: new RegExp(`^${what}`) });
 }
 
 test("a project's tabs count the project, the header's icons every project", async () => {
@@ -121,9 +123,8 @@ test("a project's tabs count the project, the header's icons every project", asy
 
   await screen.findByTestId("tabs");
   await expect.poll(() => counted("tabs")).toEqual(["Inbox2", "Chats1"]);
-  await expect.poll(() => icon(/^Notifications/)?.textContent).toBe("5");
-  await expect.poll(() => icon(/^Chats/)?.textContent).toBe("3");
-  expect(icon(/^Chats/)).toHaveAttribute("href", "/chats");
+  await expect.poll(() => icon("Notifications")?.textContent).toBe("5");
+  await expect.poll(() => icon("Chats")?.textContent).toBe("3");
 });
 
 test("Home's tabs count every project, in the tab row and the bottom bar", async () => {
@@ -142,8 +143,8 @@ test("nothing waiting shows no badge", async () => {
   await screen.findByTestId("tabs");
   await expect.poll(() => client.isFetching()).toBe(0);
   expect(counted("tabs")).toEqual(["Inbox", "Chats"]);
-  expect(icon(/^Notifications/)?.textContent).toBe("");
-  expect(icon(/^Chats/)?.textContent).toBe("");
+  expect(icon("Notifications")?.textContent).toBe("");
+  expect(icon("Chats")?.textContent).toBe("");
 });
 
 test("signed out, a public project's tabs show no count and the header neither icon", async () => {
@@ -154,6 +155,6 @@ test("signed out, a public project's tabs show no count and the header neither i
   await expect.poll(() => client.isFetching()).toBe(0);
   expect(counted("tabs")).toEqual(["Inbox", "Chats"]);
   expect(counted("bar")).toEqual(["Inbox", "Chats"]);
-  expect(icon(/^Notifications/)).toBeNull();
-  expect(icon(/^Chats/)).toBeNull();
+  expect(icon("Notifications")).toBeNull();
+  expect(icon("Chats")).toBeNull();
 });

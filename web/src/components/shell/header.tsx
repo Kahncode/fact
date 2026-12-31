@@ -1,6 +1,6 @@
 import { useParams } from "@tanstack/react-router";
 
-import { ChatsLink, NotificationsLink } from "@/components/shell/notifications";
+import { ChatsIcon, NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { CommandBox } from "@/components/shell/command-box";
 import { UserMenu } from "@/components/shell/user-menu";
@@ -38,7 +38,7 @@ export function Header({ onHelp }: { onHelp: () => void }) {
           ?
         </Button>
         {signedIn && <NotificationsLink />}
-        {signedIn && <ChatsLink />}
+        {signedIn && <ChatsIcon />}
         <UserMenu />
       </div>
     </div>

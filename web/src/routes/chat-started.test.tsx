@@ -16,6 +16,8 @@ import { http, server } from "@/test/server";
 // first message, the message stays on screen, never a loader, while the chat's page reads the rest.
 
 const CHATS = "/projects/acme/chats/";
+/** Where a button starts a chat in the page itself: over any other page it opens the popup. */
+const LIST = "/projects/acme/chats";
 const KEY = "fact:acme/plan-7";
 const EDIT_KEY = "fact:acme/edit-1";
 const MESSAGE = "Add an export";
@@ -171,7 +173,10 @@ test("the red default branch's Plan shows the message it sent at once", async ()
     ),
     http.get("/api/v1/projects/{project}/tasks/{key}", () => new Promise<never>(() => undefined)),
   );
-  renderWithRouter(<Page button={<PlanRedBranch project="acme" title="Red" detail="lint" />} />);
+  renderWithRouter(
+    <Page button={<PlanRedBranch project="acme" title="Red" detail="lint" />} />,
+    LIST,
+  );
 
   fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
 
@@ -251,7 +256,7 @@ test("a just-started chat on results shows its message until the chat is read", 
       message={MESSAGE}
     />
   );
-  renderWithRouter(<Page button={button} />);
+  renderWithRouter(<Page button={button} />, LIST);
 
   fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
 

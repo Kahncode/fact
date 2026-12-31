@@ -49,6 +49,8 @@ export interface ChatSource {
   /** The task its plan is about, whose fate the commit says; "" before the chat has one. */
   taskKey: string;
   title: string;
+  /** What it was opened on, over a page (`AboutRow`). */
+  aboutRow?: ReactNode;
   crumbs: ReactNode;
   /** The conversation's first row: why the task is held, what the run asks. */
   lead?: ReactNode;

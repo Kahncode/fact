@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { projectQuery } from "@/api/queries";
 import { PencilImage } from "@/components/pencil-image";
+import { ChatPopup } from "@/components/chats/chat-popup";
 import { ReadyCards } from "@/components/chats/ready-cards";
 import { Analytics } from "@/components/shell/analytics";
 import { BottomBar } from "@/components/shell/bottom-bar";
@@ -123,6 +124,7 @@ function SignedInShell() {
           {signedIn && <HaltBanner />}
           {signedIn && <UpgradeBanner />}
           <Outlet />
+          {signedIn && <ChatPopup />}
           {ready && <ReadyCards chats={ready} />}
           <Shortcuts project={project} open={help} onOpenChange={setHelp} />
           {!narrow && <VersionLine />}

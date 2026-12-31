@@ -7,6 +7,7 @@ import { taskQuery } from "@/api/task-queries";
 import { heldNeed } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { TASK } from "@/routes/plan.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { servePlanStart } from "@/test/chat-start";
 import { runDetail, step, task } from "@/test/fixtures";
 import { openMore } from "@/test/more-actions";
@@ -29,7 +30,7 @@ function serveTask(runs: Schemas["RunOut"][]) {
 test("Chat on a held task's card starts its chat, releasing nothing", async () => {
   const sent = servePlanStart();
   serveTask([]);
-  const { router } = renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
+  renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
   // no run: a person's action, Done once done; no run is open, so no Stop
@@ -39,9 +40,7 @@ test("Chat on a held task's card starts its chat, releasing nothing", async () =
   expect(within(card).queryByRole("button", { name: /Stop/ })).toBeNull();
   fireEvent.click(within(card).getByRole("button", { name: "Chat" }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
+  await expect.poll(chatOver).toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
   expect(sent).toEqual(["Why is this held, and what should I do?"]);
 });
 
@@ -230,7 +229,7 @@ test("A held task whose chat started keeps its card, and Open chat opens the cha
       });
     }),
   );
-  const { router } = renderWithRouter(
+  renderWithRouter(
     <>
       <NeedsYou need={heldNeed(KEY)} project="fact" />
       <TaskLoaded />
@@ -241,9 +240,7 @@ test("A held task whose chat started keeps its card, and Open chat opens the cha
   expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   fireEvent.click(open);
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
+  await expect.poll(chatOver).toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
   expect(planned).toEqual([]);
 });
 

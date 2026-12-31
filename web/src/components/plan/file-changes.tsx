@@ -4,7 +4,7 @@ import { FoldedCard } from "@/components/ui/folded-card";
 import { Heading } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import { diffRows, diffStat, statLabel, type DiffRow, type FileChange } from "@/lib/plan-changes";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // A chat's changed files (docs/spec/ui-chats.md, Planning view), the panel's Spec and `.fact/` tabs, or its whole when
@@ -50,7 +50,7 @@ export function DiffBlock(props: ({ diff: string } | { rows: DiffRow[] }) & { co
 }
 
 function FileCard({ change }: { change: FileChange }) {
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   const stat = statLabel(diffStat(change.diff));
   if (narrow) {
     const how = { A: "new · ", D: "deleted · " }[change.status] ?? "";

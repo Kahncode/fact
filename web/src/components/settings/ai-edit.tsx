@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 
 import { editQuery } from "@/api/edit-queries";
 import { AI_EDIT } from "@/components/agent-prompt/default-messages";
+import { ChatLink } from "@/components/chats/chat-link";
 import { Icon } from "@/components/icons";
 import { EditButton } from "@/components/settings/edit-button";
 import { EDIT_CHAT } from "@/lib/chats";
@@ -27,13 +27,13 @@ export function AiEdit({ project }: { project: string }) {
         </a>
       ) : (
         (current?.state === "draft" || current?.state === "running") && (
-          <Link
-            to="/projects/$project/chats/$key"
-            params={{ project, key: EDIT_CHAT }}
+          <ChatLink
+            project={project}
+            chatKey={EDIT_CHAT}
             className="text-sm text-sage-ink hover:underline"
           >
             Draft edit
-          </Link>
+          </ChatLink>
         )
       )}
       <EditButton

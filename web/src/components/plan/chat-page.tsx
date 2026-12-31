@@ -19,7 +19,7 @@ import { useOpenChat } from "@/components/plan/use-open-chat";
 import { useSession, type SessionModel } from "@/components/plan/use-session";
 import { ActionError } from "@/components/ui/action-error";
 import { commitOf, type ChatCommit } from "@/lib/chat-commit";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 import { endedWord, panelOf, prOf, type PanelTab } from "@/lib/open-chat";
 import { withoutActionMessages } from "@/lib/session-action";
 
@@ -180,7 +180,7 @@ function useChat(source: ChatSource, keep: KeptDrafts) {
 /** A chat that has a run: going, or ended (`RestingComposer`). */
 function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
   const { project, onTurn } = source;
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   const { session, chat, answer, commit, action, buttons, main, mainOff } = useChat(source, keep);
   const { live, run, going, waiting, stale, starting, field } = session;
   const [picked, setPicked] = useState<PanelTab>();
@@ -200,6 +200,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
   const rest = !going && run ? source.rest(run) : undefined;
   return (
     <PlanLayout
+      about={source.aboutRow}
       header={
         <PlanHeader
           project={project}

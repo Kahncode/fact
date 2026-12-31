@@ -25,6 +25,18 @@ export function useNarrow(): boolean {
   return useSyncExternalStore(subscribe, () => media()?.matches ?? false);
 }
 
+/** Inside the popup of a chat over the page (`ChatPopup`), about as wide as a phone on a wide window. */
+export const InPopupContext = createContext(false);
+
+/**
+ * Whether a chat takes the narrow layout: on a narrow window, and in the popup. What opens from it (a menu, a sheet)
+ * still follows the window (`useNarrow`).
+ */
+export function useNarrowChat(): boolean {
+  const inPopup = useContext(InPopupContext);
+  return useNarrow() || inPopup;
+}
+
 /** Inside a sheet of actions (`MoreActions`): every `Button` is one of its rows. */
 export const SheetRowsContext = createContext(false);
 
@@ -56,13 +68,16 @@ export interface BackTo {
    * Back clears the search (but `search`), or goes to the history's previous entry when that is it (`HistoryState.listBehind`).
    */
   inPlace?: boolean | undefined;
+  /** The detail was opened over another page (`HistoryState.over`): Back returns to that page, not to the list. */
+  overPage?: boolean | undefined;
 }
 
 /**
  * What a page tells the narrow layout's frame: `back`, it is a detail page and the list it goes back to (Back takes
  * the logo's place, the list's name the switcher's); `line`, what shows under that name ("3 of 7"); `title`, the
  * page's own title in the list's name's place (an open step, an open chat), with a chat's `state` and `cost` after the
- * line; `bottomBar: false` hides the bottom bar (an open chat, an open step).
+ * line; `bottomBar: false` hides the bottom bar (an open chat, an open step); `newChat` puts New
+ * chat in the header (an open chat).
  */
 export interface NarrowFrame {
   back?: BackTo | undefined;
@@ -71,6 +86,7 @@ export interface NarrowFrame {
   state?: string | undefined;
   cost?: string | undefined;
   bottomBar?: boolean | undefined;
+  newChat?: boolean | undefined;
 }
 
 /** The shell's setter of the open page's frame (`useNarrowFrame`); nothing outside the shell. */

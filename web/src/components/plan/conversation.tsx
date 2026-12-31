@@ -49,6 +49,8 @@ export interface TimedRow {
 export interface OpeningMessage {
   body: string;
   author: string | undefined;
+  /** The run records it as its first message too, as one sent with files: it then shows once, as recorded. */
+  recorded?: boolean;
 }
 
 /** A message sent, as the conversation shows it before it is recorded. */
@@ -114,10 +116,11 @@ function openingOf(
 ): OpeningMessage | undefined {
   const text = opening?.body.trim();
   if (!text) return undefined;
+  const twice = opening?.recorded === true;
   const [recorded] = messages;
   const again = recorded
     ? recorded.author_type === "person" &&
-      recorded.files.length > 0 &&
+      (twice || recorded.files.length > 0) &&
       recorded.body.trim() === text
     : pending[0] && pending[0].files.length > 0 && pending[0].text.trim() === text;
   return again ? undefined : opening;
@@ -189,7 +192,7 @@ export function Conversation({
       <ol className="flex flex-col gap-4 p-1 pb-4">
         {lead}
         {!opening && listed.length === 0 && pending.length === 0 && empty}
-        {opening && <PersonMessage {...opening} />}
+        {opening && <PersonMessage author={opening.author} body={opening.body} />}
         {listed.map((item) =>
           "row" in item ? (
             <Fragment key={item.row.key}>{item.row.node}</Fragment>

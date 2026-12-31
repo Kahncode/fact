@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 
 import type { ReadyChat } from "@/api/device-queries";
@@ -8,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import { POPOVER_SURFACE } from "@/components/ui/surface";
 import { useReadyCards } from "@/lib/ready-chats";
+import { useShowChat } from "@/lib/show-chat";
 import { cn } from "@/lib/utils";
 
 // The other chats that are ready while fact is in front (docs/design/components-product.md, ReadyCards): a card each,
@@ -144,7 +144,7 @@ function ReadyCard({
 
 export function ReadyCards({ chats }: { chats: readonly ReadyChat[] }) {
   const { cards, dismiss } = useReadyCards(chats);
-  const navigate = useNavigate();
+  const show = useShowChat();
   return (
     // there before any card, so a screen reader says the first one; it takes no pointer from the page under it
     <div
@@ -161,8 +161,7 @@ export function ReadyCards({ chats }: { chats: readonly ReadyChat[] }) {
           }}
           onOpen={() => {
             dismiss(chat.run_id);
-            const params = { project: chat.project, key: chat.key };
-            void navigate({ to: "/projects/$project/chats/$key", params });
+            show({ project: chat.project, key: chat.key, begun: true });
           }}
         />
       ))}

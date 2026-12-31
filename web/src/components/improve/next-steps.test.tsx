@@ -7,6 +7,7 @@ import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fi
 import { PROJECT } from "@/components/improve/improve.fixtures";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import type { Access } from "@/lib/access";
+import { chatOver } from "@/test/chat-over";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -55,15 +56,11 @@ test.each([
   ["Ship", { ...RUNNING, state: "draft" as const }, ["start: Ship this variant: tool."]],
 ])("%s opens the comparison's one chat (%o)", async (name, chat, expected) => {
   const sent = serveChat(chat);
-  const { router } = renderWithRouter(
-    asSignedIn("admin", <ComparisonView project={PROJECT} id={1} />),
-  );
+  renderWithRouter(asSignedIn("admin", <ComparisonView project={PROJECT} id={1} />));
 
   fireEvent.click(await screen.findByRole("button", { name }));
 
-  await expect
-    .poll(() => router.state.location.pathname)
-    .toBe(`/projects/${PROJECT}/chats/${encodeURIComponent(KEY)}`);
+  await expect.poll(chatOver).toBe(`/projects/${PROJECT}/chats/${encodeURIComponent(KEY)}`);
   expect(sent).toEqual(expected);
 });
 

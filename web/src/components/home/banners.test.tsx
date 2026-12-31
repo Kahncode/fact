@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { chatOver } from "@/test/chat-over";
 import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -80,7 +81,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
 test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
   serve([REFUSED, PAUSED]);
   const sent = serveEditStart();
-  const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
   // the most severe alone: the paused project is in the Inbox, not here
@@ -93,9 +94,7 @@ test("an admin sees a refused config with no version running as an error banner 
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe(
-      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
-    );
+    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`);
   });
   expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });

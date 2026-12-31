@@ -1,11 +1,10 @@
-import { useNavigate } from "@tanstack/react-router";
-
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { Icon } from "@/components/icons";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { useShowChat } from "@/lib/show-chat";
 
 // The button of a task's chat, wherever it is offered (docs/spec/ui-chats.md, A chat on a task or a gate): its page, a
 // held task's card, a filed idea's item. Plan and Chat start one, in fact, its default message sent with the click, or
@@ -59,7 +58,7 @@ function StartChat({
 }
 
 export function TaskChatButton(props: Props) {
-  const navigate = useNavigate();
+  const show = useShowChat();
   const { project, taskKey, variant = "secondary", size = "default" } = props;
   if (props.label !== OPEN_CHAT) return <StartChat {...props} />;
   return (
@@ -68,7 +67,7 @@ export function TaskChatButton(props: Props) {
       variant={variant}
       size={size}
       onClick={() => {
-        void navigate({ to: "/projects/$project/chats/$key", params: { project, key: taskKey } });
+        show({ project, key: taskKey });
       }}
     >
       <Icon name="ai" />

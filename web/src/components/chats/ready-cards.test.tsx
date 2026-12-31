@@ -8,6 +8,7 @@ import { CARD_MS, ReadyCards } from "@/components/chats/ready-cards";
 import { useChatInView } from "@/lib/in-view";
 import { useLiveUpdates } from "@/lib/live-updates";
 import { useReadyChats } from "@/lib/ready-chats";
+import { chatOver } from "@/test/chat-over";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -51,11 +52,10 @@ async function page(inView?: string) {
     useChatInView(inView);
     return <ReadyCards chats={chats} />;
   }
-  const { router } = renderWithRouter(<Page />);
+  renderWithRouter(<Page />);
   await screen.findByRole("status");
   vi.useFakeTimers();
   return {
-    router,
     answer: (...chats: ReadyChat[]) => {
       act(() => {
         set(chats);
@@ -71,7 +71,7 @@ const pass = (ms: number) => {
 };
 
 test("a reply shows a card, one per chat, a newer one in its place, and a press opens the chat", async () => {
-  const { router, answer } = await page();
+  const { answer } = await page();
   answer(reply("Retry", 1), reply("Edit", 2, { state: "ready_for_pr" }));
   expect(cards()).toEqual(["RetryatlasYour turn", "EditatlasReady for PR"]);
   pass(CARD_MS - 1);
@@ -82,8 +82,8 @@ test("a reply shows a card, one per chat, a newer one in its place, and a press 
 
   vi.useRealTimers();
   fireEvent.click(screen.getByRole("button", { name: /^Retry/ }));
-  await expect.poll(() => router.state.location.pathname).toMatch("/projects/atlas/chats/");
-  expect(router.state.location.pathname).toContain("Retry");
+  await expect.poll(chatOver).toMatch("/projects/atlas/chats/");
+  expect(chatOver()).toContain("Retry");
   expect(dismissals()).toEqual([]);
 });
 

@@ -1,10 +1,12 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { chatAboutQuery } from "@/api/chat-queries";
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
 import { useRefetchTasks } from "@/api/task-queries";
+import type { AboutRef } from "@/lib/page-about";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
@@ -38,17 +40,18 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** `choice`: the model picker's pick, else the step's default. */
+/** `choice`: the model picker's pick, else the step's default. `about`: what the chat was opened on. */
 export function postSession(
   project: string,
   message: string,
   choice?: string,
   files?: readonly SentFile[],
+  about?: AboutRef,
 ) {
   return answered(
     api.POST("/api/v1/projects/{project}/planning-sessions", {
       params: { path: { project } },
-      body: { message, choice: choice ?? null, files: fileIds(files) },
+      body: { message, choice: choice ?? null, files: fileIds(files), about: about ?? null },
     }),
   );
 }
@@ -79,6 +82,7 @@ export interface NewChatMessage {
   message: string;
   files?: readonly SentFile[] | undefined;
   choice?: string | undefined;
+  about?: AboutRef | undefined;
 }
 
 /**
@@ -93,10 +97,11 @@ export function useNewTask(
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: ({ message, choice, files }: NewChatMessage) =>
-      postSession(project, message, choice, files),
-    onSuccess: (started, { message, files }) => {
-      keepStart(client, started.key, started.run.run_id, message, files, true);
+    mutationFn: ({ message, choice, files, about }: NewChatMessage) =>
+      postSession(project, message, choice, files, about),
+    onSuccess: (started, { message, files, about }) => {
+      const named = about && client.getQueryData(chatAboutQuery(project, about).queryKey);
+      keepStart(client, started.key, started.run.run_id, message, files, true, named);
       show(started);
       return refetch();
     },

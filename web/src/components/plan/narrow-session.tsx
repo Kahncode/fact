@@ -5,7 +5,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ShowChatContext } from "@/lib/chat-head";
 import { cn } from "@/lib/utils";
 
-// The session page on a narrow window (docs/spec/ui-chats.md, On a narrow window): it fills what the chat's page has of
+// The session page on a narrow window (docs/spec/ui-chats.md, On a narrow window), and in the popup over a page: it fills what the chat's page has of
 // the window (`FillMain`), and Chat | Plan at its top shows the conversation with its composer at the bottom edge, or
 // the panel, never one under the other. Both stay mounted and laid out, the hidden one `invisible`, so switching keeps
 // the conversation's place and what is typed.
@@ -19,6 +19,7 @@ export interface PanelTab {
 const PANE = "absolute inset-0 flex min-w-0 flex-col";
 
 export function NarrowSession({
+  about,
   header,
   conversation,
   composer,
@@ -26,6 +27,7 @@ export function NarrowSession({
   tab,
   scrollRef,
 }: {
+  about: ReactNode;
   header: ReactNode;
   conversation: ReactNode;
   composer: ReactNode;
@@ -44,6 +46,7 @@ export function NarrowSession({
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {about}
       {panel != null && (
         <div className="flex shrink-0 border-b px-3 py-2">
           <Segmented

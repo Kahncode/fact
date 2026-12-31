@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-
+import { ChatLink } from "@/components/chats/chat-link";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { DiscardDraftButton } from "@/components/plan/session-actions";
@@ -22,10 +21,10 @@ export function ChatOpenCard({ project, taskKey }: { project: string; taskKey: s
       }
     >
       <Button size="sm" asChild>
-        <Link to="/projects/$project/chats/$key" params={{ project, key: taskKey }}>
+        <ChatLink project={project} chatKey={taskKey}>
           <Icon name="ai" />
           Open chat
-        </Link>
+        </ChatLink>
       </Button>
     </NeedsYouCard>
   );

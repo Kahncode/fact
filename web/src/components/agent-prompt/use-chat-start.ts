@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
@@ -21,9 +20,10 @@ import {
   taskMessage,
 } from "@/components/agent-prompt/default-messages";
 import { chatStarted, isSettled } from "@/lib/planning-draft";
+import { useShowChat } from "@/lib/show-chat";
 
 // The one way a button starts a chat in fact (docs/spec/planning-sessions.md, Starting): the click sends its message as
-// the person's own and opens the chat's page. A second click does nothing while the first starts it, and a chat already
+// the person's own and opens the chat over the page (`useShowChat`). A second click does nothing while the first starts it, and a chat already
 // open on the same thing is only opened, nothing sent.
 
 /** What a button's chat is about. */
@@ -187,18 +187,14 @@ function open(
 
 export function useChatStart(project: string) {
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const show = useShowChat();
   const refetch = useRefetchTasks();
   const starting = useRef(false); // a second click comes before the button renders off
   const request = useMutation({
     mutationFn: ({ about, message }: { about: ChatAbout; message: string }) =>
       open(client, project, about, message),
     onSuccess: ({ project: of, key, prefill }: Opened) => {
-      void navigate({
-        to: "/projects/$project/chats/$key",
-        params: { project: of, key },
-        ...(prefill !== undefined && { state: { message: prefill } }),
-      });
+      show({ project: of, key, message: prefill });
       void refetch();
     },
     onSettled: () => {

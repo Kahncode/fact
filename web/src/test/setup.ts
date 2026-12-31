@@ -42,6 +42,7 @@ server.listen({ onUnhandledFrame: "error" });
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  sessionStorage.clear(); // the tab's chat over the page
 });
 afterAll(() => {
   server.close();

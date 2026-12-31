@@ -52,7 +52,7 @@ export function StopDictating({ dictation, narrow }: { dictation: Dictation; nar
     <Button
       type="button"
       size={narrow ? "icon" : "default"}
-      className={narrow ? "ml-auto w-11" : undefined}
+      className={narrow ? "ml-auto max-lg:w-11" : undefined}
       aria-label={narrow ? "Stop dictating" : undefined}
       onClick={dictation.stop}
     >

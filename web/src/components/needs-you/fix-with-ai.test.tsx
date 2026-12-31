@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import type { Fix } from "@/components/needs-you/fix-message";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
+import { chatOver } from "@/test/chat-over";
 import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
@@ -56,7 +57,7 @@ function serveProjects() {
 async function messageOf(fix: Fix): Promise<string> {
   serveProjects();
   const sent = serveEditStart();
-  const { router } = renderWithRouter(asSignedIn("admin", <FixWithAi project="acme" fix={fix} />));
+  renderWithRouter(asSignedIn("admin", <FixWithAi project="acme" fix={fix} />));
   const button = await screen.findByRole("button", { name: "Fix with AI" });
   // off until the factory's version is known, so the message always holds it
   await waitFor(() => {
@@ -64,9 +65,7 @@ async function messageOf(fix: Fix): Promise<string> {
   });
   fireEvent.click(button);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe(
-      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
-    );
+    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`);
   });
   expect(sent).toHaveLength(1);
   return sent[0] ?? "";

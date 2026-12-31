@@ -7,7 +7,7 @@ import { ProposalTasks } from "@/components/plan/proposal-tasks";
 import { Tag } from "@/components/ui/chip";
 import { Heading, Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 import type { ChatPanelShape, OpenChat, PanelTab } from "@/lib/open-chat";
 
 // A chat's side panel (docs/spec/ui-chats.md, Planning view, An answer): what it changed or proposes, there once it
@@ -47,7 +47,7 @@ export function ChatPanel({
   /** An answer's buttons, on a narrow window. */
   foot: ReactNode;
 }) {
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   if (shape.name === "Answer")
     return (
       <PlanPanel
