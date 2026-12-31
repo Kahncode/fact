@@ -102,7 +102,7 @@ function SheetRows({ label, start, variant, pending = false, disabled = false }:
       }}
     >
       <Icon name={icon} />
-      {place === "fact" ? label : `${label} with your agent`}
+      {place === "fact" ? label : "Copy prompt"}
     </Button>
   ));
 }

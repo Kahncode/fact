@@ -115,13 +115,13 @@ test("in a sheet of actions a chat is a row per choice, or one while fact cannot
       <NewChatButton project="acme" />
     </SheetRowsContext>,
   );
-  expect(await screen.findByRole("button", { name: "New chat with your agent" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Copy prompt" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
 
   serve({ problems: [NO_RUNNER] });
   await client.invalidateQueries();
   await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "New chat with your agent" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy prompt" })).toBeNull();
   });
   expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
 });

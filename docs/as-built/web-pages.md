@@ -148,7 +148,7 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 - `chatPrompt` (`chat-prompts.ts`) writes every prompt, from what the dialog reads as it opens. Text from a tracker, a run or a check goes in through `untrustedBlock` (`lib/untrusted.ts`), the same block as the server's. No prompt holds a token: it names the environment variable the agent reads and links the page on making one.
 - A gate's prompt holds the request that answers it, sent as the person with their own token.
 - On Home, New chat asks for the project first. When that project has no runner, the dialog opens and says so.
-- In a phone's sheet of actions, where a menu has no room, the button is two rows, one per choice, or one while fact cannot run the chat.
+- In a phone's sheet of actions, where a menu has no room, the button is two rows, its own label and Copy prompt, or one while fact cannot run the chat.
 
 ### Starting a chat
 
