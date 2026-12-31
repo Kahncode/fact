@@ -26,6 +26,13 @@ async function ready(name: RegExp) {
   return screen.getByRole("button", { name });
 }
 
+/** The header says how the chat ended: empty until its run is read, which may come after its messages. */
+async function settled(word: string) {
+  await waitFor(() => {
+    expect(screen.getByRole("status")).toHaveTextContent(word);
+  });
+}
+
 test("with no ending proposed it is a discussion: no panel and no ending", async () => {
   serve({});
   openChat();
@@ -117,7 +124,7 @@ test("Run more ends the chat with a row that links its comparison", async () => 
     "href",
     "/projects/acme/improve/comparisons/13",
   );
-  expect(screen.getByRole("status")).toHaveTextContent("Answered");
+  await settled("Answered");
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
 });
 
@@ -160,7 +167,7 @@ test("a chat that ended by committing a plan alone is committed, and takes a fol
   openChat("write");
 
   expect(await screen.findByPlaceholderText("Ask for a follow-up…")).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("Committed");
+  await settled("Committed");
 });
 
 test("an ended chat of fact's former results workflow still opens", async () => {
@@ -175,5 +182,5 @@ test("an ended chat of fact's former results workflow still opens", async () => 
   openChat();
 
   expect(await screen.findByText("Three runs each.")).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("Answered");
+  await settled("Answered");
 });
