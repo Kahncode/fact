@@ -265,10 +265,10 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 | `draft` | the run ended, however it ended |
 | `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
 | `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
-| `opening_pr` | the same, in a chat that opens its own PR: an AI edit's, or one on results |
+| `opening_pr` | the same, when the commit opens a PR and writes nothing else: an AI edit's, one on results, or a session whose proposal holds its `fact_pr` alone |
 | `saving_draft` | the session is `stopping` |
 | `ready_to_commit` | the session waits and may commit now |
-| `ready_for_pr` | the same, in a chat that opens its own PR |
+| `ready_for_pr` | the same, when the commit opens a PR and writes nothing else |
 | `your_turn` | the agent or fact spoke last, and none of the above; also when the status cannot be read |
 | `paused` | in place of `answering`, `committing_plan`, `opening_pr` or `saving_draft`, while its run is paused (`paused_runs`, [runs](../spec/runs.md#a-paused-run)); `paused` on the chat then says what paused it |
 
