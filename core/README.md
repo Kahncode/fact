@@ -48,7 +48,7 @@ uv run alembic -c core/alembic.ini upgrade head
 
 - Import a new model module in `fact.core.models`, which `migrations/env.py` reads, or autogenerate does not see its table.
 - Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp, so it reads back as aware UTC on SQLite too (`tests/test_timestamp_columns.py` fails on a plain `DateTime`). Convert only outside input (a request parameter, a file, another tool's text), with `as_utc`.
-- A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
+- A new text or JSON column goes in the scrubbed or the exempt list (`scrubbed_columns.py`, `exempt_columns.py` in `api/src/fact/api/`).
 - An unknown cost is NULL, never 0. Usage is what the harness returned or a script's `usage` events reported: only Codex's cost is an estimate, made in its adapter.
 - How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
 

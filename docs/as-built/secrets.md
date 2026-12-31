@@ -70,7 +70,7 @@ The API's sessions scrub, before each flush, every column that holds what agents
 
 A person's text is stored scrubbed, never refused. One that outgrows its column once scrubbed is cut to fit, so the request still succeeds.
 
-`api/src/fact/api/scrubbed_columns.py` lists every text and JSON column as scrubbed or exempt with its reason, and a test fails on a column in neither. A bulk `UPDATE` bypasses the hook, so none may set a scrubbed column.
+Every text and JSON column is listed as scrubbed (`api/src/fact/api/scrubbed_columns.py`) or exempt with its reason (`exempt_columns.py` beside it), and a test fails on a column in neither. A bulk `UPDATE` bypasses the hook, so none may set a scrubbed column.
 
 ### Posts to GitHub
 
