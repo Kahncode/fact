@@ -3,16 +3,19 @@ import type { ReactNode } from "react";
 import { MoreActions } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { AttachButton } from "@/components/plan/attached-files";
+import { DictateButton, StopDictating } from "@/components/plan/dictation-buttons";
 import { ModelPicker } from "@/components/plan/model-picker";
+import type { Dictation } from "@/components/plan/use-dictation";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 import { currentChoice, type ModelPick } from "@/lib/model-choice";
 import { useNarrow } from "@/lib/narrow";
 
 // The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
-// Discard), the model picker and Attach files at its left, then Send and the commit at its right. On a narrow window
-// Attach files, the session's main action and Send, its icon alone, stay in view, and the others are in the `⋯` sheet,
-// Discard last; the chat's model is there alone (Change model). A choice's two buttons take a row under the bar.
+// Discard), the model picker, Attach files and Dictate at its left, then Send and the commit at its right. On a narrow
+// window Attach files, Dictate, the session's main action and Send, its icon alone, stay in view, and the others are in
+// the `⋯` sheet, Discard last; the chat's model is there alone (Change model). A choice's two buttons take a row under
+// the bar.
 
 export interface ComposerActions {
   discard?: ReactNode;
@@ -30,7 +33,9 @@ interface SendState {
   sending: boolean;
   sendPrimary: boolean;
   onAttach: (files: File[]) => void;
-  /** The composer is off: nothing is attached. */
+  /** While it listens, the time takes Dictate's place and Stop takes Send's. */
+  dictation: Dictation;
+  /** The composer is off: nothing is attached or dictated. */
   disabled: boolean;
 }
 
@@ -44,6 +49,7 @@ function NarrowBar({
   sending,
   sendPrimary,
   onAttach,
+  dictation,
   disabled,
 }: ComposerActions & SendState) {
   const { banner, hint } = useAllowed();
@@ -59,21 +65,27 @@ function NarrowBar({
           </MoreActions>
         )}
         <AttachButton onAttach={onAttach} disabled={disabled} />
+        <DictateButton dictation={dictation} disabled={disabled} />
         <span className="flex-1" />
         {beside}
         {after}
-        <Button
-          writes
-          type="submit"
-          size="icon"
-          aria-label="Send"
-          variant={sendPrimary ? "default" : "secondary"}
-          className="ml-auto w-11"
-          disabled={!sendable}
-          pending={sending}
-        >
-          {!sending && <Icon name="send" />}
-        </Button>
+        {dictation.listening ? (
+          <StopDictating key="stop" dictation={dictation} narrow />
+        ) : (
+          <Button
+            key="send"
+            writes
+            type="submit"
+            size="icon"
+            aria-label="Send"
+            variant={sendPrimary ? "default" : "secondary"}
+            className="ml-auto w-11"
+            disabled={!sendable}
+            pending={sending}
+          >
+            {!sending && <Icon name="send" />}
+          </Button>
+        )}
       </div>
       {/* the buttons' tooltip, which a tap does not open */}
       {banner && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -95,18 +107,25 @@ export function ComposerBar(props: ComposerActions & SendState) {
       )}
       {model && <ModelPicker {...model} />}
       <AttachButton onAttach={props.onAttach} disabled={props.disabled} />
+      <DictateButton dictation={props.dictation} disabled={props.disabled} />
       <span className="flex-1" />
       {beside}
-      <Button
-        writes
-        type="submit"
-        variant={sendPrimary ? "default" : "secondary"}
-        disabled={!sendable}
-        pending={sending}
-      >
-        <Icon name="send" />
-        Send
-      </Button>
+      {props.dictation.listening ? (
+        // keyed apart: one button reused would turn into Send within the click, and submit
+        <StopDictating key="stop" dictation={props.dictation} narrow={false} />
+      ) : (
+        <Button
+          key="send"
+          writes
+          type="submit"
+          variant={sendPrimary ? "default" : "secondary"}
+          disabled={!sendable}
+          pending={sending}
+        >
+          <Icon name="send" />
+          Send
+        </Button>
+      )}
       {after}
     </div>
   );
