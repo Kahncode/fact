@@ -46,15 +46,17 @@ test("one list holds every item, the filters narrow it by what each needs, and R
 
   expect(await screen.findByRole("button", { name: "All 3" })).toBeInTheDocument();
   // a hold after a run's end needs an instruction; an agent's action gate, a person's action
-  expect(await rows()).toEqual([
-    expect.stringContaining("Needs instruction · 3 failed runs in a row"),
-    expect.stringContaining("Run failed · "),
-    expect.stringContaining("Needs human action · needs_human needs you to act"),
-  ]);
+  await expect
+    .poll(rows)
+    .toEqual([
+      expect.stringContaining("Needs instruction · 3 failed runs in a row"),
+      expect.stringContaining("Run failed · "),
+      expect.stringContaining("Needs human action · needs_human needs you to act"),
+    ]);
   fireEvent.click(screen.getByRole("button", { name: "Needs human action 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Needs human action · ")]);
+  await expect.poll(rows).toEqual([expect.stringContaining("Needs human action · ")]);
   fireEvent.click(screen.getByRole("button", { name: "Needs instruction 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Needs instruction · ")]);
+  await expect.poll(rows).toEqual([expect.stringContaining("Needs instruction · ")]);
   fireEvent.click(screen.getByRole("button", { name: "All 3" }));
   fireEvent.click(screen.getByRole("switch", { name: "Resolved" }));
   await expect
@@ -111,17 +113,21 @@ test.each([false, true])(
       "true",
     );
     // the task with a priority (high) leads, then the newest
-    expect(await rows()).toEqual([
-      expect.stringContaining("Needs instruction · "),
-      expect.stringContaining("Run failed · "),
-    ]);
+    await expect
+      .poll(rows)
+      .toEqual([
+        expect.stringContaining("Needs instruction · "),
+        expect.stringContaining("Run failed · "),
+      ]);
     fireEvent.click(within(sidebar).getByRole("button", { name: "Newest" }));
-    expect(await rows()).toEqual([
-      expect.stringContaining("Run failed · "),
-      expect.stringContaining("Needs instruction · "),
-    ]);
+    await expect
+      .poll(rows)
+      .toEqual([
+        expect.stringContaining("Run failed · "),
+        expect.stringContaining("Needs instruction · "),
+      ]);
     fireEvent.click(within(show).getByRole("button", { name: "Needs instruction 1" }));
-    expect(await rows()).toEqual([expect.stringContaining("Needs instruction · ")]);
+    await expect.poll(rows).toEqual([expect.stringContaining("Needs instruction · ")]);
     fireEvent.click(within(show).getByRole("button", { name: "All 2" }));
     fireEvent.click(within(sidebar).getByRole("switch", { name: "Resolved" }));
     await expect
@@ -133,46 +139,3 @@ test.each([false, true])(
       ]);
   },
 );
-
-test("every row is under exactly one filter, by its need, then its severity", async () => {
-  const item = (id: number, fields: Parameters<typeof notification>[0]) =>
-    notification({
-      id,
-      run_id: `r${String(id)}`,
-      gate_id: null,
-      task_key: `gh:Kahncode/fact#${String(id)}`,
-      created_at: "2026-11-29T09:00:00Z",
-      ...fields,
-    });
-  serve([
-    item(41, { notification_type: "gate_waiting", human_need: "action", severity: "warning" }),
-    item(42, { notification_type: "task_held", severity: "warning" }),
-    item(43, { notification_type: "prs_ready", severity: "info" }),
-    item(44, { notification_type: "run_failed", severity: "error" }),
-    item(45, { notification_type: "secret_scrubbed", severity: "error" }),
-    item(46, { notification_type: "secret_scrubbed", severity: "warning" }),
-    item(47, { notification_type: "task_filed", severity: "info" }),
-    item(48, {
-      notification_type: "prs_ready",
-      severity: "info",
-      resolved_at: "2026-11-29T10:00:00Z",
-    }),
-  ]);
-  renderWithRouter(<OpenInbox />);
-  const show = await screen.findByRole("group", { name: "Show" });
-
-  await within(show).findByRole("button", { name: "All 7" });
-  expect(
-    within(show)
-      .getAllByRole("button")
-      .map((each) => each.textContent),
-  ).toEqual([
-    "All 7",
-    "Needs human action 1",
-    "Needs instruction 1",
-    "Reviews 1",
-    "Errors 2",
-    "Warnings 1",
-    "Info 1",
-  ]);
-});

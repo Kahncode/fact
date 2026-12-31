@@ -60,8 +60,8 @@ export interface BackTo {
   label: string;
   to: string;
   params?: Record<string, string> | undefined;
-  /** What stays in the address when Back clears an `inPlace` detail opened from a link (Insights' `?workflow=`). */
-  search?: Record<string, string | number> | undefined;
+  /** What stays in the address when Back clears an `inPlace` detail opened from a link (Insights' `?workflow=`, the Inbox's filters). */
+  search?: Record<string, string | number | boolean> | undefined;
   /**
    * The detail shows at the address of what it opened from, in its search (the Inbox's `?item=`, a run's `?step=`,
    * Insights' `?stage=`):

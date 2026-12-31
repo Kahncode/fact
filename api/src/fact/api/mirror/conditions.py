@@ -8,6 +8,7 @@ shows; `api/tests/test_task_states.py` checks that both agree over the same rows
 (`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks; whether it has sub-issues is a lookup in its links.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from fact.api.mirror.compute import labels_name
@@ -46,6 +47,12 @@ _BACKGROUND_KEYS = (
 def empty(column: SQLColumnExpression[Any]) -> Condition:
     """Whether a JSON list column is empty: stored `[]` (or null, which the rules read as empty)."""
     return or_(column.is_(None), cast(column, String).in_(["[]", "null"]))
+
+
+def holds_text(columns: Sequence[SQLColumnExpression[str]], text: str) -> Condition:
+    """Whether one of the columns holds `text`, in any case (a letter SQLite does not fold, as it is written)."""
+    folded = [func.lower(column).contains(text.lower(), autoescape=True) for column in columns]
+    return or_(*folded, *(column.contains(text, autoescape=True) for column in columns if not text.isascii()))
 
 
 def is_issue() -> Condition:
@@ -134,6 +141,11 @@ def task_state() -> ColumnElement[str]:
     )
 
 
+def priority_rank() -> SQLColumnExpression[int]:
+    """Return the task's priority as its place in `PRIORITIES`, the highest first."""
+    return case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
+
+
 def start_order_sql() -> list[SQLColumnExpression[Any]]:
     """
     `fact.core.start_queue.start_order` in SQL: priority, a due scheduled task first, another internal task after every issue, then the key.
@@ -141,7 +153,7 @@ def start_order_sql() -> list[SQLColumnExpression[Any]]:
     Within a repository a key's length then its text is the issue number's order; across repositories it is close
     enough, as the candidates are put in `start_order` again once read.
     """
-    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
+    rank = priority_rank()
     due = case((MirroredTask.due_since.is_not(None), 0), else_=1)
     internal = case((is_internal(), 1), else_=0)
     return [rank, due, internal, func.length(MirroredTask.key), MirroredTask.key]

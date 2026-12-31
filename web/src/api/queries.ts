@@ -106,7 +106,7 @@ export const projectActivityQuery = queryOptions({
     answered(api.GET("/api/v1/project-activity"), "could not load the projects' activity"),
 });
 
-export type NotificationQuery = NonNullable<
+type NotificationQuery = NonNullable<
   operations["list_notifications_api_v1_notifications_get"]["parameters"]["query"]
 >;
 
@@ -172,20 +172,6 @@ export function notificationQuery(id: number, project?: string) {
             }),
         "could not load the notification",
       ),
-  });
-}
-
-/** How many notifications match `notificationsQuery`'s filters over every page (the list's `count` alone, `limit=0`): a filter button's count. */
-export function notificationCountQuery(query: NotificationQuery) {
-  return queryOptions({
-    queryKey: ["notifications", "count", query],
-    queryFn: async () => {
-      const data = await answered(
-        notificationPage({ ...query, limit: 0 }),
-        "could not count the notifications",
-      );
-      return data.count;
-    },
   });
 }
 

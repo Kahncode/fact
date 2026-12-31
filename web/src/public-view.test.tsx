@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
+import { inboxPage } from "@/components/inbox/inbox.server.fixtures";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
 import { ACCESS, DEMO, renderAt, serve } from "@/test/public-view";
 import { notification, runDetail } from "@/test/fixtures";
@@ -122,8 +123,10 @@ test.each([
 ] as const)("a public project's Inbox opens to the %s, its answers off", async (role, hint) => {
   serve(role);
   server.use(
-    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
-      response(200).json({ items: [notification({ id: 1, project_id: 1 })], count: 1 }),
+    http.get("/api/v1/projects/{project}/inbox", ({ request, response }) =>
+      response(200).json(
+        inboxPage([notification({ id: 1, project_id: 1 })], [], new URL(request.url).searchParams),
+      ),
     ),
     http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
       response(200).json(runDetail({ id: params.run_id })),

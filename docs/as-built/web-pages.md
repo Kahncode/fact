@@ -20,13 +20,15 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A device's notification of one item opens it in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
 
-Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
+The API groups the open items in one row per task, sorts them by the task's priority or newest first, and gives 30 rows at a time ([the Inbox's rows](gates-and-notifications.md#the-inboxs-rows)); the next ones load as the list's end comes into view. On the last row loaded, `j` and an answer read the next page first (`inbox/use-next-row.ts`). An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
-The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, then errors, warnings and info by the item's `severity`; `filterOf` (`inbox/model.ts`) puts each item under exactly one. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, then errors, warnings and info by the item's `severity`; the API puts each row under exactly one. Resolved adds the resolved rows below the open ones, so nothing open moves. An inbox with nothing open shows only its sketch, unless Resolved has rows to list.
 
-In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
+The search, the filter, the sort and Resolved are in the address beside `?item=` (`lib/inbox-search.ts`), and changing one adds no history entry. The search is sent once its typing pauses, and the rows shown stay until the answer comes. Typed with nothing open, it opens nothing, until the person chooses an item or a control.
 
-An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. A search keeps the rows whose problem's title holds its words, which the page filters and counts itself (`holdsWords`). Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
+
+An item is opened by its id in the address (`?item=`). One no loaded row shows, such as an older one a device's notification names, is read by its id, and the API says whether the list has its row, the search aside (`useSelected`, `inbox/use-opened.ts`). So a search never closes the open item. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
 
@@ -34,7 +36,9 @@ Across projects, each item offers what its own project's role allows.
 
 ### On a narrow window
 
-Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
+Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`inbox/use-next-row.ts`; `inbox/use-kept-open.ts` when the item was answered elsewhere).
+
+The search is a button beside the views' button (`inbox/search-field.tsx`). It opens the field under both, and closing it clears the search. A search in the address shows the field.
 
 Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a device's notification, puts the list in the item's place.
 

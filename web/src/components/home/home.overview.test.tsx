@@ -121,3 +121,28 @@ test("a project with a problem to fix is one row before the inbox's, which count
   expect(rows[0]).toHaveAttribute("href", "/projects/shop");
   expect(screen.getByRole("link", { name: "1 more in Inbox" })).toBeInTheDocument();
 });
+
+test("a row keeps its task's title while the tasks of a changed list are read", async () => {
+  seedNeeds(2, []);
+  const { client } = renderWithRouter(<UserHome onDismissDeleted={() => undefined} />);
+  expect((await needsYou()).map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/^Task 2/),
+    expect.stringMatching(/^Task 1/),
+  ]);
+
+  let asked = false;
+  const left = notification({ id: 1, task_key: "gh:acme/app#1", run_id: "r0", title: "item 1" });
+  server.use(
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [left], count: 1 }),
+    ),
+    http.get("/api/v1/projects/{project}/tasks", () => {
+      asked = true;
+      return new Promise<never>(() => undefined); // never answered
+    }),
+  );
+  void client.invalidateQueries({ queryKey: ["notifications"] });
+  await expect.poll(() => asked).toBe(true);
+  const list = screen.getByRole("list", { name: "Needs you" });
+  expect(within(list).getByRole("link")).toHaveTextContent(/^Task 1/);
+});
