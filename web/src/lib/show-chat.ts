@@ -6,9 +6,9 @@ import { useAllowed } from "@/lib/access";
 import {
   isChatsPath,
   isNew,
+  keepChat,
   openPopup,
   readPopup,
-  writePopup,
   type PopupChat,
 } from "@/lib/chat-popup";
 import { NEW_CHAT } from "@/lib/chats";
@@ -34,7 +34,7 @@ export function useShowChat() {
     }
     // a chat over a chat takes its place, so Back still returns to the page under both
     const over = onChats ? location.state.over : narrow ? pageOf(matches) : undefined;
-    if (over) writePopup({ ...readPopup(), chat });
+    if (over) keepChat(chat);
     const { project, key, about } = chat;
     void navigate({
       to: "/projects/$project/chats/$key",
@@ -55,7 +55,7 @@ function isUntouched(chat: PopupChat, pathname: string): boolean {
 }
 
 /**
- * Opens the chat the person had over the page last, or a new one about the page. It opens at once: only then is it asked
+ * Opens the chat of the page's project the person had over a page last, or a new one about the page. It opens at once: only then is it asked
  * whether it is settled (no list of chats holds it any more), and a settled one gives way to a new one, unless the
  * person typed in it or left it meanwhile.
  */
@@ -67,7 +67,7 @@ export function useShowLastChat() {
     const { project, about } = pageOf(router.state.matches);
     if (project === undefined) return; // a page of no project has no chat over it to open
     const fresh = { project, key: NEW_CHAT, about };
-    const { chat } = readPopup();
+    const chat = readPopup().last?.[project];
     show(chat ?? fresh);
     if (!chat || isNew(chat) || !chat.begun) return;
     const chats = await client

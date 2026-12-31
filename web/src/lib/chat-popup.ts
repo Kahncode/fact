@@ -20,6 +20,8 @@ export interface PopupChat {
 export interface PopupState {
   open: boolean;
   chat?: PopupChat | undefined;
+  /** The last chat shown here of each project, by its name: the one the icon opens on that project's pages. */
+  last?: Partial<Record<string, PopupChat>>;
   /** How many times the person opened it: opened again while open, it takes the focus again. */
   times?: number;
 }
@@ -67,15 +69,27 @@ export function usePopup(): PopupState {
   return useMemo(() => parsed(text), [text]);
 }
 
+/** `state` with `chat` as the one shown, and its project's last. */
+function showing(state: PopupState, chat: PopupChat): PopupState {
+  return { ...state, chat, last: { ...state.last, [chat.project]: chat } };
+}
+
+/** Keep `chat` as the last, shown full screen on a narrow window: the popup stays as it is. */
+export function keepChat(chat: PopupChat) {
+  writePopup(showing(readPopup(), chat));
+}
+
 let wantsFocus = false;
 
 /** Show `chat` in the popup, which takes the focus. */
 export function openPopup(chat: PopupChat) {
   wantsFocus = true;
-  const { chat: before, times = 0 } = readPopup();
-  const same = before?.project === chat.project && before.key === chat.key;
+  const state = readPopup();
+  const before = state.last?.[chat.project];
+  const same = before?.key === chat.key;
   const begun = chat.begun ?? (same && before.begun);
-  writePopup({ open: true, times: times + 1, chat: { ...chat, begun } });
+  const times = (state.times ?? 0) + 1;
+  writePopup({ ...showing(state, { ...chat, begun }), open: true, times });
 }
 
 /** Whether the popup was just opened by the person, asked once: one a reload or a page brings back takes no focus. */
@@ -97,7 +111,7 @@ export function changePopupChat(
 ) {
   const state = readPopup();
   if (state.chat?.project !== project || state.chat.key !== key) return;
-  writePopup({ ...state, chat: { ...state.chat, ...change } });
+  writePopup(showing(state, { ...state.chat, ...change }));
 }
 
 /** Whether the page at `pathname` is one of the Chats pages, which show chats whole: the popup hides there. */
