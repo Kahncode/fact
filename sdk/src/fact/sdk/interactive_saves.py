@@ -150,10 +150,13 @@ class InteractiveSaveSteps(InteractiveRecords):
 
     async def _checkpoint_problem(self, session: Session) -> None:
         """Say a planning checkpoint that pushed nothing, to the person and, with the next message, to the agent."""
-        conflict = self.run.checkpoints.conflict
-        if conflict is None:
+        conflict, too_large = self.run.checkpoints.conflict, self.run.checkpoints.too_large
+        if conflict is not None:
+            note = f"Your checkpoint pushed nothing: the merge of the default branch into your work branch conflicts. {conflict}"
+        elif too_large is not None:
+            note = f"Your checkpoint could not push: {too_large}. Take it out of the commits not pushed yet."
+        else:
             return
-        note = f"Your checkpoint pushed nothing: the merge of the default branch into your work branch conflicts. {conflict}"
         session.notes.append(note)
         await self._message(session, AuthorType.FACT, "fact", note)
 

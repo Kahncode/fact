@@ -26,7 +26,7 @@ from fact.core.tasks import spec_branch
 from fact.worker.activities.plan_clones import PlanClones
 from fact.worker.activities.push_common import Clone
 from fact.worker.fact_change import build_spec, fact_tree
-from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
+from fact.worker.git_push import push_branch
 from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.plan_land import (
     adds_nothing,
@@ -37,6 +37,7 @@ from fact.worker.plan_land import (
     merge_default,
     stopped_merge,
 )
+from fact.worker.push_errors import PushRejectedError, PushSecretError, PushTooLargeError
 from fact.worker.reporting import StepContext
 from temporalio import activity
 
@@ -127,7 +128,7 @@ class LandPlanActivities(PlanClones):
                     landing.branches[name] = branch
             except PushRejectedError as exc:
                 return landing.result(f"{name}: {exc}; the work branch was taken over, nothing was merged")
-            except PushSecretError as exc:
+            except (PushSecretError, PushTooLargeError) as exc:
                 return landing.result(f"{name}: {exc}; nothing was merged")
         return landing.result()
 

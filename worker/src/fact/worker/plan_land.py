@@ -12,9 +12,10 @@ fact reads from GitHub (`fact.worker.activities.plan_pr`): nothing here pushes a
 
 from collections.abc import Callable
 
-from fact.worker.git_push import PushError, refuse_unsafe_clone, run_logged
+from fact.worker.git_push import refuse_unsafe_clone, run_logged
 from fact.worker.git_token import push_env, redactor
 from fact.worker.large_files import LargeFile, unstage_large
+from fact.worker.push_errors import PushError
 from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 

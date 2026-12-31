@@ -97,7 +97,7 @@ A check whose `env` names a secret the machine lacks did not fail: the agent can
 
 ### The save after a turn
 
-The save is the turn's checkpoint, then what it found (paths outside the limit, a merge conflict), then the check, then the turn's timings, in a task of the workflow (`fact.sdk.interactive_saves`) started once the reply is in. The session's status says `saving` meanwhile, its state `waiting`, and `can_commit` is off.
+The save is the turn's checkpoint, then what it found (paths outside the limit, a merge conflict, a file [over GitHub's size limit](pushes.md#planning-checkpoints)), then the check, then the turn's timings, in a task of the workflow (`fact.sdk.interactive_saves`) started once the reply is in. The session's status says `saving` meanwhile, its state `waiting`, and `can_commit` is off.
 
 - A message sent then is taken at once and recorded, so the page shows it sent. Its turn starts once the save ended, with what the save found before it. A second message is queued behind it, as during a turn.
 - A stop waits for the save before the handoff and the teardown (`_drain`): the push is shielded from the stop, as every checkpoint's, and the check does not start. The idle stop and Pause come only after it.

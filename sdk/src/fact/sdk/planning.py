@@ -93,7 +93,7 @@ class PlanningSteps(Component):
         The checkpoint pushes what the clones hold; `pull_requests.push` pushes the work branch again, opens its PR with
         `description` (or updates the one open already: a later session on the same branch) and records the change
         set `open`. Nothing on GitHub is checked or waited on: a person reviews the PR. A checkpoint that pushed
-        nothing new for a reason (a conflict, a path outside the limit) or a push or PR GitHub refuses raises
+        nothing new for a reason (a conflict, a path outside the limit, a file over GitHub's) or a push or PR GitHub refuses raises
         `CommitError`, and the session stays open. Returns what to tell the person.
         """
         run = self.run
@@ -121,12 +121,14 @@ class PlanningSteps(Component):
 
     async def _save(self) -> None:
         """
-        Checkpoint the session's work; `CommitError` when it pushed nothing for a reason (a conflict, a path).
+        Checkpoint the session's work; `CommitError` when it pushed nothing for a reason (a conflict, a path, a file's size).
 
         A chat's `.fact/` must still be the one its check passed on.
         """
         checkpoints = self.run.checkpoints
-        if not await checkpoints.checkpoint() and (problem := checkpoints.conflict or checkpoints.refused):
+        if not await checkpoints.checkpoint() and (
+            problem := checkpoints.conflict or checkpoints.refused or checkpoints.too_large
+        ):
             msg = f"the work branch was not pushed: {problem}"
             raise CommitError(msg, conflict=checkpoints.conflict is not None)
         if self.fact is not None and checkpoints.fact_tree not in {None, self.fact.checked}:

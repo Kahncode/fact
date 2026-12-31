@@ -17,7 +17,7 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.workspace import WorkspaceActivities
-from fact.worker.git_push import PushError
+from fact.worker.push_errors import PushError
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.workspace_files import make_writable_and_retry

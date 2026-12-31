@@ -8,7 +8,8 @@ new commits when its head is not among the run's pushed heads, not the remote ta
 retry pushes again every head the run has not recorded, so a repository an earlier attempt pushed is reported too. A
 push the remote refuses as not a fast-forward is a foreign push: reported as `foreign`, never retried; so is a push fact
 refuses because its commits hold a secret the runner holds (`secret`, `fact.worker.push_check`), the commits kept in the
-clone, and `push_branch` fails with `PUSH_SECRET_REFUSED` then, its step `needs_human`. Any other
+clone, and `push_branch` fails with `PUSH_SECRET_REFUSED` then, its step `needs_human`. A push
+GitHub refuses for a file over its size limit is never retried either (`too_large`; `push_branch` fails for good). Any other
 failure is retried by the activity's policy; the last attempt reports it as a `warning` on the step instead of failing.
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`): before a
 long wait, one left so ends the run, as its teardown would lose them.
@@ -65,16 +66,11 @@ from fact.core.git_inputs import (
 )
 from fact.worker.activities.plan_push import CHECKPOINT_STAGE, PlanPushActivities
 from fact.worker.activities.push_common import Branch, last_attempt, push_checkpoint_branch
-from fact.worker.git_push import (
-    PushError,
-    PushRefusedError,
-    PushSecretError,
-    ahead_of_default,
-    push_branch,
-)
+from fact.worker.git_push import ahead_of_default, push_branch
 from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.path_limit import refuse_outside, undo_outside, worktree_states
 from fact.worker.plan_land import commit_pending, stopped_merge
+from fact.worker.push_errors import PushError, PushRefusedError, PushSecretError, PushTooLargeError
 from fact.worker.reporting import StepContext
 from fact.worker.runners.base import RunnerError
 from fact.worker.step_changes import record_changes
@@ -116,7 +112,7 @@ class PushActivities(PlanPushActivities):
                     held=held,
                     found=found,
                 )
-            except PushRefusedError as exc:  # a bug or a tampered clone, not worth a retry
+            except (PushRefusedError, PushTooLargeError) as exc:  # the same on every retry
                 raise ApplicationError(str(exc), non_retryable=True) from exc
             except PushSecretError as exc:  # the step says so; the run ends `needs_human`
                 refused = exc
