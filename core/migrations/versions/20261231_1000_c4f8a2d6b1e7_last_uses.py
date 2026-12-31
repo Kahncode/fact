@@ -1,7 +1,8 @@
 """
 last_uses, push_devices.browser: the browser a person last used fact in, notified before their others.
 
-`docs/spec/notifications.md`, On a device. Additive: a new table and a nullable column.
+open_views.browser, open_views.used_at: the browser a tab is of, and when it was used, for the cards of ready chats.
+`docs/spec/notifications.md`, On a device. Additive: a new table and nullable columns.
 
 Revision ID: c4f8a2d6b1e7
 Revises: 9d1e5b7a3f82
@@ -21,6 +22,8 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.add_column("push_devices", sa.Column("browser", sa.String(length=64), nullable=True))
+    op.add_column("open_views", sa.Column("browser", sa.String(length=64), nullable=True))
+    op.add_column("open_views", sa.Column("used_at", sa.DateTime(timezone=True), nullable=True))
     op.create_table(
         "last_uses",
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -33,4 +36,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("last_uses")
+    op.drop_column("open_views", "used_at")
+    op.drop_column("open_views", "browser")
     op.drop_column("push_devices", "browser")

@@ -14,6 +14,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from operator import attrgetter
 
 from fact.api.auth.access import Principal, Viewer, load_access
 from fact.api.push.decision import OTHERS_WAIT, InView, Message, decide, group_of
@@ -121,7 +122,9 @@ async def in_view(session: AsyncSession, user_id: int, now: datetime) -> InView:
     query = select(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at > now - SEEN_FOR)
     views = list(await session.scalars(query))
     chats = frozenset(view.chat_run_id for view in views if view.chat_run_id is not None)
-    return InView(chats, in_use=any(view.in_use for view in views))
+    used = [view for view in views if view.in_use]
+    last = max((view for view in used if view.used_at is not None), key=attrgetter("used_at"), default=None)
+    return InView(chats, in_use=bool(used), browser=last.browser if last else None)
 
 
 async def _decide_for(session: AsyncSession, user: User, viewer: Viewer, states: States, now: datetime) -> list[Send]:

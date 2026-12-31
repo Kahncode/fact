@@ -59,6 +59,8 @@ class OpenView(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # the tab's, which it makes
     chat_run_id: Mapped[str | None] = mapped_column(String(64))  # the run of the chat it shows
     in_use: Mapped[bool] = mapped_column(Boolean)  # the person used the tab in the last moments
+    browser: Mapped[str | None] = mapped_column(String(64))  # its browser's own id, None as an older API stored it
+    used_at: Mapped[datetime | None] = _ts()  # when the person last used the tab, None unless `in_use`
     seen_at: Mapped[datetime] = _ts(nullable=False)
 
 

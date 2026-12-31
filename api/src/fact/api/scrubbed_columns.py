@@ -77,6 +77,7 @@ EXEMPT: dict[str, str] = {
     "notifications.step_id": _ID,
     "open_views.id": "an id the browser's tab makes",
     "open_views.chat_run_id": _ID,
+    "open_views.browser": "an id the browser makes",
     "organizations.name": _NAME,
     "pending_instructions.task_key": _ID,
     "pending_instructions.author": _LOGIN,

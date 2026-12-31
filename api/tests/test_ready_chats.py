@@ -51,6 +51,22 @@ async def test_a_reply_is_a_card_in_the_browser_in_use_alone_and_no_push(
         assert await _cards(grace, "hers") == {}
 
 
+async def test_a_reply_is_a_card_in_the_browser_still_in_use_once_the_last_used_one_is_left(
+    client: AsyncClient, ada: AsyncClient, service: PushService
+) -> None:
+    await turn_on(service, ada, "phone")
+    run_id, _ = await start_chat(client)
+    phone_view = "/api/v1/account/views/tab-00000002"
+    await use(ada, "desk", used_s_ago=20)
+    await use(ada, "phone", view=phone_view)
+    await say(client, run_id, "m2")
+    assert (await _cards(ada, "desk"), await _cards(ada, "phone")) == ({"Export runs": False}, {"Export runs": True})
+    await ada.delete(phone_view)  # a glance, then the phone is locked
+    await say(client, run_id, "m3")
+    assert await _cards(ada, "desk") == {"Export runs": True}
+    assert service.take() == []
+
+
 PLAN, EDIT = "fact:acme/plan-1", "fact:acme/edit-1"
 REPLYING = {"state": SessionState.THINKING, "phase": SessionPhase.ANSWERING}
 

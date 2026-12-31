@@ -40,10 +40,12 @@ def browser_id(name: str) -> str:
     return f"browser-{name}"
 
 
-async def use(client: AsyncClient, browser: str, chat_run_id: str | None = None, *, used_s_ago: float = 0) -> None:
-    """Say that the person has fact before them in `browser`, a chat in view maybe, as its one tab does."""
+async def use(
+    client: AsyncClient, browser: str, chat_run_id: str | None = None, *, used_s_ago: float = 0, view: str = VIEW
+) -> None:
+    """Say that the person has fact before them in `browser`, a chat in view maybe, as its tab `view` does."""
     word = {"browser": browser_id(browser), "chat_run_id": chat_run_id, "used_s_ago": used_s_ago}
-    said = await client.put(VIEW, json=word)
+    said = await client.put(view, json=word)
     assert said.status_code == HTTPStatus.NO_CONTENT, said.text
 
 

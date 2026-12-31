@@ -9,7 +9,7 @@ The person's own session alone (`account()`): an API token and the service, whic
 - `PUT /account/devices/{device_id}`: the browser's subscription as it is now, at each visit; 404 once it is gone.
 - `DELETE /account/devices/{device_id}`: notify it no more.
 - `PUT` and `DELETE /account/views/{view_id}`: what one tab has in view, said again while it is, and that it is hidden.
-  It also says which browser the person last used fact in, which is notified first and shows the cards.
+  It also says which browser the person last used fact in, which is notified first.
 - `GET /account/ready-chats`: the chats that wait on the person, and which of them that browser shows a card for.
 
 Another person's device is not found. A browser is one device, its last person's: a subscription sent with the keys
@@ -153,7 +153,14 @@ async def remove_device(device_id: int, request: Request, session: Session) -> N
 async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Session) -> None:
     user_id, now = _user_id(request), utcnow()
     used = timedelta(seconds=body.used_s_ago)
-    word = {"chat_run_id": body.chat_run_id, "in_use": used < IN_USE_FOR, "seen_at": now}
+    in_use = used < IN_USE_FOR
+    word = {
+        "chat_run_id": body.chat_run_id,
+        "in_use": in_use,
+        "browser": body.browser,
+        "used_at": now - used if in_use else None,
+        "seen_at": now,
+    }
     said_again = update(OpenView).where(OpenView.user_id == user_id, OpenView.id == view_id).values(word)
     if not await changed_rows(session, said_again):
         old = delete(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at <= now - SEEN_FOR)
@@ -163,7 +170,7 @@ async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Ses
                 session.add(OpenView(user_id=user_id, id=view_id, **word))
         except IntegrityError:  # the tab's word before this one was stored at the same moment
             await session.execute(said_again)
-    if used < IN_USE_FOR:
+    if in_use:
         await _used_in(session, user_id, body.browser, now - used)
     await session.commit()
 
@@ -200,7 +207,6 @@ async def ready_chats(browser: Annotated[BrowserId, Query()], request: Request, 
     asked = {chat.run_id for chat in await waiting_chats(session, user, viewer, {})}
     states = await read_states(request.app.state.temporal, session, asked)
     view = await in_view(session, user_id, now)
-    here = view.in_use and browser == await session.scalar(select(LastUse.browser).where(LastUse.user_id == user_id))
     return [
         ReadyChatOut(
             key=chat.key,
@@ -210,7 +216,7 @@ async def ready_chats(browser: Annotated[BrowserId, Query()], request: Request, 
             message_id=chat.message_id,
             state=chat.state,
             said_s_ago=max((now - chat.said_at).total_seconds(), 0),
-            card=here and chat.run_id not in view.chats,
+            card=browser == view.browser and chat.run_id not in view.chats,
         )
         for chat in await waiting_chats(session, user, viewer, states)
     ]

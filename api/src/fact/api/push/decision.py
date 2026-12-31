@@ -34,6 +34,7 @@ class InView:
 
     chats: frozenset[str] = frozenset()  # the runs of the chats in view
     in_use: bool = False
+    browser: str | None = None  # of the views in use, the last used one's: it shows the cards
 
     def has(self, each: Waiting) -> bool:
         return self.in_use or each.chat_run_id in self.chats
