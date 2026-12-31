@@ -76,8 +76,8 @@ export interface BackTo {
  * What a page tells the narrow layout's frame: `back`, it is a detail page and the list it goes back to (Back takes
  * the logo's place, the list's name the switcher's); `line`, what shows under that name ("3 of 7"); `title`, the
  * page's own title in the list's name's place (an open step, an open chat), with a chat's `state` and `cost` after the
- * line; `bottomBar: false` hides the bottom bar (an open chat, an open step); `newChat` puts New
- * chat in the header (an open chat).
+ * line; `bottomBar: false` hides the bottom bar (an open chat, an open step); `newChat` puts New chat in the header (an
+ * open chat).
  */
 export interface NarrowFrame {
   back?: BackTo | undefined;

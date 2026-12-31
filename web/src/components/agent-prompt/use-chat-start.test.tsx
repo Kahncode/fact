@@ -7,9 +7,11 @@ import { ExperimentsView } from "@/components/improve/experiments-view";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import { readPopup } from "@/lib/chat-popup";
+import { NARROW_QUERY } from "@/lib/narrow";
 import { RUN, TASK } from "@/routes/plan.fixtures";
 import { chatOver } from "@/test/chat-over";
 import { EDIT_KEY, serveEditStart, servePlanStart } from "@/test/chat-start";
+import { stubMedia } from "@/test/media";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -114,6 +116,16 @@ test.each([
 
   await expect.poll(chatOver).toBe(chatPath(GATE_KEY));
   expect(sent).toEqual([]);
+});
+
+test("on a narrow window a gate's Chat opens the chat full screen", async () => {
+  stubMedia(NARROW_QUERY);
+  serveGate({ run_id: "c1", running: true });
+  const { router } = renderWithRouter(gateButton());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
+
+  await expect.poll(() => router.state.location.pathname).toBe(chatPath(GATE_KEY));
 });
 
 test("Chat on a gate whose chat was discarded starts it again, with what the card's field holds", async () => {

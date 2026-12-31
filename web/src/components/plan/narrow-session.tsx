@@ -5,8 +5,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { ShowChatContext } from "@/lib/chat-head";
 import { cn } from "@/lib/utils";
 
-// The session page on a narrow window (docs/spec/ui-chats.md, On a narrow window), and in the popup over a page: it fills what the chat's page has of
-// the window (`FillMain`), and Chat | Plan at its top shows the conversation with its composer at the bottom edge, or
+// The session page on a narrow window (docs/spec/ui-chats.md, On a narrow window), and in the popup over a page
+// (`ChatPopup`): it fills what the chat's page has of the window (`FillMain`), or the popup, and Chat | Plan at its top shows the conversation with its composer at the bottom edge, or
 // the panel, never one under the other. Both stay mounted and laid out, the hidden one `invisible`, so switching keeps
 // the conversation's place and what is typed.
 
