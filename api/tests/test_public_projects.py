@@ -232,11 +232,15 @@ async def test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is
     as_member = await client.get("/api/v1/notifications", params={"project": "pub"})
     assert inbox.json() == as_member.json()
     assert [item["title"] for item in inbox.json()["items"]] == ["pub waits at needs_human-1"]
+    rows = (await anonymous.get("/api/v1/projects/pub/inbox")).json()
+    assert ([row["item"] for row in rows["rows"]], rows["total"]) == (inbox.json()["items"], 1)
     one = await anonymous.get(f"/api/v1/projects/pub/notifications/{NOTIFICATION_IDS['pub']}")
     assert one.json() == inbox.json()["items"][0]
     another = await anonymous.get(f"/api/v1/projects/pub/notifications/{NOTIFICATION_IDS['priv']}")
     assert another.status_code == HTTPStatus.NOT_FOUND  # another project's item, through the public one's path
     assert (await anonymous.get("/api/v1/projects/priv/notifications")).status_code == HTTPStatus.NOT_FOUND
+    assert (await anonymous.get("/api/v1/projects/priv/inbox")).status_code == HTTPStatus.NOT_FOUND
+    assert (await anonymous.get("/api/v1/inbox")).status_code == HTTPStatus.UNAUTHORIZED
     assert (await anonymous.get("/api/v1/notifications")).status_code == HTTPStatus.UNAUTHORIZED  # every project's
 
 

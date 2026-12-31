@@ -43,6 +43,7 @@ from fact.api.routers import (
     health,
     human,
     improve_counts,
+    inbox,
     insights,
     interactive,
     invitations,
@@ -216,6 +217,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         presigned,
         notifications,
         notification_inbox,
+        inbox,
         scheduler,
         admin_halt,
     ):

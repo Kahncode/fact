@@ -168,6 +168,12 @@
     "policy": "webhook"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/inbox",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/invitations",
     "class": "user",
@@ -476,6 +482,12 @@
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/improve-counts",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/inbox",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
   },

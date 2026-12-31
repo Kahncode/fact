@@ -66,6 +66,7 @@ project.
 | `GET /api/v1/chat-count` | read | Count the chats that are the person's turn in every project their pages list. |
 | `GET /api/v1/chat-history` | read | List the chats that ended in every project the person's pages list, newest ended first. |
 | `GET /api/v1/chats` | read | List the unsettled chats of every project the person's pages list, newest message first. |
+| `GET /api/v1/inbox` | read | List a page of the inbox across projects, one row per task, with how many open rows each filter has. |
 | `GET /api/v1/needs-you-counts` | read | How many tasks need the person in each project their pages list; a project where none does is left out. |
 | `GET /api/v1/notifications` | read | Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones. |
 | `GET /api/v1/notifications/{notification_id}` | read | One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens. |
@@ -106,6 +107,7 @@ project.
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
+| `GET /api/v1/projects/{project}/inbox` | read | List a page of one project's inbox, one row per task, with how many open rows each filter has. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
 | `GET /api/v1/projects/{project}/notifications` | read | One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows. |

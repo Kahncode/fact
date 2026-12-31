@@ -35,30 +35,35 @@ test("the first item opens by itself, so the pane beside the list is never empty
 });
 
 test("an open item the list does not hold still opens by its id", async () => {
-  const listed = notification({ id: 1, created_at: new Date().toISOString() });
   serve([
-    listed,
+    notification({ id: 1, created_at: new Date().toISOString() }),
     notification({
       id: 4,
       notification_type: "run_failed",
       informs: true,
       gate_id: null,
-      title: "gh:Kahncode/fact#30 failed",
+      title: "gh:Kahncode/fact#31 failed",
+      task_key: "gh:Kahncode/fact#31",
       created_at: new Date().toISOString(),
     }),
   ]);
-  // past the list's one page
+  // on a page not loaded
   server.use(
-    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
-      response(200).json({ items: [listed], count: 2 }),
-    ),
+    http.get("/api/v1/projects/{project}/inbox", ({ query, response }) => {
+      if (query.get("item")) return undefined;
+      return response(200).json({
+        rows: [],
+        total: 40,
+        counts: { all: 40, action: 0, instruction: 0, review: 0, error: 0, warning: 0, info: 40 },
+      });
+    }),
   );
   renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   // its key in the title is a task link
   expect(within(pane).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
-    "gh:Kahncode/fact#30 failed",
+    "gh:Kahncode/fact#31 failed",
   );
 });
 
@@ -123,19 +128,6 @@ test("answering an item opens the next one; a type that hides the opened item op
   );
 });
 
-test("a list cut at one page says how many it leaves out", async () => {
-  const first = notification({ id: 1, created_at: new Date().toISOString() });
-  serve([first]);
-  server.use(
-    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
-      response(200).json({ items: [first], count: 120 }),
-    ),
-  );
-  renderWithRouter(<OpenInbox />);
-
-  expect(await screen.findByText("Showing the newest 1 of 120.")).toBeInTheDocument();
-});
-
 test("an empty inbox shows only its sketch: no filters, no list, no pane", async () => {
   serve([]);
   renderWithRouter(<OpenInbox />);
@@ -155,8 +147,8 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
       across.push("projects");
       return new HttpResponse(null, { status: 401 });
     }),
-    http.untyped.get("/api/v1/notifications", () => {
-      across.push("notifications");
+    http.untyped.get("/api/v1/inbox", () => {
+      across.push("inbox");
       return new HttpResponse(null, { status: 401 });
     }),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
@@ -176,7 +168,15 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
 test("the first item never opens while the person is leaving: it would pull them back", async () => {
   serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   const opened: (number | undefined)[] = [];
-  const inbox = <Inbox project="demo" selected={undefined} onSelect={(id) => opened.push(id)} />;
+  const inbox = (
+    <Inbox
+      project="demo"
+      controls={{}}
+      onControls={() => undefined}
+      selected={undefined}
+      onSelect={(id) => opened.push(id)}
+    />
+  );
   let arrive: (() => void) | undefined;
   const root = createRootRoute();
   const routeTree = root.addChildren([

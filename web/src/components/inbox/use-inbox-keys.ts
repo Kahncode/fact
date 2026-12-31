@@ -1,11 +1,10 @@
-import type { Notification } from "@/components/inbox/model";
 import { useShortcuts } from "@/lib/shortcuts";
 
 interface Keys {
-  order: readonly Notification[];
-  cursor: number | undefined;
-  setCursor: (id: number | undefined) => void;
-  open: (item: Notification) => void;
+  /** Moves to the next row, or the one before. */
+  step: (by: 1 | -1) => void;
+  /** Opens the row `j` and `k` stand on, if any; whether there is one. */
+  openCursor: () => boolean;
   /** The open item's `a` and `x` (`useOpened`'s `press`). */
   press: (key: "a" | "x") => void;
 }
@@ -18,40 +17,34 @@ function onControl(target: EventTarget | null): boolean {
   );
 }
 
-function move(order: readonly Notification[], at: number, step: number) {
-  return order[Math.min(Math.max(at + step, 0), order.length - 1)]?.id;
-}
-
 /**
  * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` is a gate's primary action
  * (answer, mark done, a choice's first button), `x` opens its Stop (a choice's
  * second button). Nothing
  * dismisses an item: it leaves the inbox once what it asks for is done.
  */
-export function useInboxKeys({ order, cursor, setCursor, open, press }: Keys) {
-  const at = order.findIndex((item) => item.id === cursor);
+export function useInboxKeys({ step, openCursor, press }: Keys) {
   useShortcuts("Inbox", [
     {
       keys: ["j"],
       label: "Next item",
       run: () => {
-        setCursor(move(order, at, 1));
+        step(1);
       },
     },
     {
       keys: ["k"],
       label: "Previous item",
       run: () => {
-        setCursor(move(order, at, -1));
+        step(-1);
       },
     },
     {
       keys: ["Enter"],
       label: "Open the item",
       run: (event) => {
-        const item = order[at];
-        if (!item || onControl(event.target)) return false; // a focused button or link answers Enter itself
-        open(item);
+        if (onControl(event.target)) return false; // a focused button or link answers Enter itself
+        return openCursor() ? undefined : false;
       },
     },
     {
