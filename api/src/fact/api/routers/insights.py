@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 30 days")]
+From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 7 days")]
 To = Annotated[datetime | None, Query(alias="to", description="Runs created before; default now")]
 Version = Annotated[
     int | None, Query(ge=1, description="Count only this workflow version's runs in the headline numbers and stages")

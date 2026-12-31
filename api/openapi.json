@@ -21393,7 +21393,7 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 30 days",
+            "description": "Runs created at or after; default `to` - 7 days",
             "in": "query",
             "name": "from",
             "required": false,
@@ -21407,7 +21407,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Runs created at or after; default `to` - 30 days",
+              "description": "Runs created at or after; default `to` - 7 days",
               "title": "From"
             }
           },
@@ -24338,7 +24338,7 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 30 days",
+            "description": "Runs created at or after; default `to` - 7 days",
             "in": "query",
             "name": "from",
             "required": false,
@@ -24352,7 +24352,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Runs created at or after; default `to` - 30 days",
+              "description": "Runs created at or after; default `to` - 7 days",
               "title": "From"
             }
           },
