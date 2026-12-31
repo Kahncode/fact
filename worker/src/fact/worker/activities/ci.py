@@ -12,7 +12,7 @@ step; the poll that ends it reports the step, from the wait's start. On a timeou
 reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; an
 excerpt of it that shows where it failed (`fact.worker.ci_excerpt`, at most `EXCERPT_BYTES`) goes in the step's
 `outputs["failures"]` (and as much as fits in its summary), for the fix session, which also gets the whole log in its
-workspace (`fact.worker.activities.ci_logs`).
+workspace (`fact.worker.activities.failure_logs`).
 While no counted check has appeared, each poll also reads the PR: one that conflicts with its base (`mergeable_state`
 `dirty`) gets no `pull_request` workflow from GitHub, so the step fails at once with `outputs.conflict`. Where no check is
 required, a PR that does not conflict passes at once when its commit has no workflow file, else once no check came

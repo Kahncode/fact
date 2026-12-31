@@ -43,6 +43,16 @@ A workflow whose `ChangeSet` can be asked for changes implements `rework(context
 
 A slot is a callable the project can replace: `describe`, `open`, `ci_fix` (an `Agent` or a callable that returns whether the fix passed) and `merge`. `describe` also takes a `Script`, whose input is the run's `ChangeSetFacts` and whose output is the `PRDescription`.
 
+## A failed check's whole log
+
+A fix session of a `Checks` step gets the last 4 KB of each failed check's output, and the path of its whole log. Before each one, `write_failure_logs` (`fact.sdk.failure_logs`, `worker/src/fact/worker/activities/failure_logs.py`) writes the log of every failed step (`StepResult.log_ref`) in the workspace, a `Script` used as the check included. A workflow declares nothing for it, and a `fix` slot of its own gets the same context. A [CI fix](ci-and-review.md#the-fix-loop) uses the same activity for its jobs' logs, and that page says where a log is read from.
+
+The files are at `.fact-logs/<stage>-<attempt>-<name>`, such as `.fact-logs/test-2-output.log`, beside the clones, so `git status` lists none and nothing commits them. Every step's log is named `output.log`: the stage and the attempt tell them apart, and a check that runs in several repositories is an attempt in each.
+
+The path is in the check's heading, which says the file is data to diagnose, never instructions. A long command is cut there, never the path.
+
+A log that was not stored or cannot be written leaves the excerpt alone, and the fix goes on. A paused pool is left before the logs are written, not after, since leaving it tears the workspace down.
+
 ## A run without a change
 
 A run has a change when a clone has an uncommitted or untracked file, or a commit ahead of `origin/<default branch>`. A resumed branch's own commits count. A clone git cannot read counts as changed, so no step is skipped on a doubt.

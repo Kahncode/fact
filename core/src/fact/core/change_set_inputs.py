@@ -1,8 +1,7 @@
 """
-The inputs and results of the change set's activities: describe, open, update, label, the polls of the wait for CI, logs.
+The inputs and results of the change set's activities: describe, open, update, label, the polls of the wait for CI.
 
-The logs are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`). With the classification of
-the change set's PRs and their merge.
+With the classification of the change set's PRs and their merge.
 """
 
 from datetime import datetime
@@ -114,14 +113,6 @@ class CIPoll(_Input):
     result: StepResult | None = None
     done: bool = False
     head: BranchHead | None = None  # the PR's head as this poll read it (None: not read), its author if not own
-
-
-class CILogsInput(_Input):
-    """The whole logs of a CI fix's failed jobs (artifact keys, `failures[].log_ref`), to write in the run's workspace."""
-
-    run_id: str
-    handle: WorkspaceHandle
-    logs: list[str]
 
 
 class MergeChangeSetInput(_Input):

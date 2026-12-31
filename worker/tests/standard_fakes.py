@@ -64,6 +64,7 @@ from standard_inputs import BRANCH, CLEAN_REVIEW, DESCRIBED, LEARNED, LOW_RISK, 
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
 from standard_rerun_fakes import FakeRerunSteps
+from standard_results import failed_test
 from temporalio import activity
 from temporalio.client import Client
 from temporalio.exceptions import ApplicationError
@@ -275,8 +276,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps, FakeClassif
             return StepResult(outcome=self.setup_outcome, summary="`uv sync` exited with 1")
         if spec.check == "test" and self.test_failures > 0:
             self.test_failures -= 1
-            outputs = {"command": ["pytest"], "exit_code": 1, "failure_output": "FAILED test_widget"}
-            return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="`pytest` exited with 1", outputs=outputs)
+            return failed_test(spec)
         return StepResult(outcome=StepOutcome.PASSED)
 
     @activity.defn(name=FACT_DIR_CHANGED)
