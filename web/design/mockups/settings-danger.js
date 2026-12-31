@@ -45,10 +45,7 @@
     return modal(`Make ${ME} public`, visible + risk + after + typedName(typed, "Make public", "makePublic", more));
   }
   function deleteDialog(typed, more = {}) {
-    const goes = more.counting
-      ? "its runs (with their steps, logs and outputs) and tasks, its costs and its notifications"
-      : "its 48 runs (with their steps, logs and outputs) and 64 tasks, its costs ($112.40) and its notifications";
-    const body = `<p style="font-size:14px">This deletes ${ME} from fact at once, with ${goes}. It cannot be undone.</p>${P.line("Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation stay as they are, so adding the repository again picks them up.")}`;
+    const body = `<p style="font-size:14px">This deletes ${ME} from fact at once, with its runs (with their steps, logs and outputs) and tasks, its costs and its notifications. It cannot be undone.</p>${P.line("Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation stay as they are, so adding the repository again picks them up.")}`;
     return modal(`Delete ${ME}`, body + typedName(typed, "Delete project", "delete", more));
   }
 
@@ -69,7 +66,6 @@
     "Make public, name typed": () => makePublic(ME),
     "Making public": () => makePublic(ME, { pending: true }),
     "Make public refused": () => makePublic(ME, { error: "Could not make the project public: acme/atlas-docs is not public on GitHub." }),
-    "Delete project, counting": () => deleteDialog("", { counting: true }),
     "Delete project": () => deleteDialog(""),
     "Delete project, name typed": () => deleteDialog(ME),
     Deleting: () => deleteDialog(ME, { pending: true }),

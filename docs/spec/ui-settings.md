@@ -150,7 +150,7 @@ A public project's row becomes **Make private**, with no name to type.
 
 The Danger zone's last row.
 
-With no run open, **Delete project** opens a dialog that says what goes (the project's runs and tasks with their counts, its costs, its notifications) and that nothing on GitHub changes. Its button is enabled once the person types the project's name.
+With no run open, **Delete project** opens a dialog that says what goes (the project's runs and tasks, its costs, its notifications) and that nothing on GitHub changes. Its button is enabled once the person types the project's name.
 
 While a run is open the row's action is **Pause project** instead, disabled once paused, with the line "You can only delete a project when it no longer has active runs."
 
