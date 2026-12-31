@@ -20,7 +20,8 @@ It must not reach:
 
 - the host's disk: `~/.ssh`, `~/.claude`, other repositories
 - the factory's `.env`, its GitHub App key and the pinned checkouts
-- Temporal, the API or the database
+- Temporal or the database
+- the API, except from a [chat](chat-access.md), as the person who writes to it and within what they allowed
 - any GitHub credential beyond the short-lived tokens a command receives
 
 Accepted: it can read the harness credential its project's own runner gives it and the repository it works on, and write bad code to its branch. Classification and review catch that.
@@ -114,6 +115,8 @@ The GitHub environment that holds the production secrets admits `main` only. The
 Until 1.0 a steered agent's change to fact can become code the factory runs, and every deployed change runs with production's secrets. The review after the merge is the only person in that loop.
 
 ## Known gaps
+
+**A chat's agent holds a token of its person.** It reads logs and other text nobody screens, and could be steered into using the token or sending it away. It opens only the projects the person allowed for that chat, what has consequences asks them first unless they turned that off, and it ends with the session. The project's other chats and whoever runs its machine can read it: [what a chat may do](chat-access.md).
 
 **CI logs and what an agent reads by itself are not screened.** Web pages, dependency files and tool output never pass through fact, and screening them would take a hook inside every harness. A Fix CI agent reads the whole CI log from its workspace, so screening the excerpt fact puts in its prompt would protect little. Layers 2 and 3 bound what a steered agent does with all of them.
 

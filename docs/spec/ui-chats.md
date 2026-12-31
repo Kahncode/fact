@@ -229,6 +229,10 @@ The main button stays apart: a question is answered to the agent and the chat go
 
 Why: clicking through questions is much faster than typing answers to a numbered list, and an agent that plans well asks many. Why it folds: on a phone the open card hides half of the reply it asks about.
 
+### A request to act
+
+What the agent needs [allowed](chat-access.md#how-it-asks) shows on top of the message field too, before any question: what will happen, with **Allow** and **Deny**. **Allow all actions** is a switch in `⋯`. While it is on, the composer's bar says so, with a click to turn it off.
+
 ### An answer
 
 When the chat ends with an answer, the panel shows it as text, as the run will get it, with **Edit**, which turns it into a field. **Use the agent's version** goes back.

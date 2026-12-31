@@ -71,6 +71,8 @@ Removing a person's account on Supabase does not stop their tokens, as it does n
 
 They are made and revoked on [the API tokens page](ui-settings.md#api-tokens).
 
+fact makes one by itself for each session of a [chat](chat-access.md), limited to the projects the person allowed there. It is not on that page, and ends with the session.
+
 ### The change stream is per subscription
 
 A client of the stream names the topics its page shows, a project or a run, and receives only their hints.
