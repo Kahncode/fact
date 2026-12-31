@@ -2,40 +2,33 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { InboxSideNav, type NotificationTypeChoice } from "@/components/inbox/inbox-filters";
-import { InboxList, Truncated } from "@/components/inbox/inbox-list";
+import { InboxList } from "@/components/inbox/inbox-list";
 import { ItemPage, ItemPane } from "@/components/inbox/item-pane";
 import {
   filterOfProblem,
   NOTIFICATION_TYPE_FILTERS,
-  type NotificationTypeFilter,
   type ProblemRow,
 } from "@/components/inbox/model";
 import { ProblemRows } from "@/components/inbox/problem-rows";
+import { InboxSearchButton, InboxSearchField } from "@/components/inbox/search-field";
 import { useInbox, type InboxProps } from "@/components/inbox/use-inbox";
 import { useProblemsToFix, type ProblemsToFix } from "@/components/inbox/use-problems-to-fix";
 import { PageTitle, SidebarSlot, WithSidebar } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { ProjectAccess } from "@/lib/access";
+import { holdsWords, type InboxControls } from "@/lib/inbox-search";
 
 // The inbox (docs/spec/ui-inbox.md, Inbox): a quiet list beside the opened item, filtered by scope, a project's Inbox
 // tab or Home's across projects. One list of everything open, each row its notification type's icon (a question, a
 // review, a failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by
 // time. The filters, the sort and the Resolved switch are in the left sidebar (`InboxSideNav`); Resolved adds the
 // resolved items, dimmed, below the open ones, so nothing open moves. Below `lg` (docs/design/patterns.md, The narrow
-// layout) one pane shows at a time: the list, the sidebar one button above it, or the opened item in its place. A
-// project's Inbox is every reader's (a viewer, a public view's visitor): its answers are disabled and nothing is
-// marked read for them. Across projects, each item is shown with its own project's access.
+// layout) one pane shows at a time: the list, the sidebar and the search each one button above it, or the opened item
+// in its place. A project's Inbox is every reader's (a viewer, a public view's visitor): its answers are disabled and
+// nothing is marked read for them. Across projects, each item is shown with its own project's access.
 
-const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
-  action: undefined,
-  instruction: undefined,
-  prs_ready: undefined,
-  error: undefined,
-  warning: undefined,
-  info: undefined,
-};
-
-function emptyText(notificationType: NotificationTypeChoice): string {
+function emptyText(notificationType: NotificationTypeChoice, asked: string): string {
+  if (asked) return `No item matches "${asked}"`;
   if (notificationType === "all") return "Nothing in your inbox";
   const filter: { label: string; empty?: string } = NOTIFICATION_TYPE_FILTERS[notificationType];
   return filter.empty ?? `No ${filter.label.toLowerCase()}`;
@@ -44,25 +37,25 @@ function emptyText(notificationType: NotificationTypeChoice): string {
 type InboxState = ReturnType<typeof useInbox>;
 
 export function Inbox(props: InboxProps) {
-  const { project, selected } = props;
+  const { project, selected, controls } = props;
   const inbox = useInbox(props);
-  const { item, detail, narrow, found } = inbox;
+  const { item, detail, narrow, found, search } = inbox;
   const toFix = useProblemsToFix(project);
-  const { problems } = toFix;
   // a problem not read yet, or that could not be, may be there: the inbox is not empty
-  const none = problems.length === 0 && !toFix.isPending && !toFix.error;
+  const none = toFix.problems.length === 0 && !toFix.isPending && !toFix.error;
+  const problems = toFix.problems.filter((each) => holdsWords(each.headline, found.asked));
   const title = <PageTitle title="Inbox" />;
   const pane = <Opened inbox={inbox} project={project} />;
 
   if (detail !== undefined) {
     return (
-      <ItemPage scope={project}>
+      <ItemPage scope={project} controls={controls}>
         {item.opened ? pane : <Loading label="Loading the item…" />}
       </ItemPage>
     );
   }
   // Nothing open at all: no controls, no list and no pane, only the sketch, across the whole width.
-  if (found.list.data?.length === 0 && !item.opened && none) {
+  if (nothingOpen(controls, found) && !item.opened && none) {
     return (
       <>
         {title}
@@ -74,48 +67,83 @@ export function Inbox(props: InboxProps) {
       </>
     );
   }
-  const sidebar = <Controls inbox={inbox} problems={problems} />;
-  const items = <Items {...{ inbox, project, selected, toFix }} />;
+  const sidebar = <Controls {...{ inbox, controls, problems }} />;
+  const items = (
+    <Items {...{ inbox, controls, project, selected }} toFix={{ ...toFix, problems }} />
+  );
   if (narrow) {
     return (
-      <WithSidebar title={title} sidebar={sidebar}>
-        {items}
+      <WithSidebar
+        title={title}
+        sidebar={sidebar}
+        toolbar={<InboxSearchButton open={search.shown} onToggle={search.toggle} />}
+      >
+        <div className="flex flex-col gap-3">
+          {search.shown && (
+            <InboxSearchField
+              value={search.text}
+              onChange={search.type}
+              focused={search.text === ""}
+            />
+          )}
+          {items}
+        </div>
       </WithSidebar>
     );
   }
+  const titleRow = (
+    <div className="flex items-center justify-between gap-6">
+      {title}
+      <InboxSearchField
+        value={search.text}
+        onChange={search.type}
+        className="w-70 shrink-0 [&_input]:w-full"
+      />
+    </div>
+  );
   return (
-    <Panes title={title} sidebar={sidebar} items={items}>
+    <Panes title={titleRow} sidebar={sidebar} items={items}>
       {pane}
     </Panes>
   );
 }
 
+/** Nothing is open at all, nor is a resolved item asked for and listed: the controls would have nothing to act on. */
+function nothingOpen({ q, filter, resolved }: InboxControls, found: InboxState["found"]): boolean {
+  if (!found.loaded || q || found.asked || found.counts?.all !== 0) return false;
+  return !resolved || (filter === undefined && found.total === 0);
+}
+
 /** The sidebar. A project with a problem to fix is a row too, which All and its severity count. */
 function Controls({
-  inbox: { controls, found },
+  inbox: { set, found },
+  controls,
   problems,
 }: {
   inbox: InboxState;
+  controls: InboxControls;
   problems: readonly ProblemRow[];
 }) {
-  const { counts, total } = found;
+  const { counts } = found;
   const errors = problems.filter((each) => filterOfProblem(each) === "error").length;
   const warnings = problems.length - errors;
   return (
     <InboxSideNav
-      value={controls.notificationType}
+      value={controls.filter ?? "all"}
       counts={
-        counts
-          ? { ...counts, error: counts.error + errors, warning: counts.warning + warnings }
-          : NO_COUNTS
+        counts && {
+          ...counts,
+          all: counts.all + problems.length,
+          error: counts.error + errors,
+          warning: counts.warning + warnings,
+        }
       }
-      total={total === undefined ? undefined : total + problems.length}
-      onChange={controls.setNotificationType}
-      sort={controls.sort}
-      onSort={controls.setSort}
-      resolved={controls.resolved}
-      onResolved={controls.setResolved}
-      className="lg:top-4 lg:w-auto"
+      onChange={set.setFilter}
+      sort={controls.sort ?? "priority"}
+      onSort={set.setSort}
+      resolved={controls.resolved ?? false}
+      onResolved={set.setResolved}
+      className="max-lg:flex-1 lg:top-4 lg:w-auto"
     />
   );
 }
@@ -149,43 +177,36 @@ function ProblemsNotRead({ toFix, loading }: { toFix: ProblemsToFix; loading: bo
 
 /** The list: the projects with a problem to fix, then every row; across projects each names its own. */
 function Items({
-  inbox: { controls, found, stored, cursor, open, nameOf },
+  inbox: { set, found, cursor, open, nameOf },
+  controls,
   project,
   selected,
   toFix,
 }: {
   inbox: InboxState;
+  controls: InboxControls;
   project: string | undefined;
   selected: number | undefined;
   toFix: ProblemsToFix;
 }) {
-  const { notificationType, setNotificationType } = controls;
-  const all = notificationType === "all";
+  const notificationType = controls.filter ?? "all";
+  const narrowed = notificationType !== "all" || found.asked !== "";
   const { problemsShown, unread } = problemsUnder(notificationType, toFix);
-  const nothingElse = found.list.isSuccess && found.rows.length === 0;
+  const nothingElse = found.loaded && found.rows.length === 0;
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
       <ProblemsNotRead toFix={toFix} loading={unread && nothingElse} />
       <ProblemRows problems={problemsShown} />
       <InboxList
-        list={found.list}
-        rows={found.rows}
-        taskOf={found.taskOf}
-        empty={emptyText(notificationType)}
+        found={found}
+        empty={emptyText(notificationType, found.asked)}
         hideEmpty={problemsShown.length > 0 || unread}
-        onClear={
-          all
-            ? undefined
-            : () => {
-                setNotificationType("all");
-              }
-        }
+        onClear={narrowed ? set.clear : undefined}
         projectOf={project === undefined ? nameOf : undefined}
         cursor={cursor}
         selected={selected}
         onOpen={open}
       />
-      <Truncated shown={found.list.data?.length} total={stored} />
     </section>
   );
 }

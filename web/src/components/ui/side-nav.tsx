@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
 // sidebar; docs/design/components.md, Components): about 13rem, not collapsible, navigation only. Items are links, so a
 // pick is a URL (a search parameter, usually); the current one is `sage-soft` and `aria-current="page"`. A group's
 // title is in the Label style and its items sit below it, indented on a left rule, as do an item's sub-items. Insights
-// is the first tab to use it. A project's Inbox tab puts its controls there (Show, Sort by, Include), which live in the
-// page's state rather than its URL: an item can be a button instead, `aria-pressed` when current, or a switch row.
+// is the first tab to use it. A project's Inbox tab puts its controls there (Show, Sort by, Include), which change
+// the list in place: an item can be a button instead, `aria-pressed` when current, or a switch row.
 // Below `lg` (docs/design/patterns.md, The narrow layout) a page's sidebar is one button under its title, naming the
 // current view with its icon and count, which opens the same items in a sheet (`SideNavInSheetContext`, set by
 // `WithSidebar`); picking a view closes it.
@@ -37,7 +37,7 @@ export interface SideNavLink extends SideNavItemBase {
   items?: readonly SideNavItem[] | undefined;
 }
 
-/** An item that picks a view the page holds in its state: a button, pressed when current. */
+/** An item that changes what the page lists in place: a button, pressed when current. */
 export interface SideNavButton extends SideNavItemBase {
   current: boolean;
   onSelect: () => void;
@@ -179,7 +179,15 @@ function currentItem(items: readonly SideNavItem[]): SideNavLink | SideNavButton
 }
 
 /** The narrow layout's sidebar: a button naming the current view, opening the groups in a sheet. */
-function SideNavSheet({ label, groups }: { label: string; groups: readonly SideNavGroup[] }) {
+function SideNavSheet({
+  label,
+  groups,
+  className,
+}: {
+  label: string;
+  groups: readonly SideNavGroup[];
+  className?: string | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const current = currentItem(groups.flatMap((group) => group.items));
   const close = () => {
@@ -192,7 +200,7 @@ function SideNavSheet({ label, groups }: { label: string; groups: readonly SideN
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${current?.label ?? "pick a view"}`}
-        className="h-11 self-start"
+        className={cn("h-11 self-start", className)}
         onClick={() => {
           setOpen(true);
         }}
@@ -231,7 +239,9 @@ export function SideNav({
   groups: readonly SideNavGroup[];
   className?: string | undefined;
 }) {
-  if (useContext(SideNavInSheetContext)) return <SideNavSheet label={label} groups={groups} />;
+  if (useContext(SideNavInSheetContext)) {
+    return <SideNavSheet label={label} groups={groups} className={className} />;
+  }
   return (
     <nav
       aria-label={label}

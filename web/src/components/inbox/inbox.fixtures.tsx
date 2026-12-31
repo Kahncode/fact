@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
+import { inboxPage } from "@/components/inbox/inbox.server.fixtures";
+import type { InboxSearch } from "@/lib/inbox-search";
 import { notification, runDetail, step, task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
@@ -19,11 +21,18 @@ const TASK = task({
 });
 
 /** The Inbox of `demo`, or with `home` of every project, open on `item`. */
-export function OpenInbox({ item, home = false }: { item?: number; home?: boolean }) {
+export function OpenInbox({
+  item,
+  home = false,
+  ...search
+}: InboxSearch & { home?: boolean | undefined }) {
   const [selected, setSelected] = useState<number | undefined>(item);
+  const [controls, setControls] = useState(search);
   return (
     <Inbox
       project={home ? undefined : "demo"}
+      controls={controls}
+      onControls={setControls}
       selected={selected}
       onSelect={(id) => {
         setSelected(id);
@@ -35,35 +44,23 @@ export function OpenInbox({ item, home = false }: { item?: number; home?: boolea
 // The items marked read, in order (`serve` empties it).
 export const reads: number[] = [];
 
-// An API holding `items`: lists and counts them by the filters the inbox sends, and records what is posted.
+// An API holding `items`: gives their rows as the inbox asks for them, and records what is posted.
 export function serve(items: Item[]) {
   reads.length = 0;
   const posted: { path: string; body?: unknown }[] = [];
-  const shown = (query: URLSearchParams) =>
-    items.filter(
-      (item) =>
-        (query.get("resolved") === "all" ||
-          (item.resolved_at === null) === (query.get("resolved") !== "true")) &&
-        (!query.get("notification_type") ||
-          item.notification_type === query.get("notification_type")),
-    );
   const set = (id: number, fields: Partial<Item>) => {
     const at = items.findIndex((item) => item.id === id);
     const changed = { ...notification({ id }), ...items[at], ...fields };
     items[at] = changed;
     return changed;
   };
-  const page = (request: Request) => {
-    const query = new URL(request.url).searchParams;
-    const found = shown(query);
-    return { items: query.get("limit") === "0" ? [] : found, count: found.length };
-  };
+  const page = (request: Request) => inboxPage(items, [TASK], new URL(request.url).searchParams);
   const one = (id: number) => items.find((item) => item.id === id) ?? notification({ id });
   server.use(
     // every project's (Home), and one project's under it (a project's tab)
     http.get("/api/v1/problems-to-fix", ({ response }) => response(200).json([])),
-    http.get("/api/v1/notifications", ({ request, response }) => response(200).json(page(request))),
-    http.get("/api/v1/projects/{project}/notifications", ({ request, response }) =>
+    http.get("/api/v1/inbox", ({ request, response }) => response(200).json(page(request))),
+    http.get("/api/v1/projects/{project}/inbox", ({ request, response }) =>
       response(200).json(page(request)),
     ),
     http.get("/api/v1/notifications/{notification_id}", ({ params, response }) =>

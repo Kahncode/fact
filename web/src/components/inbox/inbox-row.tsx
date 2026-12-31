@@ -1,6 +1,6 @@
-import type { Task } from "@/api/task-queries";
+import type { InboxRow } from "@/api/inbox-queries";
 import { AskLine, NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
-import { askOf, lookOf, type InboxRow } from "@/components/inbox/model";
+import { askOf, lookOf } from "@/components/inbox/model";
 import { NarrowRowBody } from "@/components/inbox/narrow-row";
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
@@ -15,14 +15,12 @@ import { cn } from "@/lib/utils";
 
 export function InboxRowView({
   row,
-  task,
   project,
   active,
   opened,
   onOpen,
 }: {
   row: InboxRow;
-  task: Task | undefined;
   /** The project's name, shown as a chip when the list spans projects. */
   project?: string | undefined;
   /** Where `j`/`k` stand. */
@@ -31,13 +29,10 @@ export function InboxRowView({
   onOpen: () => void;
 }) {
   const narrow = useNarrow();
-  const [item] = row.items;
-  if (!item) return null;
-  const unread = row.items.some((each) => each.read_at === null);
+  const { item, unread, priority } = row;
   const quiet = item.informs;
   const resolved = item.resolved_at !== null;
-  const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
-  const priority = task?.priority;
+  const title = [row.task_title, item.task_key].find(Boolean) ?? item.title; // an untitled task shows its key
   return (
     <li>
       <button
