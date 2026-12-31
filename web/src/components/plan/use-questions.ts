@@ -97,8 +97,16 @@ function answer(card: Card, picked: string[], said: string) {
   send(all, next.given[next.at]?.words ?? "");
 }
 
-/** The composer's Send: what the field holds answers; empty, it shows the next open question and sends nothing. */
-function submit(card: Card) {
+/** No question but the one shown is still open: answering it sends them all. */
+function isLast({ questions, walk }: Card) {
+  return questions.every((_, index) => index === walk.at || walk.given[index]);
+}
+
+/**
+ * The composer's Send: what the field holds answers. With an empty field, attached files (`filed`) answer the last
+ * question; else it shows the next open question and sends nothing.
+ */
+function submit(card: Card, filed: boolean) {
   const { questions, question, walk, words } = card;
   const said = words.trim();
   if (said) {
@@ -106,6 +114,10 @@ function submit(card: Card) {
     const kept = walk.given[walk.at];
     const chosen = question.several ? chosenOf(walk) : kept?.words === said ? kept.chosen : [];
     answer(card, chosen, said);
+    return;
+  }
+  if (filed && isLast(card)) {
+    answer(card, chosenOf(walk), "");
     return;
   }
   const open = nextOpen(walk, questions.length);
@@ -126,7 +138,9 @@ function takeEvery({ questions, walk, setWalk, words, send }: Card) {
 }
 
 /** What the card shows of where the person stands. */
-function shown({ questions, question, walk, words }: Card) {
+function shown(card: Card) {
+  const { questions, question, walk, words } = card;
+  const open = nextOpen(walk, questions.length);
   return {
     question,
     at: walk.at,
@@ -138,9 +152,9 @@ function shown({ questions, question, walk, words }: Card) {
     /** How many have an answer; a skipped one has none. */
     count: walk.given.filter((each) => each && (each.chosen.length > 0 || each.words)).length,
     /** Every other question is answered or skipped: answering this one sends them all. */
-    last: questions.every((_, index) => index === walk.at || walk.given[index]),
-    /** A question is neither answered nor skipped. */
-    open: nextOpen(walk, questions.length) !== undefined,
+    last: isLast(card),
+    /** Send with an empty field would show another open question, or unfold the card. */
+    moves: open !== undefined && (open !== walk.at || walk.folded),
   };
 }
 
@@ -182,8 +196,8 @@ export function useQuestions(
     skip: () => {
       answer(card, [], "");
     },
-    submit: () => {
-      submit(card);
+    submit: (filed: boolean) => {
+      submit(card, filed);
     },
     takeAll: takeEvery(card),
   };

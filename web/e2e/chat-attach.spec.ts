@@ -28,7 +28,7 @@ test("a picture attached and sent alone opens full screen in the conversation", 
   await expect(page.getByRole("button", { name: "Remove list.png" })).toBeVisible();
   await expectFillsWindow(page);
   await page.getByRole("button", { name: "Skip" }).click();
-  await page.getByRole("button", { name: "Skip" }).click(); // the file goes with the last one
+  await page.getByRole("button", { name: "Send" }).click(); // the file alone answers the last one
 
   const open = chat.getByRole("button", { name: "Open list.png" });
   await open.click();

@@ -222,7 +222,7 @@ What the agent [asks](planning-sessions.md#what-the-agent-asks) shows on top of 
 - The card folds to one line, the question and how many are answered, and unfolds again from it. It starts open.
 - Its options are numbered rows, the recommended one marked. A click, or its number while the message field is not focused, chooses it and shows the next question without an answer. Once every question has one, or was skipped, they are all sent: no button sends them. A question that takes several options has **Next**, or **Send** on the last.
 - **Skip** leaves a question open, and the agent is told so. It shows when there are several.
-- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown with what the field holds. With an empty field, it shows the next question that is neither answered nor skipped, unfolding the card, and sends nothing.
+- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown with what the field holds. With an empty field, it shows the next question that is neither answered nor skipped, unfolding the card, and sends nothing; but with [files attached](chat-files.md#what-a-person-attaches) and no other question left open, it answers the question shown with them.
 - **Take every recommendation** answers them all in one click, when there are several and each has one.
 
 The main button stays apart: a question is answered to the agent and the chat goes on, while Commit plan, Open PR or an answer act outside the chat. While a question is open, the main button is off, or absent when there is no answer to send.
