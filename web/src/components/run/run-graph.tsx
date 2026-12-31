@@ -28,7 +28,7 @@ type Stage = Schemas["ManifestStage"];
 // one that ran last) and, while following (the follow button pressed), pans (never zooms) to keep the cursor centered
 // as the run moves. Panning or zooming by hand stops following, and while the pointer is over the canvas the view stays
 // still; the follow button turns it back on. The main path is drawn in the accent color as far as the run went, with a
-// arrow for each way back it took; pointing at a node or an edge brings out its links and their ends and fades the rest,
+// arrow for each way back it took; pointing at a node or a "Failed" label brings out its links and their ends and fades the rest,
 // and a selected node's links stay brought out. Without a run (Insights) the nodes carry no status; Insights gives each node lines of
 // numbers instead (`annotations`), each way off the main path the share of runs that took it (`counts`), and links the
 // nodes to its stage table: the stage it points at (`highlighted`) is as if pointed at here, the one it picked (`picked`) is marked in sage,
@@ -113,12 +113,6 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
           }
           const latest = clicked.data.node.attempts.at(-1);
           if (clicked.data.clickable && latest) options.onSelect?.(latest);
-        }}
-        onEdgeMouseEnter={(_, edge) => {
-          setHovered(edge.id);
-        }}
-        onEdgeMouseLeave={() => {
-          setHovered(undefined);
         }}
         nodesDraggable={false}
         nodesFocusable={false}

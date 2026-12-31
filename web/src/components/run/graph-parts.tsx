@@ -109,6 +109,7 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
   );
 }
 
+const TIP_DELAY = 1000; // following a node's links comes first: its tooltip would cover some
 const FOCUS_RING = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /**
@@ -132,7 +133,7 @@ export function NodeButton({
   const name = describe(node, also ? [...lines, also] : lines);
   if (!clickable)
     return (
-      <Tooltip content={node.description}>
+      <Tooltip content={node.description} delay={TIP_DELAY}>
         <div
           role="img"
           aria-label={name}
@@ -147,7 +148,7 @@ export function NodeButton({
     );
   // React Flow's `onNodeClick` selects: a click (or Enter) on the button bubbles to the node
   return (
-    <Tooltip content={node.description}>
+    <Tooltip content={node.description} delay={TIP_DELAY}>
       <button
         type="button"
         aria-label={name}
@@ -180,15 +181,12 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
   );
 }
 
-const HOVER_WIDTH = 10; // where pointing at an edge counts: edges side by side are as close as 6 px
-
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
 export function PathEdge({ data, markerEnd, style }: EdgeProps) {
   const { path = "" } = (data as { path?: string } | undefined) ?? {};
   return (
     <BaseEdge
       path={path}
-      interactionWidth={HOVER_WIDTH}
       {...(markerEnd && { markerEnd })}
       {...(style && { style })}
     />

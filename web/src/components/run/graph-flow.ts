@@ -9,7 +9,7 @@ import type { Graph, GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
 // The run graph as React Flow draws it: its nodes and edges, from the model and the layout, and what is brought out of
-// them now: a node's links and the nodes at their other ends, or a link and its two ends.
+// them now: a node's links and the nodes at their other ends, or a failed stage's way back and its two ends.
 
 export type FlowNode = StageNode | ChipNode | FailureNode;
 
@@ -31,7 +31,7 @@ export interface FlowOptions {
   link: StageLink | undefined;
   /** Insights: each way's share, by its edge (`@/lib/edge-labels`). */
   shares: ReadonlyMap<string, string> | undefined;
-  /** The node or edge pointed at: its links and their ends stay as they are, the links thicker, and the rest fades. */
+  /** The node pointed at, or the edge whose "Failed" label is: its links and their ends stay as they are, the links thicker, and the rest fades. */
   hovered: string | undefined;
   /** The one selected or pressed: its links alone are brought out. */
   kept: string | undefined;
@@ -46,8 +46,6 @@ const TAKEN = "var(--graph-taken)";
 
 const FADE = "transition-opacity duration-150";
 const FADED = `${FADE} opacity-30`;
-// React Flow turns the pointer off on an edge that is neither selectable nor clickable
-const POINTABLE = "pointer-events-[visibleStroke]!";
 
 /** One weight for every edge, more when brought out. An edge into a chip not taken is dashed, with no arrow head. */
 function styleOf(taken: boolean, dashed: boolean, hot: boolean) {
@@ -135,7 +133,7 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
         targetHandle: "in",
         type: edge.route === "loop" ? "loop" : "routed",
         data: { path: placed.paths.get(edge.id) },
-        className: cn(edge.count > 0 && "taken", POINTABLE, fades(edge.id) ? FADED : FADE),
+        className: cn(edge.count > 0 && "taken", fades(edge.id) ? FADED : FADE),
         style,
         ...(!dashed && { markerEnd: arrow }),
         focusable: false,
