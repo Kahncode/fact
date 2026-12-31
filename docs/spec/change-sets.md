@@ -10,8 +10,11 @@ The `Checks` step runs the project's commands, such as lint and test, as shell s
 
 - Lint fixes what it can by itself, and fact commits and pushes that (`style: lint fixes`) with no agent.
 - Every check runs in each round, whatever failed before it. All failures then go together to one fresh fix session.
+- The fix session gets the end of each failed check's output, and its whole log as a file in the workspace, outside every repository, as a [CI fix](#fixing-ci) does.
 - `max_fixes` caps the fix sessions. Then a gate asks a person: Try again loops the checks once more, with instructions or without, and Stop stops the run. No PR exists yet.
 - A fix session that does not pass asks there too. One whose question a person answered with a stop ends the run `needs_human`, and one that errored ends it `failed`.
+
+Why the whole log: a test runner prints its error before pages of captured output, so the end alone can leave the error out. A test that failed once then left nothing to diagnose, and the run stopped to ask a person for the log.
 
 ## The PR's text
 
