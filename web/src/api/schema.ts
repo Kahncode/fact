@@ -2945,7 +2945,13 @@ export interface paths {
         };
         /**
          * Conversation
-         * @description Read the run's task's whole conversation, across all its runs, oldest first.
+         * @description Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.
+         *
+         *     The marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher
+         *     id. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at
+         *     once may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's
+         *     files are deleted long after its messages (`held_deleted` differs, and the messages without files are answered
+         *     again). The reader joins the answer to what it has by id, the answer's message winning.
          */
         get: operations["conversation_api_v1_runs__run_id__conversation_get"];
         put?: never;
@@ -15766,7 +15772,14 @@ export interface operations {
     };
     conversation_api_v1_runs__run_id__conversation_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The highest message id the reader has */
+                after?: number | null;
+                /** @description With `after`: how many messages the reader has */
+                held?: number;
+                /** @description With `after`: how many of them it has with `files_deleted` */
+                held_deleted?: number;
+            };
             header?: never;
             path: {
                 run_id: string;

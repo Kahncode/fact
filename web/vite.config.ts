@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath, URL } from "node:url";
@@ -58,6 +59,12 @@ function uiSha(): string {
   }
 }
 
+// The API's shapes the UI is built for, hashed: what a chat saved on the device was read as (`src/lib/chat-store.ts`).
+function apiSchema(): string {
+  const schema = readFileSync(fileURLToPath(new URL("./src/api/schema.ts", import.meta.url)));
+  return createHash("sha256").update(schema).digest("hex").slice(0, 16);
+}
+
 // fact's version, the root pyproject.toml's (docker/api.Dockerfile copies it beside `web/`), else none
 function factVersion(): string | undefined {
   try {
@@ -96,7 +103,10 @@ function sentrySourceMaps() {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), sentrySourceMaps(), mode === HOSTED_MODE && sameOriginOnly()],
-  define: { __FACT_UI_SHA__: JSON.stringify(uiSha()) },
+  define: {
+    __FACT_UI_SHA__: JSON.stringify(uiSha()),
+    __FACT_API_SCHEMA__: JSON.stringify(apiSchema()),
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

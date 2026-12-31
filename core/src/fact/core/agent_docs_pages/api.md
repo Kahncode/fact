@@ -144,7 +144,7 @@ project.
 | `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links. |
 | `GET /api/v1/runs/{run_id}/chat/choices` | read | Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started. |
 | `POST /api/v1/runs/{run_id}/chat/read` | write | Mark the chat of the run's task read by this person; the service, which is no person, marks nothing. |
-| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's whole conversation, across all its runs, oldest first. |
+| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have. |
 | `POST /api/v1/runs/{run_id}/ending/change` | admin | Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/ending/start` | write | Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open. |
