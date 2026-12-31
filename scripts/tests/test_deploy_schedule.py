@@ -1,5 +1,5 @@
 """
-scripts/deploy_schedule.py: what the hourly `Deploy` checks before it chooses (`docs/spec/upgrades.md`, Deploys).
+scripts/deploy_schedule.py: what the hourly deploy checks before it chooses (`docs/spec/upgrades.md`, Deploys).
 
 It does nothing while a job of the deploys' group runs or waits, and never tries again a commit whose last deploy failed.
 """
@@ -26,7 +26,6 @@ def load_script() -> ModuleType:
 
 deploy_schedule = load_script()
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
-OWN_RUN = 7
 
 
 def job(name: str, status: str = "completed", conclusion: str | None = None, completed_at: str = "") -> dict:
@@ -44,8 +43,7 @@ def job(name: str, status: str = "completed", conclusion: str | None = None, com
         ),  # a version bump's, waiting for the group
         ("in_progress", 2, [job("choose"), job(f"deploy {COMMIT}", "in_progress")], [f"deploy {COMMIT}"]),
         ("in_progress", 1, [job("lint", "in_progress"), job("deploy", "completed", "skipped")], []),
-        ("in_progress", 2, [job("choose", "in_progress")], []),  # another hour's run, not in the group yet
-        ("in_progress", OWN_RUN, [job(f"deploy {COMMIT}", "queued")], []),  # this run's own
+        ("in_progress", 2, [job("choose", "in_progress")], []),  # a run by hand, not in the group yet
         ("completed", 1, [job("deploy", "queued")], []),
     ],
 )
@@ -53,7 +51,7 @@ def test_busy_while_a_job_of_the_group_runs_or_waits(
     run_status: str, run_id: int, jobs: list[dict], expected: list[str]
 ) -> None:
     runs = [{"id": run_id, "status": run_status}]
-    assert deploy_schedule.busy(runs, lambda _run: jobs, OWN_RUN) == expected
+    assert deploy_schedule.busy(runs, lambda _run: jobs) == expected
 
 
 @pytest.mark.parametrize(

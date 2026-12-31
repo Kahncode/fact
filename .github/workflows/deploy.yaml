@@ -1,14 +1,11 @@
 name: Deploy
 
-# Deploys the newest green commit of `main` to production every hour, and a commit of `main` to an environment by hand,
-# an older one included (docs/guides/deploy-railway.md, Deploys and Deploying by hand). CI's `deploy` job deploys every
-# version bump by itself. With no commit named, it deploys the newest green commit of `main` after the one the API
-# runs, and nothing when there is none (docs/spec/upgrades.md, Deploys). The hour's run also does nothing while a job of
-# the deploys' group runs or waits, and never tries again a commit whose last deploy failed (scripts/deploy_schedule.py).
-# `inputs` are empty on a schedule: each use of `inputs.environment` defaults to production.
+# Deploys a commit of `main` to an environment, an older one included (docs/guides/deploy-railway.md, Deploys and
+# Deploying by hand). A person starts it, and every hour the `deploy-cron` service on Railway does when `main` has a
+# newer green commit, with that commit and `chosen` (scripts/deploy_cron.py). CI's `deploy` job deploys every version
+# bump by itself. With no commit named, it deploys the newest green commit of `main` after the one the API runs, and
+# nothing when there is none (docs/spec/upgrades.md, Deploys). No `schedule` here: GitHub skipped most of its hours.
 on:
-  schedule:
-    - cron: "23 * * * *"  # away from minute 0, when GitHub delays scheduled jobs most and the task sync runs
   workflow_dispatch:
     inputs:
       environment:
@@ -23,14 +20,18 @@ on:
         required: false
         default: ""
         type: string
+      chosen:
+        description: "Do nothing when the API already runs this commit or a later one (the hourly deploy's)"
+        type: boolean
+        default: false
       allow_api_compat_change:
         description: "Deploy even if API_COMPAT goes back (workers finishing runs on the newer version may fail)"
         type: boolean
         default: false
 
 run-name: >-
-  Deploy ${{ inputs.sha || 'the newest green commit' }} to ${{ inputs.environment || 'production' }}${{
-  github.event_name == 'schedule' && ', hourly' || '' }}
+  Deploy ${{ inputs.sha || 'the newest green commit' }} to ${{ inputs.environment }}${{
+  inputs.sha && inputs.chosen && ', hourly' || '' }}
 
 jobs:
   choose:
@@ -55,13 +56,9 @@ jobs:
           enable-cache: false  # it syncs nothing: an empty cache must not take the key of the jobs that do
       - id: choose
         if: ${{ !inputs.sha }}
-        # the hour's run chooses nothing while a job of the group runs or waits: queueing behind it would cancel the
-        # one waiting, a version bump's deploy perhaps
-        run: >-
-          uv run --no-project python scripts/deploy_choice.py --environment "$ENVIRONMENT"
-          ${{ github.event_name == 'schedule' && '--scheduled' || '' }} >> "$GITHUB_OUTPUT"
+        run: uv run --no-project python scripts/deploy_choice.py --environment "$ENVIRONMENT" >> "$GITHUB_OUTPUT"
         env:
-          ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          ENVIRONMENT: ${{ inputs.environment }}
           GITHUB_TOKEN: ${{ github.token }}
 
   deploy:
@@ -70,10 +67,10 @@ jobs:
     # named after its commit, so a later run can tell what was deployed and how it ended
     name: deploy ${{ needs.choose.outputs.sha }}
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'production' }}  # holds its secrets and SUPABASE_PROJECT_REF; only `main` may use it
+    environment: ${{ inputs.environment }}  # holds its secrets and SUPABASE_PROJECT_REF; only `main` may use it
     # CI's deploys (.github/workflows/ci.yaml): one at a time, whoever starts it
     concurrency:
-      group: railway-${{ inputs.environment || 'production' }}
+      group: railway-${{ inputs.environment }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -99,11 +96,11 @@ jobs:
       - run: >-
           uv run --group deploy python scripts/manual_deploy.py "$SHA" --environment "$ENVIRONMENT"
           ${{ inputs.allow_api_compat_change && '--allow-api-compat-change' || '' }}
-          ${{ !inputs.sha && '--chosen' || '' }}
+          ${{ (!inputs.sha || inputs.chosen) && '--chosen' || '' }}
         timeout-minutes: 55  # a breaking upgrade's wait for the open runs (20 min), then the deploy's (20 min)
         env:
           SHA: ${{ needs.choose.outputs.sha }}  # through the environment: never text of the command
-          ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          ENVIRONMENT: ${{ inputs.environment }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for that environment alone
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}  # scoped to that environment's Supabase project
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

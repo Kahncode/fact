@@ -83,6 +83,7 @@ def test_deploys_the_newest_bump_on_main() -> None:
         ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "foreman", "temporal"]),
         ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "foreman", "temporal-ui"]),
         ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "foreman", "cloudflared"]),
+        ({"scripts": "scripts/deploy_choice.py"}, ["api", "foreman", "deploy-cron"]),
     ],
 )
 def test_deploys_an_image_only_when_its_sources_changed(
@@ -102,6 +103,7 @@ def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
         "temporal",
         "temporal-ui",
         "cloudflared",
+        "deploy-cron",
     ]
 
 
