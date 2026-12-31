@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { formatDuration, formatUsd } from "@/lib/format";
 
 // The Insights tab's model (docs/spec/ui-insights.md, Insights): the time range and the view in the URL
-// (`?range=7d&workflow=standard&version=2`), the buckets of the runs-per-day and change-sets-merged-per-day charts, and
+// (`?range=30d&workflow=standard&version=2`), the buckets of the runs-per-day and change-sets-merged-per-day charts, and
 // the numbers each stage shows.
 
 type DayRuns = Schemas["DayRuns"];
@@ -12,7 +12,7 @@ type AttemptRuns = Schemas["AttemptRuns"];
 
 export const RANGES = ["7d", "30d", "90d"] as const;
 export type Range = (typeof RANGES)[number];
-export const DEFAULT_RANGE: Range = "30d";
+export const DEFAULT_RANGE: Range = "7d";
 
 export const RANGE_LABELS: Record<Range, string> = {
   "7d": "7 days",
