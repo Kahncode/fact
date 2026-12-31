@@ -54,6 +54,7 @@ import {
   X,
   CircleStop,
   Download,
+  File,
   MessageSquarePlus,
   Play,
   Plus,
@@ -71,6 +72,7 @@ import {
   Sun,
   Globe,
   Lock,
+  Maximize,
   Key,
   KeyRound,
   UserCheck,
@@ -119,7 +121,7 @@ export const Icons = {
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   enter: DoorOpen, // enters a project once its setup is over (onboarding's Open <project>)
-  back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header; the question before, in a chat
+  back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header; Back to chat, from a file full screen; the question before, in a chat
   forward: ArrowRight, // the question after
   fold: ChevronDown, // folds a chat's question card to one line
   unfold: ChevronUp, // and opens it again
@@ -137,6 +139,8 @@ export const Icons = {
   next: ChevronDown, // and to the one after
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
   copied: Check,
+  fullScreen: Maximize, // opens a file full screen, after `copy` on a text
+  file: File, // a chat's file that is only downloaded
   passed: Check, // a step of an action that passed (Commit plan's and Open PR's rows in a chat)
   close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
   shortcuts: Keyboard,

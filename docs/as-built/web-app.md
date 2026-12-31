@@ -36,6 +36,14 @@ A page keeps its view in the URL: filters, the opened item, the open step, the r
 
 What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, the notice of a deleted project, and that the project switcher opened the page ([the shell](#the-shell)). It survives a reload and Back, and a copied link does not carry it.
 
+### Back closes what covers the page
+
+Every `Dialog` and `Sheet` calls `useCover` (`src/lib/covers.ts`), which gives it an entry of its own in the browser's history while it is open. Back closes the topmost and leaves the page as it was. Closed any other way, the entry is stepped back over. A dialog opened from a sheet takes over its entry, and a navigation from either leaves from the page's own entry, so no dead Back stays between two pages.
+
+The router never hears of these entries: they are written past it, and a move between them is stopped before its listener. Why: for each entry it hears of, it loads the page again and scrolls it to its top.
+
+A page shown full screen can add entries of its own to the browser's history (a link to `#section`), which Back takes first. Closing it steps back over them one at a time, waiting up to 300 ms for each.
+
 ## Calling the API
 
 Every call goes through one typed client over types generated from `api/openapi.json`.

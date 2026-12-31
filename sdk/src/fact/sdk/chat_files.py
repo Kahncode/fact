@@ -22,13 +22,16 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
-RULE = f"""## Showing a picture or a page
+RULE = f"""## Showing a file
 
-You can show the person a file inside your reply, and they can open it full screen. Show a design, a layout or a chart this way; never draw one with characters.
+You can show the person any file inside your reply, and they can open a picture, a page or a text full screen. Show a design, a layout or a chart as a picture or a page; never draw one with characters.
 
 - Write the file in `{CHAT_FILES_DIR}/`, the folder at the root of the workspace, beside the repositories' clones and in none of them (from inside a clone, `../{CHAT_FILES_DIR}/`). Nothing there is committed.
 - Place it in your reply, where you speak of it, as a markdown image: `![caption](chat-files/<name>)`, always with that path, wherever you are. Give it a caption that says what it shows, and a name without spaces.
-- A picture is a PNG, JPEG, GIF, WebP or SVG file. A page is one HTML file, UTF-8, that the person's browser draws. Each is at most {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB.
+- A picture is a PNG, JPEG, GIF, WebP or SVG file. A page is one HTML file, UTF-8, that the person's browser draws.
+- A text is any other UTF-8 file: code, a config, data, a log. The reply shows its first lines, numbered, with Copy. Show one when the person will read, copy or keep a whole file, such as a script or a long log; a few lines go in a code block.
+- Any other file (an archive, a PDF, a spreadsheet) shows as its name and size, with Download. Show one when the person asked for it or needs the file itself.
+- Each file is at most {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB.
 - A page is self-contained: its styles, scripts, images and fonts are inline (`data:` for images and fonts). It has no network and cannot load another file, so a link to a stylesheet, a font or a script draws nothing.
 - Show a UI design as a page, at phone and at desktop width.
 - To show a changed file, write it again and place it again: each reply keeps the files it showed.

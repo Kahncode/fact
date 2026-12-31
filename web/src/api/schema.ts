@@ -3158,9 +3158,9 @@ export interface paths {
         };
         /**
          * Message File
-         * @description Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.
+         * @description Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline.
          *
-         *     Anything else a person attached, a page and an SVG included, is a download.
+         *     A text is plain text, a person's HTML and SVG included, and an agent's page is HTML. Anything else is a download.
          *
          *     404 for a file its message does not show, and once its run's files are deleted.
          */

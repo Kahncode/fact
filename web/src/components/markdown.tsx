@@ -1,11 +1,12 @@
-import { createContext, memo, useContext, useMemo, useRef, type ReactNode } from "react";
+import { createContext, memo, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { TaskLink } from "@/components/links";
 import { MarkdownImage } from "@/components/plan/chat-file";
+import { FileView, FullScreenButton } from "@/components/plan/file-view";
 import { CopyBox } from "@/components/ui/copy-button";
-import { InLinkContext } from "@/lib/chat-files";
+import { InLinkContext, ReplyContext } from "@/lib/chat-files";
 import { remarkTaskKeys } from "@/lib/remark-task-keys";
 import { useTaskTextScope } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
@@ -27,17 +28,41 @@ const STYLES = cn(
   "[&_table]:text-left [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2",
 );
 
-/** A code block with its copy button; it copies the text it shows. */
+/** A code block with its copy button, which copies the text it shows; in an agent's recorded reply it opens full screen too. */
 function CodeBlock({ children }: { children?: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
+  const reply = useContext(ReplyContext);
+  const [opened, setOpened] = useState<string>();
   return (
-    <CopyBox
-      text={() => ref.current?.textContent ?? ""}
-      label="Copy code"
-      className="rounded-md border bg-paper-sunken"
-    >
-      <pre ref={ref}>{children}</pre>
-    </CopyBox>
+    <>
+      <CopyBox
+        text={() => ref.current?.textContent ?? ""}
+        label="Copy code"
+        className="rounded-md border bg-paper-sunken"
+        actions={
+          reply &&
+          reply !== "streaming" && (
+            <FullScreenButton
+              of="code"
+              onClick={() => {
+                setOpened(ref.current?.textContent ?? "");
+              }}
+            />
+          )
+        }
+      >
+        <pre ref={ref}>{children}</pre>
+      </CopyBox>
+      {opened !== undefined && (
+        <FileView
+          title="Code"
+          shown={{ view: "code", text: opened }}
+          onClose={() => {
+            setOpened(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }
 

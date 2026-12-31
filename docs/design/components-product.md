@@ -306,15 +306,15 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 - **A picture** keeps its own size, at most the column's width.
 - **A page** is a still preview of its top, the column's width at 16:10. It takes no pointer, key or focus, so a drag or the wheel over it scrolls the conversation.
-- **A text** is its first lines in mono 12 on `paper-sunken`, each with its number in muted ink, its name and its number of lines as its caption.
-- **Another file** is a bordered row: the `file` icon, its name over its size in Small muted, and Download (ghost, `download`).
-- **Full screen** is a [Dialog](components.md#dialog) with `size="full"`, on `paper`: a bar on `card` with **Back to chat** (ghost, `back`), the caption as its title, then Copy for a text and Download, always in view, then the picture fitted to the window, or the page, which can be used. Escape and the browser's or the phone's Back close it; Escape does until the page itself has the focus: the browser then gives the page every key.
+- **A text** is its first lines in mono 12 on `paper-sunken`, each with its number in muted ink. Its caption is what the reply says of it, its name and its number of lines, or its size when it is over 256 KB.
+- **Another file** is a bordered row: the `file` icon, its name over its size in Small muted, and Download (ghost, `download`). What the reply says of it, when more than its name, is its caption.
+- **Full screen** (`plan/file-view`, the one full-screen view, of a reply's code block too) is a [Dialog](components.md#dialog) with `size="full"`, on `paper`: a bar on `card` with **Back to chat** (ghost, `back`), the caption as its title, then Copy for a text and Download, always in view, then the picture fitted to the window, or the page, which can be used. Escape and the browser's or the phone's Back close it; Escape does until the page itself has the focus: the browser then gives the page every key.
 - **Uploading**, while the reply is written: a dashed box keeping the place at 16:10 on `paper-sunken`, the caption and "Uploading…" under it.
 - **Not drawn**: a dashed box with an icon, the caption and why in muted ink: "File deleted" (`delete`) once its run's files are, "Not shown: larger than 20 MB" (`error`) with the reason.
 
 Any other image of a reply is a link, never loaded.
 
-**In a person's message** (`plan/person-files`) the files they attached follow its text, 8 px apart. A picture is drawn as in a reply, its name as its caption. Any other file, HTML and SVG included, is never drawn: the `download` icon and its name in `sage-ink`, then its size in `text-xs` muted (`fx-msgfile` in the mockup), a link that downloads it, 44 px high on a narrow window. Once the run's files are deleted, each is the "File deleted" box.
+**In a person's message** (`plan/person-files`) the files they attached follow its text, 8 px apart. A picture and a text show as in a reply, the name as the caption. An HTML or SVG file is a text, never drawn. Any other file is the `download` icon and its name in `sage-ink`, then its size in `text-xs` muted (`fx-msgfile` in the mockup), a link that downloads it, 44 px high on a narrow window. Once the run's files are deleted, each is the "File deleted" box.
 
 ### ChatPopup
 
