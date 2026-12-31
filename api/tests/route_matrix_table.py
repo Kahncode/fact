@@ -66,6 +66,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/projects/{project}/chat/files/{file_id}"): Rule.WRITE,
     ("GET", "/api/v1/projects/{project}/chats"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/chat-count"): Rule.ANON_READ,
+    ("GET", "/api/v1/projects/{project}/chat-about"): Rule.READ,
     ("GET", "/api/v1/projects/{project}/chat-history"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/commands"): Rule.READ,
     ("GET", "/api/v1/projects/{project}/chat-choices"): Rule.READ,

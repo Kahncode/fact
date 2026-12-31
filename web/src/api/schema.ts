@@ -890,6 +890,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/chat-about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Chat Is About
+         * @description Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing.
+         */
+        get: operations["what_chat_is_about_api_v1_projects__project__chat_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chat-choices": {
         parameters: {
             query?: never;
@@ -3990,6 +4010,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AboutSubject
+         * @description What a chat opened over a page is about; the value of its `ref` in each case.
+         * @enum {string}
+         */
+        AboutSubject: "task" | "run" | "step" | "comparison" | "experiment" | "benchmark";
         /** @enum {string} */
         Access: "read" | "write" | "control" | "merge" | "rerun";
         /**
@@ -4529,6 +4555,22 @@ export interface components {
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project" | "task" | "chat";
+        /** ChatAbout */
+        ChatAbout: {
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /** Run Id */
+            run_id?: string | null;
+            subject: components["schemas"]["AboutSubject"];
+        };
+        /** ChatAboutIn */
+        ChatAboutIn: {
+            /** Ref */
+            ref: string;
+            subject: components["schemas"]["AboutSubject"];
+        };
         /**
          * ChatChoices
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
@@ -9050,6 +9092,7 @@ export interface components {
         ServingState: "loading" | "failed" | "stopped";
         /** SessionIn */
         SessionIn: {
+            about?: components["schemas"]["ChatAboutIn"] | null;
             /** Choice */
             choice?: string | null;
             /** Files */
@@ -9823,6 +9866,7 @@ export interface components {
              * @default false
              */
             can_benchmark: boolean;
+            chat_about?: components["schemas"]["ChatAbout"] | null;
             /** Close Reason */
             close_reason?: string | null;
             /** Closed At */
@@ -12336,6 +12380,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatchUpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    what_chat_is_about_api_v1_projects__project__chat_about_get: {
+        parameters: {
+            query: {
+                subject: components["schemas"]["AboutSubject"];
+                ref: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAbout"];
                 };
             };
             /** @description Validation Error */

@@ -49,18 +49,29 @@ NEEDS = {
 async def results_context(settings: Settings, session: AsyncSession, project: Project, chat: ResultsChatKey) -> str:
     """Return what the agent reads about the chat's subject, as markdown."""
     experiments = await declared(settings, ref_of(project))
-    if chat.subject == ResultsSubject.COMPARISON:
-        about = await _comparison(settings, session, project, chat.name)
-    elif chat.subject == ResultsSubject.EXPERIMENT:
-        about = await _experiment(session, project, chat.name, (experiments or {}).get(chat.name))
-    else:
-        about = await _benchmark(session, project, chat.name)
+    about = await subject_context(settings, session, project, chat.subject, chat.name, experiments)
     allowed = ENDINGS_OF[chat.subject]
     if chat.subject == ResultsSubject.COMPARISON and not (await comparison_of(session, project, chat.name)).experiment:
         allowed = (EndingName.RUN_MORE,)  # it compares runner pools: no variant to act on
     endings = [f"- `{name}`: {NEEDS[name]}." for name in allowed]
     names = await _names(session, project, experiments)
     return "\n".join([*about, "", "## The endings this chat may have", "", *endings, "", *names])
+
+
+async def subject_context(  # noqa: PLR0913, PLR0917 - the subject, and the experiments its project declares
+    settings: Settings,
+    session: AsyncSession,
+    project: Project,
+    subject: ResultsSubject,
+    name: str,
+    experiments: dict[str, ExperimentConfig] | None,
+) -> list[str]:
+    """Return the subject's results and its latest report."""
+    if subject == ResultsSubject.COMPARISON:
+        return await _comparison(settings, session, project, name)
+    if subject == ResultsSubject.EXPERIMENT:
+        return await _experiment(session, project, name, (experiments or {}).get(name))
+    return await _benchmark(session, project, name)
 
 
 async def chat_context(  # noqa: PLR0913, PLR0917 - the subject, and the chat a run goes on with
