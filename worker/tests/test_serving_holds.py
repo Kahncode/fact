@@ -50,8 +50,8 @@ async def test_a_pool_is_held_until_its_projects_workers_run_and_again_once_they
 @pytest.mark.parametrize(
     ("cause", "says"),
     [
-        (Cause("no space left on device\nstep 3 of 9"), "tries again shortly: no space left on device"),
-        (Cause(".fact/ fails fact.sdk.check", settled=True), "tries again at the next commit: .fact/ fails"),
+        (Cause("no space left on device\nstep 3 of 9"), "trying again shortly: no space left on device"),
+        (Cause(".fact/ fails fact.sdk.check", settled=True), "trying again at the next commit: .fact/ fails"),
     ],
 )
 def test_a_first_load_that_failed_is_said_with_its_cause(cause: Cause, says: str) -> None:

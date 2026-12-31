@@ -9,8 +9,10 @@ import { RelativeTime } from "@/components/relative-time";
 import { Field, Fields } from "@/components/settings/fields";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { StatusChip } from "@/components/ui/chip";
 import { Tooltip } from "@/components/ui/tooltip";
+import { sentence } from "@/lib/format";
 import { FOCUSED_ROW } from "@/lib/row-keys";
 import { followRowLink } from "@/lib/row-link";
 import { harnessSignIns, runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";
@@ -210,9 +212,9 @@ function RunnerRow({
         )}
       </div>
       {state.why && (
-        <p className="w-full text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-          <CodeSpans text={state.why} />
-        </p>
+        <Callout tone={state.status === "failed" ? "error" : "attention"} className="w-full">
+          <CodeSpans text={sentence(state.why)} />
+        </Callout>
       )}
       {runner && detailed && <RunnerDetails id={details} runner={runner} />}
     </li>
