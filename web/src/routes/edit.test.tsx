@@ -137,6 +137,16 @@ test("once its PR merged, the chat says so, links the PR and takes a follow-up",
   expect(screen.getByPlaceholderText("Ask for a follow-up…")).toBeEnabled();
 });
 
+test("its PR merged after a later message ended as a draft, the chat still says Merged", async () => {
+  const stopped = runDetail({ ...RUN, status: "finished", outcome: "stopped" });
+  const merged = { ...PR, state: "merged" as const };
+  serve({ state: "ended", key: KEY, run_id: "r1", pr: merged }, WAITING, stopped);
+  renderWithRouter(<Opened />, CHATS + encodeURIComponent(KEY));
+
+  await screen.findByRole("listitem", { name: "PR #7" });
+  expect(screen.getByRole("status")).toHaveTextContent("Merged");
+});
+
 test("an edit's conversation starts with the message that started it", async () => {
   serve({ state: "running", key: KEY, run_id: "r1" });
   server.use(

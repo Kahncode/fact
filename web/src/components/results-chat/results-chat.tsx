@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
@@ -58,6 +59,7 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
   const { project, subject, name } = chat;
   const started = useStartedChat(chat.key);
   const start = useStartResultsChat(project);
+  const navigate = useNavigate();
   const discard = useDiscardResultsChat(project);
   const { admin } = useAllowed();
   return (
@@ -85,7 +87,20 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
         rest: () => restOf(chat),
         restart: {
           send: ({ text, answers, files }, onRefused) => {
-            start.mutate({ subject, name, message: text, answers, files }, { onError: onRefused });
+            start.mutate(
+              { subject, name, message: text, answers, files },
+              {
+                // a follow-up once its PR merged or closed is the subject's next chat
+                onSuccess: ({ key }) => {
+                  if (key !== chat.key)
+                    void navigate({
+                      to: "/projects/$project/chats/$key",
+                      params: { project, key },
+                    });
+                },
+                onError: onRefused,
+              },
+            );
           },
           isPending: start.isPending,
           error: start.error,

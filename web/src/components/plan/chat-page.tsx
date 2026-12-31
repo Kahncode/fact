@@ -195,7 +195,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
 
   const own = source.rows?.(session.messages) ?? { messages: session.messages, rows: [] };
   const pr = source.pr ?? prOf(run);
-  const panel = panelOf(chat);
+  const panel = panelOf(chat, going ? undefined : run);
   const discards = !source.discard.needsPlan || panel?.name === "Plan" || panel?.name === "Changes";
   const rest = !going && run ? source.rest(run) : undefined;
   return (

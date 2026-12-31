@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import {
+  KEY,
   openChat,
   RUN_MORE,
   said,
@@ -116,4 +117,24 @@ test("Run more ends the chat with a row that links its comparison", async () => 
   );
   expect(screen.getByRole("status")).toHaveTextContent("Answered");
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+});
+
+test("a follow-up once its PR merged opens the subject's next chat", async () => {
+  const pr = { repo: "acme/home", number: 7, url: "https://github.com/acme/home/pull/7" };
+  serve({ state: "ended", pr: { ...pr, state: "merged" } });
+  const next = KEY.replace(/1$/, "2");
+  server.use(
+    http.post("/api/v1/projects/{project}/results-chat", ({ response }) =>
+      response(201).json({ key: next, run_id: "r2", project: "acme" }),
+    ),
+  );
+  const { router } = openChat();
+
+  fireEvent.change(await screen.findByPlaceholderText("Ask for a follow-up…"), {
+    target: { value: "And for opus?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => {
+    expect(decodeURIComponent(router.state.location.pathname)).toBe(`/projects/acme/chats/${next}`);
+  });
 });

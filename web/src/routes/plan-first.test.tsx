@@ -205,4 +205,5 @@ test("a gate's chat whose draft was discarded holds the default message again", 
   await expect
     .poll(() => screen.queryByRole("textbox", { name: "Message" }))
     .toHaveValue("Help me answer this.");
+  expect(screen.queryByRole("region", { name: "Plan" })).toBeNull(); // the plan discarded is gone
 });

@@ -104,8 +104,12 @@ function writtenCount(written: Applied | undefined): number {
   return Object.keys(written.created).length + written.edited.length + written.closed.length;
 }
 
-/** The chat's panel; none before it holds something to show. */
-export function panelOf(chat: ChatHolds): ChatPanelShape | undefined {
+/**
+ * The chat's panel; none before it holds something to show, nor once its `ended` run's draft was discarded: that draft
+ * stays on the run as history only.
+ */
+export function panelOf(chat: ChatHolds, ended: Run | undefined): ChatPanelShape | undefined {
+  if (isDiscarded(ended)) return undefined;
   const { proposal, written, spec, fact } = chat;
   const tasks = taskCount(proposal) || writtenCount(written);
   if (holdsPlan(chat) || tasks > 0) {
@@ -136,11 +140,13 @@ export function endedWord(
   // an ending that started runs ended the chat
   if (results?.state === "ended" && results.taken && !pr)
     return { status: "passed", word: "Answered" };
-  if (run.outcome !== "succeeded" || pr?.state === "open") return undefined;
+  if (pr?.state === "open") return undefined;
+  // before the outcome: a run after the one that opened the PR may have ended as a draft
   if (pr && !written)
     return pr.state === "merged"
       ? { status: "passed", word: "Merged" }
       : { status: "queued", word: "Closed" };
+  if (run.outcome !== "succeeded") return undefined;
   const answered = !written && about.subject === "gate";
   return { status: "passed", word: answered ? "Answered" : "Committed" };
 }
