@@ -1,9 +1,10 @@
-"""The re-run side of the `Standard` test fakes: `rerun_ci` and `file_follow_ups`, scripted per test."""
+"""More of the `Standard` test fakes: `rerun_ci` and `file_follow_ups`, scripted per test, and `write_fact_docs`."""
 
 from dataclasses import dataclass, field
 
-from fact.core.activity_contract import FILE_FOLLOW_UPS, RERUN_CI
+from fact.core.activity_contract import FILE_FOLLOW_UPS, RERUN_CI, WRITE_FACT_DOCS
 from fact.core.ci_reruns import RerunCIInput, RerunCIResult
+from fact.core.fact_docs import WriteFactDocsInput
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from temporalio import activity
 
@@ -24,6 +25,10 @@ class FakeRerunSteps:
             return RerunCIResult(refused=self.rerun_refused, step_id=RERUN_STEP)
         outputs = {"cause": spec.cause.cause, "jobs": [j.job_id for j in spec.jobs]}
         return RerunCIResult(jobs=[j.job_id for j in spec.jobs], step_id=RERUN_STEP, outputs=outputs)
+
+    @activity.defn(name=WRITE_FACT_DOCS)
+    async def write_fact_docs(self, spec: WriteFactDocsInput) -> None:
+        self._call(WRITE_FACT_DOCS, spec)
 
     @activity.defn(name=FILE_FOLLOW_UPS)
     async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:

@@ -8,11 +8,11 @@ SDK snapshot, that is the schema below.
 
 | Key | Sets |
 | --- | --- |
-| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `>=0.40` |
+| `name`, `fact` | The project's name, and the range of fact versions its config works with, such as `>=0.41` |
 | `extends` | The base its `.fact/` is laid over: `stock` for fact's own workflows |
 | `repositories` | Every repository of the project, with its role and default branch |
 | `task_source` | The tracker its tasks come from; without one it has only fact's internal tasks |
-| `workflows` | `plan`: the workflow that runs planning sessions. A task's own is picked by the `route` hook ([Workflows](workflows.md)) |
+| `workflows` | `chat`: the workflow that runs the project's chats, planning included. A task's own is picked by the `route` hook ([Workflows](workflows.md)) |
 | `pools` | Its runner pools, each with a name, a `priority` (0 by default: a run goes to the highest that can take it) and, if it needs one, a cap, `max_concurrent_runs` (none: its runners' free slots alone limit it; a `github` pool must state it) |
 | `default_sandbox` | The sandbox of a workflow that names none ([Sandboxes](sandboxes.md)) |
 | `step_defaults`, `budget_usd_per_day` | Limits on a step, and on a day's cost |
@@ -25,7 +25,7 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
 ## The rules
 
 - **A project extending a base** (`extends` in `.fact/project.yaml`: `extends: stock` is fact's own workflows) holds only its own files. The base gives its `workflows/`, `hooks/`, `prompts/` and `templates/`, which are not in this repository; fact and its check lay the project's `.fact/` over them. A file of the project's at a base file's path (such as `.fact/prompts/implement.md`) replaces the base's file whole: nothing is merged or appended, and the copy no longer follows the base's updates, so never copy a base file into the project unless the project needs it to differ. `project.yaml`, `repo.yaml`, `schedules/` and `sandboxes/` are always the project's own.
-- `.fact/project.yaml` names the project, its `fact` range, its repositories (at least one) and, when it plans in fact, its planning workflow (`workflows.plan`); its schema is `project_yaml` in the SDK snapshot.
+- `.fact/project.yaml` names the project, its `fact` range, its repositories (at least one) and, when it has chats, their workflow (`workflows.chat`); its schema is `project_yaml` in the SDK snapshot.
 - A scheduled task, `.fact/schedules/<name>.yaml`, has a 5-field cron, exactly one of `prompt` and `body`, and names a workflow that exists, with `prompt` an existing prompt; its schema is `schedule_yaml` in the SDK snapshot.
 - **Experiments** are the project's own: declared under `experiments` in its `.fact/project.yaml` (variants with probabilities, a prose `description`, the `scorers` of its exposed runs, an optional `analyze` cron) and branched on in its own files with `await self.experiment("<name>")`, which returns the variant or None for the default. A base's files may call it too: in a project that does not declare that experiment it returns None and records nothing, and one that declares it (with its own probabilities) takes part without copying the file. To experiment on a base's workflow in a way the base does not offer, override that file in the project's `.fact/`. A variant's probability may be 0: no run is assigned it, and a person can still force it. Shipping an experiment keeps the variant's branch as the only path and removes the declaration; dropping it removes the branch and the declaration, and an override that no longer differs from the base's file.
 - Every prompt a workflow names exists as `.fact/prompts/<name>.md` (in the project or its base): an `Agent`'s `prompt` (else its stage id), a `Checks` fix prompt when its fix is an agent, a stage's `prompt` in the settings file, and the framework's agent stages the workflow has (`classify`, `resolve_conflicts`, `review_reply`, `answer`). A prompt's answer may add fields in `.fact/prompts/<name>.schema.json` (`{"properties": {...}, "required": [...]}`).
@@ -424,9 +424,9 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
     },
     "WorkflowsConfig": {
       "additionalProperties": false,
-      "description": "The project's named workflows: its planning workflow.\n\nWhich workflow a task's run takes is the project's `route` hook (`.fact/hooks/route.py`, `fact.core.hooks`).\n`plan` is the workflow Plan and New task start (`docs/spec/planning-sessions.md`, The planner), named explicitly as\na scheduled task names its own; None: the project has no planner.",
+      "description": "The project's named workflows: its chat's.\n\nWhich workflow a task's run takes is the project's `route` hook (`.fact/hooks/route.py`, `fact.core.hooks`).\n`chat` is the workflow New chat, New task and Plan start (`docs/spec/ui-chats.md`, Chats), named explicitly as a\nscheduled task names its own; None: the project has no chat of its own.",
       "properties": {
-        "plan": {
+        "chat": {
           "anyOf": [
             {
               "type": "string"
@@ -436,7 +436,7 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
             }
           ],
           "default": null,
-          "title": "Plan"
+          "title": "Chat"
         }
       },
       "title": "WorkflowsConfig",
@@ -571,7 +571,7 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
     "workflows": {
       "$ref": "#/$defs/WorkflowsConfig",
       "default": {
-        "plan": null
+        "chat": null
       }
     }
   },

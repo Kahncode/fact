@@ -23,7 +23,7 @@
       "The run has written the retries and their tests. It stopped because the spec says otherwise, so the answer also has it fix that sentence.",
       "The answer is ready. Is there a reason you wanted the budget per hook?",
     ],
-    { who: "Agent", age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") },
+    { age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") },
   );
   const ANSWER = ["Keep the retry budget per delivery, as the code has it.", "In the same PR, fix the sentence of <code>design/webhooks.md</code> that says it is per hook."];
 
@@ -47,7 +47,7 @@
   const starting = (rows, now, seconds) => ({
     opened: "c-8",
     head: head(M.SAYS.answering, ""),
-    rows: [QUESTION, HELP, ...rows, M.live(now, seconds, { who: "Agent" })],
+    rows: [QUESTION, HELP, ...rows, M.live(now, seconds)],
     composer: M.composer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, discard: false, pauseOff: true, model: false, sendPrimary: true, sendOff: true }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, commit: "" }) },
@@ -72,7 +72,7 @@
   const question = () => ({
     ...starting([], "", ""),
     head: head(M.SAYS.yourTurn, "1 turn · $0.21"),
-    rows: [QUESTION, HELP, M.turn(["The spec's sentence is older than the delivery table, so the code is probably right. One thing the code can't tell me."], { who: "Agent", age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") })],
+    rows: [QUESTION, HELP, M.turn(["The spec's sentence is older than the delivery table, so the code is probably right. One thing the code can't tell me."], { age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") })],
     composer: M.composer({ ask: ASK, discard: false, model: false, sendPrimary: true, sendOff: true }),
     phone: { tabs: false, composer: M.phoneComposer({ ask: ASK, commit: "" }) },
   });
@@ -81,7 +81,7 @@
   const DEPLOY = asks(`<p><b>PR #412 is merged. Deploy it to production?</b></p><p>Staging has run it for 40 minutes: no error, and webhook deliveries take 210 ms, as before.</p>`);
   const choice = () =>
     proposed({
-      rows: [DEPLOY, HELP, M.turn(["<b>I'd deploy.</b> Staging looks healthy, and the change can be rolled back: it only adds a column.", "One thing to know: the first retries go out about a minute after the deploy."], { who: "Agent", age: "1 min ago", work: M.fold("Worked 21s · ran 3 commands") })],
+      rows: [DEPLOY, HELP, M.turn(["<b>I'd deploy.</b> Staging looks healthy, and the change can be rolled back: it only adds a column.", "One thing to know: the first retries go out about a minute after the deploy."], { age: "1 min ago", work: M.fold("Worked 21s · ran 3 commands") })],
       send: [["Don't deploy", "decline", "secondary"], ["Deploy", "approve", "default"]],
       answer: { head: "Your note", label: "Note (optional)", text: ["Watch the delivery errors for 10 minutes after the deploy."] },
     });
@@ -90,7 +90,7 @@
   const stop = () =>
     proposed({
       facts: "2 turns · $0.34",
-      rows: [QUESTION, HELP, FIRST, M.user("We are replacing webhooks next month. It isn't worth it."), M.turn(["Then I'd stop the run: nothing is merged yet, and its branch stays if you change your mind."], { who: "Agent", age: "just now", work: M.fold("Worked 8s") })],
+      rows: [QUESTION, HELP, FIRST, M.user("We are replacing webhooks next month. It isn't worth it."), M.turn(["Then I'd stop the run: nothing is merged yet, and its branch stays if you change your mind."], { age: "just now", work: M.fold("Worked 8s") })],
       send: [["Stop the run", "stop", "destructive"]],
       answer: { head: "Reason", label: "Reason", text: ["Webhooks are replaced next month, so retries are not worth finishing."] },
     });
@@ -104,11 +104,11 @@
       HELP,
       FIRST,
       M.user("Per delivery is fine. But Blocked is the wrong word in the queue: plan that change too."),
-      M.turn(["The plan is complete: two tasks for the queue's words and the spec renamed. Committing it also answers the run."], { who: "Agent", age: "just now", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
+      M.turn(["The plan is complete: two tasks for the queue's words and the spec renamed. Committing it also answers the run."], { age: "just now", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
     ],
-    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: M.commit({ ready: true, label: "Commit 3 tasks" }) }),
+    composer: M.composer({ placeholder: "Ask for a change to the plan…", model: false, after: M.commit({ ready: true, label: "Commit 3 tasks" }) }),
     panel: M.gatePlan(ANSWER),
-    phone: { tabs: [["Chat"], ["Plan", 3]], composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: btn("Commit 3 tasks", { size: "sm", variant: "default", icon: "done" }) }) },
+    phone: { tabs: [["Chat"], ["Plan", 3]], composer: M.phoneComposer({ placeholder: "Ask for a change to the plan…", sendPrimary: false, commit: btn("Commit 3 tasks", { size: "sm", variant: "default", icon: "done" }) }) },
   });
 
   const answered = () => ({

@@ -4,14 +4,14 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import { formatDuration } from "@/lib/format";
+import type { ActionWords } from "@/lib/chat-commit";
 import type { ActionOutcome, ActionStep } from "@/lib/session-action";
-import { useSessionCopy } from "@/lib/session-variant";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 // An action of the person's as a row of the conversation (docs/spec/ui-chats.md, Actions in the conversation; DESIGN.md,
 // Components: Action row): Commit plan, Open PR, a gate's Send answer, from the click. Its heading says how it stands
-// (running, failed, done, in the variant's words), then its steps as they happen: one that passed with what it did and
+// (running, failed, done, in the action's words), then its steps as they happen: one that passed with what it did and
 // its link, the running one with its seconds and what it waits on, those to come in grey, and the failed one with why.
 // A failure offers Try again while the session may retry it.
 
@@ -83,20 +83,20 @@ function StepRow({ step, detail, said }: { step: ActionStep; detail: ReactNode; 
 
 export function ActionRow({
   outcome,
-  heading: named,
-  steps,
   words,
+  steps,
+  said: passedSays,
   error,
   onRetry,
   retrying = false,
   detail,
 }: {
   outcome: ActionOutcome;
-  /** Its name, when the variant's words do not say it: an ending of a chat on results. */
-  heading?: string | undefined;
+  /** What its heading says, by how it stands. */
+  words: ActionWords;
   steps: readonly ActionStep[];
   /** What its passed step says instead of its label: a line with a link within fact. */
-  words?: ReactNode;
+  said?: ReactNode;
   /** Why it failed, when no step says it (a refusal before its first step). */
   error?: string | undefined;
   /** Try again, while the session may retry it. */
@@ -105,9 +105,7 @@ export function ActionRow({
   /** What a passed step made, under it, by its id (Commit plan's `tasks`, each linked). */
   detail?: Partial<Record<string, ReactNode>> | undefined;
 }) {
-  const copy = useSessionCopy();
-  const heading =
-    named ?? { running: copy.committing, failed: copy.commitFailed, done: copy.committed }[outcome];
+  const heading = words[outcome];
   const said = steps.some((step) => step.state === "failed");
   return (
     <li
@@ -136,7 +134,12 @@ export function ActionRow({
       {(steps.length > 0 || (outcome === "failed" && !said && error)) && (
         <ol className="flex flex-col gap-1">
           {steps.map((step) => (
-            <StepRow key={step.step_id} step={step} detail={detail?.[step.step_id]} said={words} />
+            <StepRow
+              key={step.step_id}
+              step={step}
+              detail={detail?.[step.step_id]}
+              said={passedSays}
+            />
           ))}
           {outcome === "failed" && !said && error && (
             <li role="alert" className="flex items-start gap-2">

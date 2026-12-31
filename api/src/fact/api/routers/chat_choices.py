@@ -1,7 +1,7 @@
 """
 A chat's choices for the composer's model picker (`docs/spec/ui-chats.md`, The model picker; `fact.api.chat_choices`).
 
-`GET /projects/{project}/chat-choices` serves a new chat's: its project's planning workflow's (`workflows.plan`) step,
+`GET /projects/{project}/chat-choices` serves a new chat's: its project's chat workflow's (`workflows.chat`) step,
 every choice open but one no runner pool of the project can run, the pick the first a pool can; `blocked` says why a new
 chat cannot start, when none can. `GET /runs/{id}/chat/choices` serves an
 open or paused chat's: the pick it runs on (the session's, else the draft's saved one), and once it started on a
@@ -42,13 +42,13 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 @router.get("/projects/{project}/chat-choices", dependencies=[project("read", by_project())])
 async def new_chat_choices(project: str, request: Request, session: Session) -> ChatChoices:
-    """Return a new chat's choices: its planning workflow's step, the default picked; none without one."""
+    """Return a new chat's choices: its project's chat workflow's step, the default picked; none without one."""
     row = await project_or_404(session, project)
     try:
         config = await project_config(request.app.state.settings, ref_of(row))
     except ConfigError:  # its chat says why it cannot start
         return ChatChoices()
-    if not (workflow := config.workflows.plan):
+    if not (workflow := config.workflows.chat):
         return ChatChoices()
     known = await workflow_needs(session, RunVersion(row.id), workflow)
     pools = await pool_loads(session, project_pools(row.name, config))

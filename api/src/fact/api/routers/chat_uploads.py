@@ -19,7 +19,7 @@ from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.routers.artifacts import Store
 from fact.core.attached_files import ATTACHED_MAX_BYTES, attached_type, safe_name, upload_key
-from fact.core.chat_files import ChatFile
+from fact.core.chat_files import ChatFile, TextCheck
 from fact.core.conversation_models import ChatUpload
 from fact.core.logging import get_logger
 from fact.core.model_columns import new_id, utcnow
@@ -44,17 +44,19 @@ def _too_large(name: str) -> HTTPException:
 
 
 class _Counted:
-    """The request's body as it is read, counted, and refused past the limit."""
+    """The request's body as it is read, counted, checked for a text, and refused past the limit."""
 
     def __init__(self, request: Request, name: str) -> None:
         self._request, self._name = request, name
         self.size = 0
+        self.text = TextCheck()
 
     async def chunks(self) -> AsyncIterator[bytes]:
         async for chunk in self._request.stream():
             self.size += len(chunk)
             if self.size > ATTACHED_MAX_BYTES:
                 raise _too_large(self._name)
+            self.text.feed(chunk)
             yield chunk
 
 
@@ -84,7 +86,7 @@ async def upload_file(
         project_id=row.id,
         user_id=request.state.viewer.user_id,
         name=named,
-        media_type=attached_type(named, request.headers.get("content-type", "")),
+        media_type=attached_type(named, request.headers.get("content-type", ""), text=body.text.is_text()),
         size=body.size,
         created_at=utcnow(),
     )

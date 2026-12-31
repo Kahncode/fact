@@ -116,8 +116,8 @@ async function renewDevice(publicKey: string): Promise<void> {
   if (!(await updateDevice(id, credentials))) remember(await addDevice(credentials));
 }
 
-/** Keep this device's subscription current, and go where its notification leads; whether devices are notified here. */
-export function useNotifiedDevice(enabled: boolean): boolean {
+/** Keep this device's subscription current, and go where its notifications lead. */
+export function useNotifiedDevice(enabled: boolean) {
   const router = useRouter();
   const { data: publicKey } = useQuery({ ...pushKeyQuery, enabled });
   useEffect(() => {
@@ -135,5 +135,4 @@ export function useNotifiedDevice(enabled: boolean): boolean {
       serviceWorker.removeEventListener("message", onMessage);
     };
   }, [router]);
-  return publicKey !== undefined;
 }

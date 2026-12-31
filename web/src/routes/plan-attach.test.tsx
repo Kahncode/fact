@@ -109,6 +109,21 @@ test("Send, and an option that would answer, wait for the uploads", async () => 
   });
 });
 
+test("a file alone answers the only question left open", async () => {
+  const { sent } = await openChat({ ...SESSION, questions: QUESTIONS.slice(2) });
+  await screen.findByRole("group", { name: "The agent asks" });
+  expect(send()).toBeDisabled(); // nothing to show, nothing to send
+  pick(PICTURE);
+  await waitFor(() => {
+    expect(send()).toBeEnabled();
+  });
+  fireEvent.click(send());
+
+  await waitFor(() => {
+    expect(sent).toMatchObject([{ answers: [{ chosen: [], words: "" }], files: ["id-list.png"] }]);
+  });
+});
+
 test("a file that is refused says why, and the others stay", async () => {
   await openChat();
   const huge = new File(["x"], "movie.mov");

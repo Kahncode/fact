@@ -7,9 +7,8 @@ the project is now (`fact.api.results_endings`), so it does what its button said
 - `POST /runs/{run_id}/ending/start` (`project(write)`): Run more, Compare or Run. It starts the runs its button named,
   409 when their number changed, records the ending, closes the chat's task `completed` and settles its run as a gate's
   chat is (`fact.api.gate_chat_ends`).
-- `POST /runs/{run_id}/ending/change` (`project(admin)`): Ship, Try on live runs or Drop. It records the ending, then
-  tells the session to go on (`SessionActionType.CHANGE`): the agent changes `.fact/` in the same chat, whose people are
-  its project's admins from then on (`fact.api.results_rights`). A draft goes on in a new run. A session that refuses
+- `POST /runs/{run_id}/ending/change` (`project(write)`): Ship, Try on live runs or Drop. It records the ending, then
+  tells the session to go on (`SessionActionType.CHANGE`): the agent changes `.fact/` in the same chat. A draft goes on in a new run. A session that refuses
   leaves nothing recorded; one that does not answer in time may still take it, so the record stays, `unconfirmed`, and
   the same ending can be taken again.
 """
@@ -37,7 +36,8 @@ from fact.api.results_chat_schemas import (
     EndingStartIn,
     ResultsChatIn,
 )
-from fact.api.results_chats import can_take, chat_state, proposed_ending, taken_ending
+from fact.api.results_chat_states import chat_state
+from fact.api.results_chats import can_take, proposed_ending, taken_ending
 from fact.api.results_endings import Worked, work_out
 from fact.api.routers.interactive import act
 from fact.api.routers.results_chats import chat_of, start_chat_run
@@ -185,7 +185,7 @@ async def _run_task(session: AsyncSession, project: Project, chat: ResultsChatKe
         _refuse(f"{key} is no benchmark task any more")
 
 
-@router.post("/runs/{run_id}/ending/change", dependencies=[project_policy("admin", by_run())])
+@router.post("/runs/{run_id}/ending/change", dependencies=[project_policy("write", by_run())])
 async def change_ending(run_id: str, body: EndingChangeIn, request: Request, session: Session) -> EndingChanged:
     """Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring)."""
     if body.name not in CHANGES:
@@ -199,7 +199,7 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
     again = await taken_ending(session, key) is not None  # an earlier click's, which the session may have taken
     if not again:
         _record(session, run, taken.model_copy(update={"unconfirmed": True}))
-    await session.commit()  # first: whoever writes in the chat from here on is an admin
+    await session.commit()  # first: a session that takes it and does not answer keeps its record
     goes_on = run_id
     try:
         if open_now:

@@ -26,6 +26,7 @@ export function useAttachments(project: string) {
   const [refused, setRefused] = useState<readonly string[]>([]);
   const [sent, setSent] = useState<readonly SentFile[]>([]);
   const uploads = useRef(new Map<number, AbortController>());
+  const removed = useRef(new Set<number>()); // while they uploaded
   const keys = useRef(0);
   useEffect(() => {
     const going = uploads.current;
@@ -50,9 +51,10 @@ export function useAttachments(project: string) {
       const stored = await uploadChatFile(project, file, onProgress, abort.signal);
       change(key, { stored });
     } catch (error) {
-      if (abort.signal.aborted) return;
       leave(key);
-      const why = `${file.name} was not attached: ${reasonOf(error as Error)}`;
+      if (removed.current.delete(key)) return;
+      const reason = abort.signal.aborted ? "the chat was closed" : reasonOf(error as Error);
+      const why = `${file.name} was not attached: ${reason}`;
       setRefused((now) => [...now, why]);
     } finally {
       uploads.current.delete(key);
@@ -84,7 +86,11 @@ export function useAttachments(project: string) {
       for (const each of added) void upload(each);
     },
     remove: ({ key, stored }: Attachment) => {
-      uploads.current.get(key)?.abort();
+      const going = uploads.current.get(key);
+      if (going) {
+        removed.current.add(key);
+        going.abort();
+      }
       leave(key);
       setRefused([]);
       // one the API could not delete goes by itself after a day

@@ -152,7 +152,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan, Save on a proposed task), and a finished run's status. |
 | `held` | Pause | Every pause, and Halt. |
 | `start` | Play | Starts work now: Run, a pool's Resume, the kill switch's Release. |
-| `stop` | CircleStop | Stop: on the run page, on a gate's card, and a gate's chat's Stop the run. |
+| `stop` | CircleStop | Stop: on the run page, on a gate's card, a gate's chat's Stop the run, and the composer's while it dictates. |
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned, or an experiment removed, in a chat on results. |
@@ -174,7 +174,8 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
 | `fold`, `unfold` | ChevronDown, ChevronUp | Folds what the agent asks to one line, and shows it again. |
 | `forward` | ArrowRight | The next of what the agent asks, beside `back`. |
-| `fullScreen` | Maximize | Opens a file full screen: an icon button at its top right, after `copy` on a text. |
+| `fullScreen` | Maximize | Opens a file full screen: an icon button at its top right, after `copy` on a text and on a reply's code block. |
+| `file` | File | A file a chat's reply shows that is only downloaded, before its name. |
 | `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header; Back to chat from a file full screen; the question before. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |

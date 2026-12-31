@@ -41,7 +41,7 @@ from fact.core.model_columns import USD, UTCDateTime, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.project_sync_models import ProjectSync
-from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.push_models import LastUse, OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -153,7 +153,7 @@ class Run(WaitingStart, EndedRun, StageManifest, Base):
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     task_key: Mapped[str] = mapped_column(String(200), index=True)
-    # its workflow is one of fact's built-in workflows (AI edit, an analysis, a gate's chat), not of the project's
+    # its workflow is one of fact's built-in workflows (an analysis, a gate's chat), not of the project's
     # `.fact/`: never scored, in an experiment or benchmarked (`docs/spec/project-config.md`, Built-in workflows)
     built_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     workflow_type: Mapped[str] = mapped_column(String(200))

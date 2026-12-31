@@ -2,14 +2,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import {
+  KEY,
   openChat,
   RUN_MORE,
   said,
   serve,
   TRY_LIVE,
 } from "@/components/results-chat/results-chat.fixtures";
-import { ENDING_ADMINS } from "@/lib/results-chat";
-import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results): only the person's click takes an ending.
@@ -67,16 +66,9 @@ test("a number of runs that changed since is refused, saying so, and read again"
   expect(await button(/^Run more: 8 runs$/)).toBeInTheDocument();
 });
 
-test("an ending that changes .fact/ is an admin's", async () => {
-  serve({ offer: TRY_LIVE });
-  openChat("write");
-
-  await expectReadOnly(await button(/^Try on live runs$/), ENDING_ADMINS);
-});
-
-test("an admin's Try on live runs goes on in the same chat", async () => {
+test("a member's Try on live runs goes on in the same chat", async () => {
   const calls = serve({ offer: TRY_LIVE });
-  openChat();
+  openChat("write");
 
   const live = await ready(/^Try on live runs$/);
   fireEvent.click(live);
@@ -116,4 +108,24 @@ test("Run more ends the chat with a row that links its comparison", async () => 
   );
   expect(screen.getByRole("status")).toHaveTextContent("Answered");
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+});
+
+test("a follow-up once its PR merged opens the subject's next chat", async () => {
+  const pr = { repo: "acme/home", number: 7, url: "https://github.com/acme/home/pull/7" };
+  serve({ state: "ended", pr: { ...pr, state: "merged" } });
+  const next = KEY.replace(/1$/, "2");
+  server.use(
+    http.post("/api/v1/projects/{project}/results-chat", ({ response }) =>
+      response(201).json({ key: next, run_id: "r2", project: "acme" }),
+    ),
+  );
+  const { router } = openChat();
+
+  fireEvent.change(await screen.findByPlaceholderText("Ask for a follow-up…"), {
+    target: { value: "And for opus?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => {
+    expect(decodeURIComponent(router.state.location.pathname)).toBe(`/projects/acme/chats/${next}`);
+  });
 });

@@ -50,17 +50,17 @@ def task_link(task: Task) -> str:
     return f"{_issue(task) or task.id}: {task.title}"
 
 
-def issue_reference(task: Task, pr_count: int = 1) -> str | None:
+def issue_reference(task: Task, *, closes: bool = True) -> str | None:
     """
     Return the line linking the PR to its issue; None for a task that is not a GitHub issue.
 
-    `Closes owner/repo#12` when one PR is the whole change set: GitHub links the two and closes the issue on merge.
-    With several PRs, `Part of owner/repo#12` links without closing; fact closes it once every PR has merged.
+    `Closes owner/repo#12` when the PR does the task: GitHub links the two and closes the issue on merge. Otherwise
+    `Part of owner/repo#12` links without closing: a chat's `.fact/` change, whose plan says what becomes of its task.
     """
     issue = _issue(task)
     if issue is None:
         return None
-    return f"Closes {issue}" if pr_count == 1 else f"Part of {issue}"
+    return f"Closes {issue}" if closes else f"Part of {issue}"
 
 
 def _checks(results: list[CheckResult]) -> str:
@@ -206,16 +206,16 @@ def render_description(template: str, values: dict[str, str]) -> str:
 
 
 def full_body(
-    body: str, *, task: Task, run_url: str, classification: Classification | None = None, pr_count: int = 1
+    body: str, *, task: Task, run_url: str, classification: Classification | None = None, closes: bool = True
 ) -> str:
     """
     Return the PR's description: `body` (the `describe` slot's), `## Review` once classified, then the footer.
 
-    `pr_count`: how many PRs the change set has, which decides between closing and only linking an issue. The
+    `closes`: whether merging the PR closes the task's issue, or it only links it (`issue_reference`). The
     description becomes the squash commit's body, so the assumptions a body lists stay in git history.
     """
     footer = [FOOTER_MARKER]
-    if reference := issue_reference(task, pr_count):
+    if reference := issue_reference(task, closes=closes):
         footer.append(reference)
     footer.append(f"[fact run]({run_url})" if run_url else "fact run: (no link)")
     return f"{body.rstrip()}\n{_review(classification)}\n---\n\n" + "\n\n".join(footer) + "\n"

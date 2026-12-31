@@ -20,7 +20,7 @@ test("a plan that only updates the chat's own task commits with Update task", as
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByRole("button", { name: /Update task/ })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull();
 });
 
 /** The answer's field, opened with Edit when the panel shows the text. */
@@ -32,7 +32,7 @@ async function field() {
   return screen.findByRole("textbox", { name });
 }
 
-test("the planner's Reschedule sends the instructions as edited, and shows as a row of the conversation", async () => {
+test("the agent's Reschedule sends the instructions as edited, and shows as a row of the conversation", async () => {
   const answer = { action: "reschedule", instructions: "Retry." };
   serve({ ...SESSION, output: { create: [], edit: [], answer } }, NO_SPEC);
   const released: unknown[] = [];
@@ -52,10 +52,10 @@ test("the planner's Reschedule sends the instructions as edited, and shows as a 
     expect(released).toEqual([{ instructions: "Retry with the new key." }]);
   });
   expect(await screen.findByRole("listitem", { name: "Answered" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull(); // nothing to commit
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull(); // nothing to commit
 });
 
-test("the planner's Drop drops the task from its chat", async () => {
+test("the agent's Drop drops the task from its chat", async () => {
   serve({ ...SESSION, output: { create: [], edit: [], answer: { action: "drop" } } }, NO_SPEC);
   const dropped: unknown[] = [];
   server.use(
@@ -73,7 +73,7 @@ test("the planner's Drop drops the task from its chat", async () => {
   });
 });
 
-test("an edited answer outlives the planner's next one, until Use the agent's version", async () => {
+test("an edited answer outlives the agent's next one, until Use the agent's version", async () => {
   const propose = (instructions: string) => {
     const answer = { action: "reschedule", instructions };
     serve({ ...SESSION, output: { create: [], edit: [], answer } }, NO_SPEC);
@@ -91,7 +91,7 @@ test("an edited answer outlives the planner's next one, until Use the agent's ve
   expect(await screen.findByText("Retry with a longer timeout.")).toBeVisible();
 });
 
-test("the field that comes back once the planner has replied takes no focus", async () => {
+test("the field that comes back once the agent has replied takes no focus", async () => {
   const output = { create: [], edit: [], answer: { action: "reschedule", instructions: "Retry." } };
   serve({ ...SESSION, output }, NO_SPEC);
   const { client } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
@@ -121,7 +121,7 @@ test("Commit plan waits while the edited instructions of its answer are not stor
     ),
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
-  const commit = () => screen.getByRole("button", { name: /Commit plan/ });
+  const commit = () => screen.getByRole("button", { name: /^Commit / });
   const input = await field();
   expect(commit()).toBeEnabled();
 

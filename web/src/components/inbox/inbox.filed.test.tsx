@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { OpenInbox, serveFiled } from "@/components/inbox/inbox.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { servePlanStart } from "@/test/chat-start";
 import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -21,13 +22,13 @@ test("a filed idea's item has Drop, whose form drops the task with no note", asy
 test("a filed planned task's item has Plan, which starts its chat", async () => {
   serveFiled({ state: "planned", labels: ["fact:planned"], queue: "not_ready" });
   const sent = servePlanStart();
-  const { router } = renderWithRouter(<OpenInbox item={4} />);
+  renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   fireEvent.click(await within(pane).findByRole("button", { name: "Plan" }));
 
   await expect
-    .poll(() => router.state.location.pathname)
+    .poll(chatOver)
     .toBe(`/projects/demo/chats/${encodeURIComponent("gh:Kahncode/fact#30")}`);
   expect(sent).toEqual(["Plan this task."]);
 });

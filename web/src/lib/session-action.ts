@@ -55,11 +55,11 @@ export function actionError(action: Action, commitError?: string | null): string
 }
 
 /** fact's own message saying how the action ended (`fact.sdk.interactive`, `fact.sdk.planning`). */
-function saysTheAction(message: Message, label: string): boolean {
+function saysTheAction(message: Message): boolean {
   if (message.author_type !== "fact") return false;
   const body = message.body;
   return (
-    body.startsWith(`${label} failed:`) ||
+    /^(Commit plan|Open PR) failed:/.test(body) ||
     body.startsWith("Committed the plan.") ||
     body.startsWith("Opened the PR:")
   );
@@ -73,15 +73,10 @@ export function withoutActionMessages(
   messages: readonly Message[],
   run: Run | undefined,
   action: Action | undefined,
-  label: string,
 ): Message[] {
   const since = action ? Date.parse(action.started_at) : -Infinity;
   return messages.filter(
     (message) =>
-      !(
-        message.run_id === run?.id &&
-        Date.parse(message.at) >= since &&
-        saysTheAction(message, label)
-      ),
+      !(message.run_id === run?.id && Date.parse(message.at) >= since && saysTheAction(message)),
   );
 }

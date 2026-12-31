@@ -1,28 +1,26 @@
-// Chats: the other variants of the session page: an AI edit of `.fact/` (web/src/routes/edit.tsx, plan/edit-parts.tsx),
+// Chats: chats about something else than a new task: AI edit's, which changes `.fact/`,
 // a chat on a task before its first reply and one on a held task. A gate's: chat-gate.js.
 (() => {
   const M = MK_CHATS;
 
   // AI edit: its button's default message and the agent's reply, then the person asks and the agent edits `.fact/`
   const E0 = M.user("What is out of date in .fact/?");
-  const E1 = M.turn([`${DATA.project}'s .fact/ is up to date with fact 0.28. Nothing to update. What would you like to change?`], { who: "Agent", age: "3 d ago" });
+  const E1 = M.turn([`${DATA.project}'s .fact/ is up to date with fact 0.28. Nothing to update. What would you like to change?`], { age: "3 d ago" });
   const E2 = M.user("Add a deploy step after merge, to staging.");
   const E3 = M.turn(["I added a deploy step after each merge, to staging, in <code>.fact/workflows/standard.py</code>. Its checks pass.", "Open the PR when it reads right to you."], {
-    who: "Agent",
     age: "3 d ago",
     work: M.fold("Worked 52s · ran 4 commands · edited 1 file"),
   });
   const EDITED = [E0, E1, E2, M.edited([[".fact/workflows/standard.py", "+3 −0"]]), E3];
   const PR_TITLE = "Deploy to staging after each merge";
-  const editCrumbs = (pr) => `<a href="#"${go("settings")}>Settings</a> / AI edit${pr ? ` · <a href="#">PR #419</a>` : ""}`;
-  const editHead = (state, pr = false) => ({ crumbs: editCrumbs(pr), title: `Edit .fact/ of ${DATA.project}`, facts: "2 turns · $0.44", state });
+  const editHead = (state) => ({ crumbs: M.taskCrumbs(`fact:${DATA.project}/plan-7`), title: "What is out of date in .fact/?", facts: "2 turns · $0.44", state });
   const TABS = [["Chat"], ["Changes", 1]];
   const OPEN_PR = (ready) => M.commit({ label: "Open PR", glyph: "pr", ready });
 
   const editAnswering = () => ({
     opened: "c-9",
     head: { ...editHead(M.SAYS.answering), facts: "1 turn · $0.10" },
-    rows: [E0, E1, E2, M.live("Thinking", "24s", { who: "Agent" })],
+    rows: [E0, E1, E2, M.live("Thinking", "24s")],
     composer: M.composer({ placeholder: "Message the agent…", pauseOff: true, model: "closed", sendPrimary: true, after: OPEN_PR(false) }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: "Message the agent…", commit: btn("Open PR", { size: "sm", icon: "pr", disabled: true }) }) },
@@ -38,7 +36,7 @@
   const editAsking = () => ({
     ...editAnswering(),
     head: { ...editHead(M.SAYS.yourTurn), facts: "1 turn · $0.10" },
-    rows: [E0, E1, E2, M.turn(["The deploy step goes after the merge, in <code>.fact/workflows/standard.py</code>."], { who: "Agent", age: "just now", work: M.fold("Worked 14s · read 3 files") })],
+    rows: [E0, E1, E2, M.turn(["The deploy step goes after the merge, in <code>.fact/workflows/standard.py</code>."], { age: "just now", work: M.fold("Worked 14s · read 3 files") })],
     composer: M.composer({ ask: EDIT_ASK, model: "closed", sendPrimary: true, sendOff: true, after: OPEN_PR(false) }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ ask: EDIT_ASK, commit: btn("Open PR", { size: "sm", icon: "pr", disabled: true }) }) },
@@ -61,7 +59,7 @@
   });
   /** Its PR open: the card ends the conversation, Review PR the main action; Send starts a session on the PR's branch. */
   const editReview = (state) => ({
-    head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"], true),
+    head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"]),
     rows: [...EDITED, M.prCard(PR_TITLE, 419, state)],
     composer: state === "open" ? M.composer({ placeholder: "Ask for a change to this PR…", discard: false, pause: false }) : M.composer({ placeholder: "Ask for a follow-up…", discard: false, pause: false, sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.edit({}),
@@ -99,7 +97,7 @@
     panel: M.taskAnswer({}),
     phone: { tabs: ANSWER_TABS, composer: M.phoneComposer({ sendPrimary: false, commit: btn("Reschedule", { size: "sm", variant: "default", icon: "retry" }) }) },
   });
-  // the planner proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
+  // the agent proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
   const heldDrop = () => ({
     head: heldHead(M.SAYS.yourTurn),
     rows: [HELD, WHY, M.turn(["<code>test_login</code> covers the old login page, which is gone from <code>main</code>. There is nothing left to fix.", "I propose to drop the task."], { age: "just now", work: M.fold("Worked 28s · ran 2 commands · read 3 files") })],

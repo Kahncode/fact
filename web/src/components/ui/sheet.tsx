@@ -1,15 +1,14 @@
-import { useRouter, type RouterHistory } from "@tanstack/react-router";
 import { useEffect, useRef, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/icons";
+import { useCover } from "@/lib/covers";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 // The bottom sheet (docs/design/components.md, Components: Sheet): on a narrow window (docs/design/patterns.md, The
 // narrow layout) a menu opens in it, from the bottom edge, in place of a `Popover`. It is modal, on the modal layer (z
-// 50) over the dialog's backdrop: Escape, a tap outside and Back's gesture (the router's history blocks that one
-// navigation and closes the sheet instead) close it. The focus moves into it on opening, stays inside while it is
+// 50) over the dialog's backdrop: Escape, a tap outside and Back (`useCover`) close it. The focus moves into it on opening, stays inside while it is
 // open, and goes back to what had it on closing. Its rows (`SheetItem`) are 44 px, for a thumb.
 
 const FOCUSABLE =
@@ -33,23 +32,6 @@ function keepFocus(event: React.KeyboardEvent, panel: HTMLElement | null) {
     event.preventDefault();
     first.focus();
   }
-}
-
-/** Back's gesture closes the open sheet: the router's history blocks that navigation once. */
-function useBackCloses(open: boolean, close: RefObject<() => void>) {
-  // outside a router (a component test of the sheet alone) there is no history to block
-  const history = (useRouter({ warn: false }) as { history: RouterHistory } | undefined)?.history;
-  useEffect(() => {
-    if (!open || !history) return undefined;
-    return history.block({
-      blockerFn: ({ action }: { action: string }) => {
-        if (action !== "BACK") return false;
-        close.current();
-        return true;
-      },
-      enableBeforeUnload: false,
-    });
-  }, [open, history, close]);
 }
 
 /** Escape closes it; the focus goes in on opening and back to what had it on closing. */
@@ -108,7 +90,7 @@ export function Sheet({
   useEffect(() => {
     close.current = onClose;
   });
-  useBackCloses(open, close);
+  useCover(open, onClose);
   useModalFocus(open, panel, close);
   if (!open && !keepMounted) return null;
   return createPortal(

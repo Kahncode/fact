@@ -14,7 +14,7 @@
 
   const RUN_ROWS = [
     M.user("Why did this fail?"),
-    M.turn(["The review ran out of turns: it read the whole test suite to judge a one-line fix.", "I can write a task that gives it only the changed files."], { who: "Agent", age: "just now", work: M.fold("Worked 38s · read 6 files") }),
+    M.turn(["The review ran out of turns: it read the whole test suite to judge a one-line fix.", "I can write a task that gives it only the changed files."], { age: "just now", work: M.fold("Worked 38s · read 6 files") }),
   ];
   const BLANK = [`<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`];
   const fresh = (at) => ({ at, title: "New chat", said: ["queued", "Not started"], rows: BLANK, tabs: false, above: at.about ? about(at, { fixed: false }) : "", composer: M.phoneComposer({}) });
@@ -37,7 +37,7 @@
     Viewer: () => ({ ...drawn("Viewer", TASK), readOnly: true }),
   };
 
-  const RECENT = [["Why did this run fail?", "waiting", "Your turn"], ["Rename the queue states", "waiting", "Your turn"], ["Edit .fact/ of atlas", "running", "Answering"], ["Group runs by workflow", "queued", "Draft"]];
+  const RECENT = [["Why did this run fail?", "waiting", "Your turn"], ["Rename the queue states", "waiting", "Your turn"], ["What is out of date in .fact/?", "running", "Answering"], ["Group runs by workflow", "queued", "Draft"]];
   const menu = (open) =>
     `<div class="fx-popover fx-menu" role="menu" aria-label="Recent chats">${RECENT.map(([title, status, word]) => `<div class="item${title === open ? " active" : ""}" role="menuitem">${M.small(status)}<span class="t">${title}</span><small>${word}</small></div>`).join("")}<div class="sep"></div><div class="item" role="menuitem"${go("home-chats")}>${icon("ai")}All chats</div></div>`;
 

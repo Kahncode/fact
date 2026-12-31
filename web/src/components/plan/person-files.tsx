@@ -1,11 +1,12 @@
 import { Drawn, NotDrawn } from "@/components/plan/chat-file";
 import { Icon } from "@/components/icons";
 import { LocalPicture } from "@/components/plan/local-picture";
-import { isPicture, type ChatFile } from "@/lib/chat-files";
+import { TextFile } from "@/components/plan/text-file";
+import { isPicture, TEXT, type ChatFile } from "@/lib/chat-files";
 import { formatBytes } from "@/lib/format";
 
-// The files of a person's message (docs/spec/chat-files.md, What a person attaches): a picture is drawn as in an agent's
-// reply, any other is its name and size, which downloads it. A person's HTML or SVG is never drawn.
+// The files of a person's message (docs/spec/chat-files.md, What a person attaches): a picture and a text show as in an
+// agent's reply, any other is its name and size, which downloads it. A person's HTML or SVG is a text, never drawn.
 
 /** A file of a person's message, with their own copy while this page has it. */
 export type PersonFile = ChatFile & { local?: Blob };
@@ -23,7 +24,10 @@ function NameAndSize({ file }: { file: PersonFile }) {
 
 function Shown({ file, address }: { file: PersonFile; address: string | undefined }) {
   const picture = isPicture(file.media_type);
-  if (picture && address) return <Drawn address={address} caption={file.name} page={false} />;
+  if (picture && address)
+    return <Drawn address={address} name={file.name} caption={file.name} view="picture" />;
+  if (file.media_type === TEXT && address)
+    return <TextFile file={file} address={address} caption={file.name} />;
   if (picture && file.local)
     return (
       <LocalPicture

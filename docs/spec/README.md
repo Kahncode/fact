@@ -91,7 +91,7 @@ Where a task and the spec disagree, follow the spec for the design and the task 
 | [ui-runs](ui-runs.md) | The run page, the graph, step output |
 | [ui-chats](ui-chats.md) | Planning sessions and AI edit in the UI |
 | [chat-history](chat-history.md) | The chats that have ended: which are listed, how each ended, and searching them |
-| [chat-files](chat-files.md) | The pictures and pages an agent shows in a chat, and the files a person attaches |
+| [chat-files](chat-files.md) | The files an agent shows in a chat, full screen too, and the files a person attaches |
 | [ui-settings](ui-settings.md) | Project settings, runners, admin, deleting a project |
 | [project-problems](project-problems.md) | What stops a project, refusals, factory problems |
 | [ui-insights](ui-insights.md) | Charts and numbers about a project's runs |

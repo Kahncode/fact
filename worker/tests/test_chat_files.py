@@ -24,7 +24,7 @@ from fact.core.chat_file_inputs import StoreChatFilesInput, StoredChatFiles
 from fact.core.chat_files import ChatFile, named_files, with_captions
 from fact.core.gates import SessionActionType
 from fact.worker.activities import chat_files
-from fact.worker.activities.chat_files import MISSING, NOT_TEXT, OUTSIDE, TOO_LARGE, UNSUPPORTED, ChatFileActivities
+from fact.worker.activities.chat_files import MISSING, NOT_PICTURE, NOT_TEXT, OUTSIDE, TOO_LARGE, ChatFileActivities
 from fact.worker.reporting import StepReporter
 from fastapi import FastAPI
 from interactive_workflows import Planning
@@ -105,21 +105,41 @@ async def test_files_are_stored_scrubbed_under_the_run_and_a_retry_adds_none(
     ]
 
 
+async def test_a_text_of_any_format_is_stored_scrubbed_as_a_text_and_any_other_file_as_a_download(
+    env: Env, client: httpx.AsyncClient, app: FastAPI
+) -> None:
+    folder = _folder(env)
+    (folder / "count.py").write_bytes(f"# é\nKEY = '{HELD}'\n".encode())  # bytes: Windows would write CRLF
+    (folder / "runs.zip").write_bytes(b"PK\x03\x04\xff\x00")
+    (folder / "wide.csv").write_bytes("runs".encode("utf-16-le"))  # valid UTF-8, but for its NULs
+
+    files = await _store(env, client, "count.py", "runs.zip", "wide.csv")
+
+    chat = app.state.artifacts.path_for(run_prefix(env.handle.run_id)) / "chat"
+    text, *others = [(chat / each.id / each.name).read_bytes() for each in files]
+    assert text.startswith("# é\nKEY = '".encode())
+    assert HELD.encode() not in text
+    assert others == [b"PK\x03\x04\xff\x00", "runs".encode("utf-16-le")]
+    assert [(f.media_type, f.size, f.problem) for f in files] == [
+        ("text/plain", len(text), None),
+        ("application/octet-stream", 6, None),
+        ("application/octet-stream", 8, None),
+    ]
+
+
 async def test_a_file_that_cannot_be_shown_is_not_stored_and_says_why(
     env: Env, client: httpx.AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(chat_files, "CHAT_FILE_MAX_BYTES", 32)
     folder = _folder(env)
     (folder / "large.html").write_text("x" * 33, encoding="utf-8")
-    (folder / "notes.pdf").write_bytes(b"%PDF")
     (folder / "fake.png").write_bytes(b"<html>")
     (folder / "wide.html").write_bytes("<p>".encode("utf-16"))
     (folder.parent / "outside.html").write_text("no", encoding="utf-8")
     reasons = {
         "gone.png": MISSING,
         "large.html": TOO_LARGE,
-        "notes.pdf": UNSUPPORTED,
-        "fake.png": UNSUPPORTED,
+        "fake.png": NOT_PICTURE,
         "wide.html": NOT_TEXT,
         "../outside.html": OUTSIDE,
     }

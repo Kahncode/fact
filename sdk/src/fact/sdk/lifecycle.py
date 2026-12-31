@@ -19,7 +19,7 @@ run, whatever happened:
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
 changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it reports the outcome to the task and records it,
 in that order: recording the end frees the task, and the scheduler must find it held or closed already (`end_run`: a `succeeded` run with a change set reports its
-state (but an AI edit's open PR, which its person reviews already: it reports
+state (but an editing session's open PR, which its person reviews already: it reports
 nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
 closes it too, with the run's reason; a planning run's `stopped` reports nothing: its draft is no hold), sends what no workflow may
 forget (`notify_run_end`: a bad end, a PR left open, but not a failure with a gate open, whose question stays the task's
@@ -202,8 +202,8 @@ class LifecycleSteps(Component):
         Tell a person what no workflow may forget: `run_failed` for a bad end, `prs_ready` for a change set left open.
 
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
-        nothing: its workflow says what is worth telling (`self.notify`). Neither does an editing session's open PR (AI
-        edit's Open PR: the person who asked for it reviews it on GitHub), nor a workflow that notifies no end
+        nothing: its workflow says what is worth telling (`self.notify`). Neither does an editing session's open PR (its
+        Open PR: the person who asked for it reviews it on GitHub), nor a workflow that notifies no end
         (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the project's one notification, nor
         a failure with a gate open, whose `gate_waiting` stays (`docs/spec/asking-a-person.md`, A run that fails while it asks).
         """
@@ -277,7 +277,7 @@ class LifecycleSteps(Component):
         if result.outcome != RunOutcome.SUCCEEDED:
             return "failed_asking" if self._failed_asking(result) else END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:
-            # an editing session's open PR (AI edit, setup): its person reviews it already, nothing holds the task
+            # an editing session's open PR (a chat on results): its person reviews it already, nothing holds the task
             reviewed = state == ChangeSetState.OPEN and type(self.run.workflow).planning
             return None if reviewed else CHANGE_SET_EVENTS.get(state)
         # only the tasks it filed (a design's follow-ups): its work is done, so the task closes; a planning run's task

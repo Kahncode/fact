@@ -142,10 +142,15 @@ async def test_forced_runs_are_left_out_of_the_arms_and_listed_apart_running_one
 
 
 async def test_a_built_in_run_records_no_exposure(app: FastAPI, client: AsyncClient) -> None:
-    async with app.state.sessions() as session:  # an AI edit's run: a built-in workflow is in no experiment
+    async with app.state.sessions() as session:  # a gate's chat: a built-in workflow is in no experiment
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert project is not None
-        run = Run(workflow_id="wf-edit", project_id=project.id, task_key=f"fact:{PROJECT}/edit-1", workflow_type="edit")
+        run = Run(
+            workflow_id="wf-chat",
+            project_id=project.id,
+            task_key=f"fact:{PROJECT}/gate-r1.ask-1",
+            workflow_type="gate_chat",
+        )
         run.built_in = True
         session.add(run)
         await session.commit()

@@ -19,6 +19,8 @@ ChatState = Literal[
     "in_review",
     "draft",
 ]
+# what a chat whose turn it is asks of the person
+ReadyState = Literal["your_turn", "ready_to_commit", "ready_for_pr"]
 ChatWorkflow = Literal["plan", "edit", "gate", "improve"]
 # how a chat ended: its plan was committed and created tasks, only edited some, or only changed the spec; its task or
 # gate was answered; its PR merged or closed; it started the runs it proposed; or its task closed or went on without it
@@ -28,10 +30,10 @@ ChatOutcome = Literal["planned", "updated", "committed", "answered", "pr_merged"
 class ChatOut(BaseModel):
     """One chat of the list: its task, project, workflow, state and last message, and whether the reader read it."""
 
-    key: str  # its task: a session task, an issue being planned, an AI edit's `fact:<project>/edit-<n>`
+    key: str  # its task: a session task, an issue being planned, a gate's or a results chat's
     title: str
     project: str  # the project it is about: its task's
-    workflow: ChatWorkflow  # `edit` an AI edit, `gate` a gate's chat, `improve` a chat on results
+    workflow: ChatWorkflow  # `edit` it changes `.fact/` alone, `gate` a gate's chat, `improve` a chat on results
     state: ChatState
     paused: RunPause | None = None  # what paused its run, while its state is `paused`
     run_id: str  # its last run: the open one, or the draft's
@@ -45,6 +47,19 @@ class ChatCount(BaseModel):
     """How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs."""
 
     your_turn: int
+
+
+class ReadyChatOut(BaseModel):
+    """A chat the person wrote in that waits on them, and whether its last reply shows as a card where they asked from."""
+
+    key: str
+    title: str
+    project: str
+    run_id: str
+    message_id: int  # its last reply: a newer one is another
+    state: ReadyState
+    said_s_ago: float  # by the API's clock: a browser's own may be wrong
+    card: bool  # they use fact in that browser, last of all theirs, and have the chat in view nowhere
 
 
 class EndedChatOut(BaseModel):

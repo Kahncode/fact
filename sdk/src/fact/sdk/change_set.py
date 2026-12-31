@@ -9,16 +9,22 @@ from temporalio.exceptions import ApplicationError
 COMMIT_TYPES = {"feature": "feat", "chore": "chore", "bug": "fix"}
 
 
-def change_set_input(
+def change_set_input(  # noqa: PLR0913 - what the PR is made of
     run: RunInput,
     handle: WorkspaceHandle,
     description: PRDescription,
     *,
     classification: Classification | None = None,
     attempt: int = 1,
+    repo: RepoCheckout | None = None,
+    closes: bool = True,
 ) -> OpenChangeSetInput:
-    """Build the input of `open_change_set` for the run's first repository, on the branch the workspace checked out."""
-    repo = first_repo(run)
+    """
+    Build the input of `open_change_set` for `repo` (the run's first), on the branch the workspace checked out.
+
+    `closes`: merging the PR does the task (`OpenChangeSetInput.closes`).
+    """
+    repo = repo or first_repo(run)
     return OpenChangeSetInput(
         run_id=run.run_id,
         task=run.task,
@@ -29,6 +35,8 @@ def change_set_input(
         classification=classification,
         run_url=run.run_url,
         attempt=attempt,
+        repo=repo.full_name,
+        closes=closes,
     )
 
 
@@ -41,8 +49,8 @@ def first_repo(run: RunInput) -> RepoCheckout:
 
 
 def push_input(run: RunInput, change_set: OpenChangeSetInput, attempt: int) -> PushBranchInput:
-    """Build the input of `push_branch` for the change set's branch, in the run's first repository."""
-    repo = first_repo(run)
+    """Build the input of `push_branch` for the change set's branch, in its repository."""
+    repo = next((r for r in run.repos if r.full_name == change_set.repo), None) or first_repo(run)
     return PushBranchInput(
         run_id=run.run_id,
         handle=change_set.handle,

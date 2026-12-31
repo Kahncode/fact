@@ -19,7 +19,7 @@ import {
 import type { Notice } from "@/lib/transcript-notices";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
-// runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
+// runs recorded them, a note of what the agent edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
 // message then takes). What the agent asks is on the composer; the person's answers show here, each under its question. A
 // command the agent ran by itself (`/compact`) is a notice row. What scrolls it, and follows its end, is the page's
@@ -49,6 +49,8 @@ export interface TimedRow {
 export interface OpeningMessage {
   body: string;
   author: string | undefined;
+  /** The run records it as its first message too, as one sent with files: it then shows once, as recorded. */
+  recorded?: boolean;
 }
 
 /** A message sent, as the conversation shows it before it is recorded. */
@@ -114,10 +116,11 @@ function openingOf(
 ): OpeningMessage | undefined {
   const text = opening?.body.trim();
   if (!text) return undefined;
+  const twice = opening?.recorded === true;
   const [recorded] = messages;
   const again = recorded
     ? recorded.author_type === "person" &&
-      recorded.files.length > 0 &&
+      (twice || recorded.files.length > 0) &&
       recorded.body.trim() === text
     : pending[0] && pending[0].files.length > 0 && pending[0].text.trim() === text;
   return again ? undefined : opening;
@@ -163,7 +166,7 @@ export function Conversation({
   cancelling?: boolean;
   /** Rows placed at their time among the messages: the session's action. */
   rows?: readonly TimedRow[];
-  /** What ends the conversation: an AI edit's PR, a refused action. */
+  /** What ends the conversation: its PR, a refused action. */
   tail?: ReactNode;
 }) {
   const listed = useMemo(() => items(messages, run, rows), [messages, run, rows]);
@@ -189,7 +192,7 @@ export function Conversation({
       <ol className="flex flex-col gap-4 p-1 pb-4">
         {lead}
         {!opening && listed.length === 0 && pending.length === 0 && empty}
-        {opening && <PersonMessage {...opening} />}
+        {opening && <PersonMessage author={opening.author} body={opening.body} />}
         {listed.map((item) =>
           "row" in item ? (
             <Fragment key={item.row.key}>{item.row.node}</Fragment>

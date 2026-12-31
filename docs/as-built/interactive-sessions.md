@@ -1,14 +1,14 @@
 # Interactive sessions
 
-How a person and an agent talk turn by turn inside a run: the `Interactive` step, its actions, idle and pause, drafts, turn timings, and, on the API's side, the list of chats and AI edit. What a planning session commits is in [Planning](planning.md); the pages are in [Web pages](web-pages.md).
+How a person and an agent talk turn by turn inside a run: the `Interactive` step, its actions, idle and pause, drafts, turn timings, and, on the API's side, the list of chats. AI edit is in [Chats that change `.fact/`](fact-chats.md). What a planning session commits is in [Planning](planning.md); the pages are in [Web pages](web-pages.md).
 
 ## The interactive step
 
 ```python
-plan = Interactive("Plan", prompt="plan", output=Proposal)
+chat = Interactive("Chat", prompt="chat", output=Proposal)
 ...
-await self.plan(context, apply=callable)  # ends at Finish
-await self.plan(commit=self.commit_plan)  # a planning session: ends at its commit
+await self.chat(context, apply=callable)  # ends at Finish
+await self.chat(commit=self.commit_plan)  # a planning session: ends at its commit
 ```
 
 The call runs an opening turn with the step's prompt, then waits for the person's actions, and returns the last output. Every turn resumes the same harness session, so the step's harness must declare `resume`. Each turn is a new attempt of the stage, with its own step row and transcript.
@@ -50,11 +50,11 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 ### Files a reply shows
 
-A reply places a picture or a page in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
+A reply places a file in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
 
 Each turn, and an agent prepared ahead of one, makes `chat-files/` at the workspace's root, beside the clones and in none of them, and names it in the harness request (`writable_folders`), so an agent whose own sandbox holds it to its clone may write there too. How to use it is `RULE` in `sdk/src/fact/sdk/chat_files.py`, added to every interactive step's context: the instructions on a harness that takes them, the opening prompt on any other.
 
-Before the reply is recorded, the workflow reads the names in it (`named_files`) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its format, first bytes and size (PNG, JPEG, GIF, WebP, SVG or HTML, 20 MB), scrubs a page or an SVG with the secrets the runner holds, and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A text that is not UTF-8 is refused, since the scan would not find a secret in it.
+Before the reply is recorded, the workflow reads the names in it (`named_files`) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its size (20 MB) and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A picture (PNG, JPEG, GIF, WebP) must have its format's first bytes. A page or an SVG must be UTF-8, since the scan would not find a secret in it otherwise. Any other file is a text when its bytes are UTF-8 without a NUL (`TextCheck`), kept as `text/plain`, else a download, kept as `application/octet-stream`. A page, an SVG and a text are scrubbed with the secrets the runner holds; a picture and a download cannot be.
 
 `named_files` parses the reply as markdown (`markdown-it-py`), as the conversation draws it. Why: an image the page draws and the workflow misses is never uploaded, and nobody is told, and only a parser agrees with the page on what is code.
 
@@ -64,7 +64,7 @@ A fresh workspace (after a long wait, or a resumed draft) has an empty folder. F
 
 ### Files a person attaches
 
-A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
+A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Its bytes are checked as they stream: a UTF-8 text, HTML and SVG included, is recorded as `text/plain`, and served as that alone. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
 
 Every route that takes a chat's message takes `files`, up to 10 ids. `fact.api.chat_uploads.sending` marks them sent before anything else, so two messages at once never share one, and gives them back when the message is refused. `store_with_run` copies the bytes under the run before the workflow hears of them, since the turn reads them at once. Payloads carry ids, names and sizes: `SessionAction.files`, `QueuedMessage.files`, and `RunInput.resume_message.files` for a run a message starts. The upload's row stays up to a day after it is sent, so sending it again is refused as already sent.
 
@@ -72,7 +72,7 @@ Before each turn, `AttachedFiles.place` (`sdk/src/fact/sdk/attached_files.py`) r
 
 A fresh workspace gets every file of the chat again. A resumed session carries those of its earlier runs (`SavedSession.files`), and the agent is told once of the ones deleted with their run's files.
 
-A person's file is served as itself only when it is a PNG, JPEG, GIF or WebP. Anything else, a page and an SVG included, is a download (`application/octet-stream`, `attachment`). Why: nobody checked or scrubbed it, unlike the files a reply shows.
+A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an SVG included, as `text/plain`. Anything else is a download (`application/octet-stream`, `attachment`). Why a page is never drawn: nobody checked or scrubbed it, unlike the files a reply shows.
 
 ### Questions
 
@@ -80,15 +80,17 @@ What the agent asks the person is data: `questions` in the turn's answer (`fact.
 
 The open questions are kept twice: in the session's state, which its status serves (`SessionStatus.questions`), so a reload and a worker restart still have them; and on the agent's message (`task_messages.questions`), where a draft's page reads them once the run ended (its Send waits while that conversation is being read, so no message leaves them behind). They are open until the person's next message starts its turn. Two turns leave them open: one that ran a command such as `/compact`, and the agent's own fix of a failed check when it asks nothing new. While one is open, a commit is refused.
 
-The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
+The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and a chat on results' run.
 
-An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
+An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, a chat's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
 
 ### Limits and checks
 
 `Interactive(paths=[globs])` limits what each turn may change, as `Agent(paths=...)` does ([Pushes](pushes.md)). A turn that changed another path is undone and pushes nothing, and the person and the agent are told.
 
-`check=`, a declared `Script`, runs after each turn's checkpoint. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
+`Interactive(chat_paths=True)` limits a chat's turns to the project's planning paths and to `.fact/**` of its home, in place of `paths`. Its `check` then runs only on a `.fact/` it has not checked yet, and a commit needs both a complete plan and that check passed ([A `.fact/` change](planning.md#a-fact-change)).
+
+`check=`, a declared `Script`, runs after each turn's checkpoint. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete, except with `chat_paths`. `commit_label` names the commit to the person.
 
 A check that failed is the agent's to fix. Its output goes into the agent's notes, wrapped by `untrusted_block` as data, and no `fact` message says it. The session then starts the agent's own turn on it (`fix_message`), without a message of the person: twice at most per message of theirs (`FIXES`, `Session.fixes`). The second asks the reply to say in plain words what is wrong and what the agent needs, since the session waits for the person after it. A message of the person's sent before the fix started goes first, the failure with it, and its fixes start over. Such a turn shows as any other: the agent's reply alone.
 
@@ -113,7 +115,7 @@ The save is the turn's checkpoint, then what it found (paths outside the limit, 
 
 Why a task of the workflow and not a child workflow or a second step: it shares the run's checkpoints component, its path limit and the session's notes, and Temporal already keeps a workflow's tasks durable.
 
-A turn that changed nothing runs no check, and the last result stands. That needs a paths limit (`paths=`) on a writing step: the turn's planning checkpoint returns each clone's head (`CheckpointResult.heads`), and when every head is the one the limit read at the turn's start and no clone holds uncommitted changes, the check is skipped. The first turn's check always runs. Any other turn may have changed something, so its check runs.
+A turn that changed nothing runs no check, and the last result stands. That needs a paths limit (`paths=`) on a writing step: the turn's planning checkpoint returns each clone's head (`CheckpointResult.heads`), and when every head is the one the limit read at the turn's start and no clone holds uncommitted changes, the check is skipped. The first turn's check always runs. Any other turn may have changed something, so its check runs. With `chat_paths`, what the check last ran on decides instead, the first turn included.
 
 ### A message before the first reply
 
@@ -148,7 +150,7 @@ The workflow sets the phases it runs itself. It cannot see `requesting` and `ans
 
 Two choices are on the same harness when they run the same command. A new model on the same harness resumes the same session; Claude Code's live process is started for another model, so the turn resumes the saved session in a new one.
 
-**The pool** of a chat's run is one that has its choice's harness, at its start and each time it gets a slot back (`runs.choice` keeps the one it started on). A choice is off only when no pool of the project can run it, whichever runner reported last: "No runner pool has Codex" ([which harnesses a run needs](scheduler.md#which-harnesses-a-run-needs)). While no pool has a runner connected, what each could run is unknown and every choice stays open. When no choice can run, `blocked` says what is missing, the composer shows it with Send off, and a start is refused; so is an AI edit's, which has no choice.
+**The pool** of a chat's run is one that has its choice's harness, at its start and each time it gets a slot back (`runs.choice` keeps the one it started on). A choice is off only when no pool of the project can run it, whichever runner reported last: "No runner pool has Codex" ([which harnesses a run needs](scheduler.md#which-harnesses-a-run-needs)). While no pool has a runner connected, what each could run is unknown and every choice stays open. When no choice can run, `blocked` says what is missing, the composer shows it with Send off, and a start is refused.
 
 The worker reports each version's choices with its repositories, and what each needs with the version's needs; the API keeps the choices on the project (`projects.chat_choices`). `GET /projects/{project}/chat-choices` serves a new chat's (the project's planning workflow's step), and `GET /runs/{id}/chat/choices` an open or paused chat's, with its pick and whether it started: each choice says why it is off. New task and Plan take the pick (`choice`), and refuse a bad one with a 409 before any run starts; `session/messages` takes it too, and the workflow refuses it.
 
@@ -185,7 +187,7 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's [confirmed](projects.md#a-repository-is-confirmed-once) repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's or a chat's on results its own task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
+3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, a chat's on results its own task's branch (`fact.core.tasks.draft_branch`). A planning draft's [spec branch](planning.md#a-fact-change), left by a commit that did not finish, goes too, and its open PR refuses the discard as the work branch's does. The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
@@ -194,7 +196,9 @@ The runs and the conversation stay. Why: [History is never unlinked or deleted](
 
 Each message is a row of `task_messages`, by run and key, with its author and source, so a task's conversation reads across its runs (`GET /runs/{id}/conversation`). Workflows record messages through the `record_message` activity.
 
-Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
+A reader who has a part of it asks for the rest: `after`, the highest message id it has, with `held`, how many messages it has, and `held_deleted`, how many of them have their files deleted. The answer is the messages with a later id, filtered in SQL. When `held_deleted` differs, the messages whose files are gone are answered again too. When `held` differs from what is recorded up to `after`, everything is answered. Why an id and counts, not a time: a message recorded late has an earlier time, two recorded at once may commit in the other order of their ids, and a deletion changes a message without a new one.
+
+Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the messages it does not have.
 
 A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.
 
@@ -202,7 +206,7 @@ A person's name there is their GitHub login, `factory admin` for someone without
 
 ## Commands
 
-The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of a planning chat shows as its menu, before the chat's first message too. AI edit, a gate's chat and a chat on results run at the workspace root, where the repository's skills do not load, so they have no menu.
+The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of a planning chat shows as its menu, before the chat's first message too. A gate's chat and a chat on results run at the workspace root, where the repository's skills do not load, so they have no menu.
 
 ## Routes
 
@@ -220,7 +224,7 @@ Each turn that answers a message records how long its phases took, in millisecon
 
 fact's own part of a warm turn is everything but `first_token_ms` and `model_ms` up to the reply: before the model, `turn_start_ms`, `step_start_ms` and `agent_start_ms`; after it, `finish_ms` and `reply_ms`. The target is about 2 s for both together ([Interactive sessions resume fast](../spec/planning-sessions.md#interactive-sessions-resume-fast)).
 
-What fact does before a warm turn's model, in order: the person's message's record starts, without the turn waiting for it; a path limit's heads are read (`branch_heads`, AI edit and setup); the agent step is scheduled and picked up; it creates its step row, reads a handoff note when the run has one, and renders the prompt, its template, shared texts and answer schema read side by side; then it records its inputs (`prompt.md` and the step row), writes the request's files and resolves the harness command side by side; then it starts `fact-harness`, which hands the message to the live process. After the model: the step reads the result, stores both transcripts, records its outcome, and the workflow records the reply.
+What fact does before a warm turn's model, in order: the person's message's record starts, without the turn waiting for it; a path limit's heads are read (`branch_heads`); the agent step is scheduled and picked up; it creates its step row, reads a handoff note when the run has one, and renders the prompt, its template, shared texts and answer schema read side by side; then it records its inputs (`prompt.md` and the step row), writes the request's files and resolves the harness command side by side; then it starts `fact-harness`, which hands the message to the live process. After the model: the step reads the result, stores both transcripts, records its outcome, and the workflow records the reply.
 
 A phase that did not apply is left out. `container_start_ms` exists only for a new container.
 
@@ -232,11 +236,11 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Prepared sessions
 
-A chat's first turn would wait for its workspace, its container and its agent's start. So the API is asked to prepare them before the first message. A new chat, a draft or a chat not started asks at the composer's first keystroke: `POST /projects/{project}/chat/prepare` (`write`, `task_key` for a task's), `POST /projects/{project}/edit/prepare` (`admin`), or `POST /runs/{run_id}/gates/{gate_id}/chat/prepare` (those who may answer the gate), which creates the gate's chat task when it has none. A chat a button starts asks nothing: the click sends its first message. A chat on results is never prepared. The page asks once and shows nothing of the answer (`web/src/api/prepare-queries.ts`).
+A chat's first turn would wait for its workspace, its container and its agent's start. So the API is asked to prepare them before the first message. A new chat, a draft or a chat not started asks at the composer's first keystroke: `POST /projects/{project}/chat/prepare` (`write`, `task_key` for a task's) or `POST /runs/{run_id}/gates/{gate_id}/chat/prepare` (those who may answer the gate), which creates the gate's chat task when it has none. A chat a button starts asks nothing: the click sends its first message. A chat on results is never prepared. The page asks once and shows nothing of the answer (`web/src/api/prepare-queries.ts`).
 
-The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project; a gate's chat under the gated run's project, `workflow` `chat`) and starts the framework workflow `fact.prepare_session` on the run's workflow queue, as for a hook. Asking again for the same chat within 5 minutes keeps the row and its session; asking for another chat replaces it, and the replaced session's workflow removes its workspace once its time is up, as for one nobody took. It prepares nothing, and says so, when the pool the chat would start on is `github`, paused or full, when the chat has nothing to start (a new AI edit) or its run is open, or when the workflow cannot start; the first message then prepares its own, as before.
+The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project; a gate's chat under the gated run's project, `workflow` `gate_chat`) and starts the framework workflow `fact.prepare_session` on the run's workflow queue, as for a hook. Asking again for the same chat within 5 minutes keeps the row and its session; asking for another chat replaces it, and the replaced session's workflow removes its workspace once its time is up, as for one nobody took. It prepares nothing, and says so, when the pool the chat would start on is `github`, paused or full, when the chat's run is open, or when the workflow cannot start; the first message then prepares its own, as before.
 
-`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, planning, AI edit or a gate's chat) whose folder goes in the pool's shared sandbox.
+`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, such as planning or a gate's chat) whose folder goes in the pool's shared sandbox.
 
 1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a task's, or a gate's chat's, on the work branch its run takes.
 2. For a draft, `restore_session` puts its saved agent session back, unless another harness than the one the chat would start on ran it: a step on [several harnesses](#one-of-several-harnesses) asks the machine which it can use, the draft's own first.
@@ -249,22 +253,22 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run that is open or started is a session run, planning, AI edit, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. An AI edit whose run succeeded opened its PR: it stays while its task is open, `in_review`, until the PR merges or closes and the task sync closes the task. So does a chat on results that opened one; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
+A chat is a task whose last run that is open or started is a session run, a chat of the project's, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. A chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes, whatever its plan did to its task. So does a chat on results that opened one, while its task is open; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
 
-`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. An AI edit counts for the project it edits, a gate's chat for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names.
+`GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. A gate's chat counts for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names. `edit`, the AI edit tag, is no workflow of its own: it is a chat whose stored proposal opens a `.fact/` PR and writes nothing else, whatever button opened it.
 
 Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat_states.py`):
 
 | State | When |
 | --- | --- |
-| `in_review` | its run opened its PR, still open: an AI edit's, or a chat's on results |
+| `in_review` | its run opened its PR, still open: a chat's on results, or the `.fact/` PR of any other chat |
 | `draft` | the run ended, however it ended |
 | `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
 | `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
-| `opening_pr` | the same, in a chat that opens its own PR: an AI edit's, or one on results |
+| `opening_pr` | the same, when the commit opens a PR and writes nothing else: one on results, or a session whose proposal holds its `fact_pr` alone |
 | `saving_draft` | the session is `stopping` |
 | `ready_to_commit` | the session waits and may commit now |
-| `ready_for_pr` | the same, in a chat that opens its own PR |
+| `ready_for_pr` | the same, when the commit opens a PR and writes nothing else |
 | `your_turn` | the agent or fact spoke last, and none of the above; also when the status cannot be read |
 | `paused` | in place of `answering`, `committing_plan`, `opening_pr` or `saving_draft`, while its run is paused (`paused_runs`, [runs](../spec/runs.md#a-paused-run)); `paused` on the chat then says what paused it |
 
@@ -276,19 +280,4 @@ The open chat's header applies the rule to what its page has read (`web/src/lib/
 
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
 
-The chats that ended are in [Chat history](chat-history.md).
-
-## AI edit
-
-A project's AI edit is an interactive session with a commit, like a planning session, so its idle stop, pause, draft and chat work as above. Its states, its routes, its task and what a start does in each state are in [built-in workflows](builtin-workflows.md#ai-edit).
-
-The step sets `paths` to `.fact/**`, `check` to `fact-check .fact` (fact's own command at the worker's version, see [built-in workflows](builtin-workflows.md#facts-tools-in-the-sandbox)), and names its commit Open PR. The commit opens a PR instead of landing a plan:
-
-- It checkpoints, pushes the work branch and opens its PR with the agent's title and summary, then ends the run `succeeded` with its change set open. A later session on the same branch replaces the open PR's body, not its title.
-- When the checkpoint pushed nothing because of a conflict or a path outside the limit, or GitHub refuses the push or the PR, the commit fails and the session stays open, as a failed Commit plan does.
-
-`GET /projects/{project}/edit?key=<task>` reads the edit of that task, for a chat's own page: the current one, or one that ended (`ended`), with its last run and the PR it opened, whose `state` is `open`, `merged` or `closed` (the newest change set output of the task's runs). The project's current edit (no `key`) gives its open PR's `state` as `open`.
-
-A new session on an edit whose PR is open starts from the conversation and the PR's review comments. Comments that cannot be read from GitHub are said so in the context and do not fail the start.
-
-The workspace holds the project's home repository alone, as the registry names it, never as a `.fact/` that may be unreadable says.
+The chats that ended are in [Chat history](chat-history.md), and those that change `.fact/` in [Chats that change `.fact/`](fact-chats.md).

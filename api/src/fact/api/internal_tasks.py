@@ -8,6 +8,7 @@ do, and the task sync never touches its row. There is no route for it yet.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find_bare, link_runs
@@ -36,12 +37,14 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     workflow: str | None = None,
     labels: list[str] | None = None,
     complexity: Complexity | None = None,
+    chat_about: dict[str, Any] | None = None,
 ) -> MirroredTask:
     """
     Create internal task `fact:<project>/<name>`, ready at once, and commit it; return its row.
 
-    `workflow` is the one its runs take (an AI edit's session task: `edit`); None: its project's `route` hook routes
+    `workflow` is the one its runs take (an analysis's: `analyze`); None: its project's `route` hook routes
     each run. `labels` and `complexity`: a benchmark task's, copied (`fact.api.benchmark_tasks`).
+    `chat_about`: a session task's, what its chat was opened on (`fact.api.chat_about`).
     Raises ValueError when the key is not valid, and `InternalTaskExistsError` when the mirror already has it.
     """
     key = internal_key(project, name)
@@ -63,6 +66,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         work_type=work_type,
         body=body,
         workflow=workflow,
+        chat_about=chat_about,
         links=[],
         waiting_on=[],
         synced_at=now,

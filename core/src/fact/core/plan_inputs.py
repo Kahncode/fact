@@ -26,11 +26,16 @@ class LandPlanInput(_Input):
     default branch is pushed, fast-forward only, never forced; one that adds nothing is deleted on the remote. What
     the work changes is checked later, from GitHub's list of its PR's files (`open_plan_pr`), never here.
     `attempt` is the attempt of stage `land` it records.
+
+    `fact_home`: the repository whose `.fact/` the chat may change. When its work branch does, the spec goes on a branch
+    of its own without that folder's changes (`fact.core.tasks.spec_branch`), the one pushed for the plan's PR, and the
+    work branch is pushed too and stays, for the PR of the `.fact/` change.
     """
 
     run_id: str
     handle: WorkspaceHandle
     repos: list[RepoCheckout]
+    fact_home: str | None = None
     attempt: int = 1
 
 
@@ -38,13 +43,15 @@ class LandPlanResult(_Input):
     """
     What `land_plan` did: `pushed` (full name -> the work branch's head fact pushed), the repositories to open PRs in.
 
-    `branches`: full name -> the work branch pushed. `conflict`: a merge stopped on a conflict, by repository and its
+    `branches`: full name -> the branch pushed. `fact_head`: the head of the home's work branch, pushed and kept for the
+    PR of its `.fact/` change; None when it changes none. `conflict`: a merge stopped on a conflict, by repository and its
     files, left in progress for the agent; nothing was pushed. `problem` says what stopped it, for the conversation;
     None when the branches were pushed.
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
     branches: dict[str, str] = Field(default_factory=dict)
+    fact_head: str | None = None
     conflict: dict[str, list[str]] = Field(default_factory=dict)
     problem: str | None = None
 

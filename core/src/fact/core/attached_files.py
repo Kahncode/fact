@@ -13,13 +13,14 @@ from pathlib import PurePosixPath
 
 from fact.core.artifacts import RESERVED_NAMES, validate_key
 from fact.core.chat_files import (
+    ANY_TYPE,
     CHAT_FILE_MAX_BYTES,
     CHAT_FILES_DIR,
-    MEDIA_TYPES,
-    PAGE_TYPE,
-    SVG_TYPE,
+    PICTURE_TYPES,
+    TEXT_TYPE,
     AttachedFile,
     ChatFile,
+    media_type,
 )
 from fact.core.types import WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,8 +30,6 @@ ATTACHED_DIR = "attached"  # beside the clones in the workspace, outside every r
 CHAT_FOLDERS = (CHAT_FILES_DIR, ATTACHED_DIR)
 ATTACHED_MAX_BYTES = CHAT_FILE_MAX_BYTES
 ATTACHED_MAX_FILES = 10  # of one message
-ANY_TYPE = "application/octet-stream"
-PICTURE_TYPES = frozenset(MEDIA_TYPES.values()) - {PAGE_TYPE, SVG_TYPE}  # what the conversation draws of a person's
 
 _NAME_BYTES = 150  # a path stays under Windows' 260 characters, and a name under every file system's 255 bytes
 _REFUSED = re.compile(r'[<>:"|?*`\x00-\x1f\x7f-\x9f\u2028\u2029]')  # by Windows, or by the line that lists it
@@ -67,12 +66,22 @@ def safe_name(name: str) -> str:
     return f"{stem.rstrip('. ')}{suffix}"
 
 
-def attached_type(name: str, declared: str) -> str:
-    """Return the media type of a person's file: its name's when chats draw it, else what the browser `declared`."""
-    if (known := MEDIA_TYPES.get(PurePosixPath(name).suffix.lower())) is not None:
+def attached_type(name: str, declared: str, *, text: bool) -> str:
+    """
+    Return the media type of a person's file, `text` when its bytes are one (`TextCheck`).
+
+    A picture's by its name, then `TEXT_TYPE` for any text, a page and an SVG included, else what its name or the
+    browser (`declared`) says.
+    """
+    known = media_type(name)
+    if known in PICTURE_TYPES:
+        return known
+    if text:
+        return TEXT_TYPE
+    if known is not None:
         return known
     media = declared.split(";", 1)[0].strip().lower()
-    return media if _MEDIA_TYPE.fullmatch(media) else ANY_TYPE
+    return media if _MEDIA_TYPE.fullmatch(media) and media != TEXT_TYPE else ANY_TYPE
 
 
 def _key_name(name: str) -> str:

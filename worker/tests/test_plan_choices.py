@@ -10,7 +10,7 @@ from fact.core.activity_contract import RECORD_OUTPUT
 from fact.core.enums import OutputType
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType
 from fact.core.harness_spec import FACT_HARNESS
-from plan_env import PROPOSAL, Plan, Planner, _act, _start, _waiting
+from plan_env import PROPOSAL, Chat, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
@@ -24,7 +24,7 @@ async def test_a_pick_runs_from_its_message_s_turn_in_the_same_session_and_stays
         FakeActivities(),
     )
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-choices")
         try:
             opened = await _waiting(handle, 1)
@@ -48,7 +48,7 @@ async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_no
     run = run_input().model_copy(update={"choices_off": {"Sonnet": "No runner pool has Claude Code (SONNET_KEY)"}})
     env = await time_skipping_env()
     refused: list[str] = []
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run, "run-plan-choices-refused")
         try:
             await _waiting(handle, 1)
@@ -69,7 +69,7 @@ async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_no
 async def test_a_chat_starts_on_the_pick_its_first_message_carries() -> None:
     planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input().model_copy(update={"choice": "Astra"}), "run-plan-choices-start")
         try:
             opened = await _waiting(handle, 1)

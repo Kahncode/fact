@@ -3,7 +3,7 @@
 
 import type { Schemas } from "@/api/client";
 import type { IconName } from "@/lib/icons";
-import type { AnswerAction } from "@/lib/proposal";
+import type { AnswerAction, TaskAnswer } from "@/lib/proposal";
 
 export interface AnswerWord {
   label: string;
@@ -39,3 +39,8 @@ export const TASK_WORDS: Record<AnswerAction, AnswerWord & { step: string }> = {
   done: { label: "Done", icon: "done", step: "Mark the task done" },
   drop: { label: "Drop", icon: "drop", step: "Drop the task" },
 };
+
+/** A held task's answer, as its heading: what the agent proposes to do. */
+export function answerTitle(answer: TaskAnswer): string {
+  return `Answer: ${TASK_WORDS[answer.action].label}`;
+}

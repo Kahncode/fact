@@ -18,7 +18,7 @@ from fact.core.git_inputs import CheckpointResult
 from fact.core.plan_inputs import MergePlanPRInput, MergePlanPRResult
 from fact.core.types import RunResult
 from fact.sdk.pull_requests import CI_POLL
-from plan_env import PR, PROPOSAL, TITLE, Plan, Planner, _act, _start, _waiting
+from plan_env import PR, PROPOSAL, TITLE, Chat, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
@@ -57,7 +57,7 @@ async def test_a_commit_merges_once_github_allows_it_woken_by_a_webhook_and_says
         HeldPlanner(env, [{"reply": "Proposed.", "output": DECIDED, "plan_complete": True}]),
         FakeActivities(),
     )
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-wait")
         try:
             await _waiting(handle, 1)
@@ -107,7 +107,7 @@ async def test_a_plan_changing_the_spec_without_a_subject_has_the_planner_asked_
     planner, fakes = Planner(turns, []), FakeActivities()
     fakes.checkpoints = [CheckpointResult(work_files=1)]  # the first turn changed the spec
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-untitled")
         try:
             asked = await _waiting(handle, 2)  # the opening turn, then fact's ask, with no message of the person's

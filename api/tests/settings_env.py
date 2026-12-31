@@ -20,7 +20,7 @@ task_source:
   type: github
   repo: {HOME}
 workflows:
-  plan: plan
+  chat: chat
 """
 STANDARD_YAML = """stages:
   checks:

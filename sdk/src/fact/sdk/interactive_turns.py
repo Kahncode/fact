@@ -199,17 +199,15 @@ def commit_refusal(  # noqa: PLR0911, PLR0913 - one refusal per reason, the fact
     """
     if check is not None:
         label, passed, summary = check
-        if passed is None:
-            return f"{label} has not run yet: it runs after the agent's next turn"
-        if not passed:
-            return f"the last {label} did not pass: {summary}".strip().removesuffix(":")
+        if (problem := check_refusal(label, summary, passed=passed)) is not None:
+            return problem
         if output is None:
             return "the agent has written no output to commit yet"
         return output.commit_refusal() if isinstance(output, ResultsAnswer) else None
     if output is None:
-        return "there is no proposal to commit yet"
+        return NO_PROPOSAL
     if not plan_complete:
-        return "the planner has not said the plan is complete: ask it to finish the plan first"
+        return INCOMPLETE
     if missing_commit_title(output, spec_changed=spec_changed):
         return NO_COMMIT_TITLE
     if isinstance(output, Proposal):
@@ -217,6 +215,15 @@ def commit_refusal(  # noqa: PLR0911, PLR0913 - one refusal per reason, the fact
     return None
 
 
+def check_refusal(label: str, summary: str, *, passed: bool | None) -> str | None:
+    """Say why the check `label` holds the commit: its last run did not pass, or it has not run; None when it passed."""
+    if passed is None:
+        return f"{label} has not run yet: it runs after the agent's next turn"
+    return None if passed else f"the last {label} did not pass: {summary}".strip().removesuffix(":")
+
+
+NO_PROPOSAL = "there is no proposal to commit yet"
+INCOMPLETE = "the planner has not said the plan is complete: ask it to finish the plan first"
 NO_COMMIT_TITLE = "the proposal changes the spec but has no commit subject (commit_title): the planner is asked for it"
 ASK_COMMIT_TITLE = (
     "Your plan changes the spec, but your proposal has no `commit_title`, so it cannot be committed. Answer again with "

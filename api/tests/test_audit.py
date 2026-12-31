@@ -35,7 +35,6 @@ UNRECORDED = {
     "POST /api/v1/runs/{run_id}/chat/read": "opening a chat marks it read for that person: a view, not an action",
     "POST /api/v1/projects/{project}/github/check": "reads what the GitHub App reaches: nothing changes",
     "POST /api/v1/projects/{project}/chat/prepare": "prepares a session ahead of the first message: no task, no run",
-    "POST /api/v1/projects/{project}/edit/prepare": "prepares a session ahead of the first message: no task, no run",
     "POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": "prepares a session ahead of the first message: no run",
     "POST /api/v1/projects/{project}/tasks/{key:path}/sync": "reads the task again into the mirror, a cache",
     "POST /api/v1/projects/{project}/catch-up": "reads the project again from GitHub, as a sync pass does",

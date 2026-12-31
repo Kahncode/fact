@@ -87,7 +87,7 @@ It is read-only as a review reply is (`fact.sdk.read_only`): a session that chan
 
 Whatever the slot wrote, fact adds `## Review` once the change set is classified, then the footer: the `<!-- fact:footer -->` marker, the issue's line and the run's link.
 
-The issue's line is `Closes owner/repo#n` when the PR is the whole change set. A closing keyword is GitHub's only way to link a PR to an issue, and it closes the issue on merge even when the run stopped or failed first. A change set of several PRs would say `Part of owner/repo#n`, which must not close the issue on its first merge.
+The issue's line is `Closes owner/repo#n` when merging the PR does the task. A closing keyword is GitHub's only way to link a PR to an issue, and it closes the issue on merge even when the run stopped or failed first. The PR of a chat's [`.fact/` change](planning.md#a-fact-change) says `Part of owner/repo#n` (`OpenChangeSetInput.closes` false), which links without closing: the plan decides what becomes of the task.
 
 A body over GitHub's 65,536 characters fails the step; fact never cuts it.
 

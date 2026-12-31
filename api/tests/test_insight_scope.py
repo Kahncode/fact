@@ -41,7 +41,7 @@ async def test_unknown_project_and_bad_window_are_refused(
     assert (await client.get(path, params=params)).status_code == expected
 
 
-async def test_an_ai_edit_counts_toward_the_project_it_edits_and_no_other(app: FastAPI, client: AsyncClient) -> None:
+async def test_a_built_in_run_counts_toward_its_project_and_no_other(app: FastAPI, client: AsyncClient) -> None:
     async with app.state.sessions() as session:  # a built-in workflow's run, the project's own
         fact = await session.scalar(select(Project.id).where(Project.name == "fact"))
         session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=fact, built_in=True))

@@ -26,6 +26,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import body_author
 from fact.api.benchmark_eligibility import can_add
+from fact.api.chat_about_schemas import kept_about
 from fact.api.deps import get_session
 from fact.api.lookups import ref_or_404
 from fact.api.mirror import store as mirror_store
@@ -55,7 +56,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
+from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, is_session_task, parse_key
 from fact.core.tasks.github_fields import acceptance_criteria
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -242,6 +243,7 @@ async def get_task(
         **fields,
         body=body,
         body_author=await body_author(session, task_key, found[-1] if found else None),
+        chat_about=await kept_about(session, task_key) if is_session_task(task_key) else None,
         acceptance_criteria=criteria,
         runs=runs,
         needs=needs,

@@ -4,8 +4,11 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
+from fact.core.models import Project
+from fastapi import FastAPI
 from httpx import AsyncClient
-from insight_workflow_env import HOUR, URL, V1, V2, V3, V4, WINDOW, _get, _spread, seeded  # noqa: F401 - fixtures
+from insight_workflow_env import HOUR, URL, V1, V2, V3, V4, WINDOW, _get, _run, _spread, seeded  # noqa: F401 - fixtures
+from sqlalchemy import select
 
 
 def _ids(stages: list[dict[str, str]]) -> list[tuple[str, str]]:
@@ -112,3 +115,31 @@ async def test_a_version_filters_headline_stages_and_manifest_but_not_the_days(c
 async def test_an_unknown_version_is_not_found(client: AsyncClient) -> None:
     response = await client.get(URL, params=WINDOW | {"version": 5})
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_runs_created_at_once_order_the_versions_by_id_and_one_without_a_shape_has_none(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        # `a` is as recorded before `manifest_shape` existed: the first and, by its id, `z` the newest run have none
+        runs = [
+            _run(name, 10, manifest, 1) for name, manifest in [("a", V3), ("b", V2), ("c", V1), ("d", V2), ("z", V3)]
+        ]
+        for run in runs:
+            run.project_id = project
+            if run.id in "az":
+                run.manifest_shape = None
+        session.add_all(runs)
+        await session.commit()
+
+    body = await _get(client)
+    assert body["runs"] == len(runs)
+    assert [(v["number"], v["runs"]) for v in body["versions"]] == [(2, 1), (1, 2)]  # `c` is v2, `b` and `d` v1
+    assert body["manifest"] == V2  # `d`'s, the newest run with a version
+
+    listed = {}
+    for version in (1, 2, 3):
+        params = {"project": "fact", "workflow_type": "task", "version": version}
+        listed[version] = sorted(r["id"] for r in (await client.get("/api/v1/runs", params=params)).json())
+    assert listed == {1: ["b", "d"], 2: ["c"], 3: []}

@@ -18,7 +18,7 @@ def _workflow(folder: str, name: str) -> type[Workflow]:
         if str(BUILTIN_DIR) not in sys.path:
             sys.path.insert(0, str(BUILTIN_DIR))
         module = importlib.import_module(name)
-    return getattr(module, name.capitalize())
+    return getattr(module, name.title().replace("_", ""))
 
 
 NAMES = [

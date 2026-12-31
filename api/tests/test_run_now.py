@@ -49,7 +49,7 @@ async def test_an_idea_and_a_held_task_still_start_their_planning(
     app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, checkout: Path
 ) -> None:
     config = checkout / ".fact" / "project.yaml"
-    config.write_text(config.read_text(encoding="utf-8") + "workflows:\n  plan: plan\n", encoding="utf-8")
+    config.write_text(config.read_text(encoding="utf-8") + "workflows:\n  chat: chat\n", encoding="utf-8")
     app.state.temporal = Connection(fake := FailingClient())
     acme_github.add(8, "fact:idea", "fact:needs-human")
 

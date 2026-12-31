@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AboutSubject": {
+        "description": "What a chat opened over a page is about; the value of its `ref` in each case.",
+        "enum": [
+          "task",
+          "run",
+          "step",
+          "comparison",
+          "experiment",
+          "benchmark"
+        ],
+        "title": "AboutSubject",
+        "type": "string"
+      },
       "Access": {
         "enum": [
           "read",
@@ -1184,10 +1197,65 @@
           "step",
           "notification",
           "project",
-          "task"
+          "task",
+          "chat"
         ],
         "title": "ChangeType",
         "type": "string"
+      },
+      "ChatAbout": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref",
+          "name"
+        ],
+        "title": "ChatAbout",
+        "type": "object"
+      },
+      "ChatAboutIn": {
+        "properties": {
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref"
+        ],
+        "title": "ChatAboutIn",
+        "type": "object"
       },
       "ChatChoices": {
         "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
@@ -2754,59 +2822,6 @@
         "title": "CountedTaskRun",
         "type": "object"
       },
-      "CurrentEdit": {
-        "description": "A project's current AI edit: its state, its session task, its last run and the PR it opened.",
-        "properties": {
-          "key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key"
-          },
-          "pr": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EditPR"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "state": {
-            "enum": [
-              "none",
-              "draft",
-              "open_pr",
-              "running",
-              "ended"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "CurrentEdit",
-        "type": "object"
-      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -3038,12 +3053,20 @@
       },
       "DeviceIn": {
         "properties": {
+          "browser": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Browser",
+            "type": "string"
+          },
           "credentials": {
             "$ref": "#/components/schemas/PushCredentials"
           }
         },
         "required": [
-          "credentials"
+          "credentials",
+          "browser"
         ],
         "title": "DeviceIn",
         "type": "object"
@@ -3127,83 +3150,6 @@
           "runs"
         ],
         "title": "EdgeRuns",
-        "type": "object"
-      },
-      "EditIn": {
-        "properties": {
-          "answers": {
-            "items": {
-              "$ref": "#/components/schemas/QuestionAnswer"
-            },
-            "maxItems": 20,
-            "title": "Answers",
-            "type": "array"
-          },
-          "files": {
-            "items": {
-              "maxLength": 32,
-              "type": "string"
-            },
-            "title": "Files",
-            "type": "array"
-          },
-          "message": {
-            "default": "",
-            "maxLength": 16000,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "title": "EditIn",
-        "type": "object"
-      },
-      "EditPR": {
-        "properties": {
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "repo": {
-            "title": "Repo",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ChangeSetState",
-            "default": "open"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "repo",
-          "number",
-          "url"
-        ],
-        "title": "EditPR",
-        "type": "object"
-      },
-      "EditStarted": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "resumed": {
-            "title": "Resumed",
-            "type": "boolean"
-          },
-          "run": {
-            "$ref": "#/components/schemas/RunStarted"
-          }
-        },
-        "required": [
-          "key",
-          "run",
-          "resumed"
-        ],
-        "title": "EditStarted",
         "type": "object"
       },
       "EndedChatOut": {
@@ -9189,6 +9135,60 @@
         "title": "ReachableRepository",
         "type": "object"
       },
+      "ReadyChatOut": {
+        "description": "A chat the person wrote in that waits on them, and whether its last reply shows as a card where they asked from.",
+        "properties": {
+          "card": {
+            "title": "Card",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "said_s_ago": {
+            "title": "Said S Ago",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "your_turn",
+              "ready_to_commit",
+              "ready_for_pr"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "run_id",
+          "message_id",
+          "state",
+          "said_s_ago",
+          "card"
+        ],
+        "title": "ReadyChatOut",
+        "type": "object"
+      },
       "ReadyTask": {
         "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
@@ -13138,6 +13138,16 @@
       },
       "SessionIn": {
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAboutIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "choice": {
             "anyOf": [
               {
@@ -15319,6 +15329,16 @@
             "title": "Can Benchmark",
             "type": "boolean"
           },
+          "chat_about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "close_reason": {
             "anyOf": [
               {
@@ -17293,6 +17313,13 @@
       },
       "ViewIn": {
         "properties": {
+          "browser": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Browser",
+            "type": "string"
+          },
           "chat_run_id": {
             "anyOf": [
               {
@@ -17305,13 +17332,15 @@
             ],
             "title": "Chat Run Id"
           },
-          "in_use": {
-            "title": "In Use",
-            "type": "boolean"
+          "used_s_ago": {
+            "minimum": 0.0,
+            "title": "Used S Ago",
+            "type": "number"
           }
         },
         "required": [
-          "in_use"
+          "browser",
+          "used_s_ago"
         ],
         "title": "ViewIn",
         "type": "object"
@@ -18030,6 +18059,53 @@
           }
         },
         "summary": "Push Key"
+      }
+    },
+    "/api/v1/account/ready-chats": {
+      "get": {
+        "description": "List the chats that wait on the person who wrote in them, for the cards of fact in front (`fact.api.push`).\n\n`card` is false in every browser but the one they use fact in: elsewhere, and while they use none, their devices\nare notified instead.",
+        "operationId": "ready_chats_api_v1_account_ready_chats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "browser",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Browser",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadyChatOut"
+                  },
+                  "title": "Response Ready Chats Api V1 Account Ready Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ready Chats"
       }
     },
     "/api/v1/account/views/{view_id}": {
@@ -20013,9 +20089,68 @@
         "summary": "Catch Up Project"
       }
     },
+    "/api/v1/projects/{project}/chat-about": {
+      "get": {
+        "description": "Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing.",
+        "operationId": "what_chat_is_about_api_v1_projects__project__chat_about_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AboutSubject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAbout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What Chat Is About"
+      }
+    },
     "/api/v1/projects/{project}/chat-choices": {
       "get": {
-        "description": "Return a new chat's choices: its planning workflow's step, the default picked; none without one.",
+        "description": "Return a new chat's choices: its project's chat workflow's step, the default picked; none without one.",
         "operationId": "new_chat_choices_api_v1_projects__project__chat_choices_get",
         "parameters": [
           {
@@ -20095,7 +20230,7 @@
     },
     "/api/v1/projects/{project}/chat-history": {
       "get": {
-        "description": "List the project's chats that ended (its AI edits included), newest ended first.",
+        "description": "List the project's chats that ended, newest ended first.",
         "operationId": "project_chat_history_api_v1_projects__project__chat_history_get",
         "parameters": [
           {
@@ -20339,7 +20474,7 @@
     },
     "/api/v1/projects/{project}/chats": {
       "get": {
-        "description": "List the project's unsettled chats (its AI edits included), newest message first.",
+        "description": "List the project's unsettled chats, newest message first.",
         "operationId": "project_chats_api_v1_projects__project__chats_get",
         "parameters": [
           {
@@ -20908,190 +21043,6 @@
           }
         },
         "summary": "Stop Comparison"
-      }
-    },
-    "/api/v1/projects/{project}/edit": {
-      "get": {
-        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.\n\nWith `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or\nclosed; 404 when the project has no edit of that task.",
-        "operationId": "read_edit_api_v1_projects__project__edit_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Key"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrentEdit"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Read Edit"
-      },
-      "post": {
-        "description": "Start or continue the project's AI edit (module docstring); 409 while it runs.",
-        "operationId": "start_edit_api_v1_projects__project__edit_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EditIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Edit"
-      }
-    },
-    "/api/v1/projects/{project}/edit/discard": {
-      "post": {
-        "description": "Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).\n\nIts run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409\nwith no draft or with its PR open.",
-        "operationId": "discard_edit_api_v1_projects__project__edit_discard_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftDiscarded"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Discard Edit"
-      }
-    },
-    "/api/v1/projects/{project}/edit/prepare": {
-      "post": {
-        "description": "Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).",
-        "operationId": "prepare_edit_api_v1_projects__project__edit_prepare_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Prepared"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Prepare Edit"
       }
     },
     "/api/v1/projects/{project}/experiments": {
@@ -23768,7 +23719,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
+        "description": "Plan: start the project's chat workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -26262,7 +26213,7 @@
     },
     "/api/v1/runs/{run_id}/conversation": {
       "get": {
-        "description": "Read the run's task's whole conversation, across all its runs, oldest first.",
+        "description": "Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.\n\nThe marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher\nid. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at\nonce may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's\nfiles are deleted long after its messages (`held_deleted` differs, and the messages without files are answered\nagain). The reader joins the answer to what it has by id, the answer's message winning.",
         "operationId": "conversation_api_v1_runs__run_id__conversation_get",
         "parameters": [
           {
@@ -26272,6 +26223,52 @@
             "schema": {
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The highest message id the reader has",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The highest message id the reader has",
+              "title": "After"
+            }
+          },
+          {
+            "description": "With `after`: how many messages the reader has",
+            "in": "query",
+            "name": "held",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "With `after`: how many messages the reader has",
+              "minimum": 0,
+              "title": "Held",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "With `after`: how many of them it has with `files_deleted`",
+            "in": "query",
+            "name": "held_deleted",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "With `after`: how many of them it has with `files_deleted`",
+              "minimum": 0,
+              "title": "Held Deleted",
+              "type": "integer"
             }
           }
         ],
@@ -26830,7 +26827,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}": {
       "get": {
-        "description": "Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.\n\nAnything else a person attached, a page and an SVG included, is a download.\n\n404 for a file its message does not show, and once its run's files are deleted.",
+        "description": "Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline.\n\nA text is plain text, a person's HTML and SVG included, and an agent's page is HTML. Anything else is a download.\n\n404 for a file its message does not show, and once its run's files are deleted.",
         "operationId": "message_file_api_v1_runs__run_id__messages__key__files__file_id__get",
         "parameters": [
           {
@@ -28079,7 +28076,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
+        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification\nand chat reply, for what the shell shows on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
         "operationId": "change_stream_api_v1_stream_get",
         "parameters": [
           {

@@ -155,10 +155,10 @@ def test_invalid_interactive_declarations_fail(tmp_path: Path, before: str, afte
 def test_project_yaml_must_name_a_defined_planning_workflow(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
-    project.write_text(project.read_text(encoding="utf-8") + "workflows: {plan: triage}\n", encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8") + "workflows: {chat: triage}\n", encoding="utf-8")
 
     messages = _messages(fact_dir)
-    assert "workflows.plan names workflow 'triage', which no workflow defines" in messages
+    assert "workflows.chat names workflow 'triage', which no workflow defines" in messages
     assert messages.count("which no workflow defines") == 1
 
 

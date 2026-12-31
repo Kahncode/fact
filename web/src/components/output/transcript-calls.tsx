@@ -1,5 +1,5 @@
 import { CopyBox } from "@/components/ui/copy-button";
-import { DiffBlock } from "@/components/plan/spec-changes";
+import { DiffBlock } from "@/components/plan/file-changes";
 import {
   HIGHLIGHT,
   useScrollIntoView,

@@ -3,7 +3,7 @@ The seeded API's stand-in for Temporal (`scripts/seeded_api.py`): the seeded run
 
 It answers a gate as the run's workflow and worker would, ending its step, which resolves its notification, answers the
 status query with an empty status, routes a task as the `route` hooks would, holds no Schedule, and accepts a start,
-whose run stays queued (`seeded_planning` and `seeded_edit` act on it as their workflows would).
+whose run stays queued (`seeded_planning` acts on a chat's as its workflow would).
 """
 
 import json
@@ -14,7 +14,6 @@ from http import HTTPStatus
 
 import httpx
 import seeded_chats
-import seeded_edit
 import seeded_planning
 from fact.api.app import create_app
 from fact.core.gates import (
@@ -31,7 +30,7 @@ from fact.core.hooks import HOOK_WORKFLOW, ROUTE, HookInput, HookOutput
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
-from seeded_demo import PROJECT, _client, _send, keep_not_internal
+from seeded_demo import _client, _send, keep_not_internal
 
 
 class _SeededHandle:
@@ -44,10 +43,7 @@ class _SeededHandle:
     async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> SessionAck | None:
         if name == SEND_MESSAGE and isinstance(answer, SessionAction):
             async with _client(self._app) as client:
-                if seeded_edit.owns(self._workflow_id):
-                    await seeded_edit.act(client, self._workflow_id, answer)
-                else:
-                    await seeded_planning.act(client, self._workflow_id, answer)
+                await seeded_planning.act(client, self._workflow_id, answer)
             return SessionAck()
         if name != ANSWER_GATE or not isinstance(answer, GateAnswer):
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
@@ -68,10 +64,9 @@ class _SeededHandle:
         return None
 
     async def cancel(self, **_: object) -> None:
-        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
+        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `chat` workflow would."""
         async with _client(self._app) as client:
             await seeded_planning.cancel(client, self._workflow_id)
-            await seeded_edit.cancel(client, self._workflow_id)
 
     async def result(self, **_: object) -> None:
         """Wait for the workflow to end (Discard after its cancel): `cancel` has already ended the seeded run."""
@@ -80,11 +75,7 @@ class _SeededHandle:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        session = (
-            seeded_edit.status(self._workflow_id)
-            or seeded_planning.status(self._workflow_id)
-            or seeded_chats.status(self._workflow_id)
-        )
+        session = seeded_planning.status(self._workflow_id) or seeded_chats.status(self._workflow_id)
         return WorkflowStatus(session=session)
 
 
@@ -120,7 +111,6 @@ class _SeededClient:
         """Accept a start (Run now), as Temporal would: its run stays `queued`, as no worker picks it up."""
         if isinstance(arg, RunInput):
             seeded_planning.record_start(lambda: _client(self._app), workflow, id, arg)
-            seeded_edit.record_start(lambda: _client(self._app), workflow, id, arg, f"example/{PROJECT}")
 
     async def list_schedules(self) -> AsyncIterator[object]:
         """List no Schedule, as a project going live reads them: no seeded home has a `.fact/schedules/`."""

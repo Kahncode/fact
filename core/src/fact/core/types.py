@@ -73,7 +73,7 @@ class WorkspaceSpec(_Model):
     # a light workspace: each repository a worktree of the runner's repository cache, after a fetch, never a fresh
     # clone; prepared past the pool's cap (`past_cap_queue`), since a person waits on it
     light: bool = False
-    # a chat's light workspace (planning, AI edit): a session folder in its pool's shared light sandbox, deleted at
+    # a chat's light workspace (planning): a session folder in its pool's shared light sandbox, deleted at
     # every end of its run (`fact.core.light_sandbox`)
     chat: bool = False
     dry: bool = False  # a dry run's: each repository cut at its `base_sha`, no remote, no GitHub token (`RunInput.dry`)
@@ -186,7 +186,7 @@ class RunInput(_Model):
     run_id: str
     project: str
     task: Task
-    # its workflow is one of fact's built-in workflows (`edit`, `analyze`, `chat`), served apart from the project's own
+    # its workflow is one of fact's built-in workflows (`edit`, `analyze`, `gate_chat`), served apart from the project's own
     # (`docs/spec/project-config.md`, Built-in workflows): its prompts are fact's, never the workspace's
     built_in: bool = False
     repos: list[RepoCheckout] = Field(default_factory=list)
@@ -239,8 +239,8 @@ class RunInput(_Model):
     choices_off: dict[str, str] = Field(default_factory=dict)
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
-    # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
-    # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
+    # the start's own context for the workflow's first session, built by the API rather than said by a person: a
+    # chat continuing its open PR gets the PR, its reviews and the conversation (`fact.api.chat_continuation`)
     opening_context: str = ""
     changes_files: bool = False  # a chat that discusses first, whose person took an ending that changes files already
     # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)

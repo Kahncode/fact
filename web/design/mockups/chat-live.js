@@ -9,7 +9,7 @@
   /** One card per chat whose turn it is, over the page: pressed, it opens the chat. */
   const READY = [
     ["Retry webhook deliveries", DATA.project, M.SAYS.yourTurn, "Gate's chat"],
-    ["Edit .fact/ of ledger", "ledger", M.SAYS.readyForPr, "AI edit: Ready for PR"],
+    ["What is out of date in .fact/?", "ledger", M.SAYS.readyForPr, "AI edit: Ready for PR"],
   ];
   const card = ([title, project, [status, word], to]) =>
     `<div class="fx-ready"${go("chat", to)}>${icon("ai")}<span class="t"><span class="h"><b>${title}</b><small>${project}</small></span><span class="m">${M.small(status)}${word}</span></span>${btn("", { variant: "ghost", size: "icon-xs", icon: "close", aria: `Dismiss ${title}` })}</div>`;
@@ -40,10 +40,12 @@
   };
 
   const SAID = "Rename Blocked to Waiting on the board, but";
+  const REFUSED = `<p class="err" role="alert">The microphone was refused: allow it for this site in your browser to dictate.</p>`;
   Object.assign(M.STATES, {
     "Your turn: back on an answered question": () => waiting(ASKED, { ask: { ...ASK, picked: 0 } }),
     "Your turn: the question folded": () => waiting(ASKED, { ask: { ...ASK, folded: true } }),
     Dictating: () => waiting(ASKED, { value: SAID, listening: "0:12" }),
+    "Dictating: microphone refused": () => waiting(ASKED, { line: REFUSED }),
     "Ready to commit: spec alone": specAlone,
     "Ready to commit: tasks and a .fact/ change": both,
     "Plan committed, its PR in review": bothDone,

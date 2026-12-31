@@ -1,8 +1,8 @@
 """
 Database text is scrubbed on write (`docs/spec/secrets.md`, Secrets are scrubbed on write: Database text).
 
-Every text and JSON column of the models is in `fact.api.scrubbed_columns`' `SCRUBBED` or `EXEMPT` (with its reason), so a
-new column is a reviewed choice; what agents and people write reaches the database scrubbed, and a person's request
+Every text and JSON column of the models is in `SCRUBBED` (`fact.api.scrubbed_columns`) or, with its reason, in `EXEMPT`
+(`fact.api.exempt_columns`), so a new column is a reviewed choice; what agents and people write reaches the database scrubbed, and a person's request
 that holds a token still succeeds.
 """
 
@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
-from fact.api import scrubbed_columns, scrubbing
+from fact.api import exempt_columns, scrubbed_columns, scrubbing
 from fact.core.access_models import User
 from fact.core.audit_models import AuditEntry
 from fact.core.db import Base
@@ -34,10 +34,10 @@ def _columns() -> list[Column]:
 def test_every_text_column_is_scrubbed_or_exempt_with_a_reason() -> None:
     assert scrubbing.unlisted(_columns()) == []
     named = {f"{c.table.name}.{c.name}" for c in _columns() if scrubbing.is_text(c)}
-    assert (scrubbed_columns.SCRUBBED | set(scrubbed_columns.EXEMPT)) - named == set(), (
+    assert (scrubbed_columns.SCRUBBED | set(exempt_columns.EXEMPT)) - named == set(), (
         "a listed column is gone: remove it"
     )
-    assert all(scrubbed_columns.EXEMPT.values()), "an exempt column needs its reason"
+    assert all(exempt_columns.EXEMPT.values()), "an exempt column needs its reason"
 
 
 def test_a_new_text_column_in_neither_list_is_caught() -> None:

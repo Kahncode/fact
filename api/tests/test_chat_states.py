@@ -3,9 +3,10 @@
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
-from chats_env import T0, add_edit, run_of, say, start_chat
+from chats_env import FACT_CHANGE, T0, add_fact_chat, run_of, say, start_chat
 from fact.core.capacity import GONE_AFTER
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Project, Run, Step
@@ -41,9 +42,9 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
         yield application
 
 
-def _doing(state: SessionState) -> WorkflowStatus:
+def _doing(state: SessionState, output: dict[str, Any] | None = None) -> WorkflowStatus:
     """Return a status whose session is in `state`; it could commit, as before its commit started."""
-    return WorkflowStatus(session=SessionStatus(stage_id="plan", state=state, can_commit=True))
+    return WorkflowStatus(session=SessionStatus(stage_id="plan", state=state, can_commit=True, output=output))
 
 
 async def _open(app: FastAPI, name: str, key: str, *, holds_slot: bool = False) -> None:
@@ -61,10 +62,11 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     results = f"fact:{PROJECT}/results-experiment.always.1"
-    edit = await add_edit(app, 1, outcome=None)
-    await say(app, await run_of(app, edit), "agent", "Its checks pass.", 6)
+    fact_chat = await add_fact_chat(app, 1, outcome=None)
+    await say(app, await run_of(app, fact_chat), "agent", "Its checks pass.", 6)
     statuses = {
         "committing": _doing(SessionState.COMMITTING),
+        "opening": _doing(SessionState.COMMITTING, {"fact_pr": {"title": "chore: a check"}}),
         "thinking": _doing(SessionState.THINKING),
         "applying": _doing(SessionState.APPLYING),
         "stopping": _doing(SessionState.STOPPING),
@@ -77,11 +79,11 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
         session.add(MirroredTask(key=results, project=PROJECT, title=results, state="open"))
     await _open(app, "results", results)
     temporal.statuses = statuses | {
-        "edit-1": _doing(SessionState.COMMITTING),
+        "fact-chat-1": _doing(SessionState.COMMITTING, FACT_CHANGE),
         "results": _doing(SessionState.COMMITTING),
     }
     asked = await start_chat(app, client, 7, said=None)  # nobody spoke in it: its workflow is not asked
-    ended = await add_edit(app, 2, outcome="stopped")
+    ended = await add_fact_chat(app, 2, outcome="stopped")
     await say(app, await run_of(app, ended), "agent", "Stopped.", 8)
 
     listed = (await client.get(CHATS)).json()
@@ -89,6 +91,7 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
     states = {chat["run_id"]: chat["state"] for chat in listed}
     assert states == {
         "committing": "committing_plan",
+        "opening": "opening_pr",
         "thinking": "answering",
         "applying": "answering",
         "stopping": "saving_draft",
@@ -96,7 +99,7 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
         "waiting": "your_turn",
         "unread": "your_turn",
         "results": "opening_pr",
-        await run_of(app, edit): "opening_pr",
+        await run_of(app, fact_chat): "opening_pr",
         asked["run"]["run_id"]: "answering",
         await run_of(app, ended): "draft",
     }

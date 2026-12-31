@@ -170,7 +170,7 @@
 
   const DISCARD = dialog(
     "Discard this draft?",
-    `<div class="stack" style="gap:8px;font-size:14px"><p>The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.</p><p class="cap" style="font-size:14px">The conversation and the runs stay, as history. You can start a new session on the task afresh.</p></div>`,
+    `<div class="stack" style="gap:8px;font-size:14px"><p>The session's work branch and its proposal are deleted, and its run ends if it is open. This cannot be undone.</p><p class="cap" style="font-size:14px">The conversation and the runs stay, as history.</p></div>`,
     btn("Cancel") + btn("Discard draft", { variant: "destructive", icon: "delete" }),
   );
 

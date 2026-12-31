@@ -89,7 +89,8 @@ async def test_a_recorded_message_is_its_runs_hint_once(app: FastAPI, client: As
             assert response.status_code == HTTPStatus.OK, response.text
 
         seen = await _until_mark(app, stream)
-    assert seen == [{"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}]
+    ids = {"id": run["id"], "project": "fact", "run": run["id"]}
+    assert seen == [{"type": "run", **ids}, {"type": "chat", **ids}]  # its page, and the cards of any other
 
 
 async def test_a_task_hints_when_what_a_page_shows_of_it_changed_and_not_when_it_was_only_read(app: FastAPI) -> None:

@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 // One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
 // task is `EditCard`, a task to close `CloseCard`. Each of the first two has the planned/ready toggle (a human task, a step only a person can take, says so instead:
 // it is never ready), its labels, priority and dependencies as chips, and a Details row at its foot that opens to its
-// body and acceptance criteria with Edit, Ask the planner about this and Remove. A change sends the whole proposal at
-// once; the planner hears of it on its next turn.
+// body and acceptance criteria with Edit, Ask the agent about this and Remove. A change sends the whole proposal at
+// once; the agent hears of it on its next turn.
 
 export interface CardProps {
   project: string;

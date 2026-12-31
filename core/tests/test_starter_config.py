@@ -24,7 +24,7 @@ def test_the_starter_is_project_yaml_extending_the_stock_and_repo_yaml_and_passe
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget"]  # one repository per project
     assert config["task_source"] == {"type": "github", "repo": "acme/widget"}  # the home's issues
     assert config["pools"] == [{"name": "default"}]  # the one Connect a runner joins
-    assert config["workflows"] == {"plan": "plan"}
+    assert config["workflows"] == {"chat": "chat"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
     assert config["classify"] == {}
 

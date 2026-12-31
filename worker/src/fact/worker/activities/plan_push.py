@@ -2,7 +2,7 @@
 The planning half of the push activities (`PushActivities` extends this class with the task branch's push).
 
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/planning-sessions.md`, The planner): nothing
-reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's
+reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, such as
 `.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
 the clones to their heads at the turn's start and pushes nothing. A chat still discussing (`read_only`) may change none. It commits what each clone holds, then pushes each
 work branch (the session's own, `fact/plan/<...>` for planning, never the task's branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
@@ -30,6 +30,7 @@ from fact.worker.activities.push_common import (
     last_attempt,
     push_checkpoint_branch,
 )
+from fact.worker.fact_change import fact_tree, spec_files
 from fact.worker.git_push import PushError, took
 from fact.worker.large_files import LargeFile, left_out_warning
 from fact.worker.path_limit import refuse_outside
@@ -47,9 +48,24 @@ class PlanPushActivities(LandPlanActivities):
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
-        limited = bool(spec.allowed_paths) or spec.read_only  # to nothing at all while a chat discusses first
-        if limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
-            return refused  # a session limited to paths (AI edit's `.fact/**`) changed another: restored, not pushed
+        result = await self._checkpointed(spec)
+        if spec.fact_home is None or result.warning is not None:
+            return result
+        return result.model_copy(update=await self._work_state(spec))
+
+    async def _work_state(self, spec: CheckpointInput) -> dict[str, object]:
+        """Read what a chat's work branches change now: its spec's files, and its home's `.fact/` (`CheckpointResult`)."""
+        files, tree = 0, ""
+        for clone in [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]:
+            home, default = clone.repo.full_name == spec.fact_home, clone.repo.default_branch
+            files += await spec_files(clone.git, default, home=home)
+            tree = await fact_tree(clone.git, default) if home else tree
+        return {"work_files": files, "fact_tree": tree}
+
+    async def _checkpointed(self, spec: CheckpointInput) -> CheckpointResult:
+        # `limited` to nothing at all while a chat discusses first
+        if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+            return refused  # a session limited to paths (such as `.fact/**`) changed another: restored, not pushed
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
         stopped = {c.repo.full_name: files for c in clones if (files := await stopped_merge(c.git)) is not None}
         open_clones = [c for c in clones if c.repo.full_name not in stopped]

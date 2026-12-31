@@ -23,7 +23,6 @@ from fact.api.quiet import QuietRepositories
 from fact.api.routers import (
     admin_halt,
     agent_docs,
-    ai_edit,
     api_tokens,
     artifacts,
     auth,
@@ -239,7 +238,6 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         results_chats,
         results_endings,
         reported_commands,
-        ai_edit,
         chat_prepare,
         project_task_labels,
         project_task_drop,

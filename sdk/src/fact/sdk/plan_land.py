@@ -16,6 +16,10 @@ Landing a planning session's spec, the first half of its commit (`fact.sdk.plann
    the commit, saying why.
 
 Each part is a step of the running action (`fact.sdk.action_steps`): `land`, `open_pr`, `merge`.
+
+With a `.fact/` change in the work branch (`fact_home`), `land_plan` pushes the spec on a branch of its own, without it.
+Once that merged, `land_plan` runs again, so the work branch holds the default branch with the spec and changes nothing
+but `.fact/`: what its PR then shows.
 """
 
 import itertools
@@ -62,9 +66,11 @@ NO_SPEC = "the spec has no change: nothing to merge"
 class PlanLanding:
     """The landing of one commit: the run, the proposal and its session's task."""
 
-    def __init__(self, run: Run, proposal: Proposal) -> None:
+    def __init__(self, run: Run, proposal: Proposal, fact_home: str | None = None) -> None:
         self.run = run
         self.proposal = proposal
+        self.fact_home = fact_home  # the home whose `.fact/` the chat may change, left out of the spec
+        self.fact_head: str | None = None  # the work branch's head while it still changes `.fact/`, as last pushed
 
     async def land(self) -> list[PRRef]:
         """Land every work branch through its PR, squash-merged once GitHub allows it; return the PRs merged."""
@@ -82,6 +88,9 @@ class PlanLanding:
                 prs = await self._open_all(pushed)
             async with actions.step("merge"):
                 if await self._merge_all(prs, pushed.branches):
+                    if pushed.fact_head is not None:
+                        await self._push()  # the work branch takes the spec from the default branch
+                        self.run.checkpoints.work_files = 0  # it changes `.fact/` alone now
                     return prs
                 await actions.skip("merge", "behind its base: the default branch is merged in again")
         msg = f"the default branch kept moving: the PR was still behind it after {LAND_ROUNDS} merges. Commit again."
@@ -92,7 +101,11 @@ class PlanLanding:
         run = self.run
         handle = await run.workspace()
         spec = LandPlanInput(
-            run_id=run.input.run_id, handle=handle, repos=list(run.input.repos), attempt=run.next_attempt(LAND_STAGE)
+            run_id=run.input.run_id,
+            handle=handle,
+            repos=list(run.input.repos),
+            fact_home=self.fact_home,
+            attempt=run.next_attempt(LAND_STAGE),
         )
         try:
             result = await run.activity(LAND_PLAN, spec, LandPlanResult)
@@ -102,6 +115,10 @@ class PlanLanding:
             raise CommitError(msg) from exc
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
+        self.fact_head = result.fact_head
+        if self.fact_home is not None and result.fact_head is not None:  # its work branch, which stays
+            run.pushed_heads.add(result.fact_head)
+            run.pushed[self.fact_home] = result.fact_head
         if result.problem is not None:
             msg = f"the commit stopped: {result.problem}"
             raise CommitError(msg, conflict=bool(result.conflict))

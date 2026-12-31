@@ -3,9 +3,9 @@
 
 The agent writes them in `chat-files/` of its workspace, beside the clones (`fact.core.chat_files`), a folder each
 interactive turn finds there (`make_folders`). Between the agent step and the reply's record, the workflow has this
-activity take the files the reply names: each is read where the workspace is, never through a link, checked (its
-format, its size, its first bytes), scrubbed when it is a text (a page, an SVG) with the secrets the runner holds, and
-uploaded under the run. One that cannot be shown comes back with why. The ids and keys are the reply's, so a retry
+activity take the files the reply names: each is read where the workspace is, never through a link, checked (its size,
+and the bytes of a picture or a page), scrubbed when it is a text with the secrets the runner holds, and uploaded under
+the run. One that cannot be shown comes back with why. The ids and keys are the reply's, so a retry
 writes the same objects again. A file the store or the scan did not take fails the attempt.
 """
 
@@ -21,11 +21,13 @@ from fact.core.artifacts import InvalidArtifactKeyError, scrubbed
 from fact.core.attached_files import CHAT_FOLDERS
 from fact.core.chat_file_inputs import StoreChatFilesInput, StoredChatFiles
 from fact.core.chat_files import (
+    ANY_TYPE,
     CHAT_FILE_MAX_BYTES,
     CHAT_FILES_DIR,
-    PAGE_TYPE,
-    SVG_TYPE,
+    PICTURE_TYPES,
+    TEXT_TYPE,
     ChatFile,
+    TextCheck,
     chat_file_key,
     file_id,
     media_type,
@@ -46,7 +48,7 @@ log = get_logger(__name__)
 MISSING = "the file is missing"
 OUTSIDE = f"not a file of {CHAT_FILES_DIR}/ itself"
 TOO_LARGE = f"larger than {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB"
-UNSUPPORTED = "not a PNG, JPEG, GIF, WebP, SVG or HTML file"
+NOT_PICTURE = "not the picture its name says"
 NOT_TEXT = "not UTF-8 text"
 BAD_NAME = "the file's name cannot be stored"
 
@@ -107,25 +109,25 @@ def _read_local(folder: Path, name: str) -> bytes:
     return data
 
 
-def _checked(data: bytes, media: str) -> bytes:
-    """Return the file when its bytes are what its name says."""
-    if media in {PAGE_TYPE, SVG_TYPE}:
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            raise _NotShownError(NOT_TEXT) from None
-        if "\x00" in text:  # UTF-16, say: a secret in it would not be found
-            raise _NotShownError(NOT_TEXT)
-        return data
-    signed = {
-        "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
-        "image/jpeg": data.startswith(b"\xff\xd8\xff"),
-        "image/gif": data.startswith((b"GIF87a", b"GIF89a")),
-        "image/webp": data[:4] == b"RIFF" and data[8:12] == b"WEBP",
-    }
-    if not signed[media]:
-        raise _NotShownError(UNSUPPORTED)
-    return data
+def _checked(data: bytes, named: str | None) -> str:
+    """Return the file's media type, when its bytes are the picture or page its name says (`named`)."""
+    if named in PICTURE_TYPES:
+        signed = {
+            "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
+            "image/jpeg": data.startswith(b"\xff\xd8\xff"),
+            "image/gif": data.startswith((b"GIF87a", b"GIF89a")),
+            "image/webp": data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+        }
+        if not signed[named]:
+            raise _NotShownError(NOT_PICTURE)
+        return named
+    check = TextCheck()
+    check.feed(data)
+    if check.is_text():
+        return named or TEXT_TYPE
+    if named is not None:  # a page in UTF-16, say: a secret in it would not be found
+        raise _NotShownError(NOT_TEXT)
+    return ANY_TYPE
 
 
 class ChatFileActivities:
@@ -159,19 +161,18 @@ class ChatFileActivities:
         """Upload one file; return its media type and stored size, or raise `_NotShownError`."""
         if "/" in name or "\\" in name or name in {".", ".."}:
             raise _NotShownError(OUTSIDE)
-        if (media := media_type(name)) is None:
-            raise _NotShownError(UNSUPPORTED)
         try:
             key = chat_file_key(spec.run_id, file, name)
         except InvalidArtifactKeyError:
             raise _NotShownError(BAD_NAME) from None
-        data = _checked(await self._read(spec.handle, name), media)
-        if media in {PAGE_TYPE, SVG_TYPE}:
+        data = await self._read(spec.handle, name)
+        media = _checked(data, media_type(name))
+        if media not in PICTURE_TYPES:  # any other file is left as it is, unless it reads as UTF-8
             data = await asyncio.to_thread(scrubbed, data, self._reporter.held())
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "file"
             await asyncio.to_thread(path.write_bytes, data)
-            if not await self._reporter.upload(key, path, scrubbed=True):  # a text is, a picture cannot be
+            if not await self._reporter.upload(key, path, scrubbed=True):  # a text is, nothing else can be
                 msg = f"uploading {CHAT_FILES_DIR}/{name} failed"
                 raise ApplicationError(msg)
         return media, len(data)

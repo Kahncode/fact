@@ -35,7 +35,15 @@ merged adds nothing (so no PR is opened again), and tasks already written are fo
 uses the run's `input`, `workspace`, `activity`, `next_attempt`, `raise_if_stopped`, `pushed_heads`, `pushed`,
 `wakes`, `actions` and `lifecycle`.
 
-An editing session commits differently (AI edit, `open_pr`): its work branch becomes a PR that a person reviews and
+A chat may change its home's `.fact/` too (`Interactive(chat_paths=True)`; `docs/spec/planning-sessions.md`, A plan with
+a `.fact/` change). The same commit then ends with one more step, `fact_pr`: the work branch, left with that change
+alone, opens as a PR under the proposal's `fact_pr`, which a person merges; the change set is `open`. No PR opens when
+the landing found the default branch has that change already. Before anything lands, the commit saves what the clones
+hold and refuses a `.fact/` that is not the one its check passed on. With no spec change and no plan it opens the PR
+alone, as an editing session does. A PR that could not be opened leaves `left`, the proposal without what was written: the session
+takes it as its own, so committing again, from a resumed draft too, only opens the PR.
+
+An editing session commits differently (a chat on results, `open_pr`): its work branch becomes a PR that a person reviews and
 merges on GitHub. fact checks nothing on it and never merges it; the run ends `succeeded` with its change set `open`.
 It uses the run's `checkpoints` and `pull_requests` too.
 """
@@ -61,6 +69,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import PRRef
     from fact.sdk.commit_error import CommitError
     from fact.sdk.component import Component
+    from fact.sdk.plan_fact_change import FACT_PR_STEP, NO_FACT_CHANGE, FactChange, fact_pr_text
     from fact.sdk.plan_land import COMMIT_STEPS, PlanLanding
 
 if TYPE_CHECKING:
@@ -74,10 +83,12 @@ class PlanningSteps(Component):
         super().__init__(run)
         self.committed_by = ""  # who pressed the last commit (`fact.sdk.interactive`), named on each task it closes
         self.writing_since: datetime | None = None  # when the run first began writing tasks (module docstring)
+        self.fact: FactChange | None = None  # set as the commit of a chat that may change `.fact/` starts
+        self.left: Proposal | None = None  # what is left to commit once the plan was written and its PR not opened
 
     async def open_pr(self, description: PRDescription) -> str:
         """
-        Open a session's work branch as a PR (AI edit's Open PR): checkpoint, push, open it; never merge it.
+        Open a session's work branch as a PR (Open PR): checkpoint, push, open it; never merge it.
 
         The checkpoint pushes what the clones hold; `pull_requests.push` pushes the work branch again, opens its PR with
         `description` (or updates the one open already: a later session on the same branch) and records the change
@@ -91,12 +102,7 @@ class PlanningSteps(Component):
         try:
             async with actions.step("save"):
                 await self._save()
-            async with actions.step("open_pr"):
-                prs = await self._push(description)
-                await actions.add_prs(prs)
-                await actions.done(
-                    "open_pr", ", ".join(f"opened #{pr.number}" for pr in prs), prs[0].url if prs else None
-                )
+            prs = await self._open("open_pr", description)
         except Exception:
             await actions.end()
             raise
@@ -104,36 +110,72 @@ class PlanningSteps(Component):
         links = ", ".join(pr.url for pr in prs)
         return f"Opened the PR: {links}. Review and merge it on GitHub; fact never merges it."
 
+    async def _open(self, step_id: str, description: PRDescription) -> list[PRRef]:
+        """Open the work branch's PR, as the action's step `step_id`."""
+        actions = self.run.actions
+        async with actions.step(step_id):
+            prs = await self._push(description)
+            await actions.add_prs(prs)
+            await actions.done(step_id, ", ".join(f"opened #{pr.number}" for pr in prs), prs[0].url if prs else None)
+        return prs
+
     async def _save(self) -> None:
-        """Checkpoint the session's work; `CommitError` when it pushed nothing for a reason (a conflict, a path)."""
+        """
+        Checkpoint the session's work; `CommitError` when it pushed nothing for a reason (a conflict, a path).
+
+        A chat's `.fact/` must still be the one its check passed on.
+        """
         checkpoints = self.run.checkpoints
         if not await checkpoints.checkpoint() and (problem := checkpoints.conflict or checkpoints.refused):
             msg = f"the work branch was not pushed: {problem}"
             raise CommitError(msg, conflict=checkpoints.conflict is not None)
+        if self.fact is not None and checkpoints.fact_tree not in {None, self.fact.checked}:
+            msg = "`.fact/` changed since it was last checked, so nothing was committed: send a message to have it checked"
+            raise CommitError(msg)
 
     async def _push(self, description: PRDescription) -> list[PRRef]:
+        fact = self.fact
         try:
+            if fact is not None:  # its task's fate is the plan's, never this PR's
+                return await self.run.pull_requests.push(description, fact.home, closes=False)
             return await self.run.pull_requests.push(description)
         except ActivityError as exc:
             self.run.raise_if_stopped()
-            msg = f"the PR was not opened: {exc.cause or exc}. Open PR again to retry."
+            msg = f"the PR was not opened: {exc.cause or exc}. Try again to open it."
             raise CommitError(msg) from exc
 
-    async def commit(self, proposal: Proposal) -> ApplyResult:
-        """Land the spec, then write the tasks (module docstring); `CommitError` when either does not finish."""
+    async def commit(self, proposal: Proposal) -> ApplyResult | str:
+        """
+        Land the spec, write the tasks, then open the `.fact/` change's PR (module docstring).
+
+        `CommitError` when a part does not finish. With only a `.fact/` change it opens the PR (`open_pr`).
+        """
+        pr = fact_pr_text(proposal) if self.fact is not None and self.fact.checked else None
+        if pr is not None and not proposal.has_plan and not self.run.checkpoints.work_files:
+            return await self.open_pr(pr)
         task_key = self.run.input.plan_task or self.run.input.task.key
         problem = subject_refusal(proposal, task_key, idea=self._idea(), human=self._human(), gate=self._gate())
         if problem is not None:
             raise CommitError(problem)
         actions = self.run.actions
-        await actions.start("Commit plan", COMMIT_STEPS)
+        await actions.start("Commit plan", (*COMMIT_STEPS, FACT_PR_STEP) if pr is not None else COMMIT_STEPS)
         try:
             async with actions.step("land"):
+                if self.fact is not None:
+                    await self._save()
                 await self._refuse_started(proposal, task_key)
-            await PlanLanding(self.run, proposal).land()
+            landing = PlanLanding(self.run, proposal, self.fact.home.full_name if self.fact is not None else None)
+            await landing.land()
             async with actions.step("tasks"):
                 result = await self._write_tasks(proposal, task_key)
                 await actions.done("tasks", _written(result))
+            if pr is not None and landing.fact_head is None:
+                await actions.skip(FACT_PR_STEP[0], NO_FACT_CHANGE)
+            elif pr is not None:
+                self.left = Proposal(fact_pr=proposal.fact_pr)
+                prs = await self._open(FACT_PR_STEP[0], pr)
+                self.left = None
+                result = result.model_copy(update={"opened": [pr.url for pr in prs]})
         except Exception:
             await actions.end()
             raise

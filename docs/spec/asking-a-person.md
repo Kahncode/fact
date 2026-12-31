@@ -74,7 +74,7 @@ The card lists the options as a chat does, the recommended one marked, and one c
 
 Every gate has **Chat**: an interactive session about its task and run, with an agent that has the task, the run's state (its steps, outputs and PRs) and the task's whole conversation.
 
-It is the [built-in](project-config.md#built-in-workflows) `chat` workflow, run on the project's runner at its cost, as an internal task of the project. It works like a [planning session](planning-sessions.md): Chat [starts it](planning-sessions.md#starting) with the click, and the agent says what it would answer and why, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
+It is the [built-in](project-config.md#built-in-workflows) `gate_chat` workflow, run on the project's runner at its cost, as an internal task of the project. It works like a [planning session](planning-sessions.md): Chat [starts it](planning-sessions.md#starting) with the click, and the agent says what it would answer and why, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
 
 The agent reads the code on the run's branch and changes nothing on it. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
 

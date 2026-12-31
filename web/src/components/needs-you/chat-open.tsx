@@ -1,13 +1,12 @@
-import { Link } from "@tanstack/react-router";
-
+import { ChatLink } from "@/components/chats/chat-link";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { DiscardButton } from "@/components/plan/session-actions";
+import { DiscardDraftButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 
 // A forgotten chat's card (`chat_open`, docs/spec/ui-inbox.md, Needs you card): a chat nobody wrote in for 24 hours
 // keeps a ready task from starting. Open chat goes back to it; Discard chat deletes its draft, once confirmed
-// (`DiscardButton`), which settles the chat and lets the scheduler start the task. The card leaves by itself once
+// (`DiscardDraftButton`), which settles the chat and lets the scheduler start the task. The card leaves by itself once
 // someone writes in the chat, the chat is settled, or the task starts or is no longer ready.
 
 const WHY =
@@ -17,13 +16,15 @@ export function ChatOpenCard({ project, taskKey }: { project: string; taskKey: s
   return (
     <NeedsYouCard
       reason={WHY}
-      more={<DiscardButton project={project} taskKey={taskKey} label="Discard chat" size="sm" />}
+      more={
+        <DiscardDraftButton project={project} taskKey={taskKey} label="Discard chat" size="sm" />
+      }
     >
       <Button size="sm" asChild>
-        <Link to="/projects/$project/chats/$key" params={{ project, key: taskKey }}>
+        <ChatLink project={project} chatKey={taskKey}>
           <Icon name="ai" />
           Open chat
-        </Link>
+        </ChatLink>
       </Button>
     </NeedsYouCard>
   );

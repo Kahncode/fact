@@ -22,9 +22,9 @@ from fact.core.gates import SessionState, SessionStatus
 from fact.core.models import Run
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-WORKFLOW = "plan"
-STAGE = "plan"
-MANIFEST = [{"id": STAGE, "label": "Plan", "executor": "agent"}]
+WORKFLOW = "chat"
+STAGE = "chat"
+MANIFEST = [{"id": STAGE, "label": "Chat", "executor": "agent"}]
 # before Insights' 30 days and the history's days, so the seeded numbers stay as they were
 DAY = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(days=40)
 PROPOSAL: dict[str, Any] = {

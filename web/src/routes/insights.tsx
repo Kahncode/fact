@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 
 import { projectInsightsQuery, workflowInsightsQuery } from "@/api/insight-queries";
 import { projectWorkflowsQuery } from "@/api/queries";
@@ -17,6 +18,7 @@ import {
   type InsightsSearch,
   type Range,
 } from "@/lib/insights";
+import { useSwitched } from "@/lib/switched";
 import { useNow } from "@/lib/use-now";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/ui-insights.md, Insights; Insights
@@ -174,6 +176,18 @@ function WorkflowBody({
   );
 }
 
+/** Whether a switch of project carried over a workflow this project turns out not to have. */
+function useLacksWorkflow(project: string, workflow: string | undefined): boolean {
+  const switched = useSwitched(project);
+  // the sidebar's own read
+  const { data, isSuccess } = useQuery({
+    ...projectWorkflowsQuery(project),
+    enabled: switched && workflow !== undefined,
+  });
+  if (!switched || workflow === undefined || !isSuccess) return false;
+  return !data.workflows.some((known) => known.name === workflow);
+}
+
 export function InsightsPage({
   project,
   search,
@@ -186,6 +200,9 @@ export function InsightsPage({
   const range = search.range ?? DEFAULT_RANGE;
   const ranges = <Ranges search={search} onSearchChange={onSearchChange} />;
   const sidebar = <Dashboards project={project} search={search} />;
+  if (useLacksWorkflow(project, search.workflow)) {
+    return <Navigate to={INSIGHTS} params={{ project }} search={{ range: search.range }} replace />;
+  }
   if (search.workflow) {
     // a workflow's dashboard opens a stage in the split view, so it lays the page out itself
     return (

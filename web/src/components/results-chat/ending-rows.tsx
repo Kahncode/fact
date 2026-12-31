@@ -3,6 +3,7 @@ import type { ResultsChat } from "@/api/results-chat-queries";
 import { ActionRow } from "@/components/plan/action-row";
 import type { TimedRow } from "@/components/plan/conversation";
 import { SubjectLink } from "@/components/results-chat/subject-link";
+import { ANSWER_WORDS } from "@/lib/chat-commit";
 import { ENDINGS } from "@/lib/results-chat";
 
 // The ending the person took, as a row of the conversation at its time: the agent was told to go on, or the runs it
@@ -24,9 +25,9 @@ function row(chat: ResultsChat, message: Message): TimedRow {
     node: (
       <ActionRow
         outcome="done"
-        heading={starts ? ENDINGS[starts.name].label : message.body}
+        words={{ ...ANSWER_WORDS, done: starts ? ENDINGS[starts.name].label : message.body }}
         steps={[step]}
-        words={
+        said={
           starts && (
             <>
               {message.body}:{" "}

@@ -2,23 +2,32 @@ import { LoaderCircle } from "lucide-react";
 import { useContext, useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { Dialog } from "@/components/ui/dialog";
+import {
+  DownloadLink,
+  FileTools,
+  FileView,
+  FullScreenButton,
+  SANDBOX,
+} from "@/components/plan/file-view";
+import { TextFile } from "@/components/plan/text-file";
 import {
   chatFileAddress,
   chatFileName,
   InLinkContext,
+  PAGE,
   ReplyContext,
+  TEXT,
   type ChatFile as File,
 } from "@/lib/chat-files";
+import { formatBytes } from "@/lib/format";
 import type { IconName } from "@/lib/icons";
+import { cn } from "@/lib/utils";
 
-// An image of a text's markdown. In an agent's reply (docs/spec/chat-files.md) only the message's own files are drawn,
-// a picture or a page, each opening full screen; any other image is a link, never loaded. A page is untrusted: its
-// frame's sandbox lets its scripts run and nothing else, so never add to it. Markdown puts an image inside a paragraph,
+// An image of a text's markdown. In an agent's reply (docs/spec/chat-files.md) only the message's own files show:
+// a picture, a page or a text, each opening full screen (`file-view`), or any other file, downloaded. Any other image is
+// a link, never loaded. Markdown puts an image inside a paragraph,
 // so all here is phrasing content (`span`, not `figure` or `div`).
 
-const PAGE = "text/html";
-const SANDBOX = "allow-scripts";
 const FRAME = "overflow-hidden rounded-md border bg-paper";
 const PRESSED = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
@@ -81,42 +90,17 @@ function PagePreview({ address, caption }: { address: string; caption: string })
   );
 }
 
-/** The file full screen, where a page can be used. Escape closes it until the page itself has the focus: Close stays. */
-function FullScreen({
-  address,
-  caption,
-  page,
-  onClose,
-}: {
-  address: string;
-  caption: string;
-  page: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog title={caption} size="full" onClose={onClose}>
-      {page ? (
-        <iframe
-          src={address}
-          title={caption}
-          sandbox={SANDBOX}
-          className="min-h-0 w-full flex-1 bg-paper"
-        />
-      ) : (
-        <img src={address} alt={caption} className="min-h-0 w-full flex-1 object-contain p-4" />
-      )}
-    </Dialog>
-  );
-}
-
+/** A picture or a page, in place: pressed, or by its button, it opens full screen. */
 export function Drawn({
   address,
+  name,
   caption,
-  page,
+  view,
 }: {
   address: string;
+  name: string;
   caption: string;
-  page: boolean;
+  view: "picture" | "page";
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -127,35 +111,39 @@ export function Drawn({
   };
   return (
     <span role="figure" aria-labelledby={id} className="flex flex-col items-start gap-1">
-      {page ? (
-        <span className={`relative block w-full ${FRAME}`}>
-          <PagePreview address={address} caption={caption} />
-          {/* over the frame, not around it: a button may hold no frame */}
+      <span className={cn("relative block", view === "page" ? "w-full" : "max-w-full")}>
+        {view === "page" ? (
+          <span className={`block w-full ${FRAME}`}>
+            <PagePreview address={address} caption={caption} />
+            {/* over the frame, not around it: a button may hold no frame */}
+            <button
+              type="button"
+              aria-label={label}
+              onClick={show}
+              className={`absolute inset-0 rounded-md ring-inset ${PRESSED}`}
+            />
+          </span>
+        ) : (
           <button
             type="button"
             aria-label={label}
             onClick={show}
-            className={`absolute inset-0 rounded-md ring-inset ${PRESSED}`}
-          />
-        </span>
-      ) : (
-        <button
-          type="button"
-          aria-label={label}
-          onClick={show}
-          className={`block max-w-full ${FRAME} ${PRESSED}`}
-        >
-          <img src={address} alt={caption} loading="lazy" className="block h-auto max-w-full" />
-        </button>
-      )}
+            className={`block max-w-full ${FRAME} ${PRESSED}`}
+          >
+            <img src={address} alt={caption} loading="lazy" className="block h-auto max-w-full" />
+          </button>
+        )}
+        <FileTools>
+          <FullScreenButton of={caption} onClick={show} />
+        </FileTools>
+      </span>
       <span id={id} className="text-xs wrap-anywhere text-muted-foreground">
         {caption}
       </span>
       {open && (
-        <FullScreen
-          address={address}
-          caption={caption}
-          page={page}
+        <FileView
+          title={caption}
+          shown={{ view, address, name }}
           onClose={() => {
             setOpen(false);
           }}
@@ -165,12 +153,53 @@ export function Drawn({
   );
 }
 
-/** What stands for a file of a recorded reply that is not drawn; undefined when it is. */
+/** Any other file: its name and size, with Download. */
+function OtherFile({ file, address, caption }: { file: File; address: string; caption: string }) {
+  const id = useId();
+  return (
+    <span role="figure" aria-labelledby={id} className="flex flex-col gap-1">
+      <span className="flex items-center gap-3 rounded-md border bg-paper py-2 pr-2 pl-3 text-sm">
+        <Icon name="file" className="text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
+          <span id={id}>{file.name}</span>
+          {file.size != null && (
+            <span className="text-xs text-muted-foreground">{formatBytes(file.size)}</span>
+          )}
+        </span>
+        <DownloadLink
+          address={address}
+          name={file.name}
+          label={`Download ${file.name}`}
+          className="max-lg:size-11"
+        />
+      </span>
+      {caption !== file.name && (
+        <span className="text-xs wrap-anywhere text-muted-foreground">{caption}</span>
+      )}
+    </span>
+  );
+}
+
+/** What stands for a file of a recorded reply that has nothing to show; undefined when it has. */
 function notDrawn(file: File | undefined, deleted: boolean) {
   if (file?.problem) return { why: `Not shown: ${file.problem}`, icon: "error" } as const;
   if (deleted) return { why: "File deleted", icon: "delete" } as const;
-  const drawn = file?.media_type === PAGE || file?.media_type?.startsWith("image/");
-  return drawn ? undefined : ({ why: "Not shown", icon: "error" } as const);
+  return file?.media_type ? undefined : ({ why: "Not shown", icon: "error" } as const);
+}
+
+/** A file of a recorded reply, as its format shows. */
+function Shown({ file, address, caption }: { file: File; address: string; caption: string }) {
+  if (file.media_type === TEXT) return <TextFile file={file} address={address} caption={caption} />;
+  if (file.media_type === PAGE || file.media_type?.startsWith("image/"))
+    return (
+      <Drawn
+        address={address}
+        name={file.name}
+        caption={caption}
+        view={file.media_type === PAGE ? "page" : "picture"}
+      />
+    );
+  return <OtherFile file={file} address={address} caption={caption} />;
 }
 
 /** An image that is no file of the reply: a link to it, or its words alone inside a link or without an address. */
@@ -196,11 +225,5 @@ export function MarkdownImage({ src, alt = "", title }: ComponentProps<"img">) {
   const none = notDrawn(file, reply.files_deleted);
   if (none) return <NotDrawn caption={caption} {...none} />;
   if (!file) return null;
-  return (
-    <Drawn
-      address={chatFileAddress(reply, file)}
-      caption={caption}
-      page={file.media_type === PAGE}
-    />
-  );
+  return <Shown file={file} address={chatFileAddress(reply, file)} caption={caption} />;
 }

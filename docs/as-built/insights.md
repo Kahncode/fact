@@ -14,7 +14,7 @@ Why: those unused columns are about 85% of a step row, which made Insights one o
 
 An open page, and a project's Home, refresh the numbers at most once every 5 minutes, and only when a run changed ([live updates](web-app.md#live-updates)).
 
-A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results) included, with their cost. One workflow's numbers count that workflow's runs alone.
+A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (an analysis, a gate's chat, a chat on results) included, with their cost. One workflow's numbers count that workflow's runs alone.
 
 ## What a run counts as
 
@@ -79,7 +79,11 @@ The headline and the stages count the runs created in the window; the days count
 
 A workflow version is the shape of a run's recorded stages: each stage's id, executor and the stage it loops to, in order, labels left out. A worker build would not do: it changes with every commit, which says nothing about the workflow.
 
-Versions are numbered from 1 by each shape's first run over the workflow's whole history, so a version keeps its number whatever the window. The history is read on every request. A run that recorded no stages has no version.
+Versions are numbered from 1 by each shape's first run over the workflow's whole history, so a version keeps its number whatever the window. Runs created at the same time are ordered by id.
+
+SQL groups the workflow's runs by `runs.manifest_shape`, the hash of the shape, on every request. `read_history` (`api/src/fact/api/insight_versions.py`) gets one row per version: its first and last run's time and its newest run's stages, for the labels. A window's run is matched to its version by its own `manifest_shape`. A long history therefore sends no more than a short one with as many versions.
+
+A run with no `manifest_shape` has no version: it recorded no stages, or it ran before the column existed (2026-12-25). Those older runs are not backfilled, so a version's number and first run count only the runs since.
 
 The versions with a run in the window are listed, the newest first, each with its first and last run, the stages it added and removed, its success rate, its median time and its attempts per stage.
 
@@ -110,7 +114,7 @@ The count of every match is in the `X-Total-Count` header, which leaves the answ
 | `bucket`, `merge`, `failed_stage` | as defined above |
 | `needed_person` | finished runs a person acted on; `false` is finished runs no one did |
 | `stage`, with `attempts`, `min_attempts`, `max_attempts` | runs that reached the stage; the counts need a stage (422) |
-| `version` | one version; needs one workflow and a project (422) |
+| `version` | one version, by its `manifest_shape`; needs one workflow and a project (422) |
 | `since`, `until` | created in the window |
 | `merged_since`, `merged_until`, `merged_by` | change set merged in the window, with a person or without |
 | `ended_since`, `ended_until` | ended in the window |

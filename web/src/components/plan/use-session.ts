@@ -3,19 +3,13 @@ import { useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { runChoicesQuery } from "@/api/chat-choice-queries";
-import {
-  conversationQuery,
-  sessionQuery,
-  useCancelQueued,
-  usePause,
-  useSendMessage,
-} from "@/api/planning-queries";
+import { useConversation } from "@/api/conversation-queries";
+import { sessionQuery, useCancelQueued, usePause, useSendMessage } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
 import { Refusal } from "@/api/refusal";
 import { isSaid, type StartedChat } from "@/api/started-chats";
 import type { SentMessage } from "@/components/plan/conversation";
 import { useAttachments } from "@/components/plan/use-attachments";
-import { useComposing } from "@/components/plan/use-composing";
 import {
   openQuestions,
   sameAnswers,
@@ -24,10 +18,10 @@ import {
 } from "@/lib/chat-questions";
 import { chatState } from "@/lib/chat-state";
 
-// What a session page holds of its run, whatever its variant (planning, AI edit): the run, its interactive step's live
-// state, the conversation, the composer's text and model pick, and Send (a message shown at once, pending, until the conversation or
-// the session's queue holds it; a refused one is taken back into the composer, its reason shown), Cancel of a queued
-// message and Pause. The variant adds its panel and its commit.
+// What a chat's page holds of its run: the run, its interactive step's live state, the conversation, the composer's text
+// and model pick, and Send (a message shown at once, pending, until the conversation or the session's queue holds it; a
+// refused one is taken back into the composer, its reason shown), Cancel of a queued message and Pause. What the chat
+// holds is `useOpenChat`'s.
 
 type Message = Schemas["MessageOut"];
 
@@ -42,9 +36,8 @@ interface Pending extends SentMessage {
 
 /**
  * The session, in `project`, of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
- * until the run itself is read. `withChoices`: the chat may offer choices of model (planning's; AI edit and a gate's
- * chat offer none). `started`: the first message that just started the run, shown until the conversation records it.
- * `handed`: what a button asked, nothing sent: its composer takes it.
+ * until the run itself is read. `withChoices`: the chat may offer choices of model (a gate's chat and one on results
+ * offer none). `started`: the first message that just started the run, shown until the conversation records it.
  */
 export function useSession(
   project: string,
@@ -52,21 +45,20 @@ export function useSession(
   status: string | undefined,
   withChoices = false,
   started?: StartedChat,
-  handed?: string,
 ) {
   const id = runId ?? "";
   const run = useQuery({ ...runQuery(id), enabled: runId !== undefined });
   const going = runId !== undefined && (run.data?.status ?? status) !== "finished";
   const session = useQuery(sessionQuery(id, going));
   const live = going ? session.data : undefined;
-  const conversation = useQuery({ ...conversationQuery(id), enabled: runId !== undefined });
+  const conversation = useConversation(runId);
   const send = useSendMessage(id);
   // the model picker's: the chat's choices, and the person's pick, which goes with each message from the next on
   const choices = useQuery({ ...runChoicesQuery(id), enabled: going && withChoices });
   const [picked, setPicked] = useState<string>();
   const cancel = useCancelQueued(id);
   const pause = usePause(id);
-  const [composing, setComposing] = useComposing(handed);
+  const [composing, setComposing] = useState("");
   const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>

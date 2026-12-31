@@ -17,8 +17,6 @@ export interface State {
   visibility?: Schemas["ProjectDetail"]["visibility"];
   /** The repositories the API finds not public when asked to make the project public. */
   privateRepos?: string[];
-  /** The project's current AI edit. */
-  edit?: Schemas["CurrentEdit"];
   /** What the project spent today of its daily budget; without it the API gives none. */
   spend?: Pick<Spend, "budget_usd" | "spent_usd" | "held">;
   calls: string[];
@@ -67,8 +65,8 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       ],
     },
     {
-      name: "plan",
-      path: ".fact/workflows/plan.yaml",
+      name: "chat",
+      path: ".fact/workflows/chat.yaml",
       base: { name: "stock", repo: "acme/fact", ref: "c79323c" },
       change_sets: [],
     },
@@ -114,19 +112,10 @@ export function serve(state: State) {
       state.visibility = visibility;
       return response(200).json(current());
     }),
-    http.get("/api/v1/projects/{project}/edit", ({ response }) =>
-      response(200).json(state.edit ?? { state: "none" }),
-    ),
-    http.post("/api/v1/projects/{project}/edit", async ({ request, response }) => {
-      const { message } = await request.json();
-      state.calls.push(`edit "${message}"`);
-      const run = {
-        run_id: "r-edit",
-        workflow_id: "w",
-        workflow_type: "edit",
-        project: "acme",
-      };
-      return response(201).json({ key: "fact:acme/edit-1", run, resumed: false });
+    http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
+      state.calls.push(`chat "${(await request.json()).message}"`);
+      const run = { run_id: "r-chat", workflow_id: "w", workflow_type: "chat", project: "acme" };
+      return response(201).json({ key: "fact:acme/plan-7", run });
     }),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),

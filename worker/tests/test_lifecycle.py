@@ -95,7 +95,7 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_and_tells_no_one()
 
 
 async def test_a_run_that_ends_with_its_pr_open_holds_its_task() -> None:
-    """An editing session's open PR holds nothing (`test_edit_workflow`); any other does."""
+    """An editing session's open PR holds nothing (`test_results_workflow`); any other does."""
     fakes = FakeActivities()
 
     result = await _run(fakes, LeavesPrOpen, "run-leaves-pr-open")

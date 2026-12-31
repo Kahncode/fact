@@ -60,6 +60,8 @@ class OpenChangeSetInput(_Input):
     classification: Classification | None = None  # once classified: the PR description's `## Review` section
     run_url: str = ""
     attempt: int = 1  # of stage `open_pr`: a CI fix pushes and updates the PR again as the next attempt
+    repo: str | None = None  # the repository to open it in; None: the workspace's only one
+    closes: bool = True  # merging it does the task (`Closes owner/repo#12`); False: it only links it
 
 
 class UpdateChangeSetInput(_Input):

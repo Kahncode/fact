@@ -4,7 +4,7 @@ A new project's starter `.fact/`: `project.yaml` extending the stock and `repo.y
 Onboarding's prompt gives them to the person's agent written out (`fact.api.routers.project_onboarding`).
 `project.yaml` has `extends: stock` (the project's workflows, hooks and prompts are fact's own, `docs/spec/project-config.md`, Shared workflows) and
 New project's choices: the home its one repository, its issues the tasks or none, one runner pool `default` with no
-type (how it runs is its runners' own), `workflows.plan: plan`, the default `planning.direct_paths` and an empty
+type (how it runs is its runners' own), `workflows.chat: chat`, the default `planning.direct_paths` and an empty
 `classify:`. `repo.yaml` is `starter/repo.yaml`, beside this module: the commands, empty, for the agent to fill in.
 """
 
@@ -39,7 +39,7 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["repositories"] = [{"full_name": spec.home, "role": HOME_ROLE, "default_branch": spec.default_branch}]
     if (tasks := choices.task_repository(spec.home)) is not None:
         config["task_source"] = {"type": "github", "repo": tasks}
-    config["workflows"] = {"plan": "plan"}
+    config["workflows"] = {"chat": "chat"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     # the project's own pool, which Connect a runner joins; how it runs is the runner's own, which `fact runner join` asks
     config["pools"] = [{"name": SCAFFOLD_POOL}]

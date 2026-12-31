@@ -206,15 +206,25 @@ async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_
     assert not github.paths("GET", "/repos/acme/app/pulls/5")  # recorded ended: not read again
 
 
-@pytest.mark.parametrize(("ended", "reason"), [("merged", "completed"), ("closed", "dropped")])
-async def test_an_ai_edits_session_task_closes_once_its_pr_merged_or_closed_without_a_sync_pass(
-    app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, ended: str, reason: str
+@pytest.mark.parametrize(
+    ("name", "planned", "ended", "reason"),
+    [
+        ("plan-1", False, "merged", "completed"),  # the project's chat, its `.fact/` change alone
+        ("plan-1", False, "closed", "dropped"),
+        ("plan-1", True, "closed", "completed"),  # with a plan, which was written
+    ],
+)
+async def test_a_chats_session_task_closes_once_its_pr_merged_or_closed_without_a_sync_pass(  # noqa: PLR0913 - its end
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, name: str, planned: bool, ended: str, reason: str
 ) -> None:
-    key = "fact:issues/edit-1"
+    key = f"fact:issues/{name}"
     async with app.state.sessions() as session:
-        await create_internal_task(session, "issues", "edit-1", title="Edit", body="", work_type="chore")
+        await create_internal_task(session, "issues", name, title="Edit", body="", work_type="chore")
     edit = {"workflow_id": "wf-edit", "project": "issues", "task_key": key, "workflow_type": "edit"}
     run_id = await _ended_with_prs_open(client, 5, run=edit)
+    if planned:
+        async with app.state.sessions() as session, session.begin():
+            session.add(RunOutputRow(run_id=run_id, key="tasks", output_type="tasks", data={"created": {}}))
     await _sync(app, github)  # its PR open: the task stays open
 
     github.pulls[5] = ended

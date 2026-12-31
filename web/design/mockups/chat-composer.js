@@ -76,9 +76,9 @@
     const more = rows.length ? moreBtn({ rows, start: true, top: true, open: o.moreOpen }) : "";
     const model = o.model && !o.off ? picker(o.model === "open", o.readOnly) : "";
     const send = o.listening ? btn("Stop", { variant: "default", icon: "stop" }) : btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
-    const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
+    const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the agent…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     const tip = o.readOnly ? `<div class="mk-float" style="bottom:calc(100% - 4px);right:0"><span class="fx-tip" role="tooltip">${READ_ONLY}</span></div>` : "";
-    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}${dictate(o, off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
+    return `<form class="fx-composer" aria-label="Message the agent" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}${dictate(o, off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
   }
   /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), Attach, Dictate, the commit and Send. */
   function phoneComposer(o = {}) {
@@ -86,7 +86,7 @@
     const more = o.more === false ? "" : btn("", { size: "icon", icon: "actions", aria: "More actions", disabled: off });
     const commitBtn = o.commit ?? btn("Commit plan", { size: "sm", icon: "done", disabled: true });
     const send = o.listening ? btn("", { size: "icon", variant: "default", icon: "stop", aria: "Stop dictating" }) : btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off || o.sendOff });
-    const field = `<textarea class="fx-field" rows="1" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
+    const field = `<textarea class="fx-field" rows="1" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the agent…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}${dictate(o, off)}<span class="gap"></span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
   }
   /** The model picker as the narrow layout's sheet. */

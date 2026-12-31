@@ -4,14 +4,12 @@ Chats on results (`docs/spec/experiments.md`, A chat on the results): a comparis
 A person talks a subject through with an agent that has read its results, and may decide there. The chat's task is an
 internal task of the subject's project, `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks`), whose
 workflow is fact's built-in `results`; its runs are the project's own (`runs.built_in`). A subject has one chat at a
-time, its newest open task (`open_chat`), in one of an AI edit's states (`fact.api.ai_edit.Edit`): `none`, `running`,
-`draft`, `open_pr`, or `ended` once its task closed: its PR merged or closed, it was discarded, or the runs it asked
-for started. The next chat of the subject is a new task, so on a work branch of its own.
+time, its newest open task (`open_chat`), in one of the states of `fact.api.results_chat_states`. Its task closes once its
+PR merged or closed, it was discarded, or the runs it asked for started. The next chat of the subject is a new task, so on a work branch of its own.
 
 The ending its agent proposes and the one a person took are in `fact.api.results_endings`.
 """
 
-from fact.api.ai_edit import CREATE_ATTEMPTS, Edit, ended_edit, open_edit
 from fact.api.benchmark_tasks import benchmark_task
 from fact.api.experiments import declared, exposed_names
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
@@ -38,6 +36,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
+
+CREATE_ATTEMPTS = 3
 
 
 async def comparison_of(session: AsyncSession, project: Project, name: str) -> Comparison:
@@ -84,11 +84,6 @@ async def open_chat(session: AsyncSession, project: str, subject: ResultsSubject
         .options(undefer(MirroredTask.body))
     )
     return await session.scalar(query)
-
-
-async def chat_state(session: AsyncSession, project: str, task: MirroredTask) -> Edit:
-    """Read where the chat of `task` is (module docstring)."""
-    return await (open_edit(session, project, task) if task.state == "open" else ended_edit(session, task))
 
 
 async def create_chat(

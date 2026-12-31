@@ -54,7 +54,7 @@ async def test_a_home_extending_stock_runs_facts_own_workflows_prompts_and_route
     loaded = await load_project(_project(), "acme/home", runner.remote_url, settings.pinned_dir, factory)
 
     assert loaded.home_sha == sha
-    assert {"Standard", "Plan"} <= {cls.__name__ for cls in loaded.workflows}
+    assert {"Standard", "Chat"} <= {cls.__name__ for cls in loaded.workflows}
     assert "route" in loaded.hooks
     assert (loaded.checkout / ".fact" / "prompts" / "implement.md").is_file()  # fact's prompts at the factory SHA
     assert loaded.base is not None

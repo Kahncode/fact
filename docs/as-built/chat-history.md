@@ -6,7 +6,7 @@ How the API lists and searches the chats that ended. The list they leave, and a 
 
 `GET /projects/{project}/chat-history` and `GET /chat-history` list the chats that ended, under the access rules of the two lists, newest ended first ([the design](../spec/chat-history.md)). `limit` (30 by default) sets the page, `more` says whether others follow, and `after`, the `run_id` of the last row, starts the next page. Why a cursor and not an offset: a chat that ends while the person scrolls would shift every page by one.
 
-What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`api/src/fact/api/chat_rule.py`), conditions on a run that both lists select on. A task is one row, by the last session run of its newest chat that was not discarded, whatever ran on it since, and has none while a chat is open on it. Discard marks only the run it ends, so a draft that a later, discarded run went on with counts as discarded too. A row appears once its session's run has ended.
+What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`api/src/fact/api/chat_rule.py`), conditions on a run that both lists select on. A task is one row, by the last session run of its newest chat that was not discarded, whatever ran on it since, and has none while a chat is open on it. Discard marks only the run it ends, so a draft that a later, discarded run went on with counts as discarded too. A row appears once its session's run has ended. A committed chat whose `.fact/` PR is open stays open, in review, until the PR merges or closes, even when its plan closed or started its task.
 
 ## How a chat ended
 
@@ -15,9 +15,11 @@ What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`
 | `planned`, `updated`, with their `count` | the run's `tasks` output, once it succeeded: the tasks created, else those edited |
 | `committed` | a run that succeeded and created or edited no task, one whose plan only closed tasks included |
 | `answered` | its `proposal` output's state |
-| `pr_merged`, `pr_closed` | an AI edit's or a results chat's newest change set, which an earlier session of the chat may have opened |
+| `pr_merged`, `pr_closed` | a results chat's newest change set, which an earlier session of the chat may have opened; any other chat's, when its run has no `tasks` output: it committed a `.fact/` change alone |
 | `runs_started` | a results chat's `ending` output |
 | `closed` | none of these |
+
+A chat that ended by its PR alone is tagged `AI edit`, whatever button opened it; a gate's keeps `gate` and one on results `improve`.
 
 ## The search
 
