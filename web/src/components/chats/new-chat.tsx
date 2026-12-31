@@ -100,7 +100,7 @@ export function NewChatPicker() {
           title={LABEL}
           project={prompt.project}
           chat={{ chat: "plan" }}
-          why={prompt.why && `${prompt.why} Here is the prompt for your own agent instead.`}
+          why={prompt.why}
           onClose={() => {
             setPrompt(undefined);
           }}

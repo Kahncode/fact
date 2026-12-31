@@ -127,7 +127,7 @@ The banner's line says that the newest `.fact/` is refused, the file and line, a
 
 - The file and line are a link: to the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
 - **Fix with AI** opens [AI edit](ui-chats.md) with its first message [sent with the click](planning-sessions.md#starting): the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
-- Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, only With your agent is offered.
+- Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, the button gives that prompt, with no choice to make.
 
 Fixed means that `fact-check` passes, the sandbox builds, and the range includes the factory's version with the workflows passing the check at it.
 

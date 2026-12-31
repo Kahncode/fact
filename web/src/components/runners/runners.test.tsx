@@ -153,7 +153,7 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
   renderWithRouter(<RunnersSection project={PROJECT} />);
 
   expect(await screen.findByText("No runner pool yet")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Fix with AI with your agent" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Fix with AI" })).toBeEnabled();
 });
 
 test("a runner whose slots other projects use too says so, without naming them", async () => {

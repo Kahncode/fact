@@ -22,14 +22,19 @@ const MK_CHATS = {
   const listOnly = (inner) => `<div class="fx-chatsview"><aside class="fx-chatlist" aria-label="Chats">${inner}</aside></div>`;
   const ERROR = "Could not load the chats: the API did not answer.";
 
-  // New chat's own states, on the list: its menu, its main part giving the prompt, and its menu while no runner is there.
+  // New chat's own states, on the list: its menu, its main part giving the prompt, and the prompt while no runner is there.
   const STARTS = {
     "New chat: where it runs": { menu: {} },
     "New chat: with your agent remembered": { agent: true, menu: { agent: true } },
-    "New chat: no runner connected": { agent: true, menu: { off: NO_RUNNER } },
+    "New chat: no runner connected": { only: true },
     "New chat: the prompt": { agent: true },
   };
-  const PROMPT = "New chat: the prompt";
+  const PROMPTED = {
+    "New chat: the prompt": () => agentDialog("New chat"),
+    "New chat: no runner connected": () => agentDialog("New chat", "chat", NO_RUNNER),
+  };
+  // Home's asks for the project first, so its button cannot know yet that fact cannot run the chat
+  const startOf = (state, home) => (home && STARTS[state]?.only ? {} : STARTS[state]);
 
   // The History's states: the chats that ended, a search of them that finds some, one that finds none, and none ended yet.
   const HISTORY = {
@@ -54,8 +59,8 @@ const MK_CHATS = {
     if (HISTORY[state]) return M.view(M.chatList({ home, filter: "History", ...HISTORY[state] }), M.none());
     if (GOING[state]) return M.view(M.chatList({ home, ...M.openRow(GOING[state]) }), M.open(GOING[state], home));
     const picking = state === "New chat: which project";
-    const listed = M.chatList({ home, opened: "c-12", picking, start: STARTS[state] });
-    return M.view(listed, M.open("Your turn with a question", home)) + (state === PROMPT ? agentDialog("New chat") : "");
+    const listed = M.chatList({ home, opened: "c-12", picking, start: startOf(state, home) });
+    return M.view(listed, M.open("Your turn with a question", home)) + (PROMPTED[state]?.() ?? "");
   }
 
   const PICK = sheet([{ title: "Which project?" }, { html: '<div class="it"><span>atlas</span></div>' }, { html: '<div class="it"><span>ledger</span></div>' }], "Which project?");
@@ -68,9 +73,9 @@ const MK_CHATS = {
     if (state === "Nobody waiting") return M.phoneList({ home, filter: "Your turn", nobody: true });
     if (HISTORY[state]) return M.phoneList({ home, filter: "History", ...HISTORY[state] });
     if (GOING[state]) return M.phoneList({ home, ...M.openRow(GOING[state]) });
-    const { agent, menu: places } = STARTS[state] ?? {};
-    const over = state === "New chat: which project" ? PICK : state === PROMPT ? agentDialog("New chat") : places ? placesSheet(places) : "";
-    return M.phoneList({ home, start: { agent } }) + over;
+    const { menu: places, ...start } = startOf(state, home) ?? {};
+    const over = state === "New chat: which project" ? PICK : PROMPTED[state] ? PROMPTED[state]() : places ? placesSheet(places) : "";
+    return M.phoneList({ home, start }) + over;
   }
 
   screen({

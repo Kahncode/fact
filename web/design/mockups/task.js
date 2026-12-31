@@ -8,7 +8,7 @@
   const RUN_NOW_OFF = B("Run now", "start", "default", { disabled: true });
   const CHAT = split("Chat", { to: ["chat"] });
   /** Chat in a sheet of actions: a row per choice, as a menu has no room to open there. */
-  const CHAT_ROWS = [["ai", "Chat"], ["yourAgent", "Chat with your agent"]];
+  const CHAT_ROWS = [["ai", "Chat"], ["yourAgent", "Copy prompt"]];
   const MANY = Array.from({ length: 12 }, (_, n) => `#${246 + n}`);
   const DROP = ["drop", "Drop", true];
   const MARK_READY = B("Mark ready", "ready");

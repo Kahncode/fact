@@ -97,7 +97,7 @@
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },
     "Workflow code error, whole": { html: H.problems(["codeError"], { whole: true }), q: "paused" },
     "Newest .fact/ refused": { html: H.BANNERS.refused, q: "busy" },
-    "Fix with AI: no runner connected": { html: H.problems(["refused"], { start: { agent: true, menu: { off: NO_RUNNER, end: true } } }), phone: H.problems(["refused"], { start: { agent: true } }), q: "busy", sheet: { off: NO_RUNNER } },
+    "Fix with AI: no runner connected": { html: H.problems(["refused"], { start: { only: true } }), q: "busy", over: agentDialog("Fix with AI", "fix", NO_RUNNER) },
     "Fix with AI: the prompt": { html: H.problems(["refused"], { start: { agent: true } }), q: "busy", over: agentDialog("Fix with AI", "fix") },
   };
 })();

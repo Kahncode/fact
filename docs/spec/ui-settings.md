@@ -73,7 +73,7 @@ A token never expires: one that never joined stays listed until Cancel.
 
 A pool with no runner shows an empty state with Connect a runner.
 
-While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with your agent** ([chats](ui-chats.md#in-fact-or-with-your-agent)).
+While fact cannot read `.fact/project.yaml` and knows no pool of the project, the section says so, with **Fix with AI**, which gives a prompt for the person's own agent ([chats](ui-chats.md#in-fact-or-with-your-agent)).
 
 ## Connect a runner
 
