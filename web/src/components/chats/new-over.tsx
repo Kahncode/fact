@@ -1,29 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import { projectsQuery } from "@/api/queries";
 import { PickFirst } from "@/components/agent-prompt/pick-first";
 import { allowed } from "@/lib/access";
 import { NEW_CHAT } from "@/lib/chats";
-import { useReadPageAbout } from "@/lib/page-about";
+import { useReadPage } from "@/lib/page-about";
 import { useShowChat } from "@/lib/show-chat";
 
 /**
  * Starts a new chat over the page (docs/spec/ui-chats.md, A chat over any page): about what the page is about, or, from
- * a chat full screen over a page, what that page is. Outside a project it first asks which one, under the button that
- * `ask` wraps.
+ * a chat full screen over a page, what that page is, in that page's project and not the chat's. Outside a project it
+ * first asks which one, under the button that `ask` wraps.
  */
 export function useNewOver() {
   const show = useShowChat();
-  const pageAbout = useReadPageAbout();
-  const { project } = useParams({ strict: false });
+  const readPage = useReadPage();
   const over = useLocation({ select: ({ state }) => state.over });
   const [picking, setPicking] = useState(false);
   const projects = useQuery({ ...projectsQuery, enabled: picking });
   const start = () => {
+    const { project, about } = over ?? readPage();
     if (project === undefined) setPicking(true);
-    else show({ project, key: NEW_CHAT, about: over ? over.about : pageAbout() });
+    else show({ project, key: NEW_CHAT, about });
   };
   const ask = (button: ReactNode) => (
     <PickFirst

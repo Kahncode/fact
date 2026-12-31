@@ -12,7 +12,7 @@ import {
   type PopupChat,
 } from "@/lib/chat-popup";
 import { useNarrow } from "@/lib/narrow";
-import { aboutOf } from "@/lib/page-about";
+import { pageOf } from "@/lib/page-about";
 
 /**
  * Opens a chat over the page (docs/spec/ui-chats.md, A chat over any page): in the popup from 1024 px, full screen
@@ -32,7 +32,7 @@ export function useShowChat() {
       return;
     }
     // a chat over a chat takes its place, so Back still returns to the page under both
-    const over = onChats ? location.state.over : narrow ? { about: aboutOf(matches) } : undefined;
+    const over = onChats ? location.state.over : narrow ? pageOf(matches) : undefined;
     if (over) writePopup({ ...readPopup(), chat });
     const { project, key, about, message } = chat;
     void navigate({

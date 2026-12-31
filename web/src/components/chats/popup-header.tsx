@@ -11,7 +11,7 @@ import { Popover } from "@/components/ui/popover";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { ChatHead } from "@/lib/chat-head";
 import { isNew, openPopup, type PopupChat } from "@/lib/chat-popup";
-import { sameAbout, usePageAbout } from "@/lib/page-about";
+import { samePage, usePage } from "@/lib/page-about";
 import { cn } from "@/lib/utils";
 
 // The popup's header (docs/design/components-product.md, ChatPopup): the chat's title, its project, state and cost, over
@@ -136,10 +136,10 @@ export function PopupHeader({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
-  const pageAbout = usePageAbout();
+  const page = usePage();
   const { project, key, about, message } = chat;
-  // a new chat is new already, unless the page is now about something else
-  const same = isNew(chat) && sameAbout(about, pageAbout);
+  // a new chat is new already, unless the page is now another project's or about something else
+  const same = isNew(chat) && samePage(chat, page);
   return (
     <header className="flex shrink-0 items-center gap-1 border-b py-2 pr-2 pl-3">
       <Title chat={chat} title={title} head={head} />

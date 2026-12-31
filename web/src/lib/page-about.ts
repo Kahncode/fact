@@ -29,32 +29,47 @@ declare module "@tanstack/react-router" {
   }
 }
 
-interface Page {
+/** A page a chat opens over: its project, none on Home, and what it is about. */
+export interface PageRef {
+  project?: string | undefined;
+  about?: AboutRef | undefined;
+}
+
+interface Match {
   staticData: { about?: PageAbout };
   params: unknown;
   search: unknown;
 }
 
-/** What the page of `matches`, the routes its address matched, is about. */
-export function aboutOf(matches: readonly Page[]): AboutRef | undefined {
-  const page = matches.findLast((match) => match.staticData.about);
-  return page?.staticData.about?.(
-    page.params as Record<string, string>,
-    page.search as Record<string, unknown>,
-  );
+/** The page of `matches`, the routes its address matched. */
+export function pageOf(matches: readonly Match[]): PageRef {
+  const said = matches.findLast((match) => match.staticData.about);
+  const params = matches.at(-1)?.params as { project?: string } | undefined;
+  return {
+    project: params?.project,
+    about: said?.staticData.about?.(
+      said.params as Record<string, string>,
+      said.search as Record<string, unknown>,
+    ),
+  };
 }
 
-/** What the open page is about, followed as it changes. */
-export function usePageAbout(): AboutRef | undefined {
-  return useRouterState({ select: (state) => aboutOf(state.matches), structuralSharing: true });
+/** The open page, followed as it changes. */
+export function usePage(): PageRef {
+  return useRouterState({ select: (state) => pageOf(state.matches), structuralSharing: true });
 }
 
-/** What the open page is about at the moment it is asked. */
-export function useReadPageAbout(): () => AboutRef | undefined {
+/** The open page at the moment it is asked. */
+export function useReadPage(): () => PageRef {
   const router: AnyRouter = useRouter();
-  return () => aboutOf(router.state.matches);
+  return () => pageOf(router.state.matches);
 }
 
-export function sameAbout(one: AboutRef | undefined, other: AboutRef | undefined): boolean {
-  return one?.subject === other?.subject && one?.ref === other?.ref;
+/** Whether both are of one project and about the same thing of it. */
+export function samePage(one: PageRef, other: PageRef): boolean {
+  return (
+    one.project === other.project &&
+    one.about?.subject === other.about?.subject &&
+    one.about?.ref === other.about?.ref
+  );
 }

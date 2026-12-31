@@ -130,7 +130,7 @@ A chat opens over any page ([the spec](../spec/ui-chats.md#a-chat-over-any-page)
 - **The popup** (`chats/chat-popup.tsx`) is in the shell, beside the page, so no navigation mounts it again. Closed, on the Chats pages and on a narrow window it is a hidden `Activity`: what was typed stays, while its effects and its reads stop, so it has nothing in view.
 - **Its chat is the page's own.** Both render `OpenChat`. `InPopupContext` gives it the narrow layout (`useNarrowChat`), and `useChatFrame` (`lib/chat-frame.ts`) says where a chat goes next: another address on a page, another chat in place in the popup.
 - **What a page is about** is said by its route alone, in `staticData.about` (`lib/page-about.ts`). A route that says nothing is about nothing. The name comes from `GET /projects/{project}/chat-about`, so the row reads the same before and after the first message.
-- **Full screen over a page**, the history entry says so (`HistoryState.over`) and holds what that page is about. A chat opened from there replaces the entry, so Back always returns to the page, and New chat is about it.
+- **Full screen over a page**, the history entry says so (`HistoryState.over`) and holds that page's project and what it is about. A chat opened from there replaces the entry, so Back always returns to the page, and New chat is about it, in its project: the open chat may be another project's.
 - **Which chat the icon opens**: the last one here, unless it has run and is in no list of chats any more, which is how a settled one is known (`useLastChat`). Then it opens a new one.
 
 ### In fact or with your agent

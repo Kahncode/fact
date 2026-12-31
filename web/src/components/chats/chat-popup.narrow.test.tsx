@@ -6,12 +6,14 @@ import {
   chatsIcon,
   LISTED,
   openFact,
+  OTHER_RUN_PAGE,
   popup,
   pressTaskChat,
   RUN_PAGE,
   serveFact,
   TASK_PAGE,
 } from "@/components/chats/chat-popup.fixtures";
+import { openPopup } from "@/lib/chat-popup";
 import { NARROW_QUERY } from "@/lib/narrow";
 import { KEY } from "@/routes/plan.fixtures";
 import { stubMedia } from "@/test/media";
@@ -37,6 +39,23 @@ test("the icon opens a chat about the page full screen, and Back returns to the 
 
   fireEvent.click(await back());
   await expect.poll(path).toBe(RUN_PAGE);
+});
+
+test("New chat in another project's chat is in the project of the page under it", async () => {
+  serveFact({ chats: [LISTED] });
+  openPopup({ project: "acme", key: KEY });
+  const { path } = openFact(OTHER_RUN_PAGE);
+  fireEvent.click(await chatsIcon());
+  await expect.poll(path).toBe(`${CHATS_PAGE}/${encodeURIComponent(KEY)}`);
+
+  // off until the person's access to the chat's project is read
+  await expect.poll(() => screen.queryByRole("button", { name: "New chat" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  await expect.poll(path).toBe("/projects/beta/chats/new");
+  expect(await screen.findByText("the failed run of #3")).toBeInTheDocument();
+
+  fireEvent.click(await back());
+  await expect.poll(path).toBe(OTHER_RUN_PAGE);
 });
 
 test("a task's Chat opens full screen, and Back returns to the task", async () => {

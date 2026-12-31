@@ -28,9 +28,14 @@ const PROJECT: Schemas["ProjectOut"] = {
   first_sync_requested: false,
 };
 
+/** Another project the person may write. */
+const OTHER: Schemas["ProjectOut"] = { ...PROJECT, id: 2, name: "beta", home_repo: "acme/beta" };
+
 export const RUN_PAGE = "/projects/acme/runs/r9";
 export const TASK_PAGE = `/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`;
 export const LIST_PAGE = "/projects/acme/insights";
+export const OTHER_RUN_PAGE = "/projects/beta/runs/r9";
+export const OTHER_LIST_PAGE = "/projects/beta/insights";
 export const CHATS_PAGE = "/projects/acme/chats";
 
 /** The chat `KEY` of `routes/plan.fixtures`, as the list has it. */
@@ -63,8 +68,10 @@ export function serveFact(state: { chats?: Chat[]; ready?: ReadyChat[] } = {}) {
   );
   serve();
   server.use(
-    http.get("/api/v1/projects", ({ response }) => response(200).json([PROJECT])),
-    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(PROJECT)),
+    http.get("/api/v1/projects", ({ response }) => response(200).json([PROJECT, OTHER])),
+    http.get("/api/v1/projects/{project}", ({ params, response }) =>
+      response(200).json(params.project === OTHER.name ? OTHER : PROJECT),
+    ),
     http.get("/api/v1/chats", ({ response }) => response(200).json(state.chats ?? [])),
     http.get("/api/v1/projects/{project}/chats", ({ response }) =>
       response(200).json(state.chats ?? []),

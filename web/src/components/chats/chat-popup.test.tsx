@@ -9,6 +9,7 @@ import {
   LISTED,
   openFact,
   openPopupFromIcon,
+  OTHER_LIST_PAGE,
   popup,
   press,
   pressTaskChat,
@@ -80,6 +81,23 @@ test("another page keeps the chat, its text and what it is about; New chat is ab
 
   press("New chat");
   expect(await chat.findByText("#3 Export items")).toBeInTheDocument();
+});
+
+test("New chat starts one in the project of the page, also from an unsent chat of another", async () => {
+  serveFact();
+  const { goTo } = openFact(LIST_PAGE);
+  const chat = within(await openPopupFromIcon());
+  const newChat = () => chat.getByRole("button", { name: "New chat" });
+  expect(newChat()).toBeDisabled(); // it is that new chat already
+
+  await goTo("/"); // of no project, so it asks which
+  await expect.poll(newChat).toBeEnabled();
+
+  await goTo(OTHER_LIST_PAGE);
+  await expect.poll(newChat).toBeEnabled();
+  press("New chat");
+  expect(await chat.findByText("What should beta do?")).toBeInTheDocument();
+  expect(newChat()).toBeDisabled();
 });
 
 test("closed and opened again, and after a reload, it is the same chat", async () => {
