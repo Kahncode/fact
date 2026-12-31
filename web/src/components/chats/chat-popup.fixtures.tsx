@@ -54,7 +54,6 @@ const NAMES: Partial<Record<Schemas["AboutSubject"], string>> = {
 
 /** Serve the shell and the chats `state` lists; the first messages sent, and what this tab said it has in view. */
 export function serveFact(state: { chats?: Chat[]; ready?: ReadyChat[] } = {}) {
-  const started: Schemas["SessionIn"][] = [];
   const inView: (string | null | undefined)[] = [];
   server.use(
     http.untyped.all("/api/v1/*", () => new HttpResponse(null, { status: 404 })),
@@ -77,6 +76,14 @@ export function serveFact(state: { chats?: Chat[]; ready?: ReadyChat[] } = {}) {
       inView.push((await request.json()).chat_run_id);
       return response(204).empty();
     }),
+  );
+  return { started: serveStart(), inView };
+}
+
+/** Serve what a new chat reads and starts; the first messages sent. */
+function serveStart() {
+  const started: Schemas["SessionIn"][] = [];
+  server.use(
     http.get("/api/v1/projects/{project}/chat-about", ({ query, response }) => {
       const subject = query.get("subject");
       const name = NAMES[subject] ?? subject;
@@ -102,7 +109,7 @@ export function serveFact(state: { chats?: Chat[]; ready?: ReadyChat[] } = {}) {
         : response(200).json({ ...TASK, key: params.key, id: "3", state: "ready", runs: [] });
     }),
   );
-  return { started, inView };
+  return started;
 }
 
 /** Open fact at `path`, a tab's first page; `unmount` and open it again to reload. */

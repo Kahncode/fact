@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { Activity, useEffect, useRef, type KeyboardEvent } from "react";
+import { Activity, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
 import { ChatAccess } from "@/components/chats/chat-access";
@@ -44,20 +44,21 @@ function onEscape(event: KeyboardEvent<HTMLElement>) {
   close();
 }
 
-/** Opened by the person, the focus goes to the message field, once there is one. */
-function useFocusField(loaded: boolean) {
-  const popup = useRef<HTMLElement>(null);
+/** Opened by the person, the focus goes to the message field, once there is one they may write in. */
+function useFocusField() {
+  const top = useRef<HTMLDivElement>(null);
   const waits = useRef(false);
   useEffect(() => {
+    const popup = top.current?.closest<HTMLElement>("[role='dialog']");
     const asked = takeFocus();
-    if (!asked && !waits.current) return;
+    if (!popup || (!asked && !waits.current)) return;
     waits.current = false;
-    if (!asked && document.activeElement !== popup.current) return; // the person moved on
-    const field = popup.current?.querySelector("textarea");
-    (field ?? popup.current)?.focus();
-    waits.current = !field && !loaded;
+    if (!asked && document.activeElement !== popup) return; // the person moved on
+    const field = popup.querySelector<HTMLElement>("textarea:enabled");
+    (field ?? popup).focus();
+    waits.current = !field;
   });
-  return popup;
+  return top;
 }
 
 /** The chat, under its own project's access: the page behind may be another's. */
@@ -71,7 +72,12 @@ function Shown({
   head: ChatHead | undefined;
 }) {
   useOpened(chat, listed, head);
-  return <OpenChat project={chat.project} chatKey={chat.key} showProject={false} />;
+  const top = useFocusField();
+  return (
+    <div ref={top} className="contents">
+      <OpenChat project={chat.project} chatKey={chat.key} showProject={false} />
+    </div>
+  );
 }
 
 function frameOf(chat: PopupChat, startNew: () => void): ChatFrame {
@@ -94,11 +100,9 @@ function Popup({ chat }: { chat: PopupChat }) {
   const listed = chats.data?.find((each) => each.key === key);
   const { head, setHead } = useOpenedHead(chatId(chat));
   const { start, ask } = useNewOver();
-  const popup = useFocusField(head !== undefined);
   const title = head?.title ?? listed?.title ?? (isNew(chat) ? "New chat" : "Chat");
   return (
     <section
-      ref={popup}
       role="dialog"
       aria-label={title}
       tabIndex={-1}
@@ -123,9 +127,12 @@ export function ChatPopup() {
   const { open, chat } = usePopup();
   const { pathname } = useLocation();
   const narrow = useNarrow();
-  if (!chat) return null;
+  const shown = open && !narrow && !isChatsPath(pathname);
+  const [met, setMet] = useState(false); // drawn once it was shown: never on a phone
+  if (shown && !met) setMet(true);
+  if (!chat || (!shown && !met)) return null;
   return (
-    <Activity mode={open && !narrow && !isChatsPath(pathname) ? "visible" : "hidden"}>
+    <Activity mode={shown ? "visible" : "hidden"}>
       <Popup chat={chat} />
     </Activity>
   );

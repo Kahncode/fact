@@ -30,6 +30,7 @@ test("over a run's page the icon opens a new chat about that run, which its firs
   const chat = within(await openPopupFromIcon());
   expect(await chat.findByText("the failed run of #3")).toBeInTheDocument();
 
+  await expect.poll(field).toHaveFocus();
   type("Why did it fail?");
   press("Send");
 

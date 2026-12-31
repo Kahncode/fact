@@ -59,6 +59,21 @@ function RecentChats({ opened, onPicked }: { opened: PopupChat; onPicked: () => 
   );
 }
 
+/** The line under the title: the chat's project, state and cost. */
+function Said({ project, head }: { project: string; head: ChatHead | undefined }) {
+  return (
+    <span role="status" className="block truncate text-xs text-muted-foreground">
+      {[project, head?.said?.word].filter(Boolean).join(" · ")}
+      {head?.cost && (
+        <>
+          {" · "}
+          <span className="font-mono">{head.cost}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function Title({
   chat,
   title,
@@ -69,7 +84,6 @@ function Title({
   head: ChatHead | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const line = [chat.project, head?.said?.word].filter(Boolean).join(" · ");
   return (
     <Popover
       open={open}
@@ -92,15 +106,7 @@ function Title({
             <span className="truncate">{title}</span>
             <Icon name="picker" className="shrink-0" />
           </span>
-          <span role="status" className="block truncate text-xs text-muted-foreground">
-            {line}
-            {head?.cost && (
-              <>
-                {" · "}
-                <span className="font-mono">{head.cost}</span>
-              </>
-            )}
-          </span>
+          <Said project={chat.project} head={head} />
         </button>
       }
     >
