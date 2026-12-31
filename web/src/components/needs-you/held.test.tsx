@@ -148,7 +148,7 @@ test("A held card whose run recorded no end reads as its notification says", asy
 
 test("a run-less hold's card gives its notification's reason", async () => {
   const body =
-    "fact will not run it: it was opened by @stranger, who is not a maintainer of this repository.";
+    "fact will not run this task: it was opened by @stranger, who is not a maintainer of this repository.";
   renderWithRouter(
     <NeedsYou need={{ ...heldNeed(KEY), notification_id: 9, body }} project="fact" />,
   );

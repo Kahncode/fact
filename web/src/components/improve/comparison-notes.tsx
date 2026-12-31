@@ -23,17 +23,17 @@ function waitText(comparison: Comparison): ReactNode {
   const pool = <span className="font-mono">{poolName(comparison.waits_for_pool ?? "")}</span>;
   switch (comparison.waits_for) {
     case "paused":
-      return "The project is paused: its runs start once it is resumed.";
+      return "The project is paused: the comparison's runs start once it is resumed.";
     case "ready_tasks":
       return `${readyText(comparison)} too, and every 4th start goes to a background run.`;
     case "pool_paused":
-      return <>Runner pool {pool} is paused: its next runs start once the pool is resumed.</>;
+      return <>Runner pool {pool} is paused: the comparison's next runs start once the pool is resumed.</>;
     case "no_runner":
-      return <>No runner of pool {pool} is connected: its next runs start once one is.</>;
+      return <>No runner of pool {pool} is connected: the comparison's next runs start once one is.</>;
     case "background_runs":
-      return "Another background run goes, and its own come after it.";
+      return "Another background run goes, and this comparison's come after it.";
     default:
-      return "Its next run starts as soon as a slot is free.";
+      return "The next run starts as soon as a slot is free.";
   }
 }
 
@@ -83,7 +83,7 @@ export function ComparisonNotes({
   if (state === "ended_early")
     return (
       <Callout tone="attention" icon="info">
-        <strong>Ended early</strong>: {comparison.end_reason ?? "Its setups can no longer run."}{" "}
+        <strong>Ended early</strong>: {comparison.end_reason ?? "The setups can no longer run."}{" "}
         What ran is kept.
       </Callout>
     );

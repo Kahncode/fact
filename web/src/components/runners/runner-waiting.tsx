@@ -61,8 +61,9 @@ export function HostedTroubleshooting({
       </li>
       {server && (
         <li>
-          It says there is no systemd user session: type <code>exit</code> to go back to your own
-          account, run the server setup again, then the two commands after it.
+          <code>fact runner status</code> says there is no systemd user session: type{" "}
+          <code>exit</code> to go back to your own account, run the server setup again, then the two
+          commands after it.
         </li>
       )}
       {runType === "docker" && (

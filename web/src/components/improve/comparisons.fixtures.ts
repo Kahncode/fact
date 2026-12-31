@@ -5,7 +5,7 @@ import { http, server } from "@/test/server";
 // What the comparison tests serve beside the rest of the tab (`improve.fixtures.ts`): one comparison's page, finished,
 // on a task that counts and one left out, and the runs of it.
 
-export const LEFT_OUT = "Its run succeeded without reaching the experiment's code.";
+export const LEFT_OUT = "A run of this task succeeded without reaching the experiment's code.";
 
 const measured = (value: number, change?: number, clear = false) => ({
   value,

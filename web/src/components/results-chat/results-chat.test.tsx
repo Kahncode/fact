@@ -56,14 +56,14 @@ test("a number of runs that changed since is refused, saying so, and read again"
   server.use(
     http.untyped.post("/api/v1/runs/:run/ending/start", () => {
       serve({ offer: { ...RUN_MORE, label: "Run more: 8 runs", runs: 8 } });
-      return Response.json({ detail: "It would start 8 runs now, not 12" }, { status: 409 });
+      return Response.json({ detail: "This would start 8 runs now, not 12" }, { status: 409 });
     }),
   );
   openChat();
 
   const more = await ready(/^Run more: 12 runs$/);
   fireEvent.click(more);
-  expect(await screen.findByRole("alert")).toHaveTextContent("It would start 8 runs now, not 12");
+  expect(await screen.findByRole("alert")).toHaveTextContent("This would start 8 runs now, not 12");
   expect(await button(/^Run more: 8 runs$/)).toBeInTheDocument();
 });
 

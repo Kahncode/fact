@@ -272,7 +272,7 @@ export function askOf(item: Notification): string {
       return body || "waits for you";
     case "prs_ready": {
       const number = item.link ? PR_NUMBER.exec(item.link)?.[1] : undefined;
-      return number ? `PR #${number} waits for your review` : "its PRs wait for your review";
+      return number ? `PR #${number} waits for your review` : "the PRs wait for your review";
     }
     case "task_held":
       // a run-less hold (a task a person does) says what it needs in its body

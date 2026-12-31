@@ -98,7 +98,7 @@ const TASK_PAGE_PARTS = (() => {
   };
   function fields(t) {
     if (t.closed || t.internal) {
-      const ready = t.schedule ? section("Ready", readySwitch(true, ["runs when it fires", "its fires are ignored"])) : "";
+      const ready = t.schedule ? section("Ready", readySwitch(true, ["runs when it fires", "the schedule is ignored"])) : "";
       return ready + section("Priority", t.priority) + section("Type", t.type) + section("Complexity", t.complexity) + otherLabels(t);
     }
     const urgent = t.priority === "urgent" || t.priority === "high";

@@ -47,7 +47,7 @@ export function ReconnectRunner({
                 Last seen <RelativeTime value={runner.last_seen} />.{" "}
               </>
             )}
-            Its token still works.{" "}
+            The runner's token still works.{" "}
             {local
               ? "Start fact dev in your checkout of fact, on this machine:"
               : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}
@@ -56,10 +56,10 @@ export function ReconnectRunner({
           <p className="text-sm">
             Still disconnected after a minute?{" "}
             {local ? (
-              "Its output says what the runner misses."
+              "The output of fact dev says what the runner misses."
             ) : (
               <>
-                <code>fact runner status</code> says what it misses.
+                <code>fact runner status</code> says what the runner misses.
               </>
             )}
           </p>

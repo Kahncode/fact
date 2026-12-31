@@ -79,7 +79,7 @@ def session_limit(spec: AgentStepInput, value: str, *, session_id: str | None, c
     """Decide what follows a session that reached the limit `value`: resumed, or ended by the guard and why."""
     reached = [*spec.limits_reached, value]
     if session_id is None or not spec.harness.can(RESUME):
-        return LimitReached(value=value, note="its session cannot be resumed")
+        return LimitReached(value=value, note="the session cannot be resumed")
     if not changed:
         return LimitReached(value=value, note=f"the last {value} changed nothing")
     if len(reached) > spec.max_continuations:

@@ -38,7 +38,7 @@ from starlette.datastructures import State
 
 log = get_logger(__name__)
 
-UNREACHED = "Its run succeeded without reaching the experiment's code, so it measured nothing of a variant."
+UNREACHED = "A run of this task succeeded without reaching the experiment's code, so it measured nothing of a variant."
 TASK_DELETED = "The benchmark task was deleted."
 NO_TASK_LEFT = "Every task was left out, so there was nothing more to run."
 

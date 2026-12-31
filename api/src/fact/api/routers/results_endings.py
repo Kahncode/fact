@@ -125,7 +125,7 @@ async def start_ending(
     run, project, task, worked = await _worked(request, session, run_id, body.name)
     runs, state = worked.offer.runs or 0, request.app.state
     if runs != body.runs:
-        _refuse(f"It would start {runs} run{'' if runs == 1 else 's'} now, not {body.runs}: look again")
+        _refuse(f"This would start {runs} run{'' if runs == 1 else 's'} now, not {body.runs}: look again")
     author, name = await author_of(request, session), project.name
     comparison = None
     if worked.asked is not None:
