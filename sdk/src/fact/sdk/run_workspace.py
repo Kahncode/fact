@@ -15,12 +15,14 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import PREPARE_WORKSPACE, TEARDOWN_WORKSPACE
     from fact.core.enums import StepOutcome
     from fact.core.sandboxes import STOCK_SANDBOX
+    from fact.core.tasks import results_chat_of
     from fact.core.types import WorkspaceHandle, WorkspaceSpec
     from fact.sdk.check_steps import shell_step
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.fact_docs import write_fact_docs
     from fact.sdk.interactive_session import Interactive
     from fact.sdk.outcomes import needs_human
+    from fact.sdk.results_files import write_results
     from fact.sdk.stages import declarations
 
 if TYPE_CHECKING:
@@ -33,7 +35,7 @@ def is_chat(cls: type[object]) -> bool:
     """
     Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
 
-    A chat is, a gate's and one on results too. Its session folder goes in its pool's shared light sandbox, where a session
+    The project's `chat` is. Its session folder goes in its pool's shared light sandbox, where a session
     prepared before its first message waits for it (`fact.core.prepared_sessions`); a dry run's never does.
     """
     if not getattr(cls, "light_workspace", False):
@@ -86,6 +88,8 @@ class RunWorkspace:
             self.checked_out = True
             if type(self.workflow).fact_docs:  # each workspace prepared: a long wait's fresh one too
                 await write_fact_docs(self, self.handle)
+            if results_chat_of(self.input.task.key) is not None:
+                await write_results(self, self.handle)
             await self.long_waits.restore()
         return self._held()
 

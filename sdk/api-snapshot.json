@@ -2134,7 +2134,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
     },
     "MissingSecretError": {
       "entry_type": "class",
@@ -2292,41 +2292,6 @@
       },
       "signature": "(harness: str, detail: str) -> None"
     },
-    "ResultsAnswer": {
-      "entry_type": "class",
-      "members": {
-        "commit_refusal": "def (self) -> str | None",
-        "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
-        "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
-        "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
-        "from_orm": "classmethod (obj: Any) -> Self",
-        "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
-        "model_computed_fields": "attribute: deprecated_instance_property",
-        "model_config": "attribute: dict",
-        "model_construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
-        "model_copy": "def (self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self",
-        "model_dump": "def (self, *, mode: Literal['json', 'python'] | str = 'python', include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> Dict[str, Any]",
-        "model_dump_json": "def (self, *, indent: int | None = None, ensure_ascii: bool = False, include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> str",
-        "model_extra": "property -> Dict[str, Any] | None",
-        "model_fields": "attribute: deprecated_instance_property",
-        "model_fields_set": "property -> set[str]",
-        "model_json_schema": "classmethod (by_alias: bool | None = None, ref_template: str = '#/$defs/{model}', schema_generator: type[GenerateJsonSchema] = <class 'pydantic.json_schema.GenerateJsonSchema'>, mode: JsonSchemaMode = 'validation', *, union_format: Literal['any_of', 'primitive_type_array'] = 'any_of') -> Dict[str, Any]",
-        "model_parametrized_name": "classmethod (params: tuple[TypeForm[Any], ...]) -> str",
-        "model_post_init": "def (self, context: Any, /) -> None",
-        "model_rebuild": "classmethod (*, force: bool = False, raise_errors: bool = True, _parent_namespace_depth: int = 2, _types_namespace: MappingNamespace | None = None) -> bool | None",
-        "model_validate": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, from_attributes: bool | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
-        "model_validate_json": "classmethod (json_data: str | bytes | bytearray, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
-        "model_validate_strings": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
-        "parse_file": "classmethod (path: str | Path, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
-        "parse_obj": "classmethod (obj: Any) -> Self",
-        "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
-        "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
-        "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
-        "update_forward_refs": "classmethod (**localns: Any) -> None",
-        "validate": "classmethod (value: Any) -> Self"
-      },
-      "signature": "(*, ending: fact.core.results_endings.ProposedEnding | None = None, title: str | None = None, body: <class 'str'> = '') -> None"
-    },
     "Review": {
       "entry_type": "class",
       "members": {
@@ -2482,7 +2447,6 @@
         "merged_by_fact": "property -> bool",
         "nothing_to_change": "property -> str | None",
         "notify": "async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None",
-        "notify_end": "attribute: ClassVar[bool]",
         "planning": "attribute: ClassVar[bool]",
         "prs": "property -> list[PRRef]",
         "record_report": "async def (self, report: ExperimentReport | ComparisonReport) -> None",
@@ -2498,7 +2462,6 @@
         "steps": "async def (self) -> dict[str, Scores]",
         "targets": "property -> list[ScoreTarget]",
         "task_name": "property -> str",
-        "write_results": "async def (self) -> None",
         "write_tasks": "async def (self, proposal: Proposal) -> ApplyResult"
       },
       "signature": "()"
@@ -2649,7 +2612,6 @@
         "merged_by_fact": "property -> bool",
         "nothing_to_change": "property -> str | None",
         "notify": "async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None",
-        "notify_end": "attribute: ClassVar[bool]",
         "planning": "attribute: ClassVar[bool]",
         "prs": "property -> list[PRRef]",
         "record_report": "async def (self, report: ExperimentReport | ComparisonReport) -> None",
@@ -2663,7 +2625,6 @@
         "status": "def (self) -> WorkflowStatus",
         "steps": "async def (self) -> RunResult | None",
         "task_name": "property -> str",
-        "write_results": "async def (self) -> None",
         "write_tasks": "async def (self, proposal: Proposal) -> ApplyResult"
       },
       "signature": "()"
@@ -3014,5 +2975,5 @@
       "passed": 0
     }
   },
-  "version": "0.41.1"
+  "version": "0.42.1"
 }

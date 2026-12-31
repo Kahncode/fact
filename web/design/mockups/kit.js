@@ -83,6 +83,9 @@ function field(placeholder, { size = "", width, value, mono: isMono, error, disa
   const helpLine = help ? `<span class="fx-help ${error ? "err" : ""}">${help}</span>` : "";
   return `<div class="stack" style="gap:4px"><label class="fx-label">${label ?? ""}</label>${input}${helpLine}</div>`;
 }
+/** A search field: its magnifier inside, at the left; `value` what is typed. */
+const searchField = (label, placeholder, value = "") =>
+  `<span class="fx-searchfield">${icon("search")}<input class="fx-field sm" type="search"${attrs({ "aria-label": label, placeholder, value: value || undefined })}></span>`;
 const textarea = (placeholder, { rows = 2, value = "", disabled } = {}) =>
   `<textarea class="fx-field" rows="${rows}"${attrs({ placeholder, disabled })}>${value}</textarea>`;
 const select = (label, { size = "sm", width } = {}) =>

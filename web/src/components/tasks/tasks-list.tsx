@@ -87,8 +87,8 @@ const OPTIMISTIC_NOTE =
 function ProjectHoldNote({ hold }: { hold: Schemas["Hold"] }) {
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      Its tasks are held: {HOLD_LABELS[hold].toLowerCase()}. The banner at the top of the page says
-      why.
+      The project's tasks are held: {HOLD_LABELS[hold].toLowerCase()}. The banner at the top of the
+      page says why.
     </p>
   );
 }

@@ -2,13 +2,12 @@
 A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person talks a gate through with an agent.
 
 A gate has one chat, its *chat task*: an internal task of the gated run's project,
-`fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `gate_chat`.
-Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
-repositories on the chat's own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
+`fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), run by the project's chat workflow as any
+chat (`fact.api.chat_starts`), on its own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
 The person's first message, the one Chat sends with the click or their own, starts a new run on the gate's context
 (`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
-It is a planning session, whose proposal is the gate's answer or a plan (`fact.core.proposal`), and ends with its gate
+Its proposal is the gate's answer, or whatever a chat may end in (`fact.core.proposal`), and it ends with its gate
 (`fact.api.gate_chat_ends`).
 """
 
@@ -18,14 +17,13 @@ from fact.api.failed_questions import still_asks
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Project, Run, Step
 from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import gate_chat_name, internal_key
+from fact.core.tasks import gate_chat_name, gate_of_chat, internal_key
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -78,6 +76,16 @@ async def project_of(session: AsyncSession, run: Run) -> str:
     return project.name
 
 
+async def gate_of_key(session: AsyncSession, project: str, key: str) -> Gate:
+    """Return the gate the chat task `key` of `project` is about; 404 when it names none of that project."""
+    named = gate_of_chat(key)
+    if named is not None and key == chat_key(project, *named):
+        gate = await find_gate(session, *named)
+        if await project_of(session, gate.run) == project:
+            return gate
+    raise HTTPException(status.HTTP_404_NOT_FOUND, f"{project} has no chat {key}")
+
+
 async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     """Return the gate's chat task, created (and committed) when it has none yet."""
     project = await project_of(session, gate.run)
@@ -93,7 +101,6 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
             title=task_name(gate.run.task_key, about.title if about else None),
             body="",
             work_type="chore",
-            workflow=GATE_CHAT_WORKFLOW,
         )
     except InternalTaskExistsError, IntegrityError:
         await session.rollback()  # another Chat created it meanwhile: take that one

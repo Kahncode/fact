@@ -1,15 +1,15 @@
 """
-fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `analyze`, `gate_chat` and `results`.
+fact's built-in workflows (`docs/spec/project-config.md`, Built-in workflows): `analyze`.
 
-A fourth, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). The three
-ship with fact in `builtin/.fact/` (`BUILTIN_DIR`) and run on any project, as runs of that project: on its runner,
-in its namespace, on its pool, at its cost. A runner loads them, at the factory SHA it runs, for every project it serves
-whose `project.yaml` reads, as a worker deployment of their own, `builtin-<project>` (`builtin_queue`), so a `.fact/`
-change or refusal never moves or stops them (`fact.worker.builtin_loader`). A run of one records it (`runs.built_in`):
+A second, `fire_schedule`, tells the API a scheduled task is due and has no run (`fact.worker.fire_schedule`). `analyze`
+ships with fact in `builtin/.fact/` (`BUILTIN_DIR`) and runs on any project, as runs of that project: on its runner,
+in its namespace, on its pool, at its cost. A runner loads it, at the factory SHA it runs, for every project it serves
+whose `project.yaml` reads, as a worker deployment of its own, `builtin-<project>` (`builtin_queue`), so a `.fact/`
+change or refusal never moves or stops it (`fact.worker.builtin_loader`). A run of one records it (`runs.built_in`):
 it is never scored, in an experiment or benchmarked.
 
-An analysis's (`analyze-<experiment>`), a gate's chat's (`gate-<run id>.<gate id>`) and a results
-chat's (`results-<subject>.<name>.<n>`) tasks are internal tasks of the project they work on (`fact.core.tasks`), each naming its workflow, so none routes.
+An analysis's tasks (`analyze-<experiment>`) are internal tasks of the project they work on (`fact.core.tasks`), each
+naming its workflow, so none routes.
 """
 
 from pathlib import Path
@@ -19,10 +19,7 @@ from fact.core.settings import REPO_ROOT
 BUILTIN_DIR = "builtin"  # the folder of fact's repository holding the built-in workflows' `.fact/`
 BUILTIN_QUEUE_PREFIX = "builtin-"  # `builtin-<project>`: each project's built-in workflows, a deployment of their own
 ANALYZE_WORKFLOW = "analyze"  # an experiment's analysis (`builtin/.fact/workflows/analyze.py`)
-GATE_CHAT_WORKFLOW = "gate_chat"  # a gate's chat (`builtin/.fact/workflows/gate_chat.py`), never a project's `chat`
-# a chat on a comparison, an experiment or a benchmark task (`builtin/.fact/workflows/results.py`)
-RESULTS_CHAT_WORKFLOW = "results"
-BUILTIN_WORKFLOWS = frozenset({ANALYZE_WORKFLOW, GATE_CHAT_WORKFLOW, RESULTS_CHAT_WORKFLOW})
+BUILTIN_WORKFLOWS = frozenset({ANALYZE_WORKFLOW})
 
 
 def builtin_root(root: Path | None = None) -> Path:

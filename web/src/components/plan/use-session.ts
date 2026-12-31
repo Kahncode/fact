@@ -17,6 +17,7 @@ import {
   type QuestionAnswer,
 } from "@/lib/chat-questions";
 import { chatState } from "@/lib/chat-state";
+import { useUnsent } from "@/lib/unsent";
 
 // What a chat's page holds of its run: the run, its interactive step's live state, the conversation, the composer's text
 // and model pick, and Send (a message shown at once, pending, until the conversation or the session's queue holds it; a
@@ -36,8 +37,8 @@ interface Pending extends SentMessage {
 
 /**
  * The session, in `project`, of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
- * until the run itself is read. `withChoices`: the chat may offer choices of model (a gate's chat and one on results
- * offer none). `started`: the first message that just started the run, shown until the conversation records it.
+ * until the run itself is read. `withChoices`: the chat may offer choices of model. `started`: the first message that
+ * just started the run, shown until the conversation records it.
  */
 export function useSession(
   project: string,
@@ -58,7 +59,7 @@ export function useSession(
   const [picked, setPicked] = useState<string>();
   const cancel = useCancelQueued(id);
   const pause = usePause(id);
-  const [composing, setComposing] = useState("");
+  const [composing, setComposing] = useUnsent();
   const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>

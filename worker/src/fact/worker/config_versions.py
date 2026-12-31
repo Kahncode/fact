@@ -16,7 +16,7 @@ A version that fails to load (or cannot be made current) is refused (`load_error
 the current one stays. What a commit settles (`project`, `factory`) is not tried again before the next commit and is
 notified at once, as is `access`; a `machine` failure is retried every round and notified once it lasts; a factory
 problem is resolved once no project fails on it, a previous process's after the first round (`refusal_book.py`).
-Each round first runs `VersionOps.before_round` (a runner's `docker info`). No error ends the watch. A home moving
+Each round first runs `VersionOps.before_round` (a runner's pools: `runner_rounds.py`). No error ends the watch. A home moving
 back to a draining version makes that one current again. Only the worker that makes its versions current watches, and
 it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
 generations only drain and never race on the same clones); a generation's worker records each swap and each drained
@@ -233,7 +233,7 @@ class ConfigVersions:
         await self._refusals.loaded(project)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
-            empty = "its `.fact/` has no workflow"  # nothing to serve until a commit adds one
+            empty = "the project's `.fact/` has no workflow"  # nothing to serve until a commit adds one
             self._refusals.settle(Refused(project, empty, sha, refusal_class=RefusalClass.PROJECT))
         elif current is None or new.version != current.version:
             await self._swap(current, new)

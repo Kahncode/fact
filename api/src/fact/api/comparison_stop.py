@@ -27,7 +27,7 @@ from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
 
-REASON = "its comparison was stopped"
+REASON = "the comparison was stopped"
 
 
 async def stop_unneeded(state: State, comparison_id: int) -> list[str]:

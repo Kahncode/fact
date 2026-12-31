@@ -201,4 +201,4 @@ async def test_another_push_failure_retries_then_warns_on_the_last_attempt(  # n
     assert result == CheckpointResult(recorded=True, warning=result.warning, heads={REPO: ours})
     (step,) = await _checkpoint_steps(client, handle.run_id)
     assert step["outcome"] == "failed_error"
-    assert step["outputs"] == {"warning": result.warning}
+    assert step["outputs"] == {"warning": result.warning, "error": result.warning}

@@ -27,7 +27,7 @@ from fact.core.scheduler import Hold, PoolLoad, SlotRequest
 from pydantic import BaseModel, ConfigDict
 
 NEVER = datetime(1, 1, 1, tzinfo=UTC)  # before every grant: a pool never given a run comes first
-NO_POOL = "its project has no runner pool the factory could read"
+NO_POOL = "the project has no runner pool the factory could read"
 
 
 class PoolPick(BaseModel):

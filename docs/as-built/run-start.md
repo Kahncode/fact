@@ -68,7 +68,7 @@ A person's start and a restart ignore these (with no pool that has its harnesses
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, and an analysis, a gate's chat and a chat on results, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A chat runs the project's chat workflow (`workflows.chat`), whatever it is about: a task, [a gate or results](gate-and-results-chats.md), or nothing yet. A task that names its workflow takes it: a scheduled task, a new project's setup, and an analysis, whose workflow is [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 

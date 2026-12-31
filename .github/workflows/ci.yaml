@@ -501,6 +501,9 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=api,mode=max,ignore-error=true' || '' }}
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
+      # The hourly deploy's image has every script it imports, on the standard library alone
+      - run: docker build -f docker/deploy-cron.Dockerfile -t fact-deploy-cron:ci .
+      - run: docker run --rm fact-deploy-cron:ci python -c "import sys; sys.path.insert(0, 'scripts'); import deploy_cron"
 
   temporal-image:
     # The Temporal server with fact's authorizer; its build runs the authorizer's Go tests (5 minutes uncached, and
@@ -532,7 +535,7 @@ jobs:
 
   # Deploying to Railway (docs/guides/deploy-railway.md, docs/spec/upgrades.md, Upgrades): until 1.0 a version bump of
   # `main` is a deploy. Railway deploys nothing by itself (no service has a branch trigger), so this job and the
-  # `Deploy` workflow (deploy.yaml, hourly and by hand) are the only ways one starts, and only once every job above is green.
+  # `Deploy` workflow (deploy.yaml, by hand and by the `deploy-cron` service) are the only ways one starts, and only once every job above is green.
   changes:
     # What the push asks for: the root pyproject.toml's version moved (a patch included)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -561,7 +564,7 @@ jobs:
     environment: production  # holds the RAILWAY_TOKEN and SUPABASE_ACCESS_TOKEN secrets, the SUPABASE_PROJECT_REF variable
     # One job of the group at a time. GitHub keeps one pending and cancels it when another queues (a newer push's, or
     # a `Deploy`'s), so scripts/railway_deploy.py also deploys the newest bump whose deploy was canceled: a
-    # canceled deploy is picked up by the next version bump or the hourly `Deploy`. It skips a commit older than the
+    # canceled deploy is picked up by the next version bump or the hourly deploy. It skips a commit older than the
     # one the API runs, so two pushes whose CI ends out of order still deploy in order.
     concurrency:
       group: railway-production

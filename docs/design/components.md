@@ -222,7 +222,7 @@ Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, 
 
 ### Tooltip
 
-`ui/tooltip`. The one tooltip, on hover and focus: the popover surface, the Small style (12 px), at most 288 px wide, no arrow, radius 6 px, `shadow-popover`. With `opensOnTap`, a tap opens it too: why a button is off, on a narrow window, where nothing hovers.
+`ui/tooltip`. The one tooltip, on hover and focus: the popover surface, the Small style (12 px), at most 288 px wide, no arrow, radius 6 px, `shadow-popover`. With `opensOnTap`, a tap opens it too: why a button is off, on a narrow window, where nothing hovers. It opens after a quarter of a second, or after `delay` where it would cover what pointing brings out (the run graph).
 
 `ChartTooltip` is the same surface with a title and series rows (swatch, name, mono value), placed by the chart.
 
@@ -244,7 +244,7 @@ It is used on Insights, Home, the projects table, a run's usage tables, the step
 - An item is a link, since a pick is a URL, usually a search parameter. It is 32 px: an icon, its label, an optional mono bold count at the right, optional sub-items indented the same way.
 - Hover is `paper-sunken`. The current item is `sage-soft` with `font-medium` and `aria-current="page"`; the caller says which is current, not the router's match.
 
-The Inbox, a project's and Home's, puts its controls there (Show, Sort by, Include), which live in the page's state. An item can then be a button, `aria-pressed` when current and styled as a current link, or a row with its label and a `Switch` at its right.
+The Inbox, a project's and Home's, puts its controls there (Show, Sort by, Include), which change the list in place, in the URL beside the opened item. An item can then be a button, `aria-pressed` when current and styled as a current link, or a row with its label and a `Switch` at its right.
 
 Below `lg` a page's sidebar (`Page`'s or `WithSidebar`'s `sidebar`) is one secondary button under the title, 44 px high: the current view's icon, label and count, and the picker chevron. It opens the same groups in a [Sheet](#sheet), each row 44 px, and picking a view closes it; a switch row leaves it open.
 

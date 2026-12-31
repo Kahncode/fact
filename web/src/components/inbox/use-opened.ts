@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
+import { inboxHoldsQuery, placeOf, type InboxRow } from "@/api/inbox-queries";
 import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { type Notification } from "@/components/inbox/model";
 import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
+import type { InboxControls } from "@/lib/inbox-search";
 import { noteTooLong } from "@/lib/gate-note";
 
 /** Mark the opened item read once, when it is opened unread by one who may (read is the item's, for everyone). */
@@ -28,46 +30,63 @@ export interface OpenedScope {
   project?: string | undefined;
   /** Whether the viewer may act on `item`: answer it, and mark it read. A reader only looks. */
   writes: (item: Notification) => boolean;
-  /** Whether the list as filtered shows the item: one it does not is never opened. */
-  shown: (id: number) => boolean;
-  /** What to open once the item with this id is answered: the next one in the list, else none. */
-  next: (id: number) => number | undefined;
+  /** What the list shows: an item it leaves out, but by its search alone, is never opened. */
+  controls: InboxControls;
+  /** Opens what follows the item with this id, once it is answered. */
+  openNext: (id: number) => Promise<void>;
 }
 
 /**
- * The opened item (`selected`) and what can be done with it. Only an item the list as filtered shows is opened, but
- * for one that resolved as it was read here (an informational item), which stays until another is opened; its note
- * is cleared when another is opened. One the list does not hold (`?item=<id>`, another project's) is read by its id
- * and opened only while it is open. `hidden` says the selection shows nothing, and `resolved` that it is because it
+ * The item `selected` names, wherever it is: in a loaded row, else read by its id (an older one of its row, on a page
+ * not loaded, left out by the search, or named by a link) and shown only when the list has its row (`inboxHoldsQuery`).
+ * `loading` while that is not known: under a search, the item stands in for itself meanwhile.
+ */
+function useSelected(
+  rows: readonly InboxRow[],
+  selected: number | undefined,
+  readHere: Notification | undefined,
+  { project, controls }: Pick<OpenedScope, "project" | "controls">,
+) {
+  const kept = readHere?.id === selected ? readHere : undefined;
+  const row = rows[placeOf(rows, selected)];
+  const listed = kept ?? (row?.item.id === selected ? row?.item : undefined);
+  const alone = selected !== undefined && listed === undefined;
+  const single = useQuery({ ...notificationQuery(selected ?? 0, project), enabled: alone });
+  const holds = useQuery({
+    ...inboxHoldsQuery(project, selected ?? 0, controls),
+    enabled: alone && row === undefined,
+  });
+  const read = alone && single.data?.id === selected ? single.data : undefined;
+  const open = read && (read.resolved_at === null || controls.resolved === true);
+  const found = listed ?? (open && (row !== undefined || holds.data) ? read : undefined);
+  const loading = alone && !found && (single.isFetching || (row === undefined && holds.isFetching));
+  const [last, setLast] = useState<Notification>();
+  if (found && found !== last) setLast(found);
+  return {
+    found,
+    shown:
+      found ?? (loading && controls.q !== undefined && last?.id === selected ? last : undefined),
+    loading,
+    resolved: read != null && read.resolved_at !== null,
+  };
+}
+
+/**
+ * The opened item (`selected`) and what can be done with it. Only an item the list as filtered has is opened, but for
+ * one that resolved as it was read here (an informational item), which stays until another is opened; its note is
+ * cleared when another is opened. `hidden` says the selection shows nothing, and `resolved` that it is because it
  * resolved: the inbox then selects another (`useKeptOpen`).
  */
 export function useOpened(
-  items: readonly Notification[],
+  rows: readonly InboxRow[],
   selected: number | undefined,
   onSelect: (id: number | undefined, fromList?: boolean) => void,
-  { project, writes, shown, next }: OpenedScope,
+  { project, writes, controls, openNext }: OpenedScope,
 ) {
   // the item that resolved as it was read here, as the read returned it
   const [readHere, setReadHere] = useState<Notification>();
-  const keptRead = readHere?.id === selected ? readHere : undefined;
-  const inList = items.find((item) => item.id === selected);
-  const listed = keptRead ?? (inList && shown(inList.id) ? inList : undefined);
-  // An item outside the shown list (another filter's, another project's, or opened from a device's notification)
-  // is read on its own.
-  const single = useQuery({
-    ...notificationQuery(selected ?? 0, project),
-    enabled: selected !== undefined && inList === undefined && keptRead === undefined,
-  });
-  // only while the list does not hold it: once it does, its filter decides (an earlier read stays cached)
-  const alone =
-    inList === undefined &&
-    single.data &&
-    single.data.id === selected &&
-    single.data.resolved_at === null
-      ? single.data
-      : undefined;
-  const opened = listed ?? alone;
-  const loading = selected !== undefined && inList === undefined && single.isPending;
+  const item = useSelected(rows, selected, readHere, { project, controls });
+  const { found, shown: opened } = item;
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [noteFor, setNoteFor] = useState(selected);
@@ -79,18 +98,19 @@ export function useOpened(
   const { answer, markRead } = useInboxActions();
   const { ask, asking, confirm } = usePlanConfirm();
   // an answer on its way opens the next item itself
-  const hidden = selected !== undefined && opened === undefined && !loading && !answer.isPending;
-  const resolved = hidden && inList === undefined && single.data?.resolved_at != null;
+  const hidden =
+    selected !== undefined && opened === undefined && !item.loading && !answer.isPending;
+  const resolved = hidden && item.resolved;
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
-  const writable = opened !== undefined && writes(opened);
+  const writable = found !== undefined && writes(found);
   const onRead = useCallback((item: Notification) => {
     if (item.resolved_at !== null) setReadHere(item);
   }, []);
-  useMarkRead(opened, writable, markRead, onRead);
+  useMarkRead(found, writable, markRead, onRead);
 
-  const open = (item: Notification, fromList = false) => {
+  const open = (id: number, fromList = false) => {
     answer.reset();
-    onSelect(item.id, fromList);
+    onSelect(id, fromList);
   };
   const gateId = opened?.gate_id;
   // an open gate: what its card's buttons and the keys act on
@@ -103,12 +123,12 @@ export function useOpened(
     }
     if (need === "instruction" && !said.trim()) return; // an answer says something
     const id = opened.id;
-    const openNext = () => {
-      onSelect(next(id));
-    };
     const gate = { runId: opened.run_id, gateId };
     ask(gate, decision, () => {
-      answer.mutate({ ...gate, decision, note: said.trim() }, { onSuccess: openNext });
+      answer.mutate(
+        { ...gate, decision, note: said.trim() },
+        { onSuccess: () => void openNext(id) },
+      );
     });
   };
   /** The inbox's keys on the open gate: `a` its card's primary action, `x` its Stop (a choice's second button). */

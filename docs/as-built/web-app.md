@@ -60,7 +60,7 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 ## The shell
 
-From `lg` the header holds the project switcher, the command box, the `?` button, the inbox icon with its unresolved count across projects, which opens `/inbox`, the chats icon with every project's Your turn count, which opens and closes [a chat over the page](web-pages.md#a-chat-over-the-page) and on the Chats pages opens `/chats`, and the user menu. Under them are a project's tabs, or Home's.
+From `lg` the header holds the project switcher, the command box, the `?` button, the inbox icon with its unresolved count across projects, which opens `/inbox`, the chats icon with every project's Your turn count, which opens and closes [a chat over the page](web-pages.md#a-chat-over-the-page) and on the Chats pages and outside a project opens `/chats`, and the user menu. Under them are a project's tabs, or Home's.
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 

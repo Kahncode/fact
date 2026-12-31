@@ -111,10 +111,9 @@ function counted(place: string): (string | null)[] {
     .filter((text) => /Inbox|Chats/.test(text));
 }
 
-/** The header's icon of the inbox, a link, or of the chats, which opens one over the page. */
+/** The header's icon of the inbox or of the chats. */
 function icon(what: "Notifications" | "Chats") {
-  const role = what === "Chats" ? "button" : "link";
-  return within(screen.getByRole("banner")).queryByRole(role, { name: new RegExp(`^${what}`) });
+  return within(screen.getByRole("banner")).queryByLabelText(new RegExp(`^${what}`));
 }
 
 test("a project's tabs count the project, the header's icons every project", async () => {

@@ -146,3 +146,16 @@ test("a viewer sees New comparison's fields off, saying why", async () => {
   ];
   for (const field of fields) await expectReadOnly(field, VIEWER_HINT);
 });
+
+const CHANGES: [string, ReactElement, string[]][] = [
+  ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
+  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Drop"]],
+  ["Scorers", <ScorersView project={PROJECT} />, ["New scorer"]],
+];
+
+test.each(CHANGES)("a member may click what changes .fact/ on %s", async (_, view, actions) => {
+  serveImprove();
+  renderWithRouter(asSignedIn("write", view));
+
+  for (const name of actions) expect(await screen.findByRole("button", { name })).toBeEnabled();
+});

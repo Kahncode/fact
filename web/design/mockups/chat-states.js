@@ -97,7 +97,7 @@
         ["failed", "command", "pnpm exec vitest run src/routes/tasks", "failed 1m 50s"],
       ]),
   });
-  const REPLACED = `<p class="msg" role="status">It replaced the message queued: only the last one runs.</p>`;
+  const REPLACED = `<p class="msg" role="status">This message replaced the one queued: only the last one runs.</p>`;
 
   /** Commit plan running, failed or done: a row of the conversation; the composer off while it runs. */
   const PUSHED = ["ok", "Pushed 2 spec files"];

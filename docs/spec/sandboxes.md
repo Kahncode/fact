@@ -171,7 +171,13 @@ A sandbox that fails to build is settled per commit on the runner that built it,
 
 A machine's failure (Docker, the network, the file system) is tried again each config round, and notified once the same commit has failed 3 rounds in a row.
 
-A runner that finds Docker unavailable, at start or later, does not exit. It stays connected, advertises no free slot with the reason in its heartbeat, sends one `machine` refusal for itself, checks Docker again each round, and resolves the refusal once Docker answers.
+A runner whose Docker does not work, at start or later, does not exit. It stays connected, advertises no free slot with the reason in its heartbeat, sends one `machine` refusal for itself, checks Docker again every 30 seconds, and resolves the refusal once Docker works.
+
+Docker does not work when `docker info` fails, or when it answers but no container starts. The second is tried with one test container, and only when a Docker command of real work hung for a minute or was failed by Docker, at the runner's start, around an image build, and while the runner is held. A runner whose Docker works does nothing more than `docker info`.
+
+The whole runner is held, and no run knows of it: a failed `prepare` is retried as any other, and another runner takes it while this one takes nothing. Why: a health check on every machine is busywork, and a run remembering which machine failed it would be a second scheduler.
+
+An image build that fails because Docker did is the machine's failure, tried again without a commit, never the project's.
 
 ## The repository cache is read-only to sandboxes
 

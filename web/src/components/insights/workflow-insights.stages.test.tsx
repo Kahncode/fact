@@ -13,9 +13,13 @@ test("the graph and the stage table point at and pick the same stage, and a node
   });
 
   fireEvent.focus(row); // focus counts as pointing at it
-  expect(node.className).toContain("ring-sage/60");
+  const link = () =>
+    screen
+      .getByRole("img", { name: "Implement to Checks" })
+      .querySelector<SVGPathElement>(".react-flow__edge-path")?.style.stroke;
+  expect(link()).toBe("var(--graph-taken)");
   fireEvent.blur(row);
-  expect(node.className).not.toContain("ring-sage");
+  expect(link()).toBe("var(--graph-untaken)");
 
   fireEvent.focus(node);
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Runs the tests on the change.");

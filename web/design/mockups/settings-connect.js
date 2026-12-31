@@ -76,14 +76,14 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     if (o.connected) {
       const connected = callout("success", "passed", "Connected: <code>build-01</code>, 4 slots.");
       if (o.load === "loading") return `${connected}<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Loading the project on it. Building a sandbox image takes a few minutes.</p>`;
-      if (o.load === "failed") return `${connected}${callout("error", "failed", `it could not get the ${DATA.project} project running, and tries again shortly: docker build failed: no space left on device`)}`;
+      if (o.load === "failed") return `${connected}${callout("error", "failed", `Could not get the ${DATA.project} project running, trying again shortly: docker build failed: no space left on device`)}`;
       return connected;
     }
     const server = where === "A Linux server";
     const local = where === "Local";
     const items = [
       local ? "Check that <code>uv run fact dev</code> is running in that checkout: its output says what the runner waits for." : `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
-      ...(server ? ["It says there is no systemd user session: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it."] : []),
+      ...(server ? ["<code>fact runner status</code> says there is no systemd user session: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it."] : []),
       `Run <code>docker ps</code>. If it fails, ${server ? "the Docker of <code>fact</code> is not running: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it." : "start Docker."}`,
     ];
     return `<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Waiting for your runner to connect. ${local ? "It takes a few seconds once the command is done." : "It takes about a minute once the commands are done."}</p><details class="fx-trouble"${o.trouble ? " open" : ""}><summary>Troubleshooting</summary><ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul></details>`;

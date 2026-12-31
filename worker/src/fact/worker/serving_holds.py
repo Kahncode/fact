@@ -113,7 +113,7 @@ class ServingHolds(Mapping[str, str]):
             return loading
         again = "at the next commit" if cause.settled else "shortly"
         why = _short(cause.error)
-        return ServingState.FAILED, f"it could not get the {project} project running, and tries again {again}: {why}"
+        return ServingState.FAILED, f"could not get the {project} project running, trying again {again}: {why}"
 
     def __getitem__(self, pool: str) -> str:
         """Return why `pool` is held; `KeyError` when it is not."""

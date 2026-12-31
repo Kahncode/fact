@@ -7,7 +7,7 @@ import { aboutRef } from "@/lib/page-about";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { rootRoute } from "@/root-route";
-import { inboxSearch } from "@/route-search";
+import { inboxSearch } from "@/lib/inbox-search";
 import { chatsSearch } from "@/lib/chats-search";
 import { ProjectChatPage, ProjectChatsPage } from "@/routes/chats";
 import { ProjectHomePage } from "@/routes/home";

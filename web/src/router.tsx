@@ -18,7 +18,7 @@ import {
 } from "@/project-routes";
 import { IMPROVE_ROUTES } from "@/improve-routes";
 import { rootRoute } from "@/root-route";
-import { inboxSearch } from "@/route-search";
+import { inboxSearch } from "@/lib/inbox-search";
 import { AdminPage } from "@/routes/admin";
 import { ApiTokensPage } from "@/routes/api-tokens";
 import { GitHubInstalledPage } from "@/routes/github-installed";

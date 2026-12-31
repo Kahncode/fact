@@ -6,7 +6,7 @@ which the task sync and GitHub's webhook record merged or closed (`fact.api.sync
 stays in the list (`fact.api.chat_rule`), its session task open, and a message to it starts a session on the PR's branch.
 """
 
-from fact.api.chat_continuation import continuation
+from fact.api.chat_continuation import continuation, conversation
 from fact.api.counted_runs import last_open_or_started
 from fact.api.mirror.store import find
 from fact.api.task_prs import OpenPR
@@ -37,3 +37,8 @@ async def review_context(settings: Settings, session: AsyncSession, project: str
     pr = await _pr_in_review(session, project, key)
     task = await find(session, key) if pr is not None else None
     return await continuation(settings, session, task, pr) if task is not None and pr is not None else ""
+
+
+async def said_before(session: AsyncSession, key: str) -> str:
+    """Return what the chat on task `key` said so far, for a run that goes on with it."""
+    return "\n".join(await conversation(session, key))

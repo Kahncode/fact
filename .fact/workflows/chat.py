@@ -1,9 +1,14 @@
 """
 Chat: a person talks with an agent, which may end in an answer, a plan, a change of `.fact/` or a plan and that change.
 
-One conversation whatever it was opened on (`docs/spec/ui-chats.md`, Chats): one `Interactive` step on
+One conversation whatever it was opened on (`docs/spec/ui-chats.md`, Chats), a run's gate and a comparison's, an
+experiment's or a benchmark task's results included: one `Interactive` step on
 `.fact/prompts/chat.md`, its context what the API says it was opened on (`RunInput.opening_context`, empty when the task
-says it all). A project names this workflow with `workflows.chat` in `.fact/project.yaml`.
+says it all). On a gate it may propose the gate's answer, and its plan is about the gated run's task
+(`RunInput.plan_task`); it ends with its gate, telling no one. On results the SDK writes their runs and transcripts in
+`results/`, beside the clones, and it may propose an ending, which only the person's click takes; one that changes
+`.fact/` is the agent's next message, in the same chat. A project names this workflow with `workflows.chat` in
+`.fact/project.yaml`.
 
 The workspace is light: every repository checked out, no setup command, nothing of the repositories executed. fact's
 docs for agents are files beside the clones (`fact_docs`), which the agent reads only when it changes `.fact/`. A turn

@@ -43,7 +43,7 @@ hold and refuses a `.fact/` that is not the one its check passed on. With no spe
 alone, as an editing session does. A PR that could not be opened leaves `left`, the proposal without what was written: the session
 takes it as its own, so committing again, from a resumed draft too, only opens the PR.
 
-An editing session commits differently (a chat on results, `open_pr`): its work branch becomes a PR that a person reviews and
+An editing session commits differently (`open_pr`): its work branch becomes a PR that a person reviews and
 merges on GitHub. fact checks nothing on it and never merges it; the run ends `succeeded` with its change set `open`.
 It uses the run's `checkpoints` and `pull_requests` too.
 """

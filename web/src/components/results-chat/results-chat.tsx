@@ -1,43 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import { LIMITS } from "@/api/limits";
-import {
-  resultsChatQuery,
-  useDiscardResultsChat,
-  useStartResultsChat,
-  type ResultsChat,
-} from "@/api/results-chat-queries";
+import { resultsChatQuery, type ResultsChat } from "@/api/results-chat-queries";
 import { isSaid, startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { ChatPage } from "@/components/plan/chat-page";
 import type { Rest } from "@/components/plan/chat-source";
 import { PrLink } from "@/components/plan/pr-card";
+import { restOfRun, useTaskChat } from "@/components/plan/use-task-chat";
 import { endingRows } from "@/components/results-chat/ending-rows";
 import { SubjectCrumbs } from "@/components/results-chat/subject-link";
 import { ErrorState, Loading } from "@/components/states";
-import { useChatFrame } from "@/lib/chat-frame";
-import type { ChatEnds } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
-import { ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
+import { endedInRuns, resultsOfChatKey } from "@/lib/results-chat";
 import { cn } from "@/lib/utils";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results; docs/spec/ui-chats.md, Chats), opened beside the
-// Chats list on the page of every chat (`ChatPage`): on a comparison, an experiment or a benchmark task. It starts as a
-// discussion. Once the agent proposes an ending, the panel says what it does and the composer's main button takes it
-// (`ending-button`): one that starts runs ends the chat; one that changes `.fact/` goes on here, to its PR. Each ending
-// taken is a row of the conversation (`ending-rows`).
+// Chats list on the page of every chat (`ChatPage`): on a comparison, an experiment or a benchmark task. It goes on
+// as a task's chat does (`useTaskChat`) and may hold what any chat does. Once the agent proposes an ending, the panel
+// says what it does and the composer's main button takes it (`ending-button`): one that starts runs ends the chat; one
+// that changes `.fact/` goes on here, to its PR. Each ending taken is a row of the conversation (`ending-rows`).
 
-/** What the chat is to end in: a PR once the person took an ending that changes `.fact/`, which its session says. */
-function endsIn(chat: ResultsChat, live: Schemas["SessionStatus"] | undefined): ChatEnds {
-  const changing = live ? !live.discussing : chat.taken != null && ENDINGS[chat.taken.name].changes;
-  return changing ? "fact_pr" : "answer";
-}
-
-/** Where the chat stands once no run of it goes; none once an ending started its runs, or it was discarded. */
-function restOf({ state, pr }: ResultsChat): Rest | undefined {
-  if (state === "draft") return "draft";
-  if (state === "open_pr") return "in_review";
-  return state === "ended" && pr ? "committed" : undefined;
+/**
+ * Where the chat stands once `run`, its last, ended; none once an ending started its runs. The API's state counts its
+ * earlier runs too, one of which may have opened its PR.
+ */
+function restOf(chat: ResultsChat, run: Schemas["RunDetail"]): Rest | undefined {
+  if (endedInRuns(chat)) return undefined;
+  if (chat.state === "draft") return "draft";
+  if (chat.state === "open_pr") return "in_review";
+  return chat.state === "ended" && chat.pr ? "committed" : restOfRun(run);
 }
 
 function Crumbs({ chat }: { chat: ResultsChat }) {
@@ -55,11 +46,9 @@ function Crumbs({ chat }: { chat: ResultsChat }) {
 }
 
 function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
-  const { project, subject, name } = chat;
+  const { project } = chat;
   const started = useStartedChat(chat.key);
-  const start = useStartResultsChat(project);
-  const { goTo } = useChatFrame(project);
-  const discard = useDiscardResultsChat(project);
+  const { restart, discard } = useTaskChat(project, chat.key ?? "");
   return (
     <ChatPage
       source={{
@@ -71,38 +60,12 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
         runId: chat.run_id ?? undefined,
         runStatus: chat.state === "running" ? "running" : "finished",
         started,
-        offers: false,
-        ends: (live) => endsIn(chat, live),
+        offers: true,
+        ends: "answer",
         pr: chat.pr ?? undefined,
-        discard: {
-          go: (onDone) => {
-            discard.mutate(chat.key ?? "", { onSuccess: onDone });
-          },
-          isPending: discard.isPending,
-          error: discard.error,
-        },
-        rest: () => restOf(chat),
-        restart: {
-          send: ({ text, answers, files }, onRefused) => {
-            start.mutate(
-              { subject, name, message: text, answers, files },
-              {
-                // a follow-up once its PR merged or closed is the subject's next chat
-                onSuccess: ({ key }) => {
-                  if (key !== chat.key) goTo(key);
-                },
-                onError: onRefused,
-              },
-            );
-          },
-          isPending: start.isPending,
-          error: start.error,
-          // a message continuing an open PR is its run's instructions, whose limit is lower
-          max:
-            chat.state === "open_pr" ? LIMITS.RunStart.instructions : LIMITS.ResultsChatIn.message,
-          prepares: () => undefined,
-          first: "",
-        },
+        discard,
+        rest: (run) => restOf(chat, run),
+        restart: { ...restart, first: "" },
         rows: (messages) => endingRows(chat, messages),
         // the ending proposed is the API's to work out: its runs, whether it can be taken
         onTurn: onAnswered,

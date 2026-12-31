@@ -15,7 +15,6 @@ export type NotificationTypeChoice = NotificationTypeFilter | "all";
 export function InboxSideNav({
   value,
   counts,
-  total,
   onChange,
   sort,
   onSort,
@@ -24,8 +23,8 @@ export function InboxSideNav({
   className,
 }: {
   value: NotificationTypeChoice;
-  counts: Record<NotificationTypeFilter, number | undefined>;
-  total: number | undefined;
+  /** How many rows each filter holds; undefined until they are read. */
+  counts: Record<NotificationTypeChoice, number> | undefined;
   onChange: (value: NotificationTypeChoice) => void;
   sort: InboxSort;
   onSort: (sort: InboxSort) => void;
@@ -49,7 +48,7 @@ export function InboxSideNav({
             {
               label: "All",
               icon: "inbox",
-              count: shown(total),
+              count: shown(counts?.all),
               current: value === "all",
               onSelect: () => {
                 onChange("all");
@@ -58,7 +57,7 @@ export function InboxSideNav({
             ...(Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]).map((id) => ({
               label: NOTIFICATION_TYPE_FILTERS[id].label,
               icon: NOTIFICATION_TYPE_FILTERS[id].icon,
-              count: shown(counts[id]),
+              count: shown(counts?.[id]),
               current: value === id,
               onSelect: () => {
                 onChange(id);

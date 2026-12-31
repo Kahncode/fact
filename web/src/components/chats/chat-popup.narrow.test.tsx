@@ -13,7 +13,6 @@ import {
   serveFact,
   TASK_PAGE,
 } from "@/components/chats/chat-popup.fixtures";
-import { openPopup } from "@/lib/chat-popup";
 import { NARROW_QUERY } from "@/lib/narrow";
 import { KEY } from "@/routes/plan.fixtures";
 import { stubMedia } from "@/test/media";
@@ -23,6 +22,18 @@ import { stubMedia } from "@/test/media";
 beforeEach(() => {
   stubMedia(NARROW_QUERY);
 });
+
+/** The card of a chat of acme that is ready, whatever the page. */
+const READY = {
+  key: KEY,
+  title: LISTED.title,
+  project: "acme",
+  run_id: "r1",
+  message_id: 1,
+  state: "your_turn" as const,
+  said_s_ago: 0,
+  card: true,
+};
 
 const back = () => screen.findByRole("button", { name: /^Back to/ });
 
@@ -42,10 +53,9 @@ test("the icon opens a chat about the page full screen, and Back returns to the 
 });
 
 test("New chat in another project's chat is in the project of the page under it", async () => {
-  serveFact({ chats: [LISTED] });
-  openPopup({ project: "acme", key: KEY });
+  serveFact({ chats: [LISTED], ready: [READY] });
   const { path } = openFact(OTHER_RUN_PAGE);
-  fireEvent.click(await chatsIcon());
+  fireEvent.click(await screen.findByRole("button", { name: /^Export items as CSV/ }));
   await expect.poll(path).toBe(`${CHATS_PAGE}/${encodeURIComponent(KEY)}`);
 
   // off until the person's access to the chat's project is read
@@ -80,17 +90,7 @@ test("Back from a chat opened in the list returns to the list", async () => {
 });
 
 test("a ready chat's card opens it full screen over the page", async () => {
-  const ready = {
-    key: KEY,
-    title: LISTED.title,
-    project: "acme",
-    run_id: "r1",
-    message_id: 1,
-    state: "your_turn" as const,
-    said_s_ago: 0,
-    card: true,
-  };
-  serveFact({ chats: [LISTED], ready: [ready] });
+  serveFact({ chats: [LISTED], ready: [READY] });
   const { path } = openFact(RUN_PAGE);
   fireEvent.click(await screen.findByRole("button", { name: /^Export items as CSV/ }));
   await expect.poll(path).toBe(`${CHATS_PAGE}/${encodeURIComponent(KEY)}`);

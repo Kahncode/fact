@@ -21,9 +21,12 @@ from pathlib import Path
 from fact.core.logging import get_logger
 from fact.core.sandboxes import SANDBOXES_SUBDIR
 from fact.worker.build_cache import prune_build_cache
+from fact.worker.container_check import check_containers
+from fact.worker.runners.docker_failures import daemon_failed
 from fact.worker.sandbox_bake import bake
 from fact.worker.sandbox_needs import missing_requirements, requirements_message
 from fact.worker.sandboxes import (
+    DockerUnavailableError,
     SandboxBuild,
     SandboxError,
     build_args,
@@ -73,14 +76,33 @@ async def _renew_if_old(build: SandboxBuild, cache: str, now: datetime) -> None:
         await build_image(build, cache, no_cache=True)
 
 
+async def _build(build: SandboxBuild, clis: Collection[str], cache: str | None) -> None:
+    """
+    Build `build` and check it, a failure that is Docker's raised as `DockerUnavailableError`, never the project's.
+
+    A build takes minutes and may hang for its whole hour on a Docker that starts no container, so one is tried first,
+    and again after a failure, unless the build's error already says that Docker failed (it may work again by then).
+    """
+    await check_containers(build.folder, "build")
+    try:
+        await build_image(build, cache)
+        if not build.is_stock:
+            await _check(build, clis)
+    except SandboxError as exc:
+        cause = str(exc).splitlines()[0]
+        if daemon_failed([cause]):
+            msg = f"Docker failed while an image was being built, which is tried again: {cause}"
+            raise DockerUnavailableError(msg) from exc
+        await check_containers(build.folder, "build")
+        raise
+
+
 async def _ensure(build: SandboxBuild, clis: Collection[str], cache: str | None) -> bool:
     """Build `build` and check it, unless its image exists; return whether it was built."""
     if await image_id(build.tag, build.folder) is not None:
         log.info("sandbox_reused", project=build.owner, sandbox=build.name, tag=build.tag)
         return False
-    await build_image(build, cache)
-    if not build.is_stock:
-        await _check(build, clis)
+    await _build(build, clis, cache)
     if cache is not None:
         await _renew_if_old(build, cache, datetime.now(UTC))
     return True
@@ -95,8 +117,8 @@ async def build_sandboxes(
     `needs` maps each sandbox name to the CLIs of the harnesses run in it (`sandbox_needs.harness_clis`). `cache`:
     `GHA_CACHE` to build with GitHub's cache (a GitHub runners job), else Docker's local one.
 
-    Raise `DockerUnavailableError` when `docker info` fails, and `SandboxError` for a missing folder, a failed build
-    or an image lacking what fact needs.
+    Raise `DockerUnavailableError` when Docker does not work, before a build or during it, and `SandboxError` for a
+    missing folder, a build that fails for its own reasons or an image lacking what fact needs.
     """
     builds = builds_in_order(project, checkout, needs)
     for build in builds:

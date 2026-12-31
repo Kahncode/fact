@@ -76,8 +76,8 @@ async def _runs(volume: str, image: str) -> bool:
     starts = '"$0" --help >/dev/null && "$1" --help >/dev/null'
     entry = ["--entrypoint", docker_cli.SH, image, "-c", starts, str(EXECUTABLE), str(CHECK)]
     args = ["run", "--rm", "--network", "none", "--mount", mount, *entry]
-    code, _ = await docker_cli.docker(args)
-    return code == 0
+    ran, _ = await docker_cli.runs(args)
+    return ran
 
 
 async def ensure_volume(settings: Settings, image: str, sha: str) -> str | None:
@@ -107,7 +107,7 @@ async def _fill(image: str, volume: str, sha: str) -> str:
     # a new volume's folder is root's: the runs' user gets it, emptied of what a fill that stopped halfway left
     clear = f'cd "$0" && rm -rf {" ".join(_FOLDERS)} && chown {docker_cli.USER} .'
     root = ["run", "--rm", "--network", "none", "--user", "root", "--mount", writable, "--entrypoint", docker_cli.SH]
-    await docker_cli.docker_ok([*root, image, "-c", clear, str(HARNESS)])
+    await docker_cli.docker_ok([*root, image, "-c", clear, str(HARNESS)], docker_cli.REMOVE_TIMEOUT)
     env = [flag for name, value in sorted(_UV_ENV.items()) for flag in ("--env", f"{name}={value}")]
     install = ["run", "--rm", "--user", docker_cli.USER, "--mount", writable, *env, "--entrypoint", "uv", image]
     for source in (harness_source(sha), sdk_source(sha)):

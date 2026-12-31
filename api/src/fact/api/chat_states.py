@@ -29,7 +29,6 @@ from fact.core.enums import RunOutcome, RunStatus
 from fact.core.gates import STATUS, SessionPhase, SessionState, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Run
-from fact.core.tasks import opens_own_pr
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import WorkflowHandle
 
@@ -70,20 +69,20 @@ def _opens_pr_alone(live: SessionStatus) -> bool:
     return output.get("fact_pr") is not None and not writes
 
 
-def _session_state(status: WorkflowStatus | None, *, own_pr: bool) -> ChatState:
+def _session_state(status: WorkflowStatus | None) -> ChatState:
     """Return the state of an open chat where the agent or fact spoke last, from its workflow's status."""
     if status is None:
         return "your_turn"
     live = status.session
-    own_pr = own_pr or (live is not None and _opens_pr_alone(live))
+    pr_alone = live is not None and _opens_pr_alone(live)
     if live is None or live.state == SessionState.COMMITTING:
-        return "opening_pr" if own_pr else "committing_plan"
+        return "opening_pr" if pr_alone else "committing_plan"
     if live.state in {SessionState.THINKING, SessionState.APPLYING}:
         return "answering"
     if live.state == SessionState.STOPPING:
         return "saving_draft"
     if live.can_commit and live.commit_error is None:
-        return "ready_for_pr" if own_pr else "ready_to_commit"
+        return "ready_for_pr" if pr_alone else "ready_to_commit"
     return "your_turn"
 
 
@@ -95,10 +94,10 @@ def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) ->
     """
     if run.status == RunStatus.FINISHED:
         return "in_review" if run.outcome == RunOutcome.SUCCEEDED else "draft"
-    return _session_state(status, own_pr=opens_own_pr(run.task_key)) if agent_spoke else "answering"
+    return _session_state(status) if agent_spoke else "answering"
 
 
-def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | None:
+def reply_state(status: WorkflowStatus | None) -> ReadyState | None:
     """
     Return the state the last reply of an open chat leaves it in, None while the chat goes on by itself.
 
@@ -113,7 +112,7 @@ def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | No
         return None
     if live.commit_error is not None:
         return "your_turn"
-    if opens_own_pr(task_key) or _opens_pr_alone(live):
+    if _opens_pr_alone(live):
         return "ready_for_pr" if live.can_commit else "your_turn"
     unsaved = live.state == SessionState.THINKING or live.saving
     changes_fact = (live.output or {}).get("fact_pr") is not None

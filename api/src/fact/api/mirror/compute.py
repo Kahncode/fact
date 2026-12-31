@@ -26,11 +26,9 @@ from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     is_analyze_task,
-    is_gate_chat_task,
+    is_chat_task,
     is_internal,
     is_issue,
-    is_results_chat_task,
-    is_session_task,
 )
 from fact.core.tasks.github_fields import READY_LABEL, is_human_task, unique_keys
 from sqlalchemy import ColumnElement, String, cast, func, or_
@@ -68,10 +66,9 @@ def is_marked_ready(row: MirroredTask) -> bool:
             return False
         if is_analyze_task(row.key):  # started by Analyze or its experiment's cron alone (`fact.api.analyses`)
             return False
-        # started by Chat alone, on its gate's card or its subject's page (`fact.api.gate_chats`, `results_chats`)
-        if is_gate_chat_task(row.key) or is_results_chat_task(row.key):
+        if is_chat_task(row.key):  # started by its chat alone (`fact.api.chat_starts`)
             return False
-        return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
+        return row.cron is None or row.due_since is not None
     return is_issue(row.key) and not is_human(row) and has_label(row, READY_LABEL)
 
 

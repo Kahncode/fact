@@ -96,7 +96,7 @@ export function AskSurface({
       aria-label="The agent asks"
       padding="compact"
       className={cn(
-        "flex max-h-[45vh] flex-col gap-1 overflow-y-auto",
+        "flex max-h-[calc(var(--popup-height,100vh)*0.45)] flex-col gap-1 overflow-y-auto",
         onClick && "cursor-pointer py-1 pr-2 pl-3",
       )}
       onClick={onClick}

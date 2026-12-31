@@ -66,6 +66,7 @@ project.
 | `GET /api/v1/chat-count` | read | Count the chats that are the person's turn in every project their pages list. |
 | `GET /api/v1/chat-history` | read | List the chats that ended in every project the person's pages list, newest ended first. |
 | `GET /api/v1/chats` | read | List the unsettled chats of every project the person's pages list, newest message first. |
+| `GET /api/v1/inbox` | read | List a page of the inbox across projects, one row per task, with how many open rows each filter has. |
 | `GET /api/v1/needs-you-counts` | read | How many tasks need the person in each project their pages list; a project where none does is left out. |
 | `GET /api/v1/notifications` | read | Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones. |
 | `GET /api/v1/notifications/{notification_id}` | read | One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens. |
@@ -90,7 +91,7 @@ project.
 | `GET /api/v1/projects/{project}/chat-history` | read | List the project's chats that ended, newest ended first. |
 | `POST /api/v1/projects/{project}/chat/files` | write | Keep a file for a message its sender has not sent yet: at most 20 MB (413), deleted after a day unsent. |
 | `DELETE /api/v1/projects/{project}/chat/files/{file_id}` | write | Drop a file its person takes back before sending it; 404 for any other's, and one already sent. |
-| `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
+| `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new chat, or of the one on `task_key`. |
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats, newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
 | `GET /api/v1/projects/{project}/comparison-preview` | read | Say how many runs the comparison would make, how many are done already, how many are left and what they cost. |
@@ -106,6 +107,7 @@ project.
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
+| `GET /api/v1/projects/{project}/inbox` | read | List a page of one project's inbox, one row per task, with how many open rows each filter has. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
 | `GET /api/v1/projects/{project}/notifications` | read | One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows. |
@@ -113,14 +115,12 @@ project.
 | `GET /api/v1/projects/{project}/onboarding` | read | Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts. |
 | `POST /api/v1/projects/{project}/onboarding/check` | write | Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again). |
 | `POST /api/v1/projects/{project}/pause` | admin | Start nothing in the project by itself; runs already going continue, and Run now still starts. |
-| `POST /api/v1/projects/{project}/planning-sessions` | write | Start a planning session (New task): its session task, the person's first message as its body, and its run. |
+| `POST /api/v1/projects/{project}/planning-sessions` | write | Start a chat (New chat, New task): its task, its run and the person's first message. |
 | `GET /api/v1/projects/{project}/problems` | write | List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order. |
 | `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` | admin | Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403. |
 | `GET /api/v1/projects/{project}/repository-confirmations` | admin | List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub. |
 | `GET /api/v1/projects/{project}/repository-setup` | admin | Each repository's setup checklist, advice only; reads GitHub, writes nothing. |
 | `GET /api/v1/projects/{project}/results-chat` | read | Read the subject's open chat (`subject`, `name`: `key` null when it has none), or the chat of task `key`. |
-| `POST /api/v1/projects/{project}/results-chat` | write | Start the subject's chat on the message, or go on with its draft or its open PR (module docstring). |
-| `POST /api/v1/projects/{project}/results-chat/discard` | write | End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR. |
 | `POST /api/v1/projects/{project}/resume` | admin | Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response. |
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
@@ -146,8 +146,6 @@ project.
 | `POST /api/v1/runs/{run_id}/ending/start` | write | Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open. |
 | `GET /api/v1/runs/{run_id}/gates/{gate_id}/chat` | read | Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate. |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
 | `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |

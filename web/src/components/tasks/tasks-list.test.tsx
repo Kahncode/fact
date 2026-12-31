@@ -159,7 +159,7 @@ test("a project-wide hold points at the banner", async () => {
   serveQueue({ next: [task({ hold: "paused" })] }, { hold: "paused" });
   renderWithRouter(<TasksQueue project="acme" />);
   expect(await screen.findByText(/The banner at the top of the page says why/)).toHaveTextContent(
-    "Its tasks are held",
+    "The project's tasks are held",
   );
 });
 

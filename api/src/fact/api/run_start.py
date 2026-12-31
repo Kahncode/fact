@@ -8,11 +8,12 @@ its project's `route` hook routes it, its runs share its branch and get the hand
 project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
 (`admitted_workspace`, `fact.api.repository_confirmations.admitted`), never one a refused version adds on the default branch.
 
-A task of a built-in workflow (an analysis's, a gate's chat's, a results chat's) runs it on
-`builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. A results chat's
-and an analysis's workspace is the project's home alone, from its registered row (`FoundTask.repositories`); a gate's
-chat's holds all its repositories on the chat's own work branch, and reads the gated run's (`FoundTask.gated`,
-`fact.api.run_start_internal`).
+A task of a built-in workflow (an analysis's `fact:<project>/analyze-<experiment>`) runs it on `builtin-<project>`, as a
+run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. Its workspace is the project's home
+alone, from its registered row (`FoundTask.repositories`).
+
+A gate's chat runs the project's own `chat` workflow, as any chat: its workspace holds all the project's repositories on
+the chat's own work branch, and reads the gated run's (`FoundTask.gated`, `fact.api.run_start_internal`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -67,7 +68,7 @@ class FoundTask:
     workflow: str | None = None
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
-    # the repositories its workspace holds when not its project's config's: a results chat's and an analysis's home alone; None:
+    # the repositories its workspace holds when not its project's config's: an analysis's home alone; None:
     # its config's
     repositories: list[RepositoryConfig] | None = None
     built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
@@ -199,10 +200,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     deadline margin when it is a `github` one.
     """
     task = found.check.task
-    if found.planning or found.gated is not None:
-        branch = planning_branch(task.key)
-    else:
-        branch = branch_name(task.key, number if found.scheduled else None)
+    branch = planning_branch(task.key) if found.planning else branch_name(task.key, number if found.scheduled else None)
     workspace = found.repositories if found.repositories is not None else found.config.repositories
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)

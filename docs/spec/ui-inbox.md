@@ -46,6 +46,30 @@ The list is sorted by priority or by newest. The **Resolved** switch adds the re
 
 The filters, the sort and the switch are in the left sidebar, under Show, Sort by and Include, in a project's Inbox and in Home's.
 
+The search, the filter, the sort and the switch are in the URL.
+
+The list loads its next rows as you scroll to the end, the resolved rows included. No row is ever left out: the server groups, filters, sorts, counts and pages, 30 rows at a time, as for [Tasks](ui-tasks.md).
+
+Why: a list cut at its newest notifications hides an old urgent task from the sort by priority, and its counts miss it. Counted by the server, a count is exact, so none reads "100+".
+
+### Search
+
+A search field finds a task's row in the Inbox. It keeps the rows whose task's key, issue number or title, or whose notification's title, hold every word typed, in any case and order.
+
+- In Home's Inbox it keeps a problem's row, a project's or the factory's, by the problem's title.
+- It searches what the list shows: the chosen filter's rows, and resolved ones only while Resolved is on.
+- The filters' counts follow it. Why: they are the only sign that a task's row is under another filter.
+- Typing never opens an item: the pane keeps the one it has until the person chooses another. Why: opening news resolves it, so typing would clear items nobody read.
+- It has no shortcut of its own: `/` and Ctrl+K stay the header's search box.
+
+Why, when the header's search box finds the task too: that box leaves the Inbox for the task's page, and a person clearing the Inbox wants the task's card where they are.
+
+Why not a notification's body: it can be an agent's long text, and a row would match on words it does not show.
+
+The field is on the page title's row, at its right end, above the pane. On a narrow window it is a search button beside the filters' button: it opens the field under them, and closing it clears the search. A link that carries a search opens with the field shown.
+
+Why a button there: the search is rarely used, and on a phone a field always in view takes a row from the list.
+
 ### The pane
 
 Opening an item shows it in the pane and marks it read. The pane is one card that scrolls inside itself, the action on top and the task below.
@@ -54,7 +78,7 @@ Under its title, an item with a run links the run, says where it stands, opens i
 
 The pane shows only what the list shows:
 
-- An item that is resolved (unless Resolved is on), or outside the chosen filter, is never opened; the first item opens instead, or none when the list is empty. An empty inbox shows empty.
+- An item that is resolved (unless Resolved is on), or outside the chosen filter, is never opened; the first item opens instead, or none when the list is empty. A [search](#search) alone never closes the open item. An empty inbox shows empty.
 - `?item=<id>` opens an item the list does not hold only while the item is unresolved.
 - Answering an item opens the next one, or the one before when it was the last.
 - An informational item, which resolves as it is opened, stays in the pane until another is opened, so it can be read.
@@ -131,6 +155,8 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 
 - **Needs human action**, when no run held it: a [human task](#a-human-task), a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
 - **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
+
+When the run that held the task ended `failed`, the card shows the error of its last failed step (the step's `outputs.error`) as plain text, with **Open the step** beside **Open the last run**. The error takes the place of the handoff note, which is written for the next run's agent and hides the one line a person needs; the run's page still shows it. A failed run with no such error shows its note when it has one. A scoring run writes no note, so the error is all its card says about why.
 
 A task whose run failed while it asked something shows that question's own card instead, without Stop ([asking-a-person.md](asking-a-person.md#a-run-that-fails-while-it-asks)).
 

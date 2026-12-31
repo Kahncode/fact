@@ -118,7 +118,7 @@ The framework sends only what no workflow may forget:
 - `failed` and `needs_human` send `run_failed`, except a [workflow code error](#workflow-code-errors) and a `failed` run with a gate open, whose question is the task's one item.
 - A change set left `open` sends `prs_ready`, except an editing session's PR, whose person reviews it already.
 
-Any other end sends nothing, whoever started the run: whether it is news is the workflow's to say, with `self.notify` ([Workflows](workflows.md#notifications)). A gate's chat (`notify_end` False) sends none for any end.
+Any other end sends nothing, whoever started the run: whether it is news is the workflow's to say, with `self.notify` ([Workflows](workflows.md#notifications)). A gate's chat (a run with `RunInput.plan_task`) sends none for any end and reports none to its task: it ends with its gate.
 
 A run a plan's commit stopped at its gate does not hold its task either ([Planning](planning.md#what-becomes-of-the-sessions-task)).
 

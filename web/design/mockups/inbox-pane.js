@@ -68,7 +68,7 @@
     const told = p.told || p.chat ? notice(p, o) : "";
     const filed = p.filed && !o.resolved ? INBOX.cards.idea(o) : "";
     const asks = p.card && !o.resolved ? p.card(o) : "";
-    const done = p.card && o.resolved ? `<p class="fx-idone">Done: it left the inbox by itself.</p>` : "";
+    const done = p.card && o.resolved ? `<p class="fx-idone">Done: this item left the inbox by itself.</p>` : "";
     const asked = `<section class="fx-iasked" aria-label="What is asked">${meta(item)}<h2 class="fx-ititle">${code(o.phone && item.row.key ? TASKS[item.row.key].title : p.title)}</h2>${links(item, o.phone)}${filed}${message}${told}${asks}${done}</section>`;
     const task = item.row.key ? (o.phone ? taskFolds : taskPart)(item.row.key) : "";
     return `<aside class="fx-ipane${o.phone ? " page" : ""}" aria-label="Inbox item">${asked}${task}</aside>`;

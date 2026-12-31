@@ -44,13 +44,15 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
 ### Deploys
 
-A person deploys by hand with the same workflow the hour uses. It takes a commit, and with none it deploys what the hour would.
+Every hour a small service on Railway, `deploy-cron`, looks for a commit to deploy, and starts the `Deploy` workflow with it only when there is one. A person deploys by hand with the same workflow. It takes a commit, and with none it deploys the newest green one.
+
+Why Railway times it and not GitHub: GitHub skips most hours of an hourly `schedule`, which ran every 6 hours on average. Why the deploy stays in the workflow: production's secrets and the one deploy at a time are there.
 
 - Only a commit whose CI ran on `main` and is green is deployed. A push of only docs has no CI, so it deploys nothing.
 - A deploy with no commit named never goes back: it does nothing when production runs that commit or a later one.
 - A deploy that moves forward applies `.railway/` as of its commit, then deploys the code. Several changes waiting since the last deploy are applied together. A deploy that goes back applies none, so an old commit never reverts the configuration.
 - A deploy destroys only what a merged PR's plan showed. Any other destructive change fails it before anything is changed.
-- One deploy runs at a time, whoever started it. When another is running or waiting, the hour's does nothing and the next hour looks again.
+- One deploy runs at a time, whoever started it. When another is running or waiting, the hour starts nothing and the next hour looks again.
 - The hour never tries again a commit whose deploy failed. A newer commit, or a person, does. Otherwise a commit that cannot start would disturb the factory every hour.
 
 Why every hour and not every merge: merges come in bursts, and each version costs every runner an install and a worker to keep while it drains.

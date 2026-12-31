@@ -168,6 +168,12 @@
     "policy": "webhook"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/inbox",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/invitations",
     "class": "user",
@@ -481,6 +487,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/inbox",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/insights",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
@@ -562,18 +574,6 @@
     "path": "/api/v1/projects/{project}/results-chat",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/results-chat",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/results-chat/discard",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
   },
   {
     "method": "POST",
@@ -988,18 +988,6 @@
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
     "class": "user",
     "policy": "project(read, by_gate(gate_id, run_id), anonymous)"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
-    "class": "user",
-    "policy": "project(write, by_gate(gate_id, run_id))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare",
-    "class": "user",
-    "policy": "project(write, by_gate(gate_id, run_id))"
   },
   {
     "method": "GET",

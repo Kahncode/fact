@@ -43,8 +43,8 @@ from fact.core.tasks import (
     TaskView,
     drop_comment,
     is_internal,
-    is_results_chat_task,
     is_session_task,
+    results_chat_of,
 )
 from fact.core.tasks.github_fields import is_human_task
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
@@ -103,7 +103,7 @@ async def _refusal(session: AsyncSession, project: str, view: TaskView, *, chat:
         return _WHY.get(view.state, f"it is {view.state}")
     if is_session_task(key):
         return "it is a planning session's task: Discard ends it"
-    if is_results_chat_task(key):
+    if results_chat_of(key) is not None:
         return "it is a chat on results: Discard ends it"
     if is_internal(key):
         row = await mirror_store.find(session, key)

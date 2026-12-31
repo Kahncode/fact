@@ -4201,46 +4201,6 @@
         "title": "GateChat",
         "type": "object"
       },
-      "GateChatIn": {
-        "properties": {
-          "answers": {
-            "items": {
-              "$ref": "#/components/schemas/QuestionAnswer"
-            },
-            "maxItems": 20,
-            "title": "Answers",
-            "type": "array"
-          },
-          "choice": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Choice"
-          },
-          "files": {
-            "items": {
-              "maxLength": 32,
-              "type": "string"
-            },
-            "title": "Files",
-            "type": "array"
-          },
-          "message": {
-            "default": "",
-            "maxLength": 16000,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "title": "GateChatIn",
-        "type": "object"
-      },
       "GateDecision": {
         "enum": [
           "approve",
@@ -5117,6 +5077,151 @@
         ],
         "title": "ImproveCounts",
         "type": "object"
+      },
+      "InboxCounts": {
+        "description": "How many open rows match the search under each filter, whatever filter is chosen.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "integer"
+          },
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "info": {
+            "title": "Info",
+            "type": "integer"
+          },
+          "instruction": {
+            "title": "Instruction",
+            "type": "integer"
+          },
+          "review": {
+            "title": "Review",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "action",
+          "instruction",
+          "review",
+          "error",
+          "warning",
+          "info"
+        ],
+        "title": "InboxCounts",
+        "type": "object"
+      },
+      "InboxFilter": {
+        "description": "The filters of the Inbox besides All: each row is under exactly one, by its newest item (`_row_filter`).",
+        "enum": [
+          "action",
+          "instruction",
+          "review",
+          "error",
+          "warning",
+          "info"
+        ],
+        "title": "InboxFilter",
+        "type": "string"
+      },
+      "InboxPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/InboxCounts"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/InboxRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "total",
+          "counts"
+        ],
+        "title": "InboxPage",
+        "type": "object"
+      },
+      "InboxRow": {
+        "description": "One row: a task's open notifications, or its resolved ones when it has none open.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/NotificationOut"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "item",
+          "item_ids",
+          "unread",
+          "task_title",
+          "priority"
+        ],
+        "title": "InboxRow",
+        "type": "object"
+      },
+      "InboxSort": {
+        "enum": [
+          "priority",
+          "newest"
+        ],
+        "title": "InboxSort",
+        "type": "string"
       },
       "InstructionDelivery": {
         "description": "How an instruction reached the step's session.",
@@ -9829,6 +9934,26 @@
         "title": "ResolvedFilter",
         "type": "string"
       },
+      "ResultsAbout": {
+        "description": "The results a chat that may end in one of their endings is on.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ResultsSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "name"
+        ],
+        "title": "ResultsAbout",
+        "type": "object"
+      },
       "ResultsChat": {
         "description": "The chat on a comparison, an experiment or a benchmark task: where it is, and the ending it proposes.",
         "properties": {
@@ -9921,60 +10046,6 @@
         "title": "ResultsChat",
         "type": "object"
       },
-      "ResultsChatIn": {
-        "description": "The person's message to a subject's chat: it starts one, resumes its draft or goes on with its open PR.",
-        "properties": {
-          "answers": {
-            "items": {
-              "$ref": "#/components/schemas/QuestionAnswer"
-            },
-            "maxItems": 20,
-            "title": "Answers",
-            "type": "array"
-          },
-          "choice": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Choice"
-          },
-          "files": {
-            "items": {
-              "maxLength": 32,
-              "type": "string"
-            },
-            "title": "Files",
-            "type": "array"
-          },
-          "message": {
-            "default": "",
-            "maxLength": 16000,
-            "title": "Message",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "subject": {
-            "$ref": "#/components/schemas/ResultsSubject"
-          }
-        },
-        "required": [
-          "subject",
-          "name"
-        ],
-        "title": "ResultsChatIn",
-        "type": "object"
-      },
       "ResultsChatPR": {
         "properties": {
           "number": {
@@ -10000,29 +10071,6 @@
           "url"
         ],
         "title": "ResultsChatPR",
-        "type": "object"
-      },
-      "ResultsChatStarted": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "project": {
-            "title": "Project",
-            "type": "string"
-          },
-          "run_id": {
-            "title": "Run Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "run_id",
-          "project"
-        ],
-        "title": "ResultsChatStarted",
         "type": "object"
       },
       "ResultsRun": {
@@ -13173,6 +13221,16 @@
             "maxLength": 16000,
             "title": "Message",
             "type": "string"
+          },
+          "results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultsAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "SessionIn",
@@ -13400,11 +13458,6 @@
               }
             ],
             "title": "Conflict"
-          },
-          "discussing": {
-            "default": false,
-            "title": "Discussing",
-            "type": "boolean"
           },
           "joins_turn": {
             "default": false,
@@ -15034,11 +15087,6 @@
               }
             ],
             "title": "Runs"
-          },
-          "unconfirmed": {
-            "default": false,
-            "title": "Unconfirmed",
-            "type": "boolean"
           },
           "variants": {
             "items": {
@@ -18759,6 +18807,122 @@
         "summary": "Github Webhook"
       }
     },
+    "/api/v1/inbox": {
+      "get": {
+        "description": "List a page of the inbox across projects, one row per task, with how many open rows each filter has.",
+        "operationId": "list_inbox_api_v1_inbox_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 300,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InboxFilter"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filter"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InboxSort",
+              "default": "priority"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Resolved",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Inbox"
+      }
+    },
     "/api/v1/invitations": {
       "post": {
         "description": "Create the person's account unless it exists, then email them fact's invitation.",
@@ -20417,7 +20581,7 @@
     },
     "/api/v1/projects/{project}/chat/prepare": {
       "post": {
-        "description": "Prepare the person's session of a new planning chat, or of a draft's (`task_key`).",
+        "description": "Prepare the person's session of a new chat, or of the one on `task_key`.",
         "operationId": "prepare_chat_api_v1_projects__project__chat_prepare_post",
         "parameters": [
           {
@@ -21329,6 +21493,131 @@
         "summary": "Improve Counts"
       }
     },
+    "/api/v1/projects/{project}/inbox": {
+      "get": {
+        "description": "List a page of one project's inbox, one row per task, with how many open rows each filter has.",
+        "operationId": "list_project_inbox_api_v1_projects__project__inbox_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 300,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InboxFilter"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filter"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InboxSort",
+              "default": "priority"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Resolved",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Inbox"
+      }
+    },
     "/api/v1/projects/{project}/insights": {
       "get": {
         "description": "Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.\n\nAt most 366 days; `days` lists every UTC day of the window, empty ones included.",
@@ -21772,7 +22061,7 @@
     },
     "/api/v1/projects/{project}/planning-sessions": {
       "post": {
-        "description": "Start a planning session (New task): its session task, the person's first message as its body, and its run.",
+        "description": "Start a chat (New chat, New task): its task, its run and the person's first message.\n\nIt is about nothing, a thing of the project (`about`) or some results (`results`): 409 when the results have a chat open already.",
         "operationId": "new_session_api_v1_projects__project__planning_sessions_post",
         "parameters": [
           {
@@ -22090,104 +22379,6 @@
           }
         },
         "summary": "Read Results Chat"
-      },
-      "post": {
-        "description": "Start the subject's chat on the message, or go on with its draft or its open PR (module docstring).",
-        "operationId": "message_results_chat_api_v1_projects__project__results_chat_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResultsChatIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultsChatStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Message Results Chat"
-      }
-    },
-    "/api/v1/projects/{project}/results-chat/discard": {
-      "post": {
-        "description": "End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR.",
-        "operationId": "discard_results_chat_api_v1_projects__project__results_chat_discard_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "maxLength": 200,
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftDiscarded"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Discard Results Chat"
       }
     },
     "/api/v1/projects/{project}/resume": {
@@ -23719,7 +23910,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's chat workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
+        "description": "Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the\ngate is closed) and one on results take a message, never a blank one.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -26567,112 +26758,6 @@
           }
         },
         "summary": "Read Gate Chat"
-      },
-      "post": {
-        "description": "Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open.",
-        "operationId": "open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "gate_id",
-            "required": true,
-            "schema": {
-              "title": "Gate Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GateChatIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GateChat"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Open Gate Chat"
-      }
-    },
-    "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
-      "post": {
-        "description": "Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.",
-        "operationId": "prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "gate_id",
-            "required": true,
-            "schema": {
-              "title": "Gate Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Prepared"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Prepare Gate Chat"
       }
     },
     "/api/v1/runs/{run_id}/handoff-note": {

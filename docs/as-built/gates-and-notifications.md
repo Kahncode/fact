@@ -31,7 +31,7 @@ In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run other than `failed`, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run other than `failed`, closes the gate's chat, stops its run and discards a plan it did not commit ([a gate's chat](gate-and-results-chats.md#how-a-gates-chat-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -75,7 +75,6 @@ All are under `/api/v1/runs/{id}`.
 | Route | What it does |
 | --- | --- |
 | `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate`, or answers [a failed run's question](#a-run-that-fails-with-a-gate-open) |
-| `POST gates/{gate_id}/chat` | starts the gate's chat on the person's first message ([built-in workflows](builtin-workflows.md#a-gates-chat)) |
 | `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
 | `GET status` | the `status` query |
 | `POST stop` | `reason`, at most 4,000 characters; `force` |
@@ -144,7 +143,7 @@ Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discar
 
 `GET /api/v1/notifications` lists the unresolved notifications, newest first. `resolved=true` lists the resolved ones and `resolved=all` every one. `project`, `notification_type`, `severity` and `unread=true` narrow the list. A [project's problem](project-problems.md#stored-as-notifications) is stored as a notification but is in no list, count or single read here, resolved ones included.
 
-A page holds 100 items by default and at most 500 (`limit`, `offset`). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
+A page holds 100 items by default and at most 500 (`limit`, `offset`). Home's cards read it; the Inbox page reads [rows](#the-inboxs-rows). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
 
 `GET /api/v1/needs-you-counts` counts the tasks that need the person in each project their pages list, for the open project switcher's rows, the project's Inbox tab, the bottom bar, Home and the Projects page. A task counts once however many unresolved notifications ask about it, and those that only inform do not count. A project where nothing does is left out.
 
@@ -153,6 +152,17 @@ A person sees the notifications of their own projects, and a factory admin also 
 `GET /notifications/{id}` returns one whatever the filters, which is what an inbox link opens.
 
 `POST /notifications/{id}/read` stamps `read_at` once. Read belongs to the item, not to the person, so marking is a write: a viewer gets 403.
+
+### The Inbox's rows
+
+`GET /api/v1/projects/{project}/inbox`, and `GET /api/v1/inbox` across the viewer's projects, give what the Inbox page lists: a page of rows (30 by default, `limit`, `offset`), how many the list has, and how many open rows each filter has. Who sees what is the lists' above. The query is `fact.api.inbox_rows`; the database groups, filters, searches, orders, counts and pages, so the API reads one page's rows whatever the list holds. The database goes through the open notifications the viewer sees, and through the resolved ones only with `resolved=true`.
+
+- **A row** is a task's open notifications; a notification without a task goes with its run's, else alone. Its newest item is the one it shows and the one its filter follows. `resolved=true` adds the rows of tasks with nothing open.
+- **The order** is the items about no project, then the open rows by priority (or `sort=newest`), then the resolved ones, newest first. A row whose task the mirror does not hold comes after every priority.
+- **The search** (`q`) looks for each word in the row's task key and title and in its newest item's title. The counts follow it, whatever `filter` is chosen.
+- **`item`** leaves only the row that holds that notification, so the page knows whether the list has an item it has not loaded.
+
+A gate's need is read from its gate step's JSON (`outputs.details.human_need`), found by the run and the gate id its notification's key holds. Why not a column on the notification: the step is where the need is recorded and where the card reads it (`fact.api.human_needs`), so the filter and the card cannot disagree, and the items sent before need nothing. Only a row's newest item is looked up, through the index on the steps' run.
 
 ## On a device
 

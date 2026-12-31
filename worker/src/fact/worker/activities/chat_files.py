@@ -50,7 +50,7 @@ OUTSIDE = f"not a file of {CHAT_FILES_DIR}/ itself"
 TOO_LARGE = f"larger than {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB"
 NOT_PICTURE = "not the picture its name says"
 NOT_TEXT = "not UTF-8 text"
-BAD_NAME = "its name cannot be stored"
+BAD_NAME = "the file's name cannot be stored"
 
 REFUSED = {3: MISSING, 4: OUTSIDE, 5: TOO_LARGE}  # the exit codes of `READ`
 # `$0` the folder, `$1` the file's name, `$2` the most bytes; never through a link, base64 keeps the bytes exact

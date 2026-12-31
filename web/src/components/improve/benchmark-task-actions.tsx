@@ -67,7 +67,7 @@ export function DeleteBenchmark({ project, taskKey }: { project: string; taskKey
       {confirming && (
         <ConfirmDialog
           question="Delete this benchmark task?"
-          deletes="It leaves the benchmarks and is never run again. This cannot be undone."
+          deletes="The task leaves the benchmarks and is never run again. This cannot be undone."
           stays="The runs it had stay, with their results."
           action="Delete"
           pending={remove.isPending}

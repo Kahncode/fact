@@ -4,6 +4,7 @@ import type { ChatWord } from "@/lib/chat-state";
 import type { FileChange } from "@/lib/plan-changes";
 import { isAnswered, isDiscarded } from "@/lib/planning-draft";
 import { hasPlan, taskCount, type Applied, type Proposal } from "@/lib/proposal";
+import { endedInRuns } from "@/lib/results-chat";
 
 // The one model of an open chat (docs/spec/ui-chats.md, Chats, What goes where): what it is about and what it holds.
 // Everything its page shows follows from it, never from the button that opened it: the panel and its tabs (`panelOf`),
@@ -33,10 +34,10 @@ export type ChatAbout =
   | { subject: "results"; results: ResultsChat };
 
 /**
- * What the chat is to end in while it holds nothing yet: its commit then shows, off (Commit plan, Open PR). One about
+ * What the chat is to end in while it holds nothing yet: its commit then shows, off (Commit plan). One about
  * something that waits for an answer (a gate, a held task, results) has no commit before it holds something to commit.
  */
-export type ChatEnds = "plan" | "fact_pr" | "answer";
+export type ChatEnds = "plan" | "answer";
 
 /** What the chat holds, from its session or, once its run ended, from what the run recorded. */
 export interface ChatHolds {
@@ -137,9 +138,7 @@ export function endedWord(
   if (isDiscarded(run)) return { status: "queued", word: "Discarded" };
   if (isAnswered(run)) return { status: "passed", word: "Answered" };
   const { results } = about.subject === "results" ? about : {};
-  // an ending that started runs ended the chat
-  if (results?.state === "ended" && results.taken && !pr)
-    return { status: "passed", word: "Answered" };
+  if (results && endedInRuns(results)) return { status: "passed", word: "Answered" };
   if (pr?.state === "open") return undefined;
   // before the outcome: a run after the one that opened the PR may have ended as a draft
   if (pr && !written)

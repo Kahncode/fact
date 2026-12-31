@@ -96,12 +96,12 @@
     const names = ["Results", state === "Long history" ? "Runs" : `Runs ${never ? 0 : first ? 3 : 24}`, "Task"];
     const shown = tab === 2 ? text(phone, written)
       : tab === 1 ? runs(RUNS, phone)
-      : never ? empty("clock", "No runs yet", "It takes a few laps.", phone ? "section" : "page")
+      : never ? empty("clock", "No runs yet", "The first results take a few laps.", phone ? "section" : "page")
       : first ? `<section class="stack">${sectionHead("First runs")}<p class="cap" style="font-size:14px">Each version is run 3 times, so one lucky run decides nothing. They start behind the ready tasks.</p>${runs(FIRST, phone)}</section>`
       : results(state, phone);
     return top + contentTabs(names, names[tab]) + shown;
   }
-  const confirm = (state) => (state === "Delete asks first" ? dialog("Delete this benchmark task?", `<p style="margin:0">It leaves the benchmarks and is never run again. This cannot be undone.</p><p class="cap" style="margin:0;font-size:14px">The runs it had stay, with their results.</p>`, btn("Cancel") + btn("Delete", { variant: "destructive", icon: "delete" })) : "");
+  const confirm = (state) => (state === "Delete asks first" ? dialog("Delete this benchmark task?", `<p style="margin:0">The task leaves the benchmarks and is never run again. This cannot be undone.</p><p class="cap" style="margin:0;font-size:14px">The runs it had stay, with their results.</p>`, btn("Cancel") + btn("Delete", { variant: "destructive", icon: "delete" })) : "");
 
   screen({
     id: "improve-benchmark",

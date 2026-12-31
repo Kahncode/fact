@@ -124,11 +124,6 @@ def gate_of_chat(key: str) -> tuple[str, str] | None:
     return (m.group(1), m.group(2)) if m else None
 
 
-def is_gate_chat_task(key: str) -> bool:
-    """Whether `key` names a gate's chat's task (`fact:<project>/gate-<run id>.<gate id>`)."""
-    return gate_of_chat(key) is not None
-
-
 def is_issue(key: str) -> bool:
     """Whether `key` names a GitHub issue, whose labels are in its tracker."""
     return key.startswith(GITHUB_PREFIX)

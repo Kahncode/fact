@@ -14,6 +14,7 @@ from planning_env import (
     FakeGitHub,
     FakeTemporal,
     fake_github,
+    plan,
     planner_settings,
     planning_app,
 )
@@ -74,5 +75,10 @@ def chat_url(run_id: str) -> str:
     return f"/api/v1/runs/{run_id}/gates/{GATE}/chat"
 
 
+def chat_key(run_id: str) -> str:
+    return f"fact:{PROJECT}/gate-{run_id}.{GATE}"
+
+
 async def start_chat(client: AsyncClient, run_id: str, message: str = FIRST) -> httpx.Response:
-    return await client.post(chat_url(run_id), json={"message": message})
+    """Send the gate's chat a message, as its page does to one with no session going."""
+    return await plan(client, chat_key(run_id), message)

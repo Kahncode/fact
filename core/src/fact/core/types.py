@@ -186,7 +186,7 @@ class RunInput(_Model):
     run_id: str
     project: str
     task: Task
-    # its workflow is one of fact's built-in workflows (`edit`, `analyze`, `gate_chat`), served apart from the project's own
+    # its workflow is one of fact's built-in workflows (`edit`, `analyze`), served apart from the project's own
     # (`docs/spec/project-config.md`, Built-in workflows): its prompts are fact's, never the workspace's
     built_in: bool = False
     repos: list[RepoCheckout] = Field(default_factory=list)
@@ -242,7 +242,6 @@ class RunInput(_Model):
     # the start's own context for the workflow's first session, built by the API rather than said by a person: a
     # chat continuing its open PR gets the PR, its reviews and the conversation (`fact.api.chat_continuation`)
     opening_context: str = ""
-    changes_files: bool = False  # a chat that discusses first, whose person took an ending that changes files already
     # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
     dry: bool = False
     scores_runs: list[str] = Field(default_factory=list)  # a scoring run's: the runs it scores (`fact.core.scorers`)

@@ -151,10 +151,12 @@ export function lookOf(item: Looked): {
   };
 }
 
+export type NotificationTypeFilter = Schemas["InboxFilter"];
+
 /**
  * The inbox's filters, each its name and its icon: first what waits on an answer (an action gate and a run-less hold
  * under Needs human action, a question and a hold after a run's end under Needs instruction, a review), then the rest by
- * severity. Each item is under exactly one (`filterOf`), so their counts add up to All's.
+ * severity. The API puts each row under exactly one (`fact.api.inbox_rows`), so their counts add up to All's.
  */
 export const NOTIFICATION_TYPE_FILTERS = {
   action: {
@@ -167,23 +169,14 @@ export const NOTIFICATION_TYPE_FILTERS = {
     icon: NEED_LOOKS.instruction.icon,
     empty: "Nothing needs your instruction",
   },
-  prs_ready: { label: "Reviews", icon: "pr" },
+  review: { label: "Reviews", icon: "pr" },
   error: { label: "Errors", icon: "failed" },
   warning: { label: "Warnings", icon: "error" },
   info: { label: "Info", icon: "info" },
-} as const satisfies Record<string, { label: string; icon: IconName; empty?: string }>;
-
-export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
-
-/** The one filter that shows the item: its need's, Reviews, else its severity's. */
-export function filterOf(
-  item: Pick<Notification, "notification_type" | "human_need" | "run_id" | "severity">,
-): NotificationTypeFilter {
-  const need = needOfItem(item);
-  if (need) return need === "action" ? "action" : "instruction";
-  if (item.notification_type === "prs_ready") return "prs_ready";
-  return item.severity === "error" || item.severity === "warning" ? item.severity : "info";
-}
+} as const satisfies Record<
+  NotificationTypeFilter,
+  { label: string; icon: IconName; empty?: string }
+>;
 
 /** The one filter that shows the row of a project with a problem to fix: its severity's. */
 export function filterOfProblem({ severity }: ProblemRow): NotificationTypeFilter {
@@ -206,7 +199,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 };
 
 /**
- * One row of the list: a task's notifications together, newest first (`items[0]` is the one the row shows and opens);
+ * One row of Home's cards: a task's notifications together, newest first (`items[0]` is the one the row shows and opens);
  * a notification without a task (a factory item) is a row of its own.
  */
 export interface InboxRow {
@@ -272,7 +265,7 @@ export function askOf(item: Notification): string {
       return body || "waits for you";
     case "prs_ready": {
       const number = item.link ? PR_NUMBER.exec(item.link)?.[1] : undefined;
-      return number ? `PR #${number} waits for your review` : "its PRs wait for your review";
+      return number ? `PR #${number} waits for your review` : "the PRs wait for your review";
     }
     case "task_held":
       // a run-less hold (a task a person does) says what it needs in its body

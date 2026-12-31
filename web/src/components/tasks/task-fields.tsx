@@ -69,7 +69,7 @@ function Choice<T extends string>({
 const ISSUE_HINTS = { ready: "the scheduler may start it", planned: "not approved yet" };
 /** A human task's switch, off for good: what it says instead of Planned, and why. */
 const HUMAN_WORDS = { state: "Never ready", why: "only a person does it" };
-const SCHEDULE_HINTS = { ready: "runs when it fires", planned: "its fires are ignored" };
+const SCHEDULE_HINTS = { ready: "runs when it fires", planned: "the schedule is ignored" };
 
 function ReadySwitch({
   ready,

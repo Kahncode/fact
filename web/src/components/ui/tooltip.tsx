@@ -24,6 +24,8 @@ export interface TooltipProps {
   align?: "start" | "center" | "end";
   /** A tap opens it too, on a phone, where nothing hovers: for a trigger that does nothing itself (`TooltipTarget`). */
   opensOnTap?: boolean;
+  /** How long the pointer rests before it opens: longer where it would cover what pointing brings out. */
+  delay?: number;
   className?: string;
 }
 
@@ -33,13 +35,14 @@ export function Tooltip({
   side = "top",
   align = "center",
   opensOnTap = false,
+  delay = DELAY_MS,
   className,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
   if (content === undefined || content === null || content === "") return <>{children}</>;
   return (
     // A provider per tooltip: no app-wide wrapper to forget, in the app or in a component test.
-    <TooltipPrimitive.Provider delayDuration={DELAY_MS} skipDelayDuration={300}>
+    <TooltipPrimitive.Provider delayDuration={delay} skipDelayDuration={300}>
       <TooltipPrimitive.Root open={open} onOpenChange={setOpen}>
         <TooltipPrimitive.Trigger
           asChild

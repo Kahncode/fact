@@ -6,8 +6,8 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 
 | Route | What it does |
 | --- | --- |
-| `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
-| `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it |
+| `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run. `about` names [what the chat is about](#session-tasks); `results` makes it a [chat on results](gate-and-results-chats.md#a-chat-on-results), which has endings. Both together are a 422 |
+| `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it. A [gate's chat and a chat on results](gate-and-results-chats.md) go on by it too |
 | `GET /projects/{project}/chat-about` | The name of one thing a new chat may be about (`subject`, `ref`) |
 
 Both `POST` routes run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
@@ -39,7 +39,7 @@ Plan on a closed session task is Continue. A dropped one reopens and starts afre
 
 A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`, [Going on with an open PR](fact-chats.md#going-on-with-an-open-pr)).
 
-A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
+A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A chat on results whose draft or PR a message was to go on with stays open as it was. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
 
 A project's list of closed tasks leaves session tasks out unless it asks for `state=closed` ([Task mirror](task-mirror.md)).
 
@@ -47,7 +47,7 @@ A project's list of closed tasks leaves session tasks out unless it asks for `st
 
 A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
 
-A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. That PR's end deletes it too. No planning run writes the task's branch. The API chooses it when it starts the project's chat workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); a chat on results works on its own task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
+A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. That PR's end deletes it too. No planning run writes the task's branch. The API chooses it when it starts the project's chat workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); a gate's chat and a chat on results have theirs the same way, `fact/plan/gate-<...>` and `fact/plan/results-<...>`.
 
 Why its own: once a run worked on the task, its branch holds that run's code, and a plan committed from there carried the code with it, so the commit was refused for files outside the planning paths.
 
@@ -141,7 +141,7 @@ A commit that fails is said in the conversation and in the session's `commit_err
 
 A work branch whose tree equals the default branch's opens no PR, and is deleted on the remote. That test only spares an empty PR; it is never a check of what the plan changes.
 
-Opening a PR for a person to review and nothing else is the commit of a `.fact/` change alone, and a chat's on results ([Chats that change `.fact/`](fact-chats.md#a-commit-that-only-opens-a-pr)).
+Opening a PR for a person to review and nothing else is the commit of a `.fact/` change alone, and of a session that only edits files ([Chats that change `.fact/`](fact-chats.md#a-commit-that-only-opens-a-pr)).
 
 ## Proposals
 
