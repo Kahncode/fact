@@ -184,11 +184,5 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
 export function PathEdge({ data, markerEnd, style }: EdgeProps) {
   const { path = "" } = (data as { path?: string } | undefined) ?? {};
-  return (
-    <BaseEdge
-      path={path}
-      {...(markerEnd && { markerEnd })}
-      {...(style && { style })}
-    />
-  );
+  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
 }

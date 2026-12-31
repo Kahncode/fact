@@ -27,9 +27,15 @@ function waitText(comparison: Comparison): ReactNode {
     case "ready_tasks":
       return `${readyText(comparison)} too, and every 4th start goes to a background run.`;
     case "pool_paused":
-      return <>Runner pool {pool} is paused: the comparison's next runs start once the pool is resumed.</>;
+      return (
+        <>
+          Runner pool {pool} is paused: the comparison's next runs start once the pool is resumed.
+        </>
+      );
     case "no_runner":
-      return <>No runner of pool {pool} is connected: the comparison's next runs start once one is.</>;
+      return (
+        <>No runner of pool {pool} is connected: the comparison's next runs start once one is.</>
+      );
     case "background_runs":
       return "Another background run goes, and this comparison's come after it.";
     default:

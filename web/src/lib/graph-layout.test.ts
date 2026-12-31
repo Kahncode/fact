@@ -43,6 +43,20 @@ test("the main path wraps in rows and the steps off it hang under their stage", 
   }
 });
 
+test.each([1200, 300])("a chip is left at its right, %i px across", (width) => {
+  const ran = stepsOf("review", "address", "lint", "wait_for_ci", "rerun_ci", "wait_for_ci");
+  const placed = lay(ran, width);
+
+  for (const [chip, back] of [
+    ["address", "lint"],
+    ["rerun_ci", "wait_for_ci"], // the stage it hangs under
+  ] as const) {
+    const [start] = pointsOf(placed.paths.get(`${chip}->${back}`) ?? "");
+    const box = placed.boxes.get(chip);
+    expect(start?.[0], chip).toBe(box && box.x + box.width);
+  }
+});
+
 /** The points of an SVG path of `M`, `L`, `Q` and `C` commands, its curves sampled. */
 function pointsOf(path: string): [number, number][] {
   const points: [number, number][] = [];

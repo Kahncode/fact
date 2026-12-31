@@ -31,7 +31,7 @@ export interface FlowOptions {
   link: StageLink | undefined;
   /** Insights: each way's share, by its edge (`@/lib/edge-labels`). */
   shares: ReadonlyMap<string, string> | undefined;
-  /** The node pointed at, or the edge whose "Failed" label is: its links and their ends stay as they are, the links thicker, and the rest fades. */
+  /** The node pointed at, or the edge whose "Failed" label is: its links thicken, and all but them and their ends fades. */
   hovered: string | undefined;
   /** The one selected or pressed: its links alone are brought out. */
   kept: string | undefined;
@@ -108,38 +108,40 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
     [options.hovered, options.kept].flatMap((at) => broughtOut(graph, at, options)),
   );
   // without a run, a chip's way back shows only when brought out; a failed stage's always does, beside its label
-  return graph.edges
-    .filter((edge) => options.run || edge.route !== "back" || out.has(edge))
-    // chips under one stage share their stem's way down: a taken one is drawn over the dashed ones
-    .sort((a, b) => Number(untakenStem(b)) - Number(untakenStem(a)))
-    .map((edge) => {
-      const hot = out.has(edge);
-      const dashed = untakenStem(edge);
-      const went = edge.route === "next" ? edge.count > 0 : !dashed;
-      // without a run nothing is green but what is brought out
-      const style = styleOf(options.run ? went : hot, dashed, hot);
-      const arrow = {
-        type: MarkerType.ArrowClosed,
-        color: style.stroke,
-        width: 20,
-        height: 20,
-        markerUnits: "userSpaceOnUse",
-      };
-      return {
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        sourceHandle: "out",
-        targetHandle: "in",
-        type: edge.route === "loop" ? "loop" : "routed",
-        data: { path: placed.paths.get(edge.id) },
-        className: cn(edge.count > 0 && "taken", fades(edge.id) ? FADED : FADE),
-        style,
-        ...(!dashed && { markerEnd: arrow }),
-        focusable: false,
-        ariaLabel: `${label.get(edge.source) ?? edge.source} ${BETWEEN[edge.route]} ${label.get(edge.target) ?? edge.target}`,
-      };
-    });
+  return (
+    graph.edges
+      .filter((edge) => options.run || edge.route !== "back" || out.has(edge))
+      // chips under one stage share their stem's way down: a taken one is drawn over the dashed ones
+      .sort((a, b) => Number(untakenStem(b)) - Number(untakenStem(a)))
+      .map((edge) => {
+        const hot = out.has(edge);
+        const dashed = untakenStem(edge);
+        const went = edge.route === "next" ? edge.count > 0 : !dashed;
+        // without a run nothing is green but what is brought out
+        const style = styleOf(options.run ? went : hot, dashed, hot);
+        const arrow = {
+          type: MarkerType.ArrowClosed,
+          color: style.stroke,
+          width: 20,
+          height: 20,
+          markerUnits: "userSpaceOnUse",
+        };
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          sourceHandle: "out",
+          targetHandle: "in",
+          type: edge.route === "loop" ? "loop" : "routed",
+          data: { path: placed.paths.get(edge.id) },
+          className: cn(edge.count > 0 && "taken", fades(edge.id) ? FADED : FADE),
+          style,
+          ...(!dashed && { markerEnd: arrow }),
+          focusable: false,
+          ariaLabel: `${label.get(edge.source) ?? edge.source} ${BETWEEN[edge.route]} ${label.get(edge.target) ?? edge.target}`,
+        };
+      })
+  );
 }
 
 function handles({ width, height }: Box): NodeHandle[] {
