@@ -24,7 +24,7 @@ The request holds the prompt, the JSON Schema the final answer must match, the m
 - `permission_mode` is the harness's own mode name; none means its default.
 - `isolation` is `none` on the runner's own machine and `container` on `docker`. A harness may choose its defaults from it.
 - `working_directory` is the folder the agent's CLI starts in, relative to the workspace root.
-- `writable_folders` are folders outside it that the agent may write as well: a chat's `chat-files/` and `attached/`. Claude Code gets them as `--add-dir`, Codex as roots of its `workspace-write` sandbox.
+- `writable_folders` are folders outside it that the agent may write as well: a chat's `chat-files/`, `attached/` and `fact-api/`. Claude Code gets them as `--add-dir`, Codex as roots of its `workspace-write` sandbox.
 - `keep_alive_s` asks a harness that declares `live_session` to keep the agent alive after the turn. Only interactive turns set it.
 - `prepare`, with `keep_alive_s`, asks a harness that declares `prepare` to start the session's live agent and leave it waiting, its prompt unused and no model called ([A prepared process](#a-prepared-process)).
 
