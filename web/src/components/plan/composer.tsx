@@ -154,7 +154,7 @@ export function Composer({
                   "resize-none max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base",
                   narrow ? "min-h-9" : "min-h-[3.75rem]",
                   height === undefined
-                    ? "field-sizing-content max-h-[40vh] max-lg:max-h-[calc(var(--fill)*0.4)]"
+                    ? "field-sizing-content max-h-[calc(var(--popup-height,100vh)*0.4)] max-lg:max-h-[calc(var(--fill)*0.4)]"
                     : "max-h-[45vh]",
                 )}
                 onChange={(event) => {

@@ -126,12 +126,15 @@ Below 1024 px `ChatsView` renders the list or the open chat, never both, and ope
 
 A chat opens over any page ([the spec](../spec/ui-chats.md#a-chat-over-any-page)). `useShowChat` (`lib/show-chat.ts`) is the one way to open it: in the popup from 1024 px, on the chat's page below. `ChatLink` (`chats/chat-link.tsx`) is the same as a link, whose new tab opens the page. On the Chats pages, and for a visitor who is not signed in, both go to the chat's page.
 
-- **What is kept** is in the tab's session storage (`lib/chat-popup.ts`): the chat, whether it is open, and for a new chat what it is about. A phone keeps its last chat there too. What was typed is not: a reload loses it, as it does on a chat's page.
-- **The popup** (`chats/chat-popup.tsx`) is in the shell, beside the page, so no navigation mounts it again. Closed, on the Chats pages and on a narrow window it is a hidden `Activity`: what was typed stays, while its effects and its reads stop, so it has nothing in view.
+- **What is kept** is in the tab's session storage (`lib/chat-popup.ts`): the chat shown, whether it is open, the last chat of each project, and for a new chat what it is about. A phone keeps its last chats there too.
+- **What was typed** and not sent is there as well (`lib/unsent.ts`), by chat, so the popup and the chat's page hold the same text. `SavedChat` names the chat, and every composer reads it through `useUnsent`. Another person signing in on the tab forgets it (`claimUnsent`). Attached files are not kept.
+- **The popup** (`chats/chat-popup.tsx`) is in the shell, beside the page, so no navigation mounts it again. Closed, on the Chats pages and on a narrow window it is a hidden `Activity`: its chat stays drawn, while its effects and its reads stop, so it has nothing in view.
+- **Its place and size** (`lib/use-popup-box.ts`) are in the browser's local storage, measured from the window's right edge. What is kept is what the person left: a smaller window only fits it for as long as it is small. `PopupWindow` (`chats/popup-window.tsx`) holds them, so a drag does not draw the chat again. It gives its height as `--popup-height`, which caps the message field and a question in place of the window's.
 - **Its chat is the page's own.** Both render `OpenChat`. `InPopupContext` gives it the narrow layout (`useNarrowChat`), and `useChatFrame` (`lib/chat-frame.ts`) says where a chat goes next: another address on a page, another chat in place in the popup.
 - **What a page is about** is said by its route alone, in `staticData.about` (`lib/page-about.ts`). A route that says nothing is about nothing. The name comes from `GET /projects/{project}/chat-about`, so the row reads the same before and after the first message.
 - **Full screen over a page**, the history entry says so (`HistoryState.over`) and holds that page's project and what it is about. A chat opened from there replaces the entry, so Back always returns to the page, and New chat is about it, in its project: the open chat may be another project's.
-- **Which chat the icon opens**: the last one here, unless it has run and is in no list of chats any more, which is how a settled one is known (`useLastChat`). Then it opens a new one.
+- **Which chat the icon opens** (`useShowLastChat`): the last one here of the page's project, at once. Only then does it read the project's chats: one that has run and is in no list of them any more is settled, and gives way to a new one, unless the person typed in it or left it meanwhile. Why not ask first: the popup then waited for the API at each press.
+- **A popup closed for long** finds the cache let go of its chat: `SavedChat` puts back what the device saved.
 
 ### In fact or with your agent
 

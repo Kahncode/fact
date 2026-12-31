@@ -93,7 +93,7 @@ On a window from 1024 px, the header is as tall on every page, its tab row empty
 **The tabs count one project; the header's icons count every project.** From every page:
 
 - **the inbox icon** opens Home's Inbox (`/inbox`), with how many tasks need you in every project. A project's own inbox is its Inbox tab.
-- **the chats icon** (`ai`) opens [a chat over the page](ui-chats.md#a-chat-over-any-page), with every project's Your turn count. On the Chats pages it opens Home's Chats (`/chats`). A project's own chats are its Chats tab. The narrow header has this icon too.
+- **the chats icon** (`ai`) opens [a chat over the page](ui-chats.md#a-chat-over-any-page), with every project's Your turn count. On the Chats pages and outside a project it opens Home's Chats (`/chats`). A project's own chats are its Chats tab. The narrow header has this icon too.
 
 Each count is a `CountBadge`, gone at 0. A public visitor sees neither icon.
 

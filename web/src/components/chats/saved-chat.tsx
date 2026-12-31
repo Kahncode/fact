@@ -7,6 +7,7 @@ import { useStartedChat } from "@/api/started-chats";
 import { chatId } from "@/components/chats/model";
 import { canSaveChats } from "@/lib/chat-store";
 import { NEW_CHAT } from "@/lib/chats";
+import { UnsentChatContext } from "@/lib/unsent";
 
 /**
  * The opened chat's page, `children`, drawn once what the device saved of the chat is in the cache (a few milliseconds,
@@ -44,7 +45,9 @@ export function SavedChat({
     setOpened({ project, chatKey, ready });
   }
   useEffect(() => {
-    if (!chat || ready) return;
+    if (!chat || !canSaveChats()) return;
+    // drawn before, and hidden for so long that the cache let go of it (the popup, closed): put back as well
+    if (ready && latestConversation(client, chat.id)) return;
     let left = false;
     void restoreChat(client, chat).then(() => {
       if (!left) setOpened({ project: chat.project, chatKey: chat.key, ready: true });
@@ -54,5 +57,11 @@ export function SavedChat({
     };
   }, [client, chat, ready]);
   useEffect(() => (chat ? followChat(client, chat) : undefined), [client, chat]);
-  return <OpenedChatContext value={id}>{ready && children}</OpenedChatContext>;
+  return (
+    <OpenedChatContext value={id}>
+      <UnsentChatContext value={chatId({ project, key: chatKey })}>
+        {ready && children}
+      </UnsentChatContext>
+    </OpenedChatContext>
+  );
 }

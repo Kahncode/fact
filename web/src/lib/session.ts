@@ -1,5 +1,6 @@
 import { api } from "@/api/client";
 import { claimSavedChats, forgetSavedChats, leaveSavedChats } from "@/lib/chat-store";
+import { claimUnsent, forgetUnsent } from "@/lib/unsent";
 import { turnOffDevice } from "@/lib/notified-device";
 import { supabase } from "@/lib/supabase";
 
@@ -38,8 +39,11 @@ export async function signedIn(): Promise<boolean> {
     const { data, response } = await api.GET("/api/v1/auth/session");
     confirmedAt = response.ok ? Date.now() : undefined;
     // before any page draws: the chats another person left on this browser go, and only this one's are read
-    if (data) claimSavedChats(String(data.user_id ?? data.author));
-    else leaveSavedChats();
+    if (data) {
+      const person = String(data.user_id ?? data.author);
+      claimSavedChats(person);
+      claimUnsent(person);
+    } else leaveSavedChats();
     return response.ok;
   } catch {
     return true;
@@ -103,6 +107,7 @@ export function loginPathFor(pathname: string): typeof LOGIN_PATH | typeof ADMIN
 export async function signOut(): Promise<void> {
   confirmedAt = undefined;
   await turnOffDevice().catch(() => undefined); // signing out never waits on it
+  forgetUnsent();
   await forgetSavedChats();
   await api.POST("/api/v1/auth/logout");
   await supabase?.auth.signOut();

@@ -295,6 +295,37 @@
   html {
     scrollbar-gutter: stable;
   }
+  /* one slim scrollbar everywhere with a mouse; a touch screen keeps its own, which takes no room */
+  @media (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    /* its transparent border is the room around it: 4 px wide, 6 px under the pointer */
+    ::-webkit-scrollbar-thumb {
+      min-width: 24px;
+      min-height: 24px;
+      border: 3px solid transparent;
+      border-radius: 6px;
+      background: var(--graph-untaken) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      border-width: 2px;
+      background: var(--sage) padding-box;
+    }
+    /* Firefox, which shapes its own; the others would drop the shape above for these */
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--graph-untaken) transparent;
+      }
+    }
+  }
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
-import { CHAT_STATES, chatId, sortChats } from "@/components/chats/model";
+import { CHAT_STATES, chatId, sortChats, type Chat } from "@/components/chats/model";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
@@ -17,12 +17,24 @@ import { cn } from "@/lib/utils";
 // The popup's header (docs/design/components-product.md, ChatPopup): the chat's title, its project, state and cost, over
 // the recent chats it opens; then New chat, Open the chat's page and Close.
 
-/** How many of the chats of every project its menu lists, the newest. */
+/** How many chats its menu lists, and how many of them other projects' at least, while they have as many. */
 const RECENT = 8;
+const RECENT_OTHERS = 3;
+
+/** The newest chats, those of the page's `project` first. */
+function recentChats(chats: readonly Chat[], project: string | undefined): Chat[] {
+  const sorted = sortChats(chats);
+  const own = sorted.filter((chat) => chat.project === project);
+  const others = sorted.filter((chat) => chat.project !== project);
+  const room = Math.max(RECENT_OTHERS, RECENT - own.length);
+  const shown = others.slice(0, room);
+  return [...own.slice(0, RECENT - shown.length), ...shown];
+}
 
 function RecentChats({ opened, onPicked }: { opened: PopupChat; onPicked: () => void }) {
   const chats = useQuery(chatsQuery(undefined));
-  const recent = sortChats(chats.data ?? []).slice(0, RECENT);
+  const { project } = usePage();
+  const recent = recentChats(chats.data ?? [], project);
   const current = chatId(opened);
   return (
     <Menu label="Recent chats">
@@ -41,6 +53,9 @@ function RecentChats({ opened, onPicked }: { opened: PopupChat; onPicked: () => 
           >
             <StatusDot status={status} size={8} />
             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+            {chat.project !== project && (
+              <span className="max-w-24 shrink-0 truncate text-xs font-medium">{chat.project}</span>
+            )}
             <span className="text-xs font-normal text-muted-foreground">
               {word.replace("…", "")}
             </span>
@@ -58,11 +73,14 @@ function RecentChats({ opened, onPicked }: { opened: PopupChat; onPicked: () => 
   );
 }
 
-/** The line under the title: the chat's project, state and cost. */
+/** The line under the title: the chat's project, which stands out over another's page, its state and cost. */
 function Said({ project, head }: { project: string; head: ChatHead | undefined }) {
+  const page = usePage().project;
+  const away = page !== undefined && page !== project;
   return (
     <span role="status" className="block truncate text-xs text-muted-foreground">
-      {[project, head?.said?.word].filter(Boolean).join(" · ")}
+      <span className={cn(away && "font-medium text-foreground")}>{project}</span>
+      {head?.said?.word && ` · ${head.said.word}`}
       {head?.cost && (
         <>
           {" · "}
@@ -140,13 +158,24 @@ export function PopupHeader({
   const { project, key, about } = chat;
   // a new chat is new already, unless the page is now another project's or about something else
   const same = isNew(chat) && samePage(chat, page);
+  // over another project's page it says where the new chat goes
+  const away = page.project !== undefined && page.project !== project;
   return (
     <header className="flex shrink-0 items-center gap-1 border-b py-2 pr-2 pl-3">
       <Title chat={chat} title={title} head={head} />
       {ask(
-        <Button writes variant="secondary" size="sm" disabled={same} onClick={onNew}>
+        <Button
+          writes
+          variant="secondary"
+          size="sm"
+          disabled={same}
+          onClick={onNew}
+          className="max-w-44"
+        >
           <Icon name="add" />
-          New chat
+          <span className="truncate">
+            {away ? `New chat in ${page.project ?? ""}` : "New chat"}
+          </span>
         </Button>,
       )}
       <Button

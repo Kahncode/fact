@@ -87,15 +87,15 @@ test("New chat starts one in the project of the page, also from an unsent chat o
   serveFact();
   const { goTo } = openFact(LIST_PAGE);
   const chat = within(await openPopupFromIcon());
-  const newChat = () => chat.getByRole("button", { name: "New chat" });
+  const newChat = (name = "New chat") => chat.getByRole("button", { name });
   expect(newChat()).toBeDisabled(); // it is that new chat already
 
   await goTo("/"); // of no project, so it asks which
-  await expect.poll(newChat).toBeEnabled();
+  await expect.poll(() => newChat()).toBeEnabled();
 
   await goTo(OTHER_LIST_PAGE);
-  await expect.poll(newChat).toBeEnabled();
-  press("New chat");
+  await expect.poll(() => newChat("New chat in beta")).toBeEnabled();
+  press("New chat in beta");
   expect(await chat.findByText("What should beta do?")).toBeInTheDocument();
   expect(newChat()).toBeDisabled();
 });

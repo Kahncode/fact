@@ -58,6 +58,24 @@ describe("checking the session on each navigation", () => {
   });
 });
 
+it("forgets what another person typed in this tab, and keeps the person's own", async () => {
+  const person = { id: 1 };
+  const { session } = await freshSession(() =>
+    HttpResponse.json({ auth_class: "user", user_id: person.id }),
+  );
+  await session.signedIn();
+  sessionStorage.setItem("fact:unsent:acme:new", "A new idea");
+  const signInAgain = async () => {
+    vi.resetModules();
+    await (await import("@/lib/session")).signedIn();
+  };
+  await signInAgain();
+  expect(sessionStorage.getItem("fact:unsent:acme:new")).toBe("A new idea");
+  person.id = 2;
+  await signInAgain();
+  expect(sessionStorage.getItem("fact:unsent:acme:new")).toBeNull();
+});
+
 describe("an error Supabase sends back", () => {
   it("is read from the query or the fragment", () => {
     const description = "Unable to exchange external code";
