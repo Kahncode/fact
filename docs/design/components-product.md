@@ -69,7 +69,7 @@ Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat
 
 A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…". An option that would take the answer past its limit is off, and a help line under the rows says to shorten the answer.
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
+Stop opens the run's Stop form inside the card. The question of a run that failed has no Stop, as no run is left to stop. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -315,6 +315,15 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 Any other image of a reply is a link, never loaded.
 
 **In a person's message** (`plan/person-files`) the files they attached follow its text, 8 px apart. A picture is drawn as in a reply, its name as its caption. Any other file, HTML and SVG included, is never drawn: the `download` icon and its name in `sage-ink`, then its size in `text-xs` muted (`fx-msgfile` in the mockup), a link that downloads it, 44 px high on a narrow window. Once the run's files are deleted, each is the "File deleted" box.
+
+### ChatPopup
+
+`chats/chat-popup` (`fx-chatpop` in the mockup). A chat over the page, from 1024 px ([spec](../spec/ui-chats.md#a-chat-over-any-page)). 400 px wide and 600 px high, less when the window is shorter, 20 px from the right edge under the tab row, on `card` with a border and the popover's shadow. It sits under dialogs, menus and [ReadyCards](#readycards). It is a dialog that is not modal: the page behind stays in use, and the focus moves to the message field when it opens and back to the icon when it closes.
+
+- **Its header**: the chat's title in medium weight with the `picker` icon, a button that opens the recent chats (a menu, each with its `StatusDot` and state, then All chats); project, state and cost under it in Small muted; then New chat (secondary, `sm`, `add`), Open the chat's page (`fullScreen`) and Close, both ghost icon buttons.
+- **Its body** is the narrow layout's chat, with 36 px controls in place of 44.
+
+**What a chat is about** (`fx-about`), in the popup and in a chat's page alike: a 36 px row over the conversation with the thing's icon and "About" with its name, a link. Before the first message it has × instead of the link.
 
 ### ReadyCards
 

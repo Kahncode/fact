@@ -4,7 +4,8 @@ A run ending holds its issue once the task reached `concurrency.max_failed_runs`
 `hold_failure_capped` runs where a run ends (`fact.api.scheduler.run_ended`): it adds `fact:needs-human`, comments
 why and how to release it (`fact.core.tasks.events.hold`), writes the label through to the mirror and records one
 `task_held` notification on the last failed run, keyed `<run id>:held`. That notification is the record that the
-streak was held, so the hold is written once per streak. Once the label is gone again, a person removed it: the streak
+streak was held, so the hold is written once per streak. A last run that failed with a gate open holds its task already, by
+its question (`fact.api.failed_questions`): it counts as held, and nothing is written. Once the label is gone again, a person removed it: the streak
 is released (`released`) and the scheduler retries the issue, until its next failure holds it again. Best effort: a
 failure is logged, and the failure cap still keeps the task from starting (`fact.api.candidates`).
 """
@@ -12,6 +13,7 @@ failure is logged, and the failure cap still keeps the task from starting (`fact
 from collections.abc import Iterable, Sequence
 
 import httpx
+from fact.api.failed_questions import failed_asking
 from fact.api.mirror import store as mirror_store
 from fact.api.projects import registered_ref
 from fact.api.run_counts import run_histories
@@ -41,12 +43,13 @@ def held_key(run_id: str) -> str:
 
 
 async def held_runs(session: AsyncSession, run_ids: Iterable[str | None]) -> set[str]:
-    """Return those of `run_ids` whose streak was already held (it has a `<run id>:held` notification)."""
-    keys = [held_key(r) for r in run_ids if r]
-    if not keys:
+    """Return those of `run_ids` whose streak was already held: by a `<run id>:held` notification, or by its question."""
+    ids = {r for r in run_ids if r}
+    if not ids:
         return set()
+    keys = [held_key(r) for r in ids]
     found = await session.scalars(select(Notification.dedupe_key).where(Notification.dedupe_key.in_(keys)))
-    return {key.removesuffix(":held") for key in found}
+    return {key.removesuffix(":held") for key in found} | await failed_asking(session, ids)
 
 
 async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[ReadyTask]:

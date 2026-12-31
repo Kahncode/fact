@@ -109,7 +109,7 @@
   function narrow(head) {
     const cost = head?.facts?.split(" · ").find((fact) => fact.startsWith("$"));
     const line = [DATA.project, head?.state[1], cost && mono(cost)].filter(Boolean).join(" · ");
-    return { back: true, title: head?.title ?? "Rename the queue states", line, bottomBar: false };
+    return { back: true, title: head?.title ?? "Rename the queue states", line, bottomBar: false, newChat: true };
   }
 
   Object.assign(MK_CHATS, { chatList, phoneList, header, taskCrumbs, session, view, none, phoneChat, narrow });

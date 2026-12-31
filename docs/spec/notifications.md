@@ -132,7 +132,7 @@ fact can be installed as an app (its icon, its own window) from the browser on e
 
 A chat's reply shows as a card in fact, on a computer and on a phone, when fact is what the person is using and that chat is not in view. None of their devices is notified of it.
 
-- A card has the chat's title, its project and its [state](ui-chats.md#the-list): Your turn, Ready to commit or Ready for PR. Pressing it opens the chat.
+- A card has the chat's title, its project and its [state](ui-chats.md#the-list): Your turn, Ready to commit or Ready for PR. Pressing it opens the chat, [over the page](ui-chats.md#a-chat-over-any-page) on a computer.
 - There is one per chat, a newer reply taking its place, and several stack, at the top right, or across the top on a phone.
 - It leaves after 4 seconds, or when it is swiped away or closed. It stays while it is touched or hovered.
 - It needs no permission, so it shows whether Notify this device is on or off.

@@ -15,6 +15,7 @@
     "#246": { title: "Publish the 0.29 release notes", state: ["waiting", "Needs you"], priority: "medium", labels: ["type:chore", "complexity:trivial"], text: ["Write the notes for 0.29 from the merged PRs and publish them on the blog."], runs: [["waiting", "run_01JF3J4H", "Publish", "1 h ago"]] },
     "#240": { title: "Add the deploy key to the repository's secrets", state: ["waiting", "Needs you"], priority: "medium", labels: ["type:human"], text: ["In GitHub, Settings, Secrets and variables, Actions: add `DEPLOY_KEY` with the key from the hosting dashboard."], runs: [] },
     "#248": { title: "Confirm the staging database URL", state: ["waiting", "Held"], priority: "low", labels: ["type:chore", "complexity:trivial"], text: ["Check that `STAGING_DATABASE_URL` points to the new cluster before the migration task runs."], runs: [] },
+    "#249": { title: "Import tasks from a CSV file", state: ["waiting", "Needs you"], priority: "medium", labels: ["type:feature", "complexity:standard"], text: ["Read a CSV file of tasks and create an issue for each row."], runs: [["failed", "run_01JF3Q9B", "Implement", "18 min ago"]] },
     "#238": { title: "Speed up the test shards", state: ["queued", "Ready"], priority: "low", labels: ["type:chore", "complexity:standard"], text: ["Balance the shards by their recorded times so none runs past four minutes."], runs: [["failed", "run_01JF2Q1A", "Implement", "3 h ago"]] },
     "#250": { title: "Scrub database text off the event loop", state: ["queued", "Idea"], priority: "low", labels: ["type:chore"], text: ["Scrubbing a long transcript blocks the API's event loop for up to a second. Move it to a thread."], runs: [] },
     "#214": { title: "Retry flaky checks once", state: ["passed", "Done"], priority: "medium", labels: ["type:feature", "complexity:standard"], text: ["A check that fails once and passes on its rerun is flaky: rerun it once before a fix session starts."], runs: [["passed", "run_01JF1A9C", "Merged", "yesterday"]] },
@@ -53,6 +54,11 @@
       state: "Needs instruction",
       row: { key: "#245", look: "instruction", ask: "Which login provider comes first?", priority: "medium", age: "4 min", unread: true },
       pane: { stage: "Plan", attempt: 1, title: "Add a second login provider needs your answer", run: run("waiting", "waiting at Plan", "run_01JF3S2A"), card: (o) => gateCard("instruction", "Which login provider comes first? Google covers most of the sign-ups we saw; GitLab is what two teams asked for.", o) },
+    },
+    {
+      state: "A failed run's question",
+      row: { key: "#249", look: "instruction", ask: "Should the import keep rows it cannot read?", priority: "medium", age: "18 min", unread: true },
+      pane: { stage: "Implement", attempt: 1, title: "Import tasks from a CSV file needs your answer", run: run("failed", "failed", "run_01JF3Q9B"), card: (o) => gateCard("instruction", "Should the import keep rows it cannot read? I can list them in the result, or refuse the whole file.", { ...o, noRun: true }) },
     },
     {
       state: "Checks out of fixes",

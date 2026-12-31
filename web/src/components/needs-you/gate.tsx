@@ -94,6 +94,7 @@ function NeedCard({
   question,
   options,
   runId,
+  stoppable,
   controls,
   chat,
 }: {
@@ -101,12 +102,13 @@ function NeedCard({
   question: string;
   options: readonly QuestionOption[];
   runId: string | undefined;
+  stoppable: boolean;
   controls: GateControls;
   chat: ReactNode;
 }) {
   const { answering, error, shortcuts = false } = controls;
   const form = useId();
-  const stop = useGateStop(runId, controls);
+  const stop = useGateStop(stoppable ? runId : undefined, controls);
   const fields = FIELDS[need];
   const unanswered = need === "instruction" && !controls.note.trim();
   const tooLong = noteTooLong(controls.note);
@@ -137,7 +139,7 @@ function NeedCard({
       reason={fields.reason}
       body={body}
       error={error}
-      more={runId && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
+      more={runId && stoppable && <StopButton stop={stop} busy={busy} shortcuts={shortcuts} />}
       chat={chat}
     >
       <Button
@@ -163,6 +165,7 @@ export function GateCard({
   project,
   runId,
   gateId,
+  stoppable = true,
   controls,
 }: {
   question: string;
@@ -178,6 +181,8 @@ export function GateCard({
   runId: string | null | undefined;
   /** The gate, which Chat talks through; none: no Chat. */
   gateId: string | null | undefined;
+  /** Whether the run is there to stop: not once it failed, its question still open. */
+  stoppable?: boolean | undefined;
   controls: GateControls;
 }) {
   const chat = (
@@ -199,6 +204,7 @@ export function GateCard({
         question={question}
         options={options}
         runId={runId ?? undefined}
+        stoppable={stoppable}
         controls={controls}
         chat={chat}
       />
@@ -216,6 +222,7 @@ export function OwnGate({
   need,
   options,
   details,
+  stoppable,
 }: {
   project: string | undefined;
   runId: string;
@@ -224,6 +231,7 @@ export function OwnGate({
   need: HumanNeed | null | undefined;
   options?: readonly QuestionOption[] | undefined;
   details?: ChoiceLabels | undefined;
+  stoppable?: boolean | undefined;
 }) {
   const answer = useAnswerGate(runId);
   const { ask, asking, confirm } = usePlanConfirm();
@@ -249,6 +257,7 @@ export function OwnGate({
       project={project}
       runId={runId}
       gateId={gateId}
+      stoppable={stoppable}
       controls={controls}
     />
   );

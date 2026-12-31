@@ -4,6 +4,7 @@ A project's whole pass, as the foreman runs it (`fact.api.foreman.service`): one
 `pass_project` runs the sync pass (`fact.api.sync.run`), then makes the project live if it is onboarding and its home
 holds a valid `.fact/` (`fact.api.onboarding_activation`), then records the end of each of its open runs whose Temporal
 workflow already closed or is gone (`fact.api.foreman.closed_runs`, a lost run's restart in `fact.api.foreman.lost_runs`),
+ends the chats left open on a gate that waits no more (`fact.api.gate_chat_ends`),
 terminates each open workflow of its namespace no run row holds (`fact.api.foreman.orphans`), starts its drift fill, ends
 its comparisons whose runs are all done (`fact.api.comparison_steps`), starts the analyses of its experiments whose cron
 fired, no fill nor such an analysis for a paused project, and those whose runs are all scored
@@ -22,6 +23,7 @@ from fact.api.benchmark_triggers import drift_due
 from fact.api.comparison_steps import settle_project
 from fact.api.foreman.closed_runs import record_closed_runs
 from fact.api.foreman.orphans import terminate_orphans
+from fact.api.gate_chat_ends import end_closed_gates
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.projects import lookup
 from fact.api.scheduler import start_ready
@@ -41,6 +43,7 @@ async def pass_project(state: State, app: GitHubApp | None, deadline: Deadline, 
     if app is not None:
         report.activated = bool(await activate_waiting(state, [project]))
     report.reconciled = await record_closed_runs(state, project)
+    await end_closed_gates(state, project)
     report.orphans = await terminate_orphans(state, project, datetime.now(UTC))
     if await lookup(state.sessions, project) is None:  # onboarding: nothing of it starts
         return report

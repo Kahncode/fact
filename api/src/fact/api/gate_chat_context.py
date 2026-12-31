@@ -16,6 +16,7 @@ from fact.api.mirror.store import find
 from fact.api.question_answers import said_in
 from fact.core.change_set_data import change_set_prs
 from fact.core.conversation_models import TaskMessage
+from fact.core.enums import RunStatus
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.payload_text import untrusted_block
 from sqlalchemy import func, select
@@ -27,12 +28,18 @@ OPENING = (
     "A person opened this chat on gate `{gate_id}` of run `{run_id}` (workflow `{workflow}`), which waits at that"
     " gate for their answer. Everything fact knows of the task, the run and the gate follows."
 )
+FAILED = (
+    "The run failed while it waited: the answer now goes to the task's next run, which may start once it is given. There"
+    " is no run left to stop, so propose `reject` only on a choice."
+)
 
 
 async def gate_context(session: AsyncSession, gate: Gate, chat_key: str) -> str:
     """Return the chat's opening context (module docstring), in markdown."""
     run = gate.run
     lines = [OPENING.format(gate_id=gate.gate_id, run_id=run.id, workflow=run.workflow_type), ""]
+    if run.status == RunStatus.FINISHED:
+        lines += [FAILED, ""]
     lines += await _task(session, run)
     lines += _conversation("The task's conversation", await _messages(session, run.task_key))
     lines += _gate(gate)

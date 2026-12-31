@@ -22,7 +22,8 @@ in that order: recording the end frees the task, and the scheduler must find it 
 state (but an AI edit's open PR, which its person reviews already: it reports
 nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
 closes it too, with the run's reason; a planning run's `stopped` reports nothing: its draft is no hold), sends what no workflow may
-forget (`notify_run_end`: a bad end, a PR left open; a good end is the workflow's to tell, `self.notify`), and tears the workspace down when the run succeeded and
+forget (`notify_run_end`: a bad end, a PR left open, but not a failure with a gate open, whose question stays the task's
+one item and which reports `failed_asking`; a good end is the workflow's to tell, `self.notify`), and tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
 `fact.sdk.github_runner`). Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
@@ -68,7 +69,8 @@ DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
 # how a run's end reaches its task: a merged change set closes it, and so does a `succeeded` run with no change set
 # but a `tasks` output (`completed`: what it filed was its work) and a `nothing_to_do` one (the work was already there,
 # or a person did it); the others hold it (`fact:needs-human`,
-# `task_held`), but a planning run's `stopped` says nothing (`_planning_stop`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
+# `task_held`), but a planning run's `stopped` says nothing (`_planning_stop`); a failed end says nothing unless a gate is
+# open (`failed_asking`: the question outlives the run; the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
     RunOutcome.NEEDS_HUMAN: "needs_human",
@@ -103,12 +105,14 @@ class LifecycleSteps(Component):
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
             ended = await run_steps(run)
+            run.human.end()
             if not run.stop_requested() and (ended is None or ended.outcome != RunOutcome.STOPPED):
                 await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
             if run.stop_requested():
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
+                run.human.end()
                 end = self.failed_end or raised_end(run)  # before the follow-ups, a step of their own
                 await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
                 failed = RunResult(outcome=RunOutcome.FAILED, summary=failure_summary(exc), end=end)
@@ -125,7 +129,7 @@ class LifecycleSteps(Component):
 
         Recording the end frees the task and starts the pool's next one in the same request, so an end that holds or
         closes the task is reported before it: while the task is told, and the write retried, the run in progress keeps
-        the task. A `failed` end tells the task nothing, so it frees it at once.
+        the task. A `failed` end tells the task nothing, so it frees it at once, unless a gate is open: its task stays held.
         """
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
@@ -200,11 +204,14 @@ class LifecycleSteps(Component):
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         nothing: its workflow says what is worth telling (`self.notify`). Neither does an editing session's open PR (AI
         edit's Open PR: the person who asked for it reviews it on GitHub), nor a workflow that notifies no end
-        (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the project's one notification.
+        (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the project's one notification, nor
+        a failure with a gate open, whose `gate_waiting` stays (`docs/spec/asking-a-person.md`, A run that fails while it asks).
         """
         if not type(self.run.workflow).notify_end:
             return
         if result.end is not None and result.end.cause == RunEndCause.CODE_ERROR:
+            return
+        if self._failed_asking(result):
             return
         human = self.run.human
         if result.outcome in BAD_ENDS:
@@ -258,13 +265,17 @@ class LifecycleSteps(Component):
         stopped = result.outcome == RunOutcome.STOPPED  # a plan's (`PLAN_STOPS`): its task is closed, or waits released
         return stopped and (type(self.run.workflow).planning or workflow.cancellation_reason() in PLAN_STOPS)
 
+    def _failed_asking(self, result: RunResult) -> bool:
+        """Whether the run failed with a gate open: its question still waits, for the task's next run."""
+        return result.outcome == RunOutcome.FAILED and self.run.human.asking
+
     def _end_event(self, result: RunResult) -> TaskEvent | None:
         if self._planning_stop(result) or not type(self.run.workflow).notify_end:
             return None
         if result.outcome == RunOutcome.NOTHING_TO_DO and type(self.run.workflow).planning:
             return None  # a planning run's task is the one it plans: it stays open, as after a stop
         if result.outcome != RunOutcome.SUCCEEDED:
-            return END_EVENTS.get(result.outcome)
+            return "failed_asking" if self._failed_asking(result) else END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:
             # an editing session's open PR (AI edit, setup): its person reviews it already, nothing holds the task
             reviewed = state == ChangeSetState.OPEN and type(self.run.workflow).planning

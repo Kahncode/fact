@@ -114,9 +114,11 @@ Its output is a `Proposal`, which ends the chat in one of two ways:
 
 `GET .../chat` says `holds_plan` while the chat holds a plan nobody committed. A gate's card reads it as the person answers, and asks them to confirm first, since the answer discards the plan.
 
-The chat ends with its gate (`fact.api.gate_chat_ends`). When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed`. After the response it settles what the chat did not commit, as an answer on a task does: its `proposal` output is marked `answered`, its open run stopped with that reason, and its work branch deleted, which closes a PR a failed commit left open.
+The chat ends with its gate (`fact.api.gate_chat_ends`). When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends other than `failed` (`PATCH /runs/{id}`), the API closes the chat's task `completed`. After the response it settles what the chat did not commit, as an answer on a task does: its `proposal` output is marked `answered`, its open run stopped with that reason, and its work branch deleted, which closes a PR a failed commit left open.
 
 A chat whose Commit plan is running is left alone. That commit answers the gate or stops the gated run, so it closes the very gate its chat ends with, and stopping the run there would cut its own commit short. If the commit fails after all, the chat is settled when its run ends.
+
+A run that failed leaves its [question open](gates-and-notifications.md#a-run-that-fails-with-a-gate-open), so the chat goes on, its context saying that the run failed. The answer ends it, as above. When the question resolves with no answer (the label removed, the task closed or started again), the foreman's next pass over the project ends the chat (`end_closed_gates`).
 
 ## A chat on results
 
