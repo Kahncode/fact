@@ -76,7 +76,7 @@ Every gate has **Chat**: an interactive session about its task and run, with an 
 
 It is a [chat](ui-chats.md#chats) like any other, on the project's chat workflow, as an internal task of the project. Chat [starts it](planning-sessions.md#starting) with the click, and the agent says what it would answer and why, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
 
-The agent reads the code on the run's branch and changes nothing on it. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
+The agent looks up the run's logs and transcripts itself, [through fact's API](chat-access.md). It reads the code on the run's branch and changes nothing on it. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
 
 Its usual outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does. The person sends it with the [chat's main button](ui-chats.md#an-answer). When the talk shows that the task itself is wrong, it can [end in a plan](planning-sessions.md#a-plan) instead.
 

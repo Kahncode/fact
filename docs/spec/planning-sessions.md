@@ -122,7 +122,7 @@ Why a clone and not a worktree: on `docker`, runs sharing the cache would take o
 
 On the `docker` pool the sandbox is fact's [stock image](sandboxes.md#the-stock-image), not the project's own.
 
-The agent reads, searches, edits files and runs git, and nothing else.
+The agent reads, searches, edits files, runs git and calls [fact's API](chat-access.md), and nothing else.
 
 ## Light sessions share a sandbox per pool, and nothing waits on disk
 
@@ -132,7 +132,7 @@ On `local`, each session is such a folder on the runner's disk, with no containe
 
 Why: a container per chat costs seconds and memory per session, and a chat nobody returns to must cost nothing.
 
-Sessions of one project can read and write each other's folders. This is accepted: they are the same project's, run for its members, and their agents only read, search, edit and run git. It is the one exception to [sandboxes sharing nothing writable](sandboxes.md).
+Sessions of one project can read and write each other's folders. This is accepted: they are the same project's, run for its members, and their agents only read, search, edit, run git and call fact's API as their person. It is the one exception to [sandboxes sharing nothing writable](sandboxes.md).
 
 Projects never share a container, and the repository cache stays read-only.
 
