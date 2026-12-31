@@ -72,9 +72,11 @@ A project's home is about that project. From top to bottom:
 
 **Queue** is one card of 5 rows, shared by up to three parts in this order. What runs comes first, so a later part shows only where the ones before it leave room. With nothing in any, the section says "The queue is empty":
 
-- **Running**: one row per task with what its run does, those waiting on you included.
+- **Running**: one row per task with what its run does.
 - **Paused**: one row per task whose run is [paused](runs.md#a-paused-run), with its cause and its end. Not counted in Running.
 - **Next up**: numbered in the scheduler's start order. A task that waits only on tasks running or next up joins after them, each of those a link.
+
+A task that waits on you is in neither Running nor Paused, nor in their counts. Why: the Inbox beside the Queue already shows it.
 
 Each part's heading counts all it has, and one line under them says how many more tasks the queue holds. Held tasks are not here: an empty queue then shows as one, and the Tasks page lists them by reason.
 
