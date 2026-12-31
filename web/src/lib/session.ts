@@ -1,5 +1,6 @@
 import { api } from "@/api/client";
 import { claimSavedChats, forgetSavedChats, leaveSavedChats } from "@/lib/chat-store";
+import { forgetUnsent } from "@/lib/unsent";
 import { turnOffDevice } from "@/lib/notified-device";
 import { supabase } from "@/lib/supabase";
 
@@ -103,6 +104,7 @@ export function loginPathFor(pathname: string): typeof LOGIN_PATH | typeof ADMIN
 export async function signOut(): Promise<void> {
   confirmedAt = undefined;
   await turnOffDevice().catch(() => undefined); // signing out never waits on it
+  forgetUnsent();
   await forgetSavedChats();
   await api.POST("/api/v1/auth/logout");
   await supabase?.auth.signOut();

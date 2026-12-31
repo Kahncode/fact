@@ -7,6 +7,7 @@ import { useStartedChat } from "@/api/started-chats";
 import { chatId } from "@/components/chats/model";
 import { canSaveChats } from "@/lib/chat-store";
 import { NEW_CHAT } from "@/lib/chats";
+import { UnsentChatContext } from "@/lib/unsent";
 
 /**
  * The opened chat's page, `children`, drawn once what the device saved of the chat is in the cache (a few milliseconds,
@@ -56,5 +57,11 @@ export function SavedChat({
     };
   }, [client, chat, ready]);
   useEffect(() => (chat ? followChat(client, chat) : undefined), [client, chat]);
-  return <OpenedChatContext value={id}>{ready && children}</OpenedChatContext>;
+  return (
+    <OpenedChatContext value={id}>
+      <UnsentChatContext value={chatId({ project, key: chatKey })}>
+        {ready && children}
+      </UnsentChatContext>
+    </OpenedChatContext>
+  );
 }
