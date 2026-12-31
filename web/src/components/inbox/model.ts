@@ -1,7 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { apiDate } from "@/lib/format";
 import type { IconName } from "@/lib/icons";
-import { priorityRank } from "@/lib/tasks-search";
 
 // What the inbox reads from a notification and its run, apart from how it is shown
 // (docs/spec/ui-inbox.md, Inbox).
@@ -21,7 +19,6 @@ export type NotificationType = Exclude<Schemas["NotificationType"], ProblemType>
 export type HumanNeed = Schemas["HumanNeed"];
 export type RunDetail = Schemas["RunDetail"];
 export type ProblemRow = Schemas["ProblemRow"];
-type Task = Schemas["TaskOut"];
 
 /** "2 more in the project", or nothing when it is the only one. */
 export function othersOf({ more }: ProblemRow): string {
@@ -198,57 +195,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   budget_warning: "Budget warning",
 };
 
-/**
- * One row of Home's cards: a task's notifications together, newest first (`items[0]` is the one the row shows and opens);
- * a notification without a task (a factory item) is a row of its own.
- */
-export interface InboxRow {
-  key: string;
-  taskKey: string | null;
-  items: Notification[];
-}
-
-function rowKey(item: Notification): string {
-  if (item.task_key) return `task:${item.task_key.toLowerCase()}`;
-  return item.run_id ? `run:${item.run_id}` : `notification:${String(item.id)}`;
-}
-
-/** Group the notifications into one row per task; `items` come newest first, as the API lists them. */
-export function groupRows(items: readonly Notification[]): InboxRow[] {
-  const rows = new Map<string, InboxRow>();
-  for (const item of items) {
-    const key = rowKey(item);
-    const row = rows.get(key) ?? { key, taskKey: item.task_key ?? null, items: [] };
-    row.items.push(item);
-    rows.set(key, row);
-  }
-  return [...rows.values()];
-}
-
 export type InboxSort = "priority" | "newest";
-
-function newest(row: InboxRow): number {
-  return Math.max(...row.items.map((item) => apiDate(item.created_at).getTime()));
-}
-
-/**
- * The rows in the sort's order: by their task's priority, then newest first;
- * or newest first. A row whose task the mirror does not hold (a factory item) ranks after every priority.
- */
-export function sortRows(
-  rows: readonly InboxRow[],
-  sort: InboxSort,
-  taskOf: (row: InboxRow) => Task | undefined,
-): InboxRow[] {
-  const rank = (row: InboxRow) => {
-    const task = taskOf(row);
-    return task ? priorityRank(task.priority) : Infinity;
-  };
-  // two rows without a priority give NaN, which falls through to their age as 0 does
-  return [...rows].sort(
-    (a, b) => (sort === "priority" ? rank(a) - rank(b) : 0) || newest(b) - newest(a),
-  );
-}
 
 /** Its first paragraph, or its first line, trimmed: what a list row has room for. */
 function lead(text: string): string {

@@ -2,10 +2,10 @@ import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { ProjectHomeView } from "@/components/home/home";
-import { seed } from "@/components/home/home.fixtures";
+import { seed, seedInbox } from "@/components/home/home.fixtures";
 import { UserHome } from "@/components/home/user-home";
 import { asReader } from "@/test/read-only";
-import { runRow, taskPage } from "@/test/fixtures";
+import { notification, runRow, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -150,6 +150,27 @@ test("a project's Queue with nothing in it says so once", async () => {
   expect(await screen.findByText("The queue is empty")).toBeVisible();
 });
 
+test("a project's Inbox: its first 5 rows as the API orders them, and how many more", async () => {
+  seed();
+  const items = Array.from({ length: 7 }, (_, at) =>
+    notification({ id: at + 1, task_key: `gh:acme/app#${String(at + 1)}`, run_id: null }),
+  );
+  const news = notification({ id: 8, notification_type: "run_failed", informs: true });
+  seedInbox([...items, news], [{ key: "gh:acme/app#7", title: "Urgent one", priority: "urgent" }]);
+  renderWithRouter(<ProjectHomeView project="acme" />);
+
+  const list = await screen.findByRole("list", { name: "Inbox" });
+  const rows = within(list).getAllByRole("link");
+  expect(rows).toHaveLength(5);
+  expect(rows[0]).toHaveTextContent(/^Urgent one.*urgent/);
+  expect(rows[0]).toHaveAttribute("href", "/projects/acme/inbox?item=7");
+  expect(screen.getByRole("link", { name: /^Inbox\s*7$/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "2 more" })).toHaveAttribute(
+    "href",
+    "/projects/acme/inbox",
+  );
+});
+
 test("a public view of a project's home has its Queue and its Inbox, read under the project", async () => {
   const { inbox } = seed();
 
@@ -158,5 +179,5 @@ test("a public view of a project's home has its Queue and its Inbox, read under 
   expect(await screen.findByRole("list", { name: "Next up" })).toBeInTheDocument();
   expect(await screen.findByRole("list", { name: "Running" })).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: /^Inbox/ })).toBeInTheDocument();
-  expect(new Set(inbox)).toEqual(new Set(["acme"]));
+  expect(inbox).toEqual([["acme", "?asks=true&limit=5"]]);
 });

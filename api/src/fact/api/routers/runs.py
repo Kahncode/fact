@@ -148,7 +148,7 @@ async def list_runs(  # noqa: PLR0913 - the route's parameters
     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-    Each row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`
+    Each row adds its task's title, its current stage, its PRs, what paused it and whether its task waits on a person. `status` is `queued`, `running`, `waiting`
     or `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of
     the viewer's own projects
     (`listed`).

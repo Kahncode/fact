@@ -89,12 +89,6 @@ export function withState(search: TasksSearch, state: TaskStatusName | undefined
   return { ...search, state, closed: CLOSED_STATUSES.includes(state) ? true : undefined };
 }
 
-/** A priority's rank, highest first (0 for `urgent`), for sorting; unknown ones last. */
-export function priorityRank(priority: string | null | undefined): number {
-  const at = PRIORITIES.findIndex((known) => known === priority);
-  return at === -1 ? PRIORITIES.length : at;
-}
-
 /** Whether a priority stands out in a list: urgent and high. */
 export function isHigh(priority: string | null | undefined): boolean {
   return priority === "urgent" || priority === "high";

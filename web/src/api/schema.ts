@@ -1398,28 +1398,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project}/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Project Notifications
-         * @description One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
-         *
-         *     A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
-         */
-        get: operations["list_project_notifications_api_v1_projects__project__notifications_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project}/notifications/{notification_id}": {
         parameters: {
             query?: never;
@@ -2819,7 +2797,7 @@ export interface paths {
          *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
          *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
          *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
-         *     Each row adds its task's title, its current stage, its PRs and what paused it. `status` is `queued`, `running`, `waiting`
+         *     Each row adds its task's title, its current stage, its PRs, what paused it and whether its task waits on a person. `status` is `queued`, `running`, `waiting`
          *     or `finished`, or `paused` for the runs that read so, which the first three then leave out. Only the runs of
          *     the viewer's own projects
          *     (`listed`).
@@ -8266,6 +8244,11 @@ export interface components {
             id: string;
             /** Machine Seconds */
             machine_seconds: number;
+            /**
+             * Needs You
+             * @default false
+             */
+            needs_you: boolean;
             outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
@@ -11375,6 +11358,7 @@ export interface operations {
                 q?: string;
                 filter?: components["schemas"]["InboxFilter"] | null;
                 sort?: components["schemas"]["InboxSort"];
+                asks?: boolean;
                 resolved?: boolean;
                 item?: number | null;
                 limit?: number;
@@ -13060,6 +13044,7 @@ export interface operations {
                 q?: string;
                 filter?: components["schemas"]["InboxFilter"] | null;
                 sort?: components["schemas"]["InboxSort"];
+                asks?: boolean;
                 resolved?: boolean;
                 item?: number | null;
                 limit?: number;
@@ -13147,44 +13132,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelSync"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_project_notifications_api_v1_projects__project__notifications_get: {
-        parameters: {
-            query?: {
-                resolved?: components["schemas"]["ResolvedFilter"];
-                unread?: boolean;
-                notification_type?: components["schemas"]["NotificationType"] | null;
-                severity?: components["schemas"]["NotificationSeverity"] | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationList"];
                 };
             };
             /** @description Validation Error */

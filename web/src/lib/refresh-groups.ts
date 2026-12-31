@@ -163,7 +163,8 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":
-      return root === "notifications";
+      // Home's runs say whether their task waits on a person
+      return root === "notifications" || (root === "runs" && key[1] === "active");
     case "project":
       return root === "projects";
     case "chat":

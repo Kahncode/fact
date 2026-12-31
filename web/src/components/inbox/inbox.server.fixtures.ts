@@ -47,7 +47,8 @@ export function inboxPage(
 ): Schemas["InboxPage"] {
   const words = (query.get("q") ?? "").toLowerCase().split(/\s+/);
   const item = query.get("item");
-  const matching = rowsOf(items, tasks).filter((row) => {
+  const listing = query.get("asks") === "true" ? items.filter((each) => !each.informs) : items;
+  const matching = rowsOf(listing, tasks).filter((row) => {
     const text = [row.item.task_key, row.task_title, row.item.title].join(" ").toLowerCase();
     return words.every((word) => text.includes(word));
   });
