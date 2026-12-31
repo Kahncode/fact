@@ -205,7 +205,7 @@ The gate (`fact.api.auth.chat_gate`) runs in the route's policy, after the perso
 
 1. It checks the body as the route will, so a call the route refuses (422) is never asked about.
 2. It locks the chat's first run, then looks for the same call: method, path, query and body, hashed. An allowed one goes through once, and an open one answers the same request again.
-3. Otherwise what the person allowed before in the chat decides (`chat_grants`): that action, or Allow all actions.
+3. Otherwise what the person allowed before in the chat decides (`chat_grants`): that action, or Allow all actions. Allowing either also answers that person's open requests which it covers, the chat locked too (`fact.api.chat_grants`), so none waits for what was allowed since. An admin action, another project and a start past the free ones stay open.
 4. When none does, nothing happens. The call is kept in `chat_requests` and answered 428, with the request's id (`needs_person`) and the path to wait at (`wait`).
 
 Why 428: an agent must tell it from a refusal (403), and no other route of fact's answers it.

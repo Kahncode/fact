@@ -44,9 +44,13 @@ export function useAnswerRequest({ id, run_id }: Pick<Schemas["ChatRequestOut"],
   });
 }
 
-/** Turn the person's own Allow all actions on or off, in this chat alone. */
+/**
+ * Turn the person's own Allow all actions on or off, in this chat alone. On, it answers the open requests it covers, so
+ * it refetches what an answer does.
+ */
 export function useAllowAll(runId: string) {
   const client = useQueryClient();
+  const refetch = useRefetchTasks();
   return useMutation({
     mutationFn: (on: boolean) =>
       answered(
@@ -58,7 +62,7 @@ export function useAllowAll(runId: string) {
     onSuccess: ({ on }) => {
       const { queryKey } = chatRequestsQuery(runId);
       client.setQueryData(queryKey, (read) => read && { ...read, allow_all: on });
-      return client.invalidateQueries({ queryKey });
+      return refetch();
     },
   });
 }

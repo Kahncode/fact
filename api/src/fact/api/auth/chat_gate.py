@@ -176,11 +176,15 @@ async def _call(request: Request) -> tuple[Call, Any]:
     return Call(f"{request.method} {route.path}", data), body
 
 
+async def lock_chat(session: AsyncSession, chat_run_id: str) -> None:
+    """Hold the chat until the transaction ends: its calls and what its person allows are decided one at a time."""
+    await session.execute(select(Run.id).where(Run.id == chat_run_id).with_for_update(key_share=True))
+
+
 async def _decided(request: Request, wanted: Wanted) -> ChatActed | HTTPException:
     """Decide in a transaction of its own, which ends before the route starts one: what the agent is told is kept."""
     async with request.app.state.sessions() as session, session.begin():
-        locked = select(Run.id).where(Run.id == wanted.chat.chat_run_id).with_for_update(key_share=True)
-        await session.execute(locked)
+        await lock_chat(session, wanted.chat.chat_run_id)
         found = await _decide(session, wanted)
         if isinstance(found, ChatRequest):
             session.add(found)
@@ -224,7 +228,7 @@ async def _allowed(session: AsyncSession, wanted: Wanted) -> ChatAllowance | Non
     """Say how what the person allowed before in the chat lets the call through; None when it does not."""
     if wanted.level in {ChatRequestLevel.ADMIN, ChatRequestLevel.PROJECT}:
         return None
-    if wanted.starts_run and await _started(session, wanted.chat) >= RUNS_FREE:
+    if wanted.starts_run and await runs_left(session, wanted.chat.chat_run_id) <= 0:
         return None
     mine = (ChatGrant.chat_run_id == wanted.chat.chat_run_id, ChatGrant.user_id == wanted.user_id)
     grants = (await session.execute(select(ChatGrant.route, ChatGrant.granted_project_id).where(*mine))).all()
@@ -235,13 +239,13 @@ async def _allowed(session: AsyncSession, wanted: Wanted) -> ChatAllowance | Non
     return None
 
 
-async def _started(session: AsyncSession, chat: ChatScope) -> int:
-    """Count the runs the chat's agent started, whoever for, one being started included."""
-    counted = (ChatRequestState.ACTING, ChatRequestState.DONE)
+async def runs_left(session: AsyncSession, chat_run_id: str) -> int:
+    """Count the runs the chat's agent may still start before each asks: whoever for, those allowed or starting used."""
+    counted = (ChatRequestState.ALLOWED, ChatRequestState.ACTING, ChatRequestState.DONE)
     query = select(func.count(ChatRequest.id)).where(
-        ChatRequest.chat_run_id == chat.chat_run_id, ChatRequest.starts_run, ChatRequest.state.in_(counted)
+        ChatRequest.chat_run_id == chat_run_id, ChatRequest.starts_run, ChatRequest.state.in_(counted)
     )
-    return await session.scalar(query) or 0
+    return RUNS_FREE - (await session.scalar(query) or 0)
 
 
 async def finish(session: AsyncSession, act: ChatActed, status: int, at: datetime | None = None) -> ChatRequest | None:

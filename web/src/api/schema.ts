@@ -2875,6 +2875,9 @@ export interface paths {
         /**
          * Set Allow All
          * @description Turn the person's Allow all actions in this chat on or off: admin actions and another project still ask.
+         *
+         *     On, it also allows their requests already open that it covers. In a chat whose run ended, that starts its next one,
+         *     as answering them does: refused, it stays off.
          */
         put: operations["set_allow_all_api_v1_runs__run_id__chat_allow_all_put"];
         post?: never;
@@ -2958,7 +2961,7 @@ export interface paths {
          * @description Allow or deny what the chat's agent asked: its person alone, once (409 when answered already).
          *
          *     Allow lets the agent make that exact call once, or holds in the chat for an action easy to undo and for another
-         *     project. A chat whose run ended starts its next one with the answer, refused as a message to it would be.
+         *     project, with the requests already open that it covers. A chat whose run ended starts its next one with the answer, refused as a message to it would be.
          */
         post: operations["answer_request_api_v1_runs__run_id__chat_requests__request_id__post"];
         delete?: never;

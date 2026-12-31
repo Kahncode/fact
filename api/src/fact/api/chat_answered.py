@@ -9,6 +9,7 @@ that runs else (the `answered` action), or as the message that starts the next r
 `ChatRequest.told_at` is claimed first, so no answer is told twice.
 """
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -60,10 +61,17 @@ async def _replied_since(session: AsyncSession, run: Run, at: datetime) -> bool:
     return await session.scalar(said.limit(1)) is not None
 
 
-async def start_next_run(request: Request, session: AsyncSession, run: Run, row: ChatRequest, *, allow: bool) -> None:
-    """Start the next run of a chat whose run ended, with the answer as its message; refused as any message to it is."""
+async def start_next_run(
+    request: Request, session: AsyncSession, run: Run, rows: Sequence[ChatRequest], *, allow: bool
+) -> None:
+    """
+    Start the next run of a chat whose run ended, with the answer to `rows` as its message; refused as any message is.
+
+    It commits first: no lock is held while the run starts.
+    """
+    await session.commit()
     project = await session.get_one(Project, run.project_id)
-    key, text = run.task_key, answer_text(row, allow=allow)
+    key, text = run.task_key, "\n\n".join(answer_text(row, allow=allow) for row in rows)
     await ChatStart(request, session, project.name).go_on(key, Said(text))
 
 

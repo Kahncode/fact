@@ -33,7 +33,8 @@ class ChatRequest(Base):
     allowed_by: Mapped[str | None] = mapped_column(String(20))  # `fact.core.enums.ChatAllowance`; None: not allowed
     route: Mapped[str] = mapped_column(String(300))  # `<method> <path template>`: what "that action" means
     call_hash: Mapped[str] = mapped_column(String(64), index=True)  # SHA-256 of the exact call
-    call: Mapped[dict[str, Any]] = mapped_column(JSON)  # `method`, `path`, `query` and `body`
+    # `method`, `path`, `query` and `body`: up to 1 MB, so no list reads it
+    call: Mapped[dict[str, Any]] = mapped_column(JSON, deferred=True, deferred_raiseload=True)
     words: Mapped[dict[str, Any]] = mapped_column(JSON)  # `fact.api.auth.chat_acts.Words`
     starts_run: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())

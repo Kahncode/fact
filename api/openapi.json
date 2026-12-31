@@ -26553,7 +26553,7 @@
     },
     "/api/v1/runs/{run_id}/chat/allow-all": {
       "put": {
-        "description": "Turn the person's Allow all actions in this chat on or off: admin actions and another project still ask.",
+        "description": "Turn the person's Allow all actions in this chat on or off: admin actions and another project still ask.\n\nOn, it also allows their requests already open that it covers. In a chat whose run ended, that starts its next one,\nas answering them does: refused, it stays off.",
         "operationId": "set_allow_all_api_v1_runs__run_id__chat_allow_all_put",
         "parameters": [
           {
@@ -26716,7 +26716,7 @@
     },
     "/api/v1/runs/{run_id}/chat/requests/{request_id}": {
       "post": {
-        "description": "Allow or deny what the chat's agent asked: its person alone, once (409 when answered already).\n\nAllow lets the agent make that exact call once, or holds in the chat for an action easy to undo and for another\nproject. A chat whose run ended starts its next one with the answer, refused as a message to it would be.",
+        "description": "Allow or deny what the chat's agent asked: its person alone, once (409 when answered already).\n\nAllow lets the agent make that exact call once, or holds in the chat for an action easy to undo and for another\nproject, with the requests already open that it covers. A chat whose run ended starts its next one with the answer, refused as a message to it would be.",
         "operationId": "answer_request_api_v1_runs__run_id__chat_requests__request_id__post",
         "parameters": [
           {

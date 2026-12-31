@@ -119,20 +119,7 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
     return await projects_out(session, projects, request.state.viewer, request.app.state.settings)
 
 
-@router.get(
-    "/projects/{project}",
-    dependencies=[
-        project("read", by_project(), anonymous=True),
-        chat_act(
-            ChatLevel.CONSEQUENCES,
-            words.says(
-                "Delete the project {}",
-                "Deleted the project {}",
-                f"Everything fact holds of it goes. GitHub stays. This cannot be undone. {words.ADMIN}",
-            ),
-        ),
-    ],
-)
+@router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await project_or_404(session, project)
     out = await project_out(session, row, request.state.viewer, request.app.state.settings)
@@ -163,7 +150,19 @@ class ProjectDeletion(BaseModel):
 
 
 @router.delete(
-    "/projects/{project}", dependencies=[project("admin", by_project())], status_code=status.HTTP_204_NO_CONTENT
+    "/projects/{project}",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Delete the project {}",
+                "Deleted the project {}",
+                f"Everything fact holds of it goes. GitHub stays. This cannot be undone. {words.ADMIN}",
+            ),
+        ),
+    ],
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_project(
     project: str, body: ProjectDeletion, request: Request, session: Session, background: BackgroundTasks
