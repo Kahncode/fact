@@ -65,6 +65,7 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             return SessionAck()
         if action.action == SessionActionType.SEND and session.early is not None:
             session.choice = action.choice or session.choice
+            session.access.user_id = action.user_id
             session.early.texts.append(with_attached(action.text, action.files))
             author = action.author or "person"
             session.early.recorded.append(
@@ -78,6 +79,7 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             session.queued = QueuedMessage(
                 text=action.text,
                 author=action.author,
+                user_id=action.user_id,
                 at=workflow.now(),
                 choice=action.choice,
                 answers=action.answers,

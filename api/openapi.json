@@ -1564,6 +1564,38 @@
         "title": "ChatQuestionOption",
         "type": "object"
       },
+      "ChatTokenIn": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "ChatTokenIn",
+        "type": "object"
+      },
+      "ChatTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "ChatTokenOut",
+        "type": "object"
+      },
       "ChoiceOut": {
         "properties": {
           "default": {
@@ -9141,6 +9173,17 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -24999,6 +25042,56 @@
           }
         },
         "summary": "Runner Resolve Refusals"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/chat-token": {
+      "post": {
+        "description": "Answer the token of the person whose message the chat's turn answers; it only reads the chat's project.",
+        "operationId": "issue_chat_token_api_v1_runner_runs__run_id__chat_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Chat Token"
       }
     },
     "/api/v1/runner/runs/{run_id}/comparison": {

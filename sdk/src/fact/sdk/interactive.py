@@ -74,6 +74,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.chat_access import with_access_rule
     from fact.sdk.chat_files import with_rule
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_commits import InteractiveCommitSteps
@@ -92,6 +93,7 @@ class InteractiveSteps(InteractiveCommitSteps):
     ) -> O | None:
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
+        session.access.user_id = self.run.input.started_by_user  # the first turn answers who started the run
         self._session = session
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
@@ -143,6 +145,7 @@ class InteractiveSteps(InteractiveCommitSteps):
         session.complete_before, session.plan_complete = session.plan_complete, False
         session.questions_before, session.questions = session.questions, []  # its answer, whatever it says
         session.choice = action.choice or session.choice  # its pick runs from its own turn on
+        session.access.user_id = action.user_id
         clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
         author = action.author or "person"
         said, source = (action.label, MessageSource.ENDING) if action.label else (action.text, MessageSource.SESSION)
@@ -171,7 +174,7 @@ class InteractiveSteps(InteractiveCommitSteps):
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
-        context = with_rule(context)
+        context = with_access_rule(run, with_rule(context))
         takes = takes_instructions(run, session)
         session.context, session.instructions = context, context if takes else None
         session.opening = opening_prompt(run.input, context, takes=False, restored=False)

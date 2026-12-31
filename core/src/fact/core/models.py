@@ -20,7 +20,7 @@ from typing import Any
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.analysis_models import AnalysisRequest  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.audit_models import AuditEntry, PoolAuditEntry  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.auth_models import ApiToken, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.auth_models import ApiToken, ChatWriter, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.command_models import ReportedCommands  # noqa: F401 (registers its table on Base.metadata)

@@ -9,6 +9,7 @@ from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.attached_files import upload_key
 from fact.core.audit_models import AuditEntry
+from fact.core.auth_models import ApiToken, ChatWriter
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
@@ -59,6 +60,17 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         session.add_all(
             [
                 Step(run_id=run.id, stage_id="implement", executor="agent"),
+                ChatWriter(run_id=run.id, user_id=user.id),
+                ApiToken(
+                    user_id=user.id,
+                    run_id=run.id,
+                    name="Chat",
+                    token_hash=run.id,
+                    write=False,
+                    admin=False,
+                    created_at=datetime.now(UTC),
+                    expires_at=datetime.now(UTC),
+                ),
                 RunOutputRow(run_id=run.id, key="change_set", output_type="change_set"),
                 RunScore(run_id=run.id, name="quality", value=0.8, scorer="judge", scoring_run_id=run.id),
                 TaskMessage(
@@ -119,6 +131,8 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "audit": select(func.count()).where(AuditEntry.project_id == project_id),
             "instructions": select(func.count()).where(PendingInstruction.project_id == project_id),
             "benchmark_runs": select(func.count()).where(BenchmarkRun.run_id.in_(runs)),
+            "chat_writers": select(func.count()).where(ChatWriter.run_id.in_(runs)),
+            "api_tokens": select(func.count()).where(ApiToken.run_id.in_(runs)),
             "scoring_run_targets": select(func.count()).where(ScoringRunTarget.run_id.in_(runs)),
             **{
                 model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)

@@ -13,6 +13,7 @@ from typing import Annotated, Any
 
 from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
+from fact.api.auth.chat_tokens import note_writer
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_run
 from fact.api.authors import author_of
@@ -81,6 +82,10 @@ async def act(request: Request, session: AsyncSession, run_id: str, action: Sess
     seeded API does), which an audit row flushed before would block on a single-writer database such as SQLite.
     """
     run, handle = await run_handle(request, session, run_id)
+    if (user_id := request.state.viewer.user_id) is not None:
+        action = action.model_copy(update={"user_id": user_id})
+        if action.action == SessionActionType.SEND:  # its turn asks for their token (`fact.api.auth.chat_tokens`)
+            await note_writer(request.app.state.sessions, run.id, user_id)
     try:
         ack = await handle.execute_update(SEND_MESSAGE, action, rpc_timeout=WORKER_TIMEOUT, result_type=SessionAck)
     except WorkflowUpdateFailedError as exc:

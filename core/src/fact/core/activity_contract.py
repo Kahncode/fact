@@ -40,6 +40,7 @@ __all__ = [
     "OPEN_PLAN_PR",
     "PAUSE_MISCONFIGURED_POOL",
     "PLACE_ATTACHED",
+    "PLACE_CHAT_ACCESS",
     "POST_COMMENT",
     "POST_REPLIES",
     "PREPARE_AGENT",
@@ -153,6 +154,8 @@ WRITE_CI_LOGS = "write_ci_logs"
 WRITE_RESULTS = "write_results"
 WRITE_FACT_DOCS = "write_fact_docs"  # fact's docs for agents, into a workspace (`fact.core.fact_docs`)
 PLACE_ATTACHED = "place_attached"  # the files a person attached, in the workspace (`fact.core.attached_files`)
+# the token a chat's turn reads fact with, in the workspace (`fact.core.chat_access`)
+PLACE_CHAT_ACCESS = "place_chat_access"
 STORE_CHAT_FILES = "store_chat_files"  # the files a chat's reply shows, before it is recorded (`fact.core.chat_files`)
 # the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
 RERUN_CI = "rerun_ci"

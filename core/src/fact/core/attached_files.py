@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import PurePosixPath
 
 from fact.core.artifacts import RESERVED_NAMES, validate_key
+from fact.core.chat_access import CHAT_ACCESS_DIR
 from fact.core.chat_files import (
     ANY_TYPE,
     CHAT_FILE_MAX_BYTES,
@@ -27,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 ATTACHED_DIR = "attached"  # beside the clones in the workspace, outside every repository
 # a chat's folders its agent opens outside its clone: a harness that holds it there is told of them
-CHAT_FOLDERS = (CHAT_FILES_DIR, ATTACHED_DIR)
+CHAT_FOLDERS = (CHAT_FILES_DIR, ATTACHED_DIR, CHAT_ACCESS_DIR)
 ATTACHED_MAX_BYTES = CHAT_FILE_MAX_BYTES
 ATTACHED_MAX_FILES = 10  # of one message
 

@@ -24,6 +24,7 @@ from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.attached_files import AttachedFileActivities
 from fact.worker.activities.change_set import ChangeSetActivities
+from fact.worker.activities.chat_access import ChatAccessActivities
 from fact.worker.activities.chat_files import ChatFileActivities
 from fact.worker.activities.ci import CIActivities
 from fact.worker.activities.ci_logs import CILogActivities
@@ -55,6 +56,7 @@ from fact.worker.activities.steering import SteeringActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity
+from fact.worker.chat_tokens import ChatTokens
 from fact.worker.fire_schedule import FireActivities
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.registry import Registry, StaticRegistry
@@ -190,6 +192,7 @@ def _workspace_activities(
         sessions.save_session,
         sessions.restore_session,
         AttachedFileActivities(runner, reporter).place_attached,
+        ChatAccessActivities(runner, extra["chat_tokens"]).place_chat_access,
         ChatFileActivities(runner, reporter).store_chat_files,
         prepared.prepare_chat,
         prepared.prepare_agent,
@@ -237,10 +240,12 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets). `logins`: which login
     files the runner home holds for it. `machine_id`: the machine its workspace steps run on, recorded with each (None:
     the control activities' steps, on none). What the activities upload is scrubbed of the secrets the settings hold,
-    `held` (a GitHub job's run token) and every token `run_github` (and `control.run_github`) gave.
+    `held` (a GitHub job's run token) and every token `run_github` (and `control.run_github`) gave, and of its chats' tokens.
     """
     own = held_from_settings(settings) | dict(held or {})
-    givers = [g for g in (run_github, control.run_github if control else None) if g is not None]
+    chat_tokens = ChatTokens(http, settings.api_url)
+    github_givers = (run_github, control.run_github if control else None)
+    givers = [chat_tokens, *(g for g in github_givers if g is not None)]
 
     def runner_held() -> dict[str, str]:
         return own | {name: value for giver in givers for name, value in giver.held().items()}
@@ -256,6 +261,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
 
     default_sandbox = project.default_sandbox if project else None
     extra: dict = {
+        "chat_tokens": chat_tokens,
         "on_usage": on_usage,
         "secrets": secrets,
         "logins": logins,

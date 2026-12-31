@@ -134,6 +134,7 @@ class SessionAction(_Model):
     # a `send` a button made (an ending taken, `fact.core.results_endings`): its name, shown in place of `text`
     label: str = Field(default="", max_length=100)
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
+    user_id: int | None = None  # their `users.id`: a `send`'s turn reads fact as them; None: no person (the service)
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
     # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
     choice: str | None = Field(default=None, max_length=100)
@@ -184,6 +185,7 @@ class QueuedMessage(_Model):
 
     text: str
     author: str = ""
+    user_id: int | None = None  # `SessionAction.user_id`
     at: datetime  # when the workflow took it
     choice: str | None = None  # its own pick (`SessionAction.choice`), applied when its turn starts
     answers: list[QuestionAnswer] = Field(default_factory=list)  # to the questions open when it was sent

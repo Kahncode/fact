@@ -36,6 +36,10 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_github_jobs.test_a_projects_run_dispatches_finds_records_and_cancels_its_job_with_its_own_token",
         "test_runner_github_jobs.test_another_runs_job_another_workflow_or_repository_and_an_ended_runs_dispatch_are_refused",
     ],
+    ("/api/v1/runner/runs/{run_id}/chat-token", "POST"): [
+        "test_chat_tokens.test_the_route_refuses_who_does_not_serve_the_run_and_who_did_not_write",
+        "test_chat_tokens.test_it_reads_the_chats_project_whole_and_no_other",
+    ],
     ("/api/v1/runner/runs/{run_id}/github-token", "POST"): [
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
         "test_runner_github.test_refused_for_another_pools_run_an_ended_run_and_another_repository",

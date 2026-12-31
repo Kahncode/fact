@@ -173,6 +173,18 @@ The request log masks every field named like `token`, the create answer's includ
 
 The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**, shown to every signed-in person.
 
+### A chat's token
+
+A chat's agent reads its project through the API with an API token fact makes for it ([what a chat may do in fact](../spec/chat-access.md)). It is an `api_tokens` row with a `run_id`, the chat's run. `fact.api.auth.chat_tokens` makes it, one per person and run, when the run's runner asks ([runner credentials](runner-access.md#a-chats-token)).
+
+It only reads, without Admin. `api_tokens.narrow` keeps the person's role on the run's project alone, so another private project is 404, a list across projects shows that one, and a public project reads as for any visitor. A factory admin with no role on the project gets no more from it than a visitor.
+
+It ends with its run: `api_tokens.use` reads the run's status at each call and refuses the token (401) once it is finished, however it ended. Why at the call: no path that ends a run can forget to revoke. It also expires a day after it was last asked for, so a run that never ends leaves none alive.
+
+Its value is an HMAC of the run and the person, keyed by the API's session secret, and not random. Why: a later turn or a retry gets the same token, while the database still holds only its hash.
+
+The API tokens page and its routes neither list nor revoke it. Deleting the project deletes it with its run.
+
 ## The session cookie
 
 The UI's credential is the cookie `fact_session`: httpOnly, `SameSite=Strict`, `Secure` except on localhost, valid 30 days. It is sent by `fetch` and by `EventSource`, which cannot send a Bearer token.
@@ -270,7 +282,7 @@ No route returns the log. Product analytics reads it, for who registered a proje
 
 The route matrix (`api/tests/test_route_matrix.py`) sends every route as every caller about a public, a private and an internal project. It compares each answer with a table written by hand from the policies (`api/tests/route_matrix_table.py`, its rules in `api/tests/route_matrix_oracle.py`), not derived from `can` or the snapshot: a table computed from the code under test would agree with its mistakes.
 
-Its callers include four API tokens: an admin's Read token with Admin, the same admin's Read and write token without Admin, and a factory admin's Read and write tokens with and without Admin.
+Its callers include five API tokens: an admin's Read token with Admin, the same admin's Read and write token without Admin, a factory admin's Read and write tokens with and without Admin, and the admin's token in a chat of the private project.
 
 A route with no row fails, and so does a path parameter with no seeded value. The matrix tells a refusal from any other answer, not a handler's success from its error.
 

@@ -40,6 +40,7 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
         '{"repository": "o/{project}", "actions_run_id": 1}',
     ),
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): ("", '{"project": "{project}", "workflow_id": "wf-{project}"}'),
+    ("POST", "/api/v1/runner/runs/{run_id}/chat-token"): ("", '{"user_id": 1}'),
     ("PATCH", "/api/v1/runs/{run_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runs/{run_id}/slot"): ("", '{"ask": false}'),
     ("POST", "/api/v1/runs/{run_id}/runner-configuration-error"): ("", '{"reason": "x"}'),

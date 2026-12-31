@@ -209,6 +209,9 @@ class RunInput(_Model):
     # the experiments its project declares, the defaults included: only these record an exposure (`self.experiment`)
     declared_experiments: list[str] = Field(default_factory=list)
     started_by: StartedBy = StartedBy.PERSON  # `Workflow.started_by_person`
+    started_by_user: int | None = None  # that person's `users.id`: a chat's first turn reads fact as them
+    # the address a chat's agent calls fact at (`fact.sdk.chat_access`); "": the factory has no accounts, so no token
+    factory_url: str = ""
     # a restart: its start only asked for a slot, so its first compute waits for the grant (`fact.sdk.slots`)
     starts_without_slot: bool = False
     # the key of the pool it starts on (`<project>/<pool>`), until a grant names another (`fact.sdk.slots`): its
