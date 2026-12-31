@@ -14,7 +14,8 @@ from pathlib import Path
 
 from fact.core.logging import get_logger
 from fact.core.sandboxes import LABEL_SANDBOX
-from fact.worker.sandboxes import TAIL_LINES, DockerUnavailableError, docker
+from fact.worker import sandboxes
+from fact.worker.sandboxes import TAIL_LINES, DockerUnavailableError
 
 log = get_logger(__name__)
 
@@ -29,7 +30,7 @@ class ContainersFailError(DockerUnavailableError):
 
 async def _ask(args: list[str], cwd: Path, accepted: Container[int] | None = None) -> list[str]:
     """Run `docker <args>`; `ContainersFailError` when it hangs or exits with none of `accepted` (None: any will do)."""
-    code, lines = await docker(args, cwd, CHECK_TIMEOUT_S)
+    code, lines = await sandboxes.docker(args, cwd, CHECK_TIMEOUT_S)
     if code != TIMED_OUT and (accepted is None or code in accepted):
         return lines
     detail = f"no answer in {CHECK_TIMEOUT_S:.0f} s" if code == TIMED_OUT else f"exit {code}"

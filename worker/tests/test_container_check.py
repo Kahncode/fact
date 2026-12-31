@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.refusals import RefusalClass
-from fact.worker import container_check, sandbox_builds, version_checks
+from fact.worker import sandbox_builds, sandboxes, version_checks
 from fact.worker.container_check import ContainersFailError, check_containers
 from fact.worker.load_errors import DOCKER, WorkflowLoadError
 from fact.worker.sandboxes import SandboxBuild, SandboxError
@@ -32,7 +32,7 @@ async def test_docker_works_when_a_container_starts(
     async def docker(args: list[str], _cwd: Path, _timeout: float) -> tuple[int, list[str]]:
         return answers[args[0]]
 
-    monkeypatch.setattr(container_check, "docker", docker)
+    monkeypatch.setattr(sandboxes, "docker", docker)
 
     if fails is None:
         await check_containers(tmp_path, "watch")
