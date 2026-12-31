@@ -42,6 +42,12 @@
     "policy": "account"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/account/ready-chats",
+    "class": "user",
+    "policy": "account"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/account/views/{view_id}",
     "class": "user",

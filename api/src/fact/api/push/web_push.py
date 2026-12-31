@@ -3,7 +3,8 @@ Web Push: the key pair that signs what is sent, its encryption for one browser, 
 
 The key pair (VAPID, RFC 8292) is derived from the secret that signs the sessions, under a label of its own: nothing
 stores it, and only its public half leaves this module. A message is encrypted for its browser (RFC 8291, `aes128gcm`),
-so the push service reads none of it. `Topic` makes a newer message replace one a sleeping device has not received.
+so the push service reads none of it. `Topic`, the group's, makes a newer message replace the one of its group that a
+sleeping device has not received.
 """
 
 import base64
@@ -22,6 +23,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from fact.api.push.decision import Message
 from fact.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -33,7 +35,6 @@ SIGNED_FOR_S = 12 * 3600  # RFC 8292 allows a day at most
 KEPT_FOR_S = 24 * 3600  # how long a push service keeps a message for a device that is off
 TIMEOUT_S = 10.0
 RECORD_SIZE = 4096
-TOPIC = "fact"
 P256_POINT_BYTES = 65  # an uncompressed point: 0x04, x, y
 AUTH_BYTES = 16
 # The push services of the browsers there are: the API calls no other address a person gives it
@@ -136,7 +137,7 @@ class WebPush:
         claims = {"aud": f"{url.scheme}://{url.netloc}", "exp": int(time.time()) + SIGNED_FOR_S, "sub": CONTACT}
         return f"vapid t={jwt.encode(claims, self._key, algorithm='ES256')}, k={self.public_key}"
 
-    async def send(self, endpoint: str, p256dh: str, auth_secret: str, message: bytes, *, alert: bool) -> Sent:
+    async def send(self, endpoint: str, p256dh: str, auth_secret: str, message: Message) -> Sent:
         """Send one message; a failure is logged and returned, never raised."""
         host = urlsplit(endpoint).hostname
         headers = {
@@ -144,12 +145,12 @@ class WebPush:
             "Content-Encoding": "aes128gcm",
             "Content-Type": "application/octet-stream",
             "TTL": str(KEPT_FOR_S),
-            "Topic": TOPIC,
-            "Urgency": "high" if alert else "normal",
+            "Topic": f"fact-{message.group}",
+            "Urgency": "high" if message.alert else "normal",
         }
         try:
             async with httpx.AsyncClient(transport=self.transport, timeout=TIMEOUT_S) as client:
-                body = encrypt(message, p256dh, auth_secret)
+                body = encrypt(message.body, p256dh, auth_secret)
                 response = await client.post(endpoint, content=body, headers=headers)
         except httpx.HTTPError as exc:
             log.warning("push_failed", service=host, error=type(exc).__name__)

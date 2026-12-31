@@ -142,7 +142,7 @@ A visitor of a public project gets the same stored bytes as a member: nothing is
 
 ## Change hints
 
-`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification, project or task, with its project and run, and carries no data: the page reads it again through the route it already uses.
+`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification, project or task, or a chat where the agent or fact replied (`chat`), with its project and run, and carries no data: the page reads it again through the route it already uses.
 
 Hints rather than payloads keep one source of truth, and a lost hint costs one refetch. There are no event ids and no replay: a client that reconnects reads again what it shows.
 
@@ -151,7 +151,7 @@ Hints rather than payloads keep one source of truth, and a lost hint costs one r
 | `project:<name>` | Everything of that project. |
 | `run:<id>` | That run and its steps. |
 | `home` | Every hint, for the pages showing several projects. |
-| `notifications` | Notifications only, for the badge every page has. |
+| `notifications` | Notifications and chat replies only, for the badge and the cards every page has. |
 
 No topic, or an unknown one, is refused (400). A project's page, a run's included, subscribes to its project plus `notifications`, so it does not receive every project's hints. How a page turns hints into reads is in [the web app](web-app.md#live-updates).
 

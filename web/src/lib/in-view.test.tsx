@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { sayInView } from "@/api/device-queries";
 import { IN_USE_MS, SAY_EVERY_MS, useChatInView, useSayInView } from "@/lib/in-view";
 
-vi.mock("@/api/device-queries", () => ({ sayInView: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/api/device-queries", async (original) => ({
+  ...(await original<object>()),
+  sayInView: vi.fn(() => Promise.resolve()),
+}));
 
 const said = vi.mocked(sayInView);
 let visibility: DocumentVisibilityState = "visible";
@@ -41,10 +44,10 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 test("a tab says what it shows while visible, that the person stopped using it, and that it is hidden", async () => {
   const { rerender } = render(<Page chat="r1" />);
   await wait(0);
-  expect(last()).toEqual({ chat_run_id: "r1", in_use: true });
+  expect(last()).toMatchObject({ chat_run_id: "r1", used_s_ago: 0 });
 
   await wait(IN_USE_MS);
-  expect(last()).toEqual({ chat_run_id: "r1", in_use: false }); // in view, though nobody touches it
+  expect(last()).toMatchObject({ chat_run_id: "r1", used_s_ago: IN_USE_MS / 1000 }); // in view, though nobody touches it
 
   await after(() => {
     rerender(<Page />);
@@ -55,7 +58,7 @@ test("a tab says what it shows while visible, that the person stopped using it, 
   expect(said.mock.calls).toHaveLength(count);
 
   await after(() => document.dispatchEvent(new Event("pointerdown")));
-  expect(last()).toEqual({ chat_run_id: null, in_use: true });
+  expect(last()).toMatchObject({ chat_run_id: null, used_s_ago: 0 });
 
   visibility = "hidden";
   await after(() => document.dispatchEvent(new Event("visibilitychange")));

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { projectQuery } from "@/api/queries";
 import { PencilImage } from "@/components/pencil-image";
+import { ReadyCards } from "@/components/chats/ready-cards";
 import { Analytics } from "@/components/shell/analytics";
 import { BottomBar } from "@/components/shell/bottom-bar";
 import { HaltBanner } from "@/components/shell/halt-banner";
@@ -21,6 +22,7 @@ import { useSayInView } from "@/lib/in-view";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { NarrowFrameContext, rememberLocation, useNarrow, type NarrowFrame } from "@/lib/narrow";
 import { useNotifiedDevice } from "@/lib/notified-device";
+import { useReadyChats } from "@/lib/ready-chats";
 import { ADMIN_LOGIN_PATH, LOGIN_PATH } from "@/lib/session";
 
 /**
@@ -92,7 +94,9 @@ function SignedInShell() {
   // signed out, the stream names the project's topic alone and nothing notifies
   const { signedIn } = allowed(viewing);
   usePageLiveUpdates(!signedIn);
-  useSayInView(useNotifiedDevice(signedIn));
+  useNotifiedDevice(signedIn);
+  const ready = useReadyChats(signedIn);
+  useSayInView(ready !== undefined); // the API keeps it for a person of fact's alone, who it answers
   useRememberLocation();
   const [help, setHelp] = useState(false);
   const [frame, setFrame] = useState<NarrowFrame | null>(null);
@@ -119,6 +123,7 @@ function SignedInShell() {
           {signedIn && <HaltBanner />}
           {signedIn && <UpgradeBanner />}
           <Outlet />
+          {ready && <ReadyCards chats={ready} />}
           <Shortcuts project={project} open={help} onOpenChange={setHelp} />
           {!narrow && <VersionLine />}
           {narrow && !onboarding && frame?.bottomBar !== false && <BottomBar project={project} />}

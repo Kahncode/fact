@@ -10,6 +10,7 @@ export const LIMITS = {
   Closing: { reason: 30 },
   CommandsReport: { harness: 100, repository: 300 },
   ComparisonAsk: { experiment: 100 },
+  DeviceIn: { browser: 64 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },
   ExperimentRunIn: { pool: 200, task_key: 300, variant: 100 },
@@ -47,6 +48,6 @@ export const LIMITS = {
   StepUpdate: { harness_version: 100, served_model: 100 },
   StopIn: { reason: 4000 },
   "VersionRepositories-Input": { config_version: 64 },
-  ViewIn: { chat_run_id: 64 },
+  ViewIn: { browser: 64, chat_run_id: 64 },
   fact__api__run_schemas__OutputIn: { state: 20 },
 } as const;
