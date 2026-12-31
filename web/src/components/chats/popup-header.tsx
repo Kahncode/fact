@@ -22,33 +22,32 @@ const RECENT = 8;
 
 function RecentChats({ opened, onPicked }: { opened: PopupChat; onPicked: () => void }) {
   const chats = useQuery(chatsQuery(undefined));
+  const recent = sortChats(chats.data ?? []).slice(0, RECENT);
   const current = chatId(opened);
   return (
     <Menu label="Recent chats">
-      {sortChats(chats.data ?? [])
-        .slice(0, RECENT)
-        .map((chat) => {
-          const { status, word } = CHAT_STATES[chat.state];
-          return (
-            <MenuItem
-              key={chatId(chat)}
-              aria-current={chatId(chat) === current ? "true" : undefined}
-              className={cn(chatId(chat) === current && "bg-sage-soft font-medium")}
-              onClick={() => {
-                onPicked();
-                if (chatId(chat) !== current)
-                  openPopup({ project: chat.project, key: chat.key, begun: true });
-              }}
-            >
-              <StatusDot status={status} size={8} />
-              <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {word.replace("…", "")}
-              </span>
-            </MenuItem>
-          );
-        })}
-      <div role="separator" className="-mx-1 my-1 h-px bg-border" />
+      {recent.map((chat) => {
+        const { status, word } = CHAT_STATES[chat.state];
+        return (
+          <MenuItem
+            key={chatId(chat)}
+            aria-current={chatId(chat) === current ? "true" : undefined}
+            className={cn(chatId(chat) === current && "bg-sage-soft font-medium")}
+            onClick={() => {
+              onPicked();
+              if (chatId(chat) !== current)
+                openPopup({ project: chat.project, key: chat.key, begun: true });
+            }}
+          >
+            <StatusDot status={status} size={8} />
+            <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {word.replace("…", "")}
+            </span>
+          </MenuItem>
+        );
+      })}
+      {recent.length > 0 && <div role="separator" className="-mx-1 my-1 h-px bg-border" />}
       <MenuItem asChild onClick={onPicked}>
         <Link to="/chats">
           <Icon name="ai" className="text-ink-muted" />
