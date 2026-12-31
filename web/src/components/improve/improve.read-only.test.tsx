@@ -20,15 +20,13 @@ import { NewComparisonView } from "@/components/improve/new-comparison";
 import { ScorerView } from "@/components/improve/scorer-page";
 import { serveScorer } from "@/components/improve/scorer.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
-import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
 import { openMore } from "@/test/more-actions";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip; a member sees the ones that open AI edit
-// (an admin's, as AI edit is) disabled with AI edit's.
+// A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip.
 
 // each view, its actions in view, and those behind `⋯`
 const VIEWS: [string, ReactElement, string[], string[]?][] = [
@@ -148,23 +146,3 @@ test("a viewer sees New comparison's fields off, saying why", async () => {
   ];
   for (const field of fields) await expectReadOnly(field, VIEWER_HINT);
 });
-
-const AI_EDITS: [string, ReactElement, string[]][] = [
-  ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
-  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Drop"]],
-  ["Scorers", <ScorersView project={PROJECT} />, ["New scorer"]],
-];
-
-test.each(AI_EDITS)(
-  "a member sees %s's AI edit actions off, as AI edit is an admin's",
-  async (_, view, actions) => {
-    serveImprove();
-    renderWithRouter(asSignedIn("write", view));
-
-    for (const name of actions) {
-      await expectReadOnly(await screen.findByRole("button", { name }), AI_EDIT_ADMINS);
-    }
-    if (actions.includes("Ship"))
-      expect(screen.getByRole("button", { name: "Analyze" })).toBeEnabled();
-  },
-);

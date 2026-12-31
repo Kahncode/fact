@@ -103,7 +103,7 @@ def test_a_deleted_test_file_is_not_run() -> None:
         (["worker/src/fact/worker/slots.py"], LINT + LENGTHS),
         (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + AGENT_DOCS + LENGTHS),
         ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
-        (["builtin/.fact/workflows/edit.py"], LINT + FACT_CHECK + LENGTHS),
+        (["builtin/.fact/workflows/results.py"], LINT + FACT_CHECK + LENGTHS),
         # the lengths last: the fixers change them
         (
             ["web/design/tokens.json", "web/src/app.tsx", "web/src/gone.ts"],

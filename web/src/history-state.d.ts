@@ -5,8 +5,6 @@ import "@tanstack/react-router";
 // opened item) stays in the address.
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** What a button asked of an AI edit already going, which it opened and sent nothing: prefilled in its field. */
-    message?: string;
     /** The project just deleted, whose notice Home or New project shows until dismissed. */
     deletedProject?: string;
     /**

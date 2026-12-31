@@ -62,7 +62,6 @@ test.each([
     CHATS,
     { filter: "your_turn" },
   ],
-  ["/projects/a/chats/edit", {}, CHATS, {}],
   // a workflow's insights
   [
     "/projects/a/insights",

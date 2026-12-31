@@ -13,7 +13,7 @@ from fact.api.counted_runs import open_or_started
 from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import MirroredTask, Run, RunOutputRow
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import EDIT_TASK_KEY, GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
+from fact.core.tasks import GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -62,8 +62,8 @@ def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
     the PR's end, or a newer session, settles it.
     """
     later = aliased(Run)
-    # a chat that opens its own PR stays once its run succeeded: an AI edit's, a results chat's
-    own_pr = or_(*(run.task_key.regexp_match(key.pattern) for key in (EDIT_TASK_KEY, RESULTS_CHAT_KEY)))
+    # a chat on results opens its own PR: it stays once its run succeeded
+    own_pr = run.task_key.regexp_match(RESULTS_CHAT_KEY.pattern)
     pr_open = and_(~own_pr, _pr_open(run))
     uncommitted = or_(run.status.in_(OPEN_RUN_STATUSES), run.outcome.is_(None), run.outcome != RunOutcome.SUCCEEDED)
     return and_(

@@ -74,7 +74,7 @@ A teardown ends a live agent session's process first, then deletes the folder in
 
 ## Light and dry workspaces
 
-A light workspace (a workflow's `light_workspace`: planning, AI edit, a gate's chat, a chat on results) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
+A light workspace (a workflow's `light_workspace`: planning, a gate's chat, a chat on results) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
 
 A dry workspace holds only what the run's base commit reaches, with no remote ([experiments and benchmarks](experiments-and-benchmarks.md)).
 

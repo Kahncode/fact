@@ -4,7 +4,7 @@ import { useState } from "react";
 import { projectProblemsQuery, projectsQuery } from "@/api/queries";
 import { AgentPromptDialog } from "@/components/agent-prompt/agent-prompt-dialog";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
-import { noRunner } from "@/components/agent-prompt/chat-off";
+import { chatOff } from "@/components/agent-prompt/chat-off";
 import { PickFirst } from "@/components/agent-prompt/pick-first";
 import { NEW_CHAT_LABEL as LABEL, useNewChat, useOpenNew } from "@/components/chats/use-new-chat";
 import { allowed, useReadOnly } from "@/lib/access";
@@ -71,13 +71,13 @@ export function NewChatPicker() {
     (project) =>
       project.status === "active" && allowed({ access: project.access, signedIn: true }).write,
   );
-  // whether fact can run it is known once the project is: without a runner, the prompt opens, saying why
+  // whether fact can run it is known once the project is: when it cannot, the prompt opens, saying why
   const pick = async (project: string) => {
     if (picking?.place === "your_agent") {
       setPrompt({ project });
       return;
     }
-    const why = noRunner(await client.query(projectProblemsQuery(project)).catch(() => undefined));
+    const why = chatOff(await client.query(projectProblemsQuery(project)).catch(() => undefined));
     if (why) setPrompt({ project, why });
     else open(project);
   };

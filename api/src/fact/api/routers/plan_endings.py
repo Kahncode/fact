@@ -41,7 +41,6 @@ from fact.api.auth.scope import caller_run, require_run_project, require_run_tas
 from fact.api.authors import LOCAL_AUTHOR
 from fact.api.chat_answers import settle_chat
 from fact.api.deps import get_session
-from fact.api.edit_prs import close_prs, open_prs
 from fact.api.filed_notifications import task_triaged
 from fact.api.gate_chats import find_gate
 from fact.api.human_touches import touch
@@ -52,6 +51,7 @@ from fact.api.routers.project_task_drop import _refuse_unless_droppable, _workin
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
 from fact.api.routers.tasks import RUN_WRITE
+from fact.api.task_prs import close_prs, open_prs
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage

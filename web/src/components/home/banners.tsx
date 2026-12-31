@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectProblemsQuery } from "@/api/queries";
@@ -35,57 +35,54 @@ const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
 };
 
 /**
- * The problem's actions, an admin's, but Plan (whoever may write): the first shows at every width, the second with
- * the whole line. None for a factory problem, which the factory's admins fix.
+ * The problem's actions: Plan and Fix with AI, each a chat, for whoever may write, the others an admin's. The first
+ * shows at every width, the second with the whole line. None for a factory problem, which the factory's admins fix.
  */
 function problemActions(
   project: string,
   problem: Problem,
   { admin, write }: { admin: boolean; write: boolean },
 ): { first?: ReactNode; second?: ReactNode } {
-  if (problem.case === "default_branch_red") {
-    return {
-      first: write && (
-        <PlanRedBranch project={project} title={problem.title} detail={problem.detail} />
-      ),
-    };
-  }
-  if (!admin) return {};
+  const resume = (paused: ComponentProps<typeof Resume>["paused"]) =>
+    admin && <Resume project={project} paused={paused} pool={problem.pool} />;
+  const fix = write && problem.refusal && (
+    <FixWithAi
+      project={project}
+      fix={{
+        refusal: problem.refusal,
+        error: problem.detail,
+        ...(problem.case === "pool_misconfigured" && { raised: true }),
+      }}
+    />
+  );
   switch (problem.case) {
-    case "config_refused":
+    case "default_branch_red":
       return {
-        first: problem.refusal && (
-          <FixWithAi project={project} fix={{ refusal: problem.refusal, error: problem.detail }} />
+        first: write && (
+          <PlanRedBranch project={project} title={problem.title} detail={problem.detail} />
         ),
       };
+    case "config_refused":
+      return { first: fix };
     case "deprecated_config":
       return {
-        first: <FixWithAi project={project} fix={{ refusal: undefined, error: problem.detail }} />,
+        first: write && (
+          <FixWithAi project={project} fix={{ refusal: undefined, error: problem.detail }} />
+        ),
       };
     case "no_runner":
-      return { first: <ToSettings project={project}>Connect a runner</ToSettings> };
+      return { first: admin && <ToSettings project={project}>Connect a runner</ToSettings> };
     case "runner_problem":
     case "sign_ins_differ":
-      return { first: <ToSettings project={project}>Open Runners</ToSettings> };
-    case "pool_misconfigured": {
-      const resume = <Resume project={project} paused={problem.case} pool={problem.pool} />;
-      if (!problem.refusal) return { first: resume };
-      return {
-        first: (
-          <FixWithAi
-            project={project}
-            fix={{ refusal: problem.refusal, error: problem.detail, raised: true }}
-          />
-        ),
-        second: resume,
-      };
-    }
+      return { first: admin && <ToSettings project={project}>Open Runners</ToSettings> };
+    case "pool_misconfigured":
+      return fix ? { first: fix, second: resume(problem.case) } : { first: resume(problem.case) };
     case "pool_reserve":
     case "pool_paused":
     case "project_paused":
-      return { first: <Resume project={project} paused={problem.case} pool={problem.pool} /> };
+      return { first: resume(problem.case) };
     case "budget_reached":
-      return { first: <LiftBudget project={project} /> };
+      return { first: admin && <LiftBudget project={project} /> };
     default:
       return {};
   }

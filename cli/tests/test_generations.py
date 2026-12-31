@@ -117,7 +117,7 @@ def test_an_older_generation_keeps_its_workers_while_only_a_built_in_run_is_open
     gen_a = replace(_record_home(settings, generations.newest(manager.directory)), builtins={"acme": HOME})
     generations.write(manager.directory, gen_a)
     _pin(settings, B)
-    temporal.in_use = {("builtin-acme", version_id(A, HOME))}  # an AI edit waits for its person; `wf-acme` drained
+    temporal.in_use = {("builtin-acme", version_id(A, HOME))}  # a gate's chat waits for its person; `wf-acme` drained
 
     upgraded = _tick(manager, clock)
 

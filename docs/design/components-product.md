@@ -34,7 +34,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 | Banner | Tone | Action |
 | --- | --- | --- |
-| `ProblemBanner`, for whoever may write the project: its most severe problem, a paused project included; "+2 more" (ghost, small, icon `picker`, "+2" on a phone) at the far right opens the others under it, a line each with its own icon and action, a rule between them | By severity, the most severe one's for the whole banner: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume, Lift for today), for an admin only, and Plan for whoever may write. On a phone, a second action shows only with the whole line |
+| `ProblemBanner`, for whoever may write the project: its most severe problem, a paused project included; "+2 more" (ghost, small, icon `picker`, "+2" on a phone) at the far right opens the others under it, a line each with its own icon and action, a rule between them | By severity, the most severe one's for the whole banner: error `error`, warning `attention`, info `neutral` | The problem's own (Connect a runner, Open Runners, Resume, Lift for today), for an admin only, and Fix with AI and Plan for whoever may write. On a phone, a second action shows only with the whole line |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
@@ -279,7 +279,7 @@ Once a session ended, what takes the composer's place depends on how:
 - after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
 - with the PR of its commit open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
 - once that PR merged or closed, as after a commit;
-- after a discard, the composer stays; a tracker task's, a gate's and an AI edit's hold the default message in the field.
+- after a discard, the composer stays; a tracker task's and a gate's hold the default message in the field.
 
 No Continue anywhere: it did not say what it did.
 
@@ -494,7 +494,3 @@ A `Button` opening a `Menu` of choices, `secondary` unless it is its page's prim
 ### Recommendation
 
 A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with its confidence.
-
-### AdminOnly
-
-New experiment, New scorer, Ship, Try on live runs and Drop are for whoever can write to the project, as every chat.

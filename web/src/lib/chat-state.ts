@@ -1,5 +1,4 @@
 import type { Schemas } from "@/api/client";
-import { isEditKey } from "@/lib/chats";
 import { resultsOfChatKey } from "@/lib/results-chat";
 import type { Status } from "@/lib/status";
 
@@ -70,7 +69,7 @@ function sessionState(
 function unpaused({ run, session, messages, sent }: ChatReads): ChatState | undefined {
   if (run?.status !== "finished" && sent) return "answering";
   if (!run) return undefined;
-  const ownPr = isEditKey(run.task_key) || resultsOfChatKey(run.task_key) !== undefined;
+  const ownPr = resultsOfChatKey(run.task_key) !== undefined;
   if (run.status === "finished") {
     const inReview = ownPr || run.prs?.some((pr) => pr.state === "open");
     return inReview && run.outcome === "succeeded" ? "in_review" : "draft";

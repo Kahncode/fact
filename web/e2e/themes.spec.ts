@@ -71,10 +71,10 @@ for (const theme of THEMES) {
 
   test(`AI edit's chat renders in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
-    // Settings' AI edit starts `demo`'s edit (`scripts/seeded_edit.py`)
+    // Settings' AI edit starts a chat of `demo` (`scripts/seeded_planning.py`)
     await page.goto("/projects/demo/settings");
     await page.getByRole("button", { name: "AI edit" }).click();
-    await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact.*edit-\d+$/);
+    await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact.*plan-\d+$/);
     await expect(
       page.getByRole("region", { name: "Conversation" }).getByText(/What would you like to change/),
     ).toBeVisible();

@@ -2,8 +2,7 @@
 Whether a results chat changes `.fact/` now (`docs/spec/experiments.md`, A chat on the results).
 
 It does once a person took an ending that changes it (Ship, Try on live runs, Drop), recorded as its run's `ending`
-output. From then on only the project's admins act on it, as on an AI edit, whoever opened it
-(`fact.api.auth.resolvers`), and each new run of it may change files from its first turn (`RunInput.changes_files`).
+output. From then on each new run of it may change files from its first turn (`RunInput.changes_files`).
 """
 
 from fact.core.models import Run, RunOutputRow

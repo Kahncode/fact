@@ -53,7 +53,9 @@ def temporal() -> FakeTemporal:
 @pytest.fixture
 async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
     async with planning_app(settings, temporal) as application:
-        await connect_runner(application.state, f"{PROJECT}/local")  # AI edit is offered only with one
+        await connect_runner(
+            application.state, f"{PROJECT}/local"
+        )  # a results chat's endings are offered only with one
         yield application
 
 

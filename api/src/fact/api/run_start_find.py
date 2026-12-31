@@ -42,7 +42,7 @@ async def find_to_start(
     try:
         if is_internal(body.task_key):  # the project an onboarding task sets up is onboarding
             projects = await registered(session, onboarding=True)
-            found = await find_internal(settings, session, projects, body.task_key, body.project)
+            found = await find_internal(settings, session, projects, body.task_key, body.project, plan=plan)
         else:
             projects = await registered(session)
             found = await find_task(settings, session, projects, body.task_key, body.project, trust=not plan)

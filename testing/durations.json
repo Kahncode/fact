@@ -1,7 +1,6 @@
 {
   "api/tests/test_access_listing.py": 8.1,
   "api/tests/test_agent_docs.py": 0.5,
-  "api/tests/test_ai_edit.py": 5.2,
   "api/tests/test_analysis_requests.py": 4.2,
   "api/tests/test_analytics.py": 0.5,
   "api/tests/test_analytics_runs.py": 0.5,
@@ -448,7 +447,6 @@
   "worker/tests/test_docker_watch.py": 0.0,
   "worker/tests/test_dry_runs.py": 1.1,
   "worker/tests/test_dry_workspace.py": 1.7,
-  "worker/tests/test_edit_workflow.py": 1.7,
   "worker/tests/test_experiments.py": 0.4,
   "worker/tests/test_factory_api.py": 0.0,
   "worker/tests/test_fire_schedule.py": 4.9,

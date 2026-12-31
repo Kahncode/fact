@@ -6,7 +6,7 @@ import { followChat, restoreChat } from "@/api/saved-chats";
 import { useStartedChat } from "@/api/started-chats";
 import { chatId } from "@/components/chats/model";
 import { canSaveChats } from "@/lib/chat-store";
-import { EDIT_CHAT, isEditKey, NEW_CHAT } from "@/lib/chats";
+import { NEW_CHAT } from "@/lib/chats";
 
 /**
  * The opened chat's page, `children`, drawn once what the device saved of the chat is in the cache (a few milliseconds,
@@ -24,10 +24,10 @@ export function SavedChat({
 }) {
   const client = useQueryClient();
   const started = useStartedChat(chatKey) !== undefined;
-  // these two addresses name no task: a new chat, and the project's current AI edit until it goes to its own
+  // a new chat has no task yet
   const chat = useMemo(
     () =>
-      chatKey === NEW_CHAT || chatKey === EDIT_CHAT
+      chatKey === NEW_CHAT
         ? undefined
         : { id: chatId({ project, key: chatKey }), project, key: chatKey },
     [project, chatKey],
@@ -40,8 +40,6 @@ export function SavedChat({
       started ||
       !canSaveChats() ||
       id === undefined ||
-      // the page at `edit` stays as it goes to its own address
-      (opened?.chatKey === EDIT_CHAT && opened.project === project && isEditKey(chatKey)) ||
       latestConversation(client, id) !== undefined;
     setOpened({ project, chatKey, ready });
   }

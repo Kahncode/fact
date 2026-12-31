@@ -13,7 +13,7 @@ alone. `write_results` puts the runs and their agent steps' transcripts beside i
 It **starts as a discussion** (`discusses_first`), and may end as one: its turns may change nothing, and its answer may
 carry one proposed ending (`ResultsAnswer.ending`), which only the person's click takes. An ending that starts runs is
 the API's (`fact.api.results_endings`), which then stops this run. Ship, Try on live runs and Drop reach the session as
-its `change` action: from that turn on it is an AI edit, whose turns may change only `.fact/**`, checked after each one
+its `change` action: from that turn on it edits, and its turns may change only `.fact/**`, checked after each one
 (`fact-check .fact`), and whose **Open PR** opens the work branch as a PR a person merges.
 
 An idle stop or Pause keeps the draft, and the next message resumes it, still a discussion or already changing files

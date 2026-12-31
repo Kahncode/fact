@@ -48,7 +48,7 @@ export function ProjectChatPage() {
       onSearch={(next) =>
         void navigate({
           search: next,
-          state: true, // an AI edit's prefilled message stays
+          state: true, // what this entry holds stays (`HistoryState`)
           replace: true,
           resetScroll: false,
         })

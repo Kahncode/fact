@@ -57,7 +57,7 @@ async def chat_history(
                 key=row.key,
                 title=row.title,
                 project=row.project,
-                workflow=chat_workflow(row.key),
+                workflow=chat_workflow(row.key, fact_pr_alone=outcome in PR_OUTCOMES.values()),
                 run_id=row.id,
                 outcome=outcome,
                 count=count,
@@ -106,7 +106,7 @@ async def _ends(session: AsyncSession, runs: list[str]) -> dict[str, list[EndOut
     """
     Return, by chat, the outputs of its task's session runs that say how it ended, the newest first.
 
-    Every session run's, as the PR of an AI edit is an earlier run's when a message was sent on it. A proposal's data is
+    Every session run's, as the PR of a chat on results is an earlier run's when a message was sent on it. A proposal's data is
     not read: only its state counts.
     """
     if not runs:

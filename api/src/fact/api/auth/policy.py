@@ -13,8 +13,7 @@ job's OIDC token alone: the exchange for its run's credentials), `deploy_job()` 
 alone, `fact.api.auth.deploy_job`: a breaking upgrade), `account()` (a person's own API tokens: their session
 alone) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
-credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on an AI edit's or an onboarding's run
-asks `admin`, `fact.api.auth.resolvers`), answering 404
+credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
 when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
 allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here decides access to a project but `can`.
 
@@ -172,16 +171,13 @@ class Policy:
         if viewer.principal is Principal.ANONYMOUS and not self.anonymous:
             raise unauthorized(SIGNED_OUT)  # signed-in only: the class guard refused it already
         async with request.app.state.sessions() as session:
-            resolved = await self.resolver(request, session)
-        if resolved is None:  # a start naming no project: searching every project's tasks is an operator's
+            found = await self.resolver(request, session)
+        if found is None:  # a start naming no project: searching every project's tasks is an operator's
             if is_factory_admin(viewer):
                 return
             raise not_found()
-        found = resolved.project
-        # an AI edit's run, a project's onboarding: only its admins act on it, its other people read
-        action = Action.ADMIN if resolved.admin_writes and self.action is Action.WRITE else self.action
-        if not can(viewer, found, action):
-            if action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
+        if not can(viewer, found, self.action):
+            if self.action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
                 raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")
             raise not_found()  # never 403 to one who may not read it: that would tell a probe the project exists
         request.state.project = found

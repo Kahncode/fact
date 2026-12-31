@@ -1,7 +1,7 @@
 """
 A `docker` pool's shared light container (`fact.core.light_sandbox`): started on first use, stopped once unused.
 
-Every chat of a pool (planning, AI edit) is a session folder `/workspace/<run_id>` in the pool's shared light container,
+Every chat of a pool (planning, a gate's, on results) is a session folder `/workspace/<run_id>` in the pool's shared light container,
 with its own agent process. The runner starts the container on a session's first use (`ensure`: made, or started when
 stopped) and runs fact's own set-up in a new one; each prepare and teardown of a session marks it used, in a file of
 the runner's disk (`<workspaces_dir>/.light/<container>`, the time as epoch seconds). Once it holds no session folder and

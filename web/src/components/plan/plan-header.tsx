@@ -12,7 +12,7 @@ import { formatUsd } from "@/lib/format";
 import { useNarrow } from "@/lib/narrow";
 
 // The session page's header (docs/spec/ui-chats.md, What goes where): where it is (a task's planning, a
-// project's AI edit), the title, the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
+// gate's), the title, the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
 // and no action: every action is docked beside Send. It says its head to the Chats view (`useChatHead`), whose list
 // follows it at every width. On a narrow window the shell's header says the title, state and cost, and the rest is one
 // line that scrolls with the conversation.

@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
+import { AI_EDIT } from "@/components/agent-prompt/default-messages";
 import { Icon } from "@/components/icons";
-import { AiEdit } from "@/components/settings/ai-edit";
+import { EditButton } from "@/components/settings/edit-button";
 import { Button } from "@/components/ui/button";
 import { editOnGitHubUrl } from "@/lib/github";
 
@@ -36,7 +37,14 @@ export function SettingsActions({ project }: { project: Project }) {
           <Icon name="external" />
         </a>
       </Button>
-      <AiEdit project={project.name} />
+      <EditButton
+        project={project.name}
+        label="AI edit"
+        message={AI_EDIT}
+        about={{}}
+        variant="default"
+        size="sm"
+      />
     </div>
   );
 }

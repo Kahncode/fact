@@ -6,7 +6,7 @@ import type { ChatCommand } from "@/lib/chat-commands";
 import { COMMANDS_STALE_MS } from "@/lib/refresh-times";
 
 // The commands the composer's menu offers (docs/spec/ui-chats.md, The composer: Commands): the last list a session of
-// the project's home repository reported, before a chat exists too. A planning chat's alone: AI edit and a gate's chat
+// the project's home repository reported, before a chat exists too. The project's own chat's alone: a gate's chat and one on results
 // run outside the repository's clone, where its skills are not loaded.
 
 export function commandsQuery(project: string) {

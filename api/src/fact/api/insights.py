@@ -144,7 +144,7 @@ async def read_runs(session: AsyncSession, project_id: int, window: Window, work
         .options(load_only(*RUN_COLUMNS, Run.manifest, Run.manifest_shape, raiseload=True))
         .where(Run.created_at >= window.start, Run.created_at < window.end)
     )
-    if workflow_type is None:  # the overview counts the project's AI edits too
+    if workflow_type is None:  # the overview counts the project's chats too
         query = query.where(counts_for(project_id))
     else:  # a workflow's runs are its project's own
         query = query.where(Run.project_id == project_id, Run.workflow_type == workflow_type)

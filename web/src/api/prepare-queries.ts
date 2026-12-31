@@ -10,16 +10,13 @@ import { api } from "@/api/client";
 // a failure is ignored: the message then prepares its own session, as without it. Asking for another chat replaces the
 // person's prepared session in that project.
 
-/** What to prepare: a planning chat (new, or a task's `taskKey`), the project's AI edit, or a gate's chat. */
+/** What to prepare: a chat (new, or a task's `taskKey`) or a gate's chat. */
 export type PrepareTarget =
-  | { chat: "plan"; taskKey?: string | undefined }
-  | { chat: "edit" }
-  | { chat: "gate"; runId: string; gateId: string };
+  { chat: "plan"; taskKey?: string | undefined } | { chat: "gate"; runId: string; gateId: string };
 
 async function prepare(project: string, target: PrepareTarget): Promise<void> {
   const path = { params: { path: { project } } };
-  if (target.chat === "edit") await api.POST("/api/v1/projects/{project}/edit/prepare", path);
-  else if (target.chat === "gate")
+  if (target.chat === "gate")
     await api.POST("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", {
       params: { path: { run_id: target.runId, gate_id: target.gateId } },
     });

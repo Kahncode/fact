@@ -1,13 +1,12 @@
 import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 
 import { conversationQuery, latestConversation } from "@/api/conversation-queries";
-import { editQuery } from "@/api/edit-queries";
 import { gateChatQuery } from "@/api/gate-chat-queries";
 import { Refusal } from "@/api/refusal";
 import { resultsChatQuery } from "@/api/results-chat-queries";
 import { runQuery } from "@/api/run-queries";
 import { taskQuery } from "@/api/task-queries";
-import { gateOfChatKey, isEditKey } from "@/lib/chats";
+import { gateOfChatKey } from "@/lib/chats";
 import { dropChat, loadChat, saveChat, type SavedAnswer } from "@/lib/chat-store";
 import { resultsOfChatKey } from "@/lib/results-chat";
 
@@ -25,7 +24,6 @@ export interface OpenedChat {
 
 /** What the chat's page reads to know its run, the one it cannot draw without first. */
 function pageKeys(client: QueryClient, { project, key }: OpenedChat): [QueryKey, ...QueryKey[]] {
-  if (isEditKey(key)) return [editQuery(project, key).queryKey, taskQuery(project, key).queryKey];
   if (resultsOfChatKey(key)) return [resultsChatQuery(project, key).queryKey];
   const gate = gateOfChatKey(key);
   if (!gate) return [taskQuery(project, key).queryKey];

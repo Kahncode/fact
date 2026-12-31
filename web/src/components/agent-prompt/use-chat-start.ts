@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
-import { editQuery, postEdit } from "@/api/edit-queries";
 import { gateChatQuery, keepGateChat, postGateChat } from "@/api/gate-chat-queries";
 import { postMessage, postPlan, postSession } from "@/api/planning-queries";
 import {
@@ -14,33 +13,28 @@ import {
 import { runQuery } from "@/api/run-queries";
 import { keepStart } from "@/api/started-chats";
 import { taskQuery, useRefetchTasks } from "@/api/task-queries";
-import {
-  AI_EDIT,
-  HELP_ANSWER,
-  HELP_DECIDE,
-  taskMessage,
-} from "@/components/agent-prompt/default-messages";
+import { HELP_ANSWER, HELP_DECIDE, taskMessage } from "@/components/agent-prompt/default-messages";
 import { chatStarted, isSettled } from "@/lib/planning-draft";
 
 // The one way a button starts a chat in fact (docs/spec/planning-sessions.md, Starting): the click sends its message as
-// the person's own and opens the chat's page. A second click does nothing while the first starts it, and a chat already
-// open on the same thing is only opened, nothing sent.
+// the person's own and opens the chat's page. A second click does nothing while the first starts it. A chat already open
+// on the same thing is only opened, nothing sent, but AI edit and the others that change `.fact/` always start a new one.
 
 /** What a button's chat is about. */
 export type ChatAbout =
   | { chat: "task"; taskKey: string }
   | { chat: "gate"; runId: string; gateId: string }
-  | { chat: "edit" }
+  /** A new chat, whatever others are open: one that changes `.fact/` (AI edit, Fix with AI). */
+  | { chat: "new" }
   /** A chat on a comparison, an experiment or a benchmark task. */
   | ({ chat: "results" } & ResultsAbout)
   /** A new planning chat about something with no task (a red default branch). */
   | { chat: "plan" };
 
-/** The chat to open; `prefill`: the message nothing sent, for its field. */
+/** The chat to open. */
 interface Opened {
   project: string;
   key: string;
-  prefill?: string;
 }
 
 const fresh = { staleTime: 0 };
@@ -98,20 +92,11 @@ async function onGate(client: QueryClient, runId: string, gateId: string, typed:
   );
 }
 
-/** AI edit, one per project: one going, a draft or an open PR is opened, what the button asked in its field. */
-async function onEdit(client: QueryClient, project: string, message: string) {
-  return openOrStart(
-    async () => {
-      const edit = await client.query({ ...editQuery(project), ...fresh });
-      if (edit.state === "none" || !edit.key) return undefined;
-      return { project, key: edit.key, ...(message !== AI_EDIT && { prefill: message }) };
-    },
-    async () => {
-      const { key, run, resumed } = await postEdit(project, { message });
-      keepStart(client, key, run.run_id, message, [], !resumed);
-      return { project, key };
-    },
-  );
+/** A new chat: AI edit, Fix with AI and the others that ask for a change of `.fact/`. It never reopens another. */
+async function onNew(client: QueryClient, project: string, message: string): Promise<Opened> {
+  const { key, run } = await postSession(project, message);
+  keepStart(client, key, run.run_id, message, [], true);
+  return { project, key };
 }
 
 /**
@@ -157,11 +142,7 @@ async function onMessage(client: QueryClient, project: string, message: string) 
       const found = tasks.find((task) => task.body.trim() === message.trim());
       return found && { project, key: found.key };
     },
-    async () => {
-      const { key, run } = await postSession(project, message);
-      keepStart(client, key, run.run_id, message, [], true);
-      return { project, key };
-    },
+    () => onNew(client, project, message),
   );
 }
 
@@ -176,8 +157,8 @@ function open(
       return onTask(client, project, about.taskKey, message);
     case "gate":
       return onGate(client, about.runId, about.gateId, message);
-    case "edit":
-      return onEdit(client, project, message);
+    case "new":
+      return onNew(client, project, message);
     case "results":
       return onResults(client, project, about, message);
     case "plan":
@@ -193,11 +174,10 @@ export function useChatStart(project: string) {
   const request = useMutation({
     mutationFn: ({ about, message }: { about: ChatAbout; message: string }) =>
       open(client, project, about, message),
-    onSuccess: ({ project: of, key, prefill }: Opened) => {
+    onSuccess: ({ project: of, key }: Opened) => {
       void navigate({
         to: "/projects/$project/chats/$key",
         params: { project: of, key },
-        ...(prefill !== undefined && { state: { message: prefill } }),
       });
       void refetch();
     },

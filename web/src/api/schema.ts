@@ -939,7 +939,7 @@ export interface paths {
         };
         /**
          * Project Chat History
-         * @description List the project's chats that ended (its AI edits included), newest ended first.
+         * @description List the project's chats that ended, newest ended first.
          */
         get: operations["project_chat_history_api_v1_projects__project__chat_history_get"];
         put?: never;
@@ -1019,7 +1019,7 @@ export interface paths {
         };
         /**
          * Project Chats
-         * @description List the project's unsettled chats (its AI edits included), newest message first.
+         * @description List the project's unsettled chats, newest message first.
          */
         get: operations["project_chats_api_v1_projects__project__chats_get"];
         put?: never;
@@ -1168,76 +1168,6 @@ export interface paths {
          * @description Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay.
          */
         post: operations["stop_comparison_api_v1_projects__project__comparisons__comparison_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Edit
-         * @description Read the project's current AI edit: none, a draft, an open PR, or running.
-         *
-         *     With `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or
-         *     closed; 404 when the project has no edit of that task.
-         */
-        get: operations["read_edit_api_v1_projects__project__edit_get"];
-        put?: never;
-        /**
-         * Start Edit
-         * @description Start or continue the project's AI edit (module docstring); 409 while it runs.
-         */
-        post: operations["start_edit_api_v1_projects__project__edit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard Edit
-         * @description Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).
-         *
-         *     Its run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409
-         *     with no draft or with its PR open.
-         */
-        post: operations["discard_edit_api_v1_projects__project__edit_discard_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Prepare Edit
-         * @description Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).
-         */
-        post: operations["prepare_edit_api_v1_projects__project__edit_prepare_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5103,22 +5033,6 @@ export interface components {
             status: components["schemas"]["RunStatus"];
         };
         /**
-         * CurrentEdit
-         * @description A project's current AI edit: its state, its session task, its last run and the PR it opened.
-         */
-        CurrentEdit: {
-            /** Key */
-            key?: string | null;
-            pr?: components["schemas"]["EditPR"] | null;
-            /** Run Id */
-            run_id?: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "none" | "draft" | "open_pr" | "running" | "ended";
-        };
-        /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
          */
@@ -5327,37 +5241,6 @@ export interface components {
             source: string;
             /** Target */
             target: string;
-        };
-        /** EditIn */
-        EditIn: {
-            /** Answers */
-            answers?: components["schemas"]["QuestionAnswer"][];
-            /** Files */
-            files?: string[];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
-        /** EditPR */
-        EditPR: {
-            /** Number */
-            number: number;
-            /** Repo */
-            repo: string;
-            /** @default open */
-            state: components["schemas"]["ChangeSetState"];
-            /** Url */
-            url: string;
-        };
-        /** EditStarted */
-        EditStarted: {
-            /** Key */
-            key: string;
-            /** Resumed */
-            resumed: boolean;
-            run: components["schemas"]["RunStarted"];
         };
         /**
          * EndedChatOut
@@ -12842,136 +12725,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_edit_api_v1_projects__project__edit_get: {
-        parameters: {
-            query?: {
-                key?: string | null;
-            };
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CurrentEdit"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_edit_api_v1_projects__project__edit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EditIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_edit_api_v1_projects__project__edit_discard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftDiscarded"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_edit_api_v1_projects__project__edit_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Prepared"];
                 };
             };
             /** @description Validation Error */

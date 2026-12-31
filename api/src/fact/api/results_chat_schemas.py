@@ -1,8 +1,8 @@
 """The bodies of a results chat's routes (`fact.api.routers.results_chats`, `fact.api.routers.results_endings`)."""
 
-from fact.api.ai_edit import EditState
 from fact.api.chat_uploads import FileIds
 from fact.api.question_answers import Answers
+from fact.api.results_chat_states import ResultsChatState
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
 from fact.core.results_endings import EndingName, TakenEnding
@@ -55,7 +55,7 @@ class ResultsChat(BaseModel):
     name: str
     title: str  # the subject's
     key: str | None = None  # its task; None: no chat is open on the subject
-    state: EditState = "none"
+    state: ResultsChatState = "none"
     run_id: str | None = None  # its last run
     pr: ResultsChatPR | None = None
     taken: TakenEnding | None = None  # the ending a person took

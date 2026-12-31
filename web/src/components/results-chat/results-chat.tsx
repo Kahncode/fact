@@ -16,10 +16,9 @@ import { PrLink } from "@/components/plan/pr-card";
 import { endingRows } from "@/components/results-chat/ending-rows";
 import { SubjectCrumbs } from "@/components/results-chat/subject-link";
 import { ErrorState, Loading } from "@/components/states";
-import { useAllowed } from "@/lib/access";
 import type { ChatEnds } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
-import { ENDING_ADMINS, ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
+import { ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
 import { cn } from "@/lib/utils";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results; docs/spec/ui-chats.md, Chats), opened beside the
@@ -61,7 +60,6 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
   const start = useStartResultsChat(project);
   const navigate = useNavigate();
   const discard = useDiscardResultsChat(project);
-  const { admin } = useAllowed();
   return (
     <ChatPage
       source={{
@@ -75,7 +73,6 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
         started,
         offers: false,
         ends: (live) => endsIn(chat, live),
-        refused: admin ? undefined : ENDING_ADMINS,
         pr: chat.pr ?? undefined,
         discard: {
           go: (onDone) => {
