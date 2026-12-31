@@ -78,7 +78,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
   return resumed;
 }
 
-test("a refused config with no version running is an error banner, whose Fix with AI is one's own agent's", async () => {
+test("a refused config with no version running is an error banner, whose Fix with AI gives the prompt", async () => {
   serve([REFUSED, PAUSED]);
   renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
@@ -87,9 +87,7 @@ test("a refused config with no version running is an error banner, whose Fix wit
   expect(banner).toHaveTextContent("The worker refused .fact/ of acme: no version of it runs");
   expect(banner).not.toHaveTextContent("paused");
   expect(banner).toHaveAttribute("data-tone", "error");
-  expect(
-    await within(banner).findByRole("button", { name: "Fix with AI with your agent" }),
-  ).toBeEnabled();
+  expect(await within(banner).findByRole("button", { name: "Fix with AI" })).toBeEnabled();
 });
 
 test("a refusal while an older version runs is a warning, whose Fix with AI starts a member's chat", async () => {

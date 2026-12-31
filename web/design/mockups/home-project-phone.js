@@ -45,7 +45,7 @@
     Quiet: () => body({ rows: [], q: "quiet", w: "quiet", done: H.projectHome.FINISHED.slice(0, 1) }),
     Paused: () => flat(H.BANNERS.paused) + body({ rows: H.projectHome.mine.slice(0, 2), q: "paused" }),
     "Paused, nothing open": () => flat(H.BANNERS.pausedQuiet) + body({ rows: [], q: "pausedQuiet", w: "quiet", done: H.projectHome.FINISHED.slice(0, 1) }),
-    ...Object.fromEntries(Object.entries(H.PROBLEM_STATES).map(([state, p]) => [state, () => flat(p.phone ?? p.html) + body(H.problemHome(p)) + (p.over ?? (p.sheet ? placesSheet(p.sheet) : ""))])),
+    ...Object.fromEntries(Object.entries(H.PROBLEM_STATES).map(([state, p]) => [state, () => flat(p.html) + body(H.problemHome(p)) + (p.over ?? "")])),
     "Just set up": () => body({ rows: [], q: "empty", w: "empty", done: [] }),
     "Read viewer": () => flat(H.BANNERS.viewer) + body(),
     "Public visitor": () => flat(H.BANNERS.public) + body(),

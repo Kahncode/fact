@@ -58,17 +58,13 @@ export function AgentPromptDialog({
   title: string;
   project: string;
   chat: ChatSubject;
-  /** Why fact cannot run the chat, when the prompt is the only way: the title is then the button's label alone. */
+  /** Why fact cannot run the chat, when the prompt is the only way. */
   why?: string | undefined;
   onClose: () => void;
 }) {
   const { facts, error, retry } = usePromptFacts(project, chat);
   return (
-    <Dialog
-      title={why ? title : `${title} with your agent`}
-      onClose={onClose}
-      className="max-w-2xl"
-    >
+    <Dialog title={title} onClose={onClose} className="max-w-2xl">
       {why && (
         <Callout tone="attention">{`${why} Here is the prompt for your own agent instead.`}</Callout>
       )}

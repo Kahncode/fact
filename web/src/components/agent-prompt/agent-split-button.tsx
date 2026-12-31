@@ -12,7 +12,7 @@ import { SheetRowsContext, useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // Every button that starts a chat (docs/spec/ui-chats.md, In fact or with your agent; docs/design/components-product.md,
-// AgentPrompt): its main part does the remembered choice, its arrow opens the two choices, and picking one does it and
+// AgentPrompt): its main part does the remembered choice, which its icon alone tells, its arrow opens the two choices, and picking one does it and
 // remembers it for every chat. While fact cannot run the chat there is nothing to choose: one plain button, whose dialog
 // gives the prompt and says why, the remembered choice kept. `useAgentStart` decides all that; this draws it.
 
@@ -88,10 +88,7 @@ const ARROW: Record<NonNullable<SplitProps["variant"]>, string> = {
   destructive: "border-l border-destructive-foreground/25",
 };
 
-const mainLabel = (label: string, place: ChatPlace) =>
-  place === "fact" ? label : `${label} with your agent`;
-
-/** In a sheet of actions, where a menu has no room to open: a row per choice. */
+/** In a sheet of actions, where a menu has no room to open: a row per choice, in words, as both show at once. */
 function SheetRows({ label, start, variant, pending = false, disabled = false }: SplitProps) {
   return PLACES.map(({ place, icon }) => (
     <Button
@@ -105,13 +102,13 @@ function SheetRows({ label, start, variant, pending = false, disabled = false }:
       }}
     >
       <Icon name={icon} />
-      {mainLabel(label, place)}
+      {place === "fact" ? label : `${label} with your agent`}
     </Button>
   ));
 }
 
 /** While fact cannot run the chat: one button, under its own label, that opens the prompt. */
-function PromptOnly({ label, start, variant, size, pending, disabled }: SplitProps) {
+function PromptOnly({ label, start, variant, size, pending = false, disabled }: SplitProps) {
   return (
     <Button
       writes
@@ -125,7 +122,7 @@ function PromptOnly({ label, start, variant, size, pending, disabled }: SplitPro
         start.start();
       }}
     >
-      <Icon name="ai" />
+      <Icon name="yourAgent" />
       <span className="truncate">{label}</span>
     </Button>
   );
@@ -170,7 +167,7 @@ function Split({
         }}
       >
         <Icon name={start.place === "fact" ? "ai" : "yourAgent"} />
-        <span className="truncate">{mainLabel(label, start.place)}</span>
+        <span className="truncate">{label}</span>
       </Button>
       <Button
         writes

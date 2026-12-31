@@ -198,7 +198,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-menu .item:hover, .fx-menu .item.active { background: var(--accent); } .fx-menu .item .cap { margin-left: auto; font-family: var(--font-mono); }
 .fx-menu .item.place { align-items: flex-start; } .fx-menu .item.place .t { flex: 1; display: flex; flex-direction: column; } .fx-menu .item.place small { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
 .fx-menu .item.place > .fx-icon:last-child:not(:first-child) { color: var(--sage-ink); } .fx-menu .item.place[aria-checked="true"] { font-weight: 500; }
-.fx-menu .item.place small { font-weight: 400; } .fx-menu .item.off { color: var(--muted-foreground); pointer-events: none; }
+.fx-menu .item.place small { font-weight: 400; }
 .fx-dialog { max-width: 420px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-modal); }
 .fx-dialog.wide { max-width: 672px; }
 .fx-callout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; }

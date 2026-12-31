@@ -144,11 +144,11 @@ A chat opens over any page ([the spec](../spec/ui-chats.md#a-chat-over-any-page)
 
 Every button that starts a chat is an `AgentSplitButton` (`components/agent-prompt/`). Open chat, which returns to a chat already started, stays a plain button. The choice is kept in the browser (`lib/chat-place.ts`) and every split button on the page follows a change at once.
 
-- `useAgentStart` decides what the main part does. While fact cannot run the chat it gives the prompt, and the remembered choice stays as it was. `useChatOff` is the one rule for every chat, from the project's problems (`GET /projects/{project}/problems`): no runner is connected (`no_runner`), or no version of the project runs (an error on its config, its access to a repository or the factory). The menu says which. Why the problem rather than the pools' runners: every member can read it, and the runners are an admin's. For a viewer who may only read, the button is disabled and the problems are not asked for.
+- `useAgentStart` decides what the main part does. While fact cannot run the chat the button is a plain one that gives the prompt, and the remembered choice stays as it was. `useChatOff` is the one rule for every chat, from the project's problems (`GET /projects/{project}/problems`): no runner is connected (`no_runner`), or no version of the project runs (an error on its config, its access to a repository or the factory). The prompt's dialog says which. Why the problem rather than the pools' runners: every member can read it, and the runners are an admin's. For a viewer who may only read, the button is disabled and the problems are not asked for.
 - `chatPrompt` (`chat-prompts.ts`) writes every prompt, from what the dialog reads as it opens. Text from a tracker, a run or a check goes in through `untrustedBlock` (`lib/untrusted.ts`), the same block as the server's. No prompt holds a token: it names the environment variable the agent reads and links the page on making one.
 - A gate's prompt holds the request that answers it, sent as the person with their own token.
 - On Home, New chat asks for the project first. When that project has no runner, the dialog opens and says so.
-- In a phone's sheet of actions, where a menu has no room, the button is two rows, one per choice.
+- In a phone's sheet of actions, where a menu has no room, the button is two rows, one per choice, or one while fact cannot run the chat.
 
 ### Starting a chat
 

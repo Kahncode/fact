@@ -6,14 +6,15 @@ const NO_RUNNER = "No runner of the project is connected.";
 
 /**
  * An `AgentSplitButton`: `split("New chat", { variant: "default", to: ["chat"] })`, with `btn`'s options.
- * agent: its main part gives the prompt (the remembered choice, or fact cannot run the chat); menu: `placesMenu`'s
- * options, open under it.
+ * agent: its main part gives the prompt, the remembered choice; menu: `placesMenu`'s options, open under it; only: fact
+ * cannot run the chat, so it is one plain button that gives the prompt.
  */
-function split(label, { agent = false, menu: open, to, ...options } = {}) {
-  const main = btn(agent ? `${label} with your agent` : label, { ...options, icon: agent ? "yourAgent" : "ai", to: agent ? undefined : to });
+function split(label, { agent = false, only = false, menu: open, to, ...options } = {}) {
+  if (only) return btn(label, { ...options, icon: "yourAgent" });
+  const main = btn(label, { ...options, icon: agent ? "yourAgent" : "ai", to: agent ? undefined : to });
   const off = options.disabled || options.pending;
   const arrow = btn("", { variant: options.variant, size: options.size, icon: "picker", aria: "Where this chat runs", disabled: off });
-  const shown = open ? `<span class="mk-under ${open.end ? "end" : ""}">${placesMenu(open)}</span>` : "";
+  const shown = open ? `<span class="mk-under">${placesMenu(open)}</span>` : "";
   return `<span class="fx-agentsplit">${main}${arrow}${shown}</span>`;
 }
 
@@ -21,12 +22,11 @@ const PLACES = [
   ["ai", "In fact", "The project's runner runs it."],
   ["yourAgent", "With your agent", "A prompt to paste into your own coding agent."],
 ];
-/** The two choices, the remembered one ticked: `agent` ticks With your agent, `off` is why In fact cannot run it. */
-function placeRows({ agent = false, off } = {}) {
+/** The two choices, the remembered one ticked: `agent` ticks With your agent. */
+function placeRows({ agent = false } = {}) {
   const row = ([name, label, does], i) => {
-    const why = i === 0 ? off : undefined;
     const tick = Boolean(i) === agent ? icon("copied") : "";
-    return `<div class="item place ${why ? "off" : ""}" role="menuitemradio" aria-checked="${Boolean(i) === agent}"${why ? ' aria-disabled="true"' : ""}>${icon(name)}<span class="t">${label}<small>${why ?? does}</small></span>${tick}</div>`;
+    return `<div class="item place" role="menuitemradio" aria-checked="${Boolean(i) === agent}">${icon(name)}<span class="t">${label}<small>${does}</small></span>${tick}</div>`;
   };
   return PLACES.map(row).join("");
 }
@@ -68,10 +68,11 @@ line 42: NameError: name 'review_gate' is not defined
 
 Push it on a branch of its own and open a pull request on \`main\`. I review and merge it.`,
 };
-/** An `AgentPromptDialog`: the chat's prompt to copy. prompt: chat or fix. */
-function agentDialog(label, prompt = "chat") {
+/** An `AgentPromptDialog`: the chat's prompt to copy. prompt: chat or fix; why: why fact cannot run the chat. */
+function agentDialog(label, prompt = "chat", why = "") {
+  const instead = why && callout("attention", "error", `${why} Here is the prompt for your own agent instead.`);
   const copy = btn("Copy prompt", { variant: "default", size: "sm", icon: "copy" });
   const top = `<div class="paste"><span>Paste this into your coding agent, in your checkout of ${mono("acme/atlas")}.</span>${copy}</div>`;
-  const body = `<div class="fx-agentprompt">${top}<pre aria-label="The prompt">${esc(PROMPTS[prompt])}</pre></div><p class="cap">fact runs nothing for this chat and records nothing of it.</p>`;
-  return dialog(`${label} with your agent`, body, "").replace("fx-dialog", "fx-dialog wide").replace(/<div class="row" style="justify-content:flex-end"><\/div>/, "");
+  const body = `${instead}<div class="fx-agentprompt">${top}<pre aria-label="The prompt">${esc(PROMPTS[prompt])}</pre></div><p class="cap">fact runs nothing for this chat and records nothing of it.</p>`;
+  return dialog(label, body, "").replace("fx-dialog", "fx-dialog wide").replace(/<div class="row" style="justify-content:flex-end"><\/div>/, "");
 }

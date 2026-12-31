@@ -101,8 +101,8 @@ Opened by its link before anyone started it, or after a discard, the page starts
 Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, Try on live runs, Drop, updating deprecated uses), an experiment's, a comparison's or a benchmark task's [Chat](experiments.md#a-chat-on-the-results), and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
 
 - **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix with AI".
-- **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label adds "with your agent". fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
-- **While fact cannot run the chat**, as when no runner of the project's pool is connected, the main part does With your agent, and In fact stays in the menu, off, with its reason. The remembered choice does not change, so the button goes back to In fact once fact can run it.
+- **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label stays the button's own and only the icon tells the choice, because "New task with your agent" is too long for a button. fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
+- **While fact cannot run the chat**, as when no runner of the project's pool is connected, there is nothing to choose, so the button is one plain button without an arrow, with the clipboard icon. It opens the prompt, in a dialog that says why fact cannot run the chat. The remembered choice does not change, so the split button comes back once fact can run it. Home's New chat, which asks for the project first, says so in the dialog alone.
 
 Each prompt holds what the chat would have started from, written out, and the exact links the agent needs, since it works in another repository and knows nothing of fact:
 
@@ -328,7 +328,7 @@ Why: editing a workflow by hand needs the SDK in your head; an agent that has it
 
 It runs on the project's runner, at the project's cost, like any of its runs. As any chat, it needs a version of the project that fact can run and a connected runner of its pool.
 
-It opens as every chat does, In fact or [with your agent](#in-fact-or-with-your-agent). While fact cannot run it, only With your agent is offered. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a version it can run or a runner the project has none for it.
+It opens as every chat does, In fact or [with your agent](#in-fact-or-with-your-agent). While fact cannot run it, the button gives its prompt. Why: fact never computes for a project on compute of its own ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)), and without a version it can run or a runner the project has none for it.
 
 It is a chat like any other, on the same page. What a `.fact/` change adds to it:
 
