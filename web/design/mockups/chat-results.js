@@ -19,14 +19,14 @@
     opened: "c-13",
     head: { ...ABOUT[about], facts, state },
     rows,
-    composer: M.composer({ placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, model: false, sendPrimary: true, sendOff: true }),
+    composer: M.composer({ model: "closed", placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, sendPrimary: true, sendOff: true }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: o.placeholder ?? PLACEHOLDER, commit: "" }) },
   });
   /** An ending proposed: the panel says what it does, the button beside Send does it. button: [label, icon, variant]. */
   const proposed = (about, facts, rows, answer, [label, glyph, variant = "default"]) => ({
     ...talk(about, M.SAYS.yourTurn, facts, rows),
-    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: btn(label, { variant, icon: glyph }) }),
+    composer: M.composer({ model: "closed", placeholder: PLACEHOLDER, after: btn(label, { variant, icon: glyph }) }),
     panel: M.answer({ ...answer, fixed: true }),
     phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: btn(label, { size: "sm", variant, icon: glyph }) }) },
   });
@@ -43,7 +43,7 @@
   const CHANGE = { path: ".fact/project.yaml", stat: "+1 −1", lines: ["@@ -31,5 +31,5 @@ experiments:", "   sonnet_review:", "     variants:", "       default: {}", "-      sonnet: { probability: 0 }", "+      sonnet: { probability: 0.2 }", "       haiku: { probability: 0 }"] };
   const changed = () => ({
     ...talk("comparison", M.SAYS.readyForPr, "2 turns · $0.29", [...TRY_ROWS, M.action("done", "Try on live runs", [["ok", "Told the agent to go on"]]), M.edited([[CHANGE.path, CHANGE.stat]]), said(["sonnet now takes 20% of the live runs. The project's checks pass.", "Open the PR when it reads right to you."], "just now", "Worked 31s · ran 3 commands · edited 1 file")]),
-    composer: M.composer({ placeholder: "Ask for another change…", model: false, after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
+    composer: M.composer({ model: "closed", placeholder: "Ask for another change…", after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
     panel: M.edit({ live: "done", ...CHANGE }),
     phone: { tabs: [["Chat"], ["Changes", 1]], composer: M.phoneComposer({ placeholder: "Ask for another change…", sendPrimary: false, commit: btn("Open PR", { size: "sm", variant: "default", icon: "pr" }) }) },
   });
