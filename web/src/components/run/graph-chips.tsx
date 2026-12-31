@@ -7,7 +7,7 @@ import { hoverProps } from "@/lib/hover-props";
 import { cn } from "@/lib/utils";
 
 // What hangs under a stage of the run graph: the chip of a step off the main path, and what a failed stage's way back
-// says ("Failed ×2"). Pointing at either, or selecting it, brings out its way back and what ran again.
+// says ("Failed ×2"). Pointing at either brings out its links and their ends.
 
 export interface ChipData extends StageData {
   /** The stage it goes back to, by name. */

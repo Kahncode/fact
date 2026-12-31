@@ -42,8 +42,8 @@ export interface StageData extends Record<string, unknown> {
   clickable: boolean;
   selected: boolean;
   cursor: boolean;
-  /** It ran again because of the way back pointed at or selected. */
-  again: boolean;
+  /** Pointed at, or at the other end of a link of what is. */
+  near: boolean;
   /** Linked to another view of the stage (Insights' stage table): pointed at there, or picked. */
   linked?: "highlighted" | "selected" | undefined;
   /** The pointer or focus entered (true) or left (false) the node. */
@@ -182,12 +182,15 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
   );
 }
 
+const HOVER_WIDTH = 10; // where pointing at an edge counts: edges side by side are as close as 6 px
+
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
 export function PathEdge({ data, markerEnd, style }: EdgeProps) {
   const { path = "" } = (data as { path?: string } | undefined) ?? {};
   return (
     <BaseEdge
       path={path}
+      interactionWidth={HOVER_WIDTH}
       {...(markerEnd && { markerEnd })}
       {...(style && { style })}
     />

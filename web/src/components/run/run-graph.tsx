@@ -28,8 +28,8 @@ type Stage = Schemas["ManifestStage"];
 // one that ran last) and, while following (the follow button pressed), pans (never zooms) to keep the cursor centered
 // as the run moves. Panning or zooming by hand stops following, and while the pointer is over the canvas the view stays
 // still; the follow button turns it back on. The main path is drawn in the accent color as far as the run went, with a
-// thin arrow for each way back it took; pointing at a chip or a "Failed" label, or selecting it, brings its arrow out
-// and marks what ran again. Without a run (Insights) the nodes carry no status; Insights gives each node lines of
+// arrow for each way back it took; pointing at a node or an edge brings out its links and their ends and fades the rest,
+// and a selected node's links stay brought out. Without a run (Insights) the nodes carry no status; Insights gives each node lines of
 // numbers instead (`annotations`), each way off the main path the share of runs that took it (`counts`), and links the
 // nodes to its stage table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage,
 // and a node reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
@@ -64,8 +64,8 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
   );
   const placed = layoutGraph(graph, size, available > 0 ? inner : undefined, taller);
   const { run, link, annotations, counts, selected } = options;
-  const linkedStage = link && (link.highlighted ?? link.picked);
-  const linkedNode = graph.nodes.find((node) => node.under && node.stage === linkedStage)?.id;
+  const nodeOf = (stage: string | null | undefined) =>
+    stage ? graph.nodes.find((node) => node.stage === stage)?.id : undefined;
   const flow = {
     run: Boolean(run),
     selected,
@@ -73,7 +73,8 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
     annotations,
     link,
     shares: counts && edgeShares(counts),
-    hot: hovered ?? pressed ?? linkedNode ?? selected,
+    hovered: hovered ?? nodeOf(link?.highlighted),
+    kept: pressed ?? nodeOf(link?.picked) ?? selected,
     pressed,
     onHover: setHovered,
     onPress: (id: string) => {
@@ -112,6 +113,12 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
           }
           const latest = clicked.data.node.attempts.at(-1);
           if (clicked.data.clickable && latest) options.onSelect?.(latest);
+        }}
+        onEdgeMouseEnter={(_, edge) => {
+          setHovered(edge.id);
+        }}
+        onEdgeMouseLeave={() => {
+          setHovered(undefined);
         }}
         nodesDraggable={false}
         nodesFocusable={false}

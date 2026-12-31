@@ -6,9 +6,10 @@ import type { Box } from "@/lib/graph-grid";
 import type { Placed } from "@/lib/graph-layout";
 import type { GraphEdge } from "@/lib/graph-moves";
 import type { Graph, GraphNode } from "@/lib/run-graph";
+import { cn } from "@/lib/utils";
 
 // The run graph as React Flow draws it: its nodes and edges, from the model and the layout, and what is brought out of
-// them now (`hot`: a chip's id, or a failed stage's way back's).
+// them now: a node's links and the nodes at their other ends, or a link and its two ends.
 
 export type FlowNode = StageNode | ChipNode | FailureNode;
 
@@ -30,7 +31,10 @@ export interface FlowOptions {
   link: StageLink | undefined;
   /** Insights: each way's share, by its edge (`@/lib/edge-labels`). */
   shares: ReadonlyMap<string, string> | undefined;
-  hot: string | undefined;
+  /** The node or edge pointed at: its links are brought out, their ends ringed and the rest faded. */
+  hovered: string | undefined;
+  /** The one selected or pressed: its links alone are brought out. */
+  kept: string | undefined;
   pressed: string | undefined;
   onHover: (id: string | undefined) => void;
   onPress: (id: string) => void;
@@ -40,15 +44,16 @@ const FAILURE_SIZE = { width: 84, height: 16 }; // "Failed 100%"
 const UNTAKEN = "var(--graph-untaken)";
 const TAKEN = "var(--graph-taken)";
 
-function styleOf({ route, count }: GraphEdge, hot: boolean, ran: boolean) {
-  if (route === "next") return { stroke: count ? TAKEN : UNTAKEN, strokeWidth: count ? 2.4 : 2 };
-  return { stroke: ran ? TAKEN : UNTAKEN, strokeWidth: hot || route === "jump" ? 2.4 : 1.4 };
-}
+const FADE = "transition-opacity duration-150";
+const FADED = `${FADE} opacity-30`;
 
-/** Into a chip: an arrow once taken, a dashed line with no head until then. */
-function stemStyle(taken: boolean, run: boolean) {
-  if (!taken) return { stroke: UNTAKEN, strokeWidth: 1.4, strokeDasharray: "4 4" };
-  return { stroke: run ? TAKEN : UNTAKEN, strokeWidth: 1.4 };
+/** One weight for every edge, more when brought out. An edge into a chip not taken is dashed, with no arrow head. */
+function styleOf(taken: boolean, dashed: boolean, hot: boolean) {
+  return {
+    stroke: taken ? TAKEN : UNTAKEN,
+    strokeWidth: hot ? 3.2 : 2,
+    ...(dashed && { strokeDasharray: "4 4" }),
+  };
 }
 
 const BETWEEN = {
@@ -59,13 +64,16 @@ const BETWEEN = {
   back: "back to",
 } as const;
 
-/** Whether the way back is the one brought out: its own label's, or its chip's. */
-const isHot = ({ id, source, route }: GraphEdge, hot: string | undefined) =>
-  hot !== undefined && route !== "next" && route !== "stem" && (hot === id || hot === source);
+/** Whether an edge is `id`, or leaves from or ends at the node `id`. */
+const touches = ({ id, source, target }: GraphEdge, at: string | undefined) =>
+  at !== undefined && (at === id || at === source || at === target);
 
-/** The nodes that ran again because of what is brought out. */
-function ranAgain(graph: Graph, hot: string | undefined): ReadonlySet<string> {
-  return new Set(graph.edges.filter((edge) => isHot(edge, hot)).flatMap((edge) => edge.again));
+/** The node pointed at and those at the other ends of its links, or the two ends of the edge pointed at. */
+function nearTo(graph: Graph, hovered: string | undefined): ReadonlySet<string> {
+  const ends = graph.edges
+    .filter((edge) => touches(edge, hovered))
+    .flatMap((edge) => [edge.source, edge.target]);
+  return new Set([...graph.nodes.map(({ id }) => id).filter((id) => id === hovered), ...ends]);
 }
 
 const labels = (graph: Graph) => new Map(graph.nodes.map((node) => [node.id, node.label]));
@@ -82,17 +90,19 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
       .map((node) => node.id),
   );
   const untakenStem = ({ route, target }: GraphEdge) => route === "stem" && !taken.has(target);
+  const isHot = (edge: GraphEdge) => touches(edge, options.hovered) || touches(edge, options.kept);
   // without a run, a chip's way back shows only when brought out; a failed stage's always does, beside its label
   return graph.edges
-    .filter((edge) => options.run || edge.route !== "back" || isHot(edge, options.hot))
+    .filter((edge) => options.run || edge.route !== "back" || isHot(edge))
     // chips under one stage share their stem's way down: a taken one is drawn over the dashed ones
     .sort((a, b) => Number(untakenStem(b)) - Number(untakenStem(a)))
     .map((edge) => {
-      const hot = isHot(edge, options.hot);
-      const style =
-        edge.route === "stem"
-          ? stemStyle(taken.has(edge.target), options.run)
-          : styleOf(edge, hot, options.run || hot);
+      const hot = isHot(edge);
+      const dashed = untakenStem(edge);
+      const went = edge.route === "next" ? edge.count > 0 : !dashed;
+      // without a run nothing is green but what is brought out
+      const style = styleOf(options.run ? went : hot, dashed, hot);
+      const faded = options.hovered !== undefined && !touches(edge, options.hovered);
       const arrow = {
         type: MarkerType.ArrowClosed,
         color: style.stroke,
@@ -108,9 +118,9 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
         targetHandle: "in",
         type: edge.route === "loop" ? "loop" : "routed",
         data: { path: placed.paths.get(edge.id) },
-        ...(edge.count > 0 && { className: "taken" }),
+        className: cn(edge.count > 0 && "taken", faded ? FADED : FADE),
         style,
-        ...(!untakenStem(edge) && { markerEnd: arrow }),
+        ...(!dashed && { markerEnd: arrow }),
         focusable: false,
         ariaLabel: `${label.get(edge.source) ?? edge.source} ${BETWEEN[edge.route]} ${label.get(edge.target) ?? edge.target}`,
       };
@@ -129,7 +139,7 @@ function linked(link: StageLink | undefined, stage: string) {
   return link?.highlighted === stage ? "highlighted" : undefined;
 }
 
-function stageData(graph: Graph, node: GraphNode, again: boolean, options: FlowOptions): StageData {
+function stageData(graph: Graph, node: GraphNode, near: boolean, options: FlowOptions): StageData {
   const { link, onHover } = options;
   return {
     node,
@@ -137,15 +147,12 @@ function stageData(graph: Graph, node: GraphNode, again: boolean, options: FlowO
     clickable: options.run ? options.selectable && node.attempts.length > 0 : Boolean(link),
     selected: options.selected === node.id,
     cursor: node.id === graph.cursor,
-    again,
+    near,
     linked: linked(link, node.stage),
-    onHover:
-      link || node.under !== undefined
-        ? (hovered) => {
-            link?.onHover(hovered ? node.stage : null);
-            if (node.under !== undefined) onHover(hovered ? node.id : undefined);
-          }
-        : undefined,
+    onHover: (hovered) => {
+      link?.onHover(hovered ? node.stage : null);
+      onHover(hovered ? node.id : undefined);
+    },
   };
 }
 
@@ -169,20 +176,28 @@ function failureNodes(graph: Graph, placed: Placed, options: FlowOptions): Failu
       },
     };
     return [
-      { id: `failure:${edge.id}`, type: "failure" as const, position, ...FAILURE_SIZE, data },
+      {
+        id: `failure:${edge.id}`,
+        type: "failure" as const,
+        position,
+        ...FAILURE_SIZE,
+        className: options.hovered !== undefined && !touches(edge, options.hovered) ? FADED : FADE,
+        data,
+      },
     ];
   });
 }
 
 export function flowNodes(graph: Graph, placed: Placed, options: FlowOptions): FlowNode[] {
   const label = labels(graph);
-  const again = ranAgain(graph, options.hot);
+  const near = nearTo(graph, options.hovered);
   const nodes = graph.nodes.flatMap((node): FlowNode[] => {
     const box = placed.boxes.get(node.id);
     if (!box) return [];
     const { x, y, width, height } = box;
-    const at = { id: node.id, position: { x, y }, width, height, handles: handles(box) };
-    const data = stageData(graph, node, again.has(node.id), options);
+    const className = options.hovered !== undefined && !near.has(node.id) ? FADED : FADE;
+    const at = { id: node.id, position: { x, y }, width, height, handles: handles(box), className };
+    const data = stageData(graph, node, near.has(node.id), options);
     if (node.under === undefined) return [{ ...at, type: "stage", data }];
     const runs = node.attempts.length;
     const count = options.run
