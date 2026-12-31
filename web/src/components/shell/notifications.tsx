@@ -1,7 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 
 import { CHATS_ICON_ID } from "@/components/chats/chat-popup";
-import { useNewOver } from "@/components/chats/new-over";
 import { Icon } from "@/components/icons";
 import { useInboxCount, useYourTurnCount } from "@/components/shell/tabs";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,7 @@ import { CountBadge } from "@/components/ui/count-badge";
 import { closePopup, isChatsPath, usePopup } from "@/lib/chat-popup";
 import { useNarrow } from "@/lib/narrow";
 import { usePage } from "@/lib/page-about";
-import { useLastChat, useShowChat } from "@/lib/show-chat";
+import { useShowLastChat } from "@/lib/show-chat";
 import { cn } from "@/lib/utils";
 
 // The header's icons for what waits on you in every project, from every page: the inbox, then the chats.
@@ -50,9 +49,7 @@ export function ChatsIcon({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const narrow = useNarrow();
   const { open } = usePopup();
-  const show = useShowChat();
-  const last = useLastChat();
-  const { start } = useNewOver();
+  const showLast = useShowLastChat();
   const { project } = usePage();
   const label = count ? `Chats, ${String(count)} your turn` : "Chats";
   const face = (
@@ -80,15 +77,6 @@ export function ChatsIcon({ className }: { className?: string }) {
         </Link>
       </Button>
     );
-  const toggle = async () => {
-    if (shown) {
-      closePopup();
-      return;
-    }
-    const chat = await last();
-    if (chat) show(chat);
-    else start();
-  };
   return (
     <Button
       id={CHATS_ICON_ID}
@@ -98,7 +86,10 @@ export function ChatsIcon({ className }: { className?: string }) {
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={shown}
-      onClick={() => void toggle()}
+      onClick={() => {
+        if (shown) closePopup();
+        else void showLast();
+      }}
     >
       {face}
     </Button>

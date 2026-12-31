@@ -11,6 +11,7 @@ import {
   writePopup,
   type PopupChat,
 } from "@/lib/chat-popup";
+import { NEW_CHAT } from "@/lib/chats";
 import { useNarrow } from "@/lib/narrow";
 import { pageOf } from "@/lib/page-about";
 
@@ -44,15 +45,35 @@ export function useShowChat() {
   };
 }
 
-/** The chat the person had over the page last, unless it is settled: no list of chats holds it any more. */
-export function useLastChat() {
+/** Whether `chat` is still what the person looks at, with nothing typed. */
+function isUntouched(chat: PopupChat, pathname: string): boolean {
+  const { open, chat: now } = readPopup();
+  if (now?.project !== chat.project || now.key !== chat.key) return false;
+  if (!open && !isChatsPath(pathname)) return false;
+  const field = document.activeElement;
+  return !(field instanceof HTMLTextAreaElement && field.value !== "");
+}
+
+/**
+ * Opens the chat the person had over the page last, or a new one about the page. It opens at once: only then is it asked
+ * whether it is settled (no list of chats holds it any more), and a settled one gives way to a new one, unless the
+ * person typed in it or left it meanwhile.
+ */
+export function useShowLastChat() {
   const client = useQueryClient();
-  return async (): Promise<PopupChat | undefined> => {
+  const router = useRouter();
+  const show = useShowChat();
+  return async () => {
+    const { project, about } = pageOf(router.state.matches);
+    if (project === undefined) return; // a page of no project has no chat over it to open
+    const fresh = { project, key: NEW_CHAT, about };
     const { chat } = readPopup();
-    if (!chat || isNew(chat) || !chat.begun) return chat;
+    show(chat ?? fresh);
+    if (!chat || isNew(chat) || !chat.begun) return;
     const chats = await client
       .query({ ...chatsQuery(chat.project), staleTime: 0 })
       .catch(() => undefined);
-    return !chats || chats.some((each) => each.key === chat.key) ? chat : undefined;
+    if (!chats || chats.some((each) => each.key === chat.key)) return;
+    if (isUntouched(chat, router.state.location.pathname)) show(fresh);
   };
 }

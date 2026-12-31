@@ -44,7 +44,9 @@ export function SavedChat({
     setOpened({ project, chatKey, ready });
   }
   useEffect(() => {
-    if (!chat || ready) return;
+    if (!chat || !canSaveChats()) return;
+    // drawn before, and hidden for so long that the cache let go of it (the popup, closed): put back as well
+    if (ready && latestConversation(client, chat.id)) return;
     let left = false;
     void restoreChat(client, chat).then(() => {
       if (!left) setOpened({ project: chat.project, chatKey: chat.key, ready: true });
