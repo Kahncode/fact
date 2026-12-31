@@ -9,6 +9,7 @@ import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { HumanTaskCard } from "@/components/needs-you/human-task";
+import { failedStep } from "@/components/needs-you/need";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { OPEN_CHAT, TaskChatButton } from "@/components/tasks/task-chat-button";
@@ -27,7 +28,9 @@ import { Button } from "@/components/ui/button";
 // wherever it shows). Chat, the card's last action, is for a person who would rather discuss the task than do what it
 // asks: it starts the task's chat, sending what the field holds, else its default message, or it gives the
 // prompt for their own agent (`TaskChatButton`). A chat never releases the hold, so the card stays while it goes, its button reading Open chat once the chat started (its planning
-// run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
+// run open, or a draft), which opens it again. A failed run's card says why with its last failed step's
+// `outputs.error`, in place of the handoff note: that is written for the next run's agent, and stays on the run's
+// page. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
 // says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
 // release it), else to do what the task says. A human task's (`type:human`) is its own card (`HumanTaskCard`). Done and
@@ -35,7 +38,7 @@ import { Button } from "@/components/ui/button";
 // discard, they ask to confirm first, as a human task's Done and Drop do.
 
 type RunEnd = Schemas["RunEnd"];
-type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
+type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "outcome" | "steps">;
 
 const DO_THE_TASK = "Do what the task says, then choose Done.";
 
@@ -72,6 +75,14 @@ function stageEnd(run: EndedRun & { end: RunEnd }): {
   return { reason, stepId: step?.id };
 }
 
+/** A failed run's last failed step and why it failed, when it says (`outputs.error`). */
+function failureOf(run: EndedRun | undefined) {
+  if (run?.outcome !== "failed") return undefined;
+  const step = failedStep(run);
+  const error = step?.outputs?.error;
+  return step && typeof error === "string" && error ? { error, stepId: step.id } : undefined;
+}
+
 /** Why the task is held, in words, for its chat's prompt. */
 function heldWhy(
   end: RunEnd | null | undefined,
@@ -101,7 +112,7 @@ export function HeldCard({
   body?: string | undefined;
   /** Open the last run, unless this is its page. */
   showRun?: boolean;
-  /** The note its run's stop left for the next run, shown on the card. */
+  /** The note its run's end left for the next run, shown on the card unless the run's error is. */
   handoffNote?: string | null | undefined;
   /** The run that held it, once loaded: its `end` says which stage ended it and how. */
   run?: EndedRun | undefined;
@@ -187,7 +198,9 @@ export function HeldCard({
     );
   }
   const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
-  const links = (showRun || ended?.stepId) && (
+  const failure = failureOf(run);
+  const stepId = failure?.stepId ?? ended?.stepId;
+  const links = (showRun || stepId) && (
     <>
       {showRun && (
         <Button size="sm" variant="secondary" asChild>
@@ -197,12 +210,12 @@ export function HeldCard({
           </Link>
         </Button>
       )}
-      {ended?.stepId && (
+      {stepId && (
         <Button size="sm" variant="secondary" asChild>
           <Link
             to="/projects/$project/runs/$runId"
             params={{ project, runId }}
-            search={{ step: ended.stepId }}
+            search={{ step: stepId }}
           >
             <Icon name="failed" />
             Open the step
@@ -216,7 +229,11 @@ export function HeldCard({
       reason={ended?.reason ?? `${sentence(reason ?? "the last run ended and the task is held")}.`}
       body={
         <>
-          {handoffNote && <HandoffNoteText note={handoffNote} />}
+          {failure ? (
+            <p className="reading wrap-anywhere whitespace-pre-wrap">{failure.error}</p>
+          ) : (
+            handoffNote && <HandoffNoteText note={handoffNote} />
+          )}
           {field}
         </>
       }

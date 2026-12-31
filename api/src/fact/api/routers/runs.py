@@ -30,7 +30,7 @@ from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.stage_moves import version_moves
 from fact.api.step_schemas import StepCreate, StepOut, StepUpdate
-from fact.api.step_writes import existing_step, initial_status, require_own_refs, step_fields
+from fact.api.step_writes import existing_step, initial_status, keep_error, require_own_refs, step_fields
 from fact.api.task_needs import run_needs
 from fact.api.waiting_starts import reached
 from fact.core.enums import RunStatus
@@ -265,6 +265,7 @@ async def update_step(
     changes = _changes(body, STEP_NULLABLE)
     if body.instructions is not None:  # stored as JSON: its times as text
         changes["instructions"] = [each.model_dump(mode="json") for each in body.instructions] or None
+    keep_error(step, changes)
     for field, value in changes.items():
         setattr(step, field, value)
     await session.flush()
