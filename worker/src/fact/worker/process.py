@@ -178,7 +178,7 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     """
     Return what the version manager does, on this process's Temporal client, git and API.
 
-    `before_round` checks the machine each round (`docker info`). `settings_now`: the settings a version loads with, as
+    `before_round` runs first each round (`runner_rounds.py`). `settings_now`: the settings a version loads with, as
     last read (the runner reads its pools again: `runner_pools.RunnerPools.reread`). `bases`: what
     resolves its projects' bases (`fact.worker.bases`), each ref asked once a round; its `read_token` reads a private
     home too.

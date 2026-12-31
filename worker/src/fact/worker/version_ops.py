@@ -29,7 +29,7 @@ class VersionOps:
     drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
     kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
     resolve: Callable[[str], Awaitable[None]] | None = None  # resolve the refusal keyed so: its cause passes now
-    before_round: Callable[[], Awaitable[None]] | None = None  # a check of the machine each round (`docker info`)
+    before_round: Callable[[], Awaitable[None]] | None = None  # run first each round (`runner_rounds.py`)
     sweep: Callable[[set[str]], Awaitable[None]] | None = None  # resolve a past process's factory problems, but these
     # the SHA a project's repository base (`extends: {repo, ref}`) is at now, None without one (`bases.Bases.moved`)
     base: Callable[[str], Awaitable[str | None]] | None = None

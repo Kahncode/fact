@@ -81,7 +81,7 @@ async def test_a_runner_restarted_once_docker_is_up_resolves_its_docker_refusal(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         who = Who("kryopc", ("docker",))
-        watch = DockerWatch(http, API, who, ["docker"], {}, cwd=tmp_path, check=docker_up)
+        watch = DockerWatch(http, API, who, ["docker"], {}, cwd=tmp_path, check=docker_up, try_container=docker_up)
         await watch.check()
         await watch.check()  # once
 

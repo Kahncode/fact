@@ -29,8 +29,8 @@ the window's reset (`usage_watch.py`). With `--generation` it records the home S
 marks the generation started once it serves them. While
 its pool's runs are active it keeps Windows awake (`keep_awake.py`). It holds a pool while
 its project's workflows do not run here (`serving_holds.py`). Without Docker it stays up: it holds its `docker`
-pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
-each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`). At its
+pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, checks Docker again
+every `worker.config_poll_seconds` and, once a container starts, resolves the refusal (`docker_watch.py`). At its
 start it removes the session folders of chats whose run ended, and it stops its pools' shared light containers once
 idle (`light_sessions.py`).
 
@@ -212,6 +212,8 @@ async def _serve_pools(  # noqa: PLR0913
         await (
             docker_watch.check()
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
+        watching = docker_watch.run(settings.worker.config_poll_seconds)
+        stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(watching))
         refs = await (registry := ApiRegistry(http, settings.api_url, serving)).projects()
         bases = Bases.of(settings, local.remote_url, api_read_token(http, settings.api_url))  # one per process
         served = await in_namespaces(clients, await serve(settings, local, generation, refs, bases=bases))
@@ -223,7 +225,7 @@ async def _serve_pools(  # noqa: PLR0913
 
         builtins = await builtin_versions(settings, factory := await factory_sha(), workers, served, refs, pools=pools)
         stack.push_async_callback(builtins.aclose)
-        versions = config_rounds(workers, served, registry, bases, factory, parts=(pools, docker_watch, builtins))
+        versions = config_rounds(workers, served, registry, bases, factory, parts=(pools, builtins))
         # the weekly build of the images it serves, by the newest generation alone (`sandbox_refresh.py`)
         stack.push_async_callback(
             stop_task, asyncio.get_running_loop().create_task(refresh_served(settings, pools, served, versions))
