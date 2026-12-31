@@ -58,7 +58,6 @@
 .fx-load { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-load b { font: 700 14px var(--font-mono); } .fx-load .on { color: var(--ink); }
 .fx-merged-l { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .fx-mline { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; } .fx-mline i { display: block; width: 4px; background: var(--sage); } .fx-mline i.z { height: 2px; background: var(--line); }
-.fx-paused { padding: 0 6px; border: 1px solid color-mix(in oklab, var(--status-waiting) 50%, transparent); border-radius: var(--radius); font-size: 12px; line-height: 16px; color: var(--status-waiting); }
 .fx-prow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; border-radius: var(--radius); font-size: 14px; } .fx-prow:hover { background: var(--accent); } .fx-prow[aria-current] { background: var(--sage-soft); }
 .fx-prow .fx-load { font-size: 14px; }
 .fx-switch-menu { width: 320px; } .fx-switch-menu .home { display: flex; align-items: center; gap: 8px; } .fx-switch-menu .home > .what { flex: 1; display: flex; flex-direction: column; } .fx-switch-menu .home .sub { font-size: 12px; line-height: 16px; color: var(--ink-muted); } .fx-switch-menu .home b { font: 600 14px/20px var(--font-heading); }

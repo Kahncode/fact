@@ -11,6 +11,7 @@ import {
   projectState,
   type ProjectSummary,
 } from "@/components/projects/summary";
+import { StatusChip } from "@/components/ui/chip";
 import { MENU_ROW } from "@/components/ui/menu";
 import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
@@ -20,14 +21,6 @@ import { cn } from "@/lib/utils";
 // A project's summary (docs/spec/ui-home.md, What a project shows): one content for the user home's cards and the rows
 // of Home and Projects on a narrow window, and a compact one for the project switcher's rows. An onboarding project
 // shows its home repository in place of its numbers.
-
-function PausedChip() {
-  return (
-    <span className="rounded-md border border-status-waiting/50 px-1.5 text-xs text-status-waiting">
-      paused
-    </span>
-  );
-}
 
 function Load({ summary }: { summary: ProjectSummary }) {
   const { needsYou, activity } = summary;
@@ -101,7 +94,11 @@ function Name({ summary }: { summary: ProjectSummary }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <span className="truncate font-heading font-semibold">{summary.project.name}</span>
-      {summary.project.paused && <PausedChip />}
+      {summary.project.paused && (
+        <StatusChip status={PROJECT_STATE_STATUS.Paused} size="sm">
+          Paused
+        </StatusChip>
+      )}
     </span>
   );
 }

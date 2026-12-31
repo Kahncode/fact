@@ -142,8 +142,8 @@ def _comparison(classification: Classification) -> list[str]:
     if classifier.no_answer:
         parts.append(f"The classifier gave no answer: {' '.join(classifier.no_answer.split())}")
     parts.append(
-        "The session's confidence is its own estimate, not a probability like the classifier's. The classifier decides "
-        "nothing, and the last row leaves the signals aside."
+        "The session's confidence is its own estimate, not a probability like the classifier's. When both would "
+        "ask for a review, a person reviews the change. The last row leaves the signals aside."
     )
     return parts
 

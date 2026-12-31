@@ -23,7 +23,7 @@ DESCRIPTIONS = {
     FIX_CI_STAGE: "Fixes the change when CI fails.",
     RERUN_STAGE: "Runs the failed CI jobs again when the cause is temporary and not the change.",
     REDESCRIBE_STAGE: "Writes the PR's title and description again from the final change, once CI is green.",
-    CLASSIFIER_STAGE: "Asks a decision model whether the change needs a person's review, to compare its answer with the LLM's. It decides nothing.",
+    CLASSIFIER_STAGE: "Asks a decision model whether the change needs a person's review. When it and the LLM both say yes, a person reviews it.",
     CLASSIFY_STAGE: "Asks an LLM whether the change needs a person's review. Its answer decides, with the project's rules.",
     LABEL_STAGE: "Labels the PR with what Classify decided.",
     REVIEW_STAGE: "Waits for a person to review the PR on GitHub, when the change needs one.",
