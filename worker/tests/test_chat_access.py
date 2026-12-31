@@ -106,7 +106,7 @@ async def test_each_turn_replaces_the_token_beside_the_clones_and_the_runner_scr
 
         shown = root / CHAT_FILES_DIR / "leak.txt"
         shown.parent.mkdir(exist_ok=True)
-        shown.write_text(f"it is {TOKENS[ADA]} and {TOKENS[BOB]}\n", encoding="utf-8")
+        shown.write_text(f"it is {TOKENS[ADA]} and {TOKENS[BOB]}\n", encoding="utf-8", newline="\n")
         store = StoreChatFilesInput(run_id=run_id, handle=env.handle, reply_id=UUID, names=["leak.txt"])
         await ActivityEnvironment().run(named[STORE_CHAT_FILES], store)
     (stored,) = _files(app.state.artifacts.path_for(run_prefix(run_id)) / "chat")
