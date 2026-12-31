@@ -118,6 +118,7 @@ async def test_two_failures_then_green() -> None:
     fix = fakes.of(AGENT_STEP)[1]
     assert "### test: `pytest` exited with 1" in fix.context
     assert "FAILED test_widget" in fix.context
+    assert ".fact-logs/test-1-output.log`" in fix.context  # its whole log, in the workspace before the session
     rounds = [(stage, n) for n in (1, 2, 3) for stage in ("lint", "test")]
     assert [(s.stage_id, s.attempt) for s in checks(fakes)] == rounds  # each check its own stage, an attempt a round
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1

@@ -22,8 +22,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import PRRef, StepResult
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
-    from fact.sdk.ci_logs import write_ci_logs
     from fact.sdk.ci_reruns import Rerun
+    from fact.sdk.failure_logs import write_failure_logs
     from fact.sdk.failures import ci_failure_context
     from fact.sdk.outcomes import needs_human, stage_end
     from fact.sdk.pull_requests import CI_STAGE
@@ -185,7 +185,8 @@ class ChangeSetCI:
         The failed jobs' whole logs are written in the workspace first, and their paths named in the slot's context,
         with a word on a re-run already done on this head (`CIRerunSteps.arm`).
         """
-        logs = await write_ci_logs(self.run, failed)  # the whole logs, for the session to search
+        refs = [job.log_ref for _, step in failed for job in CIOutputs.of(step).failures]
+        logs = await write_failure_logs(self.run, refs)  # the whole logs, for the session to search
         context = "\n\n".join(p for p in (ci_failure_context(failed, logs), self.run.ci_reruns.arm(failed)) if p)
         if self.step.ci_fix_slot is fix_ci_with_agent:  # the default slot runs on the call's harness
             fixed = await fix_ci_with_agent(self.step, self.run, context, harness=self.harness)

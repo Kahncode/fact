@@ -1,10 +1,10 @@
-"""Workflows with project `Script` steps: alone, without a checkout, reading the run context, and in `ChangeSet`'s `describe` slot."""
+"""Workflows with project `Script` steps: alone, without a checkout, reading the run context, and as a check, and in `ChangeSet`'s `describe` slot."""
 
 import json
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
-from fact.sdk import Agent, ChangeSet, ChangeSetFacts, PRDescription, Script, Workflow, secret, workflow
+from fact.sdk import Agent, ChangeSet, ChangeSetFacts, Checks, PRDescription, Script, Workflow, secret, workflow
 from pydantic import BaseModel
 
 WHERE = 'import json, os; json.dump({"cwd": os.getcwd()}, open(os.environ["FACT_RESULT"], "w"))'
@@ -117,3 +117,20 @@ class ReadsWithASecret(Workflow):
     async def steps(self) -> RunResult:
         read = await self.usage()
         return RunResult(outcome=RunOutcome.SUCCEEDED, summary=f"{read.text} ({read.length})")
+
+
+# fails the first time, its error above more output than a step's outputs keep of it
+FAILS_ONCE = (
+    "import pathlib; ran = pathlib.Path('ran'); again = ran.exists(); ran.touch();"
+    " print('E the first line'); print('teardown\\n' * 2000); raise SystemExit(0 if again else 1)"
+)
+
+
+@workflow("checked_by_a_script")
+class CheckedByAScript(Workflow):
+    implement = Agent("Implement")
+    smoke = Checks(fix=implement, script=Script("Smoke", run=["python", "-c", FAILS_ONCE], writes=False))
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.smoke()

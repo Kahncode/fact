@@ -63,7 +63,7 @@ INSIDE = {
     names.READ_EXPERIMENT,
     names.CLASSIFY_SIGNALS,
     names.DESCRIBE_CHANGE_SET,
-    names.WRITE_CI_LOGS,
+    names.WRITE_FAILURE_LOGS,
     names.WRITE_RESULTS,
     names.WRITE_FACT_DOCS,
     names.PLACE_ATTACHED,

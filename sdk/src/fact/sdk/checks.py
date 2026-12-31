@@ -21,9 +21,9 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
   declaration's, with the script's label) is the whole check instead: run in the run's runner, it fails the check unless it passes, so code a
   repository brings (a `.fact/` not merged yet) is checked in the sandbox, never in a factory process.
 - `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
-  as its context; it returns whether the session passed. A fix whose question a person stopped ends the run
-  `needs_human`, and one whose activity failed (timed out, interrupted twice) ends it `failed`. Fixes never write the
-  PR text. A call's `harness` (`await self.checks(harness=codex())`) is its fix sessions' for that call, over the
+  as its context, each with the path of its whole log in the workspace (`fact.sdk.failure_logs`); it returns whether
+  the session passed. A fix whose question a person stopped ends the run `needs_human`, and one whose activity failed
+  (timed out, interrupted twice) ends it `failed`. Fixes never write the PR text. A call's `harness` (`await self.checks(harness=codex())`) is its fix sessions' for that call, over the
   `fix` agent's own; a slot of your own is workflow code and picks its own.
 - `on_exhausted` (`ask_a_person`): once `max_fixes` fixes are spent (or a fix did not pass), the `needs_human` gate:
   it needs a `retry` (`HumanNeed`): Try again approves it, which sends the loop round again (its note goes to the next
@@ -57,6 +57,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.changes import skips_without_change
     from fact.sdk.check_stages import check_stages
     from fact.sdk.check_steps import fact_dir_changed, shell_step
+    from fact.sdk.failure_logs import write_failure_logs
     from fact.sdk.failures import failure_context
     from fact.sdk.needs import need_of
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
@@ -256,7 +257,8 @@ class Checks(Step):
             failures = await self.run_slot(self, run)
             if not failures or fixes == self.max_fixes_on(run):
                 break
-            context = failure_context(failures)
+            logs = await write_failure_logs(run, [step.log_ref for _, step in failures])
+            context = failure_context(failures, logs)
             if instructions:
                 context = f"{context}\n\n## A person asked to try again\n\n{instructions}"
             fixes += 1

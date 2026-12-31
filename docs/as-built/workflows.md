@@ -131,7 +131,7 @@ The checks stay one step with one fix limit: as separate steps, a test fix could
 
 `max_fixes` (3) counts fix sessions, not check runs, because sessions are what costs money.
 
-The failures go to the session as untrusted data, at most 32 KiB in all and 20 failures shown, each with its share. The rest are counted.
+The failures go to the session as untrusted data, at most 32 KiB in all and 20 failures shown, each with its share. The rest are counted. Each names the file holding its [whole log](change-sets.md#a-failed-checks-whole-log).
 
 `lint` may fix files itself. `shell_step` commits what it changed (`style: lint fixes`), passed or not, and the run pushes it before the next check, so only what it could not fix reaches a session. The commit is made there, not by the checkpoint, so a dry run keeps the fixes too.
 

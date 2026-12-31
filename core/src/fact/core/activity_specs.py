@@ -79,8 +79,8 @@ from fact.core.activity_contract import (
     WAIT_FOR_REVIEW,
     WORKSPACE_CHANGED,
     WORKTREE_STATES,
-    WRITE_CI_LOGS,
     WRITE_FACT_DOCS,
+    WRITE_FAILURE_LOGS,
     WRITE_HANDOFF,
     WRITE_RESULTS,
 )
@@ -189,7 +189,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     LABEL_CHANGE_SET: _EXTERNAL,
     UPDATE_CHANGE_SET: _EXTERNAL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
-    WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
+    WRITE_FAILURE_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WRITE_RESULTS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the API, then writes through the runner
     WRITE_FACT_DOCS: ActivitySpec("workspace", CONTROL_DURATION),  # its own files, written through the runner
     PLACE_ATTACHED: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then writes through the runner

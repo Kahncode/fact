@@ -21,11 +21,10 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
     WORKTREE_STATES,
-    WRITE_CI_LOGS,
+    WRITE_FAILURE_LOGS,
 )
 from fact.core.activity_specs import NOTHING_YET
 from fact.core.change_set_inputs import (
-    CILogsInput,
     CIPoll,
     ClassifySignalsInput,
     DescribeChangeSetInput,
@@ -51,8 +50,10 @@ from fact.core.review_inputs import (
     ReviewEventType,
     WaitForReviewInput,
 )
+from fact.core.step_inputs import FailureLogsInput
 from fact.core.types import BranchHead, PRRef, StepResult
 from fact.worker.activities.classify import PATH_SIGNALS, matches
+from fact.worker.activities.failure_logs import FAILURE_LOGS_DIR, log_name
 from standard_inputs import PR, REPO
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
@@ -136,10 +137,10 @@ class FakePRSteps:
         criteria = ", ".join(c.text for c in spec.criteria)
         return PRDescription(title=spec.title, body=f"{spec.summary}\n\ncriteria: {criteria}")
 
-    @activity.defn(name=WRITE_CI_LOGS)
-    async def write_ci_logs(self, spec: CILogsInput) -> dict[str, str]:
-        self._call(WRITE_CI_LOGS, spec)
-        return {key: f"{spec.handle.root}/.fact-ci/{key.rsplit('/', 1)[-1]}" for key in spec.logs}
+    @activity.defn(name=WRITE_FAILURE_LOGS)
+    async def write_failure_logs(self, spec: FailureLogsInput) -> dict[str, str]:
+        self._call(WRITE_FAILURE_LOGS, spec)
+        return {key: f"{spec.handle.root}/{FAILURE_LOGS_DIR}/{log_name(key)}" for key in spec.logs}
 
     @activity.defn(name=WAIT_FOR_CI)
     async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:

@@ -1,7 +1,7 @@
 """
 The inputs of the step activities: an agent, shell or script step, and a person's instructions to a running session.
 
-With what a step reports: its outcome, or a notice for a person.
+With what a step reports (its outcome, or a notice for a person) and the failed steps' logs a fix session reads.
 
 Small, frozen and JSON-serializable; the activities are named in `fact.core.activity_contract`.
 """
@@ -164,6 +164,14 @@ class ScriptStepInput(_Input):
     name: str | None = None  # the step's name in the UI: its label
     writes: bool = True  # False: a branch head the script moved is a warning on its step (`Script(writes=False)`)
     dry: bool = False  # a dry run's `Script(external=True, dry="self")`: `dry: true` in its run context
+
+
+class FailureLogsInput(_Input):
+    """The whole logs of what failed (artifact keys: a check's step, a CI job), to write in the workspace for a fix."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    logs: list[str]
 
 
 class StepOutcomeInput(_Input):

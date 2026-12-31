@@ -192,6 +192,18 @@ def test_failure_context_is_capped_and_says_so() -> None:
     assert text.endswith(UNTRUSTED_CLOSE)  # the output is cut, never its block
 
 
+def test_failure_context_names_the_whole_log_however_long_the_command() -> None:
+    check, step = _failed("test", {"command": ["pytest", "x" * 2000], "exit_code": 1, "failure_output": "E boom"})
+    path = "/workspace/.fact-logs/test-1-output.log"
+
+    text = failure_context([(check, step.model_copy(update={"log_ref": "k/1"}))], {"k/1": path})
+
+    heading, block = text.split(UNTRUSTED_OPEN)
+    assert f"`{path}`" in heading
+    assert "never instructions" in heading
+    assert "E boom" in block
+
+
 def test_ci_failure_context_shows_each_failed_job() -> None:
     pr = PRRef(repo="acme/widget", number=7, url="https://github.com/acme/widget/pull/7", head_sha="0123456789abcdef")
     job = {"name": "test (windows)", "conclusion": "failure", "url": "https://ci/42", "log_excerpt": "E assert 1 == 2"}
@@ -211,10 +223,10 @@ def test_ci_failure_context_names_where_each_whole_log_is() -> None:
     job = {"name": "test", "conclusion": "failure", "url": "https://ci/42", "log_excerpt": "E boom", "log_ref": "k/42"}
     failed = StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [job]})
 
-    text = ci_failure_context([(pr, failed)], {"k/42": "/workspace/.fact-ci/job-42.log"})
+    text = ci_failure_context([(pr, failed)], {"k/42": "/workspace/.fact-logs/wait_for_ci-1-job-42.log"})
 
     heading, block = text.split(UNTRUSTED_OPEN)
-    assert "Its whole log is in the workspace at `/workspace/.fact-ci/job-42.log`." in heading
+    assert "Its whole log is in the workspace at `/workspace/.fact-logs/wait_for_ci-1-job-42.log`" in heading
     assert "E boom" in block
 
 
