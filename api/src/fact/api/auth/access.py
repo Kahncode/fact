@@ -27,7 +27,7 @@ from types import MappingProxyType
 
 from fact.api.project_access.rows import effective_role
 from fact.core.access_models import ProjectAccess, User
-from fact.core.enums import AccessRole, ProjectVisibility
+from fact.core.enums import AccessRole, ChatAllowance, ProjectVisibility
 from fact.core.models import Project
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,30 @@ NO_ROLES: Mapping[int, AccessRole] = MappingProxyType({})
 
 
 @dataclass(frozen=True)
+class ChatScope:
+    """The chat an API token is for (`fact.api.auth.chat_scope`): its run, its first run, and the projects it may use."""
+
+    run_id: str
+    chat_run_id: str
+    project_id: int  # the chat's own
+    task_key: str
+    projects: frozenset[int]  # the chat's own, and each other its person allowed
+
+
+@dataclass(frozen=True)
+class ChatActed:
+    """A chat's call let through (`fact.api.auth.chat_gate`), which its audit entries name."""
+
+    request_id: str
+    run_id: str
+    allowed_by: ChatAllowance
+    recorded: list[str] = field(default_factory=list, hash=False, compare=False)  # the actions its route recorded
+
+    def detail(self) -> dict[str, str]:
+        return {"run_id": self.run_id, "allowed_by": self.allowed_by.value, "request_id": self.request_id}
+
+
+@dataclass(frozen=True)
 class TokenGrant:
     """The API token a person's request came with (`fact.api.auth.api_tokens`): which one, and its rights."""
 
@@ -62,7 +86,7 @@ class TokenGrant:
     name: str
     write: bool  # False: a Read token, refused on every method but GET and HEAD
     admin: bool  # False: the person's admin rights are left out (`api_tokens.narrow`)
-    project_id: int | None = None  # a chat's: the one project it reaches as its person; None: all of theirs
+    chat: ChatScope | None = None  # a chat's: it reaches the chat's projects alone, and asks before it writes
 
 
 @dataclass(frozen=True)
@@ -71,7 +95,8 @@ class Viewer:
     Who a request is, as access sees it: a person carries their `users` id, flag and roles, a runner its pools.
 
     `roles` maps a project id to the person's role on it, only the rows that count now and never an internal project;
-    `internal` holds the internal projects' ids for a factory admin, who lists them.
+    `internal` holds the internal projects' ids for a factory admin, who lists them. In a chat, a factory admin has the
+    role `admin` on its projects, an internal one included (`fact.api.auth.api_tokens.narrow`).
     """
 
     principal: Principal
@@ -83,6 +108,8 @@ class Viewer:
     factory_admin: bool = False  # a person's `users.factory_admin`
     roles: Mapping[int, AccessRole] = field(default=NO_ROLES, hash=False, compare=False)
     internal: frozenset[int] = field(default=frozenset(), hash=False, compare=False)
+    whole: Viewer | None = field(default=None, hash=False, compare=False)  # a chat's token: its person, not narrowed
+    acted: ChatActed | None = None  # a chat's token on a write: how its person allowed it
 
 
 ANONYMOUS = Viewer(Principal.ANONYMOUS)
@@ -100,7 +127,8 @@ def is_public(project: Project) -> bool:
 
 def role_of(viewer: Viewer, project: Project) -> AccessRole | None:
     """Return the person's role on the project, None for no role (or no person)."""
-    if viewer.principal is not Principal.USER or project.internal:
+    in_chat = viewer.token is not None and viewer.token.chat is not None  # its roles are a factory admin's there
+    if viewer.principal is not Principal.USER or (project.internal and not in_chat):
         return None
     return viewer.roles.get(project.id)
 

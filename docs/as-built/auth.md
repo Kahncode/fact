@@ -1,6 +1,6 @@
 # Auth
 
-Who a request is and what it may do: route classes and policies, project roles, public projects, sign-in, the session cookie and the audit log. The credentials of runners and of runs are in [runner credentials](runner-access.md); the target is in [access](../spec/access.md).
+Who a request is and what it may do: route classes and policies, project roles, public projects, sign-in, the session cookie and the audit log. The credentials of runners and of runs are in [runner credentials](runner-access.md), and what a chat's agent may do in [a chat's access to fact](chat-access.md); the target is in [access](../spec/access.md).
 
 ## Deny by default
 
@@ -173,17 +173,7 @@ The request log masks every field named like `token`, the create answer's includ
 
 The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**, shown to every signed-in person.
 
-### A chat's token
-
-A chat's agent reads its project through the API with an API token fact makes for it ([what a chat may do in fact](../spec/chat-access.md)). It is an `api_tokens` row with a `run_id`, the chat's run. `fact.api.auth.chat_tokens` makes it, one per person and run, when the run's runner asks ([runner credentials](runner-access.md#a-chats-token)).
-
-It only reads, without Admin. `api_tokens.narrow` keeps the person's role on the run's project alone, so another private project is 404, a list across projects shows that one, and a public project reads as for any visitor. A factory admin with no role on the project gets no more from it than a visitor.
-
-It ends with its run: `api_tokens.use` reads the run's status at each call and refuses the token (401) once it is finished, however it ended. Why at the call: no path that ends a run can forget to revoke. It also expires a day after it was last asked for, so a run that never ends leaves none alive.
-
-Its value is an HMAC of the run and the person, keyed by the API's session secret, and not random. Why: a later turn or a retry gets the same token, while the database still holds only its hash.
-
-The API tokens page and its routes neither list nor revoke it. Deleting the project deletes it with its run.
+A chat's agent holds a token of this sort that fact makes: [what a chat's agent may do](chat-access.md).
 
 ## The session cookie
 
@@ -260,7 +250,7 @@ A runner never holds it ([runner credentials](runner-access.md)).
 
 Every `user` route that writes records who did it, in its own transaction: one `audit_log` row with the time, the person, the project, an action such as `run.stop`, the subject and details.
 
-A write made with an API token also names the token, by id and name, in `detail.api_token`.
+A write made with an API token also names the token, by id and name, in `detail.api_token`. One a chat's agent made also names the chat's run, its request and how it was allowed, in `detail.chat` ([a chat's access](chat-access.md#what-a-chats-agent-may-do)).
 
 A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing there. A pause fact sets on a runner pool is the pool's, in `pool_audit_log` ([database](database.md#pool-audit-entry)).
 
@@ -278,7 +268,7 @@ No route returns the log. Product analytics reads it, for who registered a proje
 
 ## Tests that guard the routes
 
-`api/route-policies.json` is the committed list of every route's method, path, class and policy. `api/tests/test_auth.py` fails when the app differs, so a new route or a loosened policy is a reviewed diff.
+`api/route-policies.json` is the committed list of every route's method, path, class and policy, and of what a chat's agent gets on each write route (`chat`). `api/tests/test_auth.py` fails when the app differs, so a new route or a loosened policy is a reviewed diff.
 
 The route matrix (`api/tests/test_route_matrix.py`) sends every route as every caller about a public, a private and an internal project. It compares each answer with a table written by hand from the policies (`api/tests/route_matrix_table.py`, its rules in `api/tests/route_matrix_oracle.py`), not derived from `can` or the snapshot: a table computed from the code under test would agree with its mistakes.
 

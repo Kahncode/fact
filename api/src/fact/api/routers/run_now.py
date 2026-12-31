@@ -14,7 +14,9 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
 from fact.api.auth.access import is_factory_admin
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_start
 from fact.api.authors import author_of
@@ -40,7 +42,17 @@ def factory_fields(body: RunStart) -> list[str]:
     return [name for name, value in FACTORY_FIELDS.items() if getattr(body, name) != value]
 
 
-@router.post("/runs", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runs",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Start a run of {}", "Started a run of {}", words.SPENDS),
+            starts_run=True,
+        )
+    ],
+)
 async def start_run(body: RunStart, request: Request, session: Session, background: BackgroundTasks) -> RunStarted:
     """
     Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`).

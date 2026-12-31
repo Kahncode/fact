@@ -21,6 +21,8 @@ from typing import Annotated
 from fact.api import audit
 from fact.api.analysis_requests import request_analysis, start_scored
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.benchmark_config import benchmark_config
@@ -86,7 +88,18 @@ async def preview_comparison(
     return await preview(session, (await asked(session, row, config, ask.ask())).scope)
 
 
-@router.post("/projects/{project}/comparisons", status_code=status.HTTP_201_CREATED, dependencies=WRITE)
+@router.post(
+    "/projects/{project}/comparisons",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        *WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Start a comparison in {}", "Started a comparison in {}", words.SPENDS),
+            starts_run=True,
+        ),
+    ],
+)
 async def start_comparison(
     project: str, body: ComparisonAsk, request: Request, session: Session, background: BackgroundTasks
 ) -> ComparisonOut:
@@ -149,7 +162,20 @@ async def list_comparison_runs(  # noqa: PLR0913, PLR0917 - the route's paramete
     return runs
 
 
-@router.post("/projects/{project}/comparisons/{comparison_id}/stop", dependencies=WRITE)
+@router.post(
+    "/projects/{project}/comparisons/{comparison_id}/stop",
+    dependencies=[
+        *WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Stop a comparison of {}",
+                "Stopped a comparison of {}",
+                "Its runs in progress are stopped; those that ended stay.",
+            ),
+        ),
+    ],
+)
 async def stop_comparison(project: str, comparison_id: int, request: Request, session: Session) -> ComparisonOut:
     """Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay."""
     owner, row = await _found(session, project, comparison_id)
@@ -169,7 +195,18 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
 
 
 @router.post(
-    "/projects/{project}/comparisons/{comparison_id}/analyze", status_code=status.HTTP_201_CREATED, dependencies=WRITE
+    "/projects/{project}/comparisons/{comparison_id}/analyze",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        *WRITE,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Have an agent report on a comparison of {}", "Had an agent report on a comparison of {}", words.SPENDS
+            ),
+            starts_run=True,
+        ),
+    ],
 )
 async def analyze_comparison(
     project: str, comparison_id: int, request: Request, session: Session, background: BackgroundTasks

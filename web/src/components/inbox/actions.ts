@@ -25,7 +25,16 @@ export function useInboxActions() {
   const client = useQueryClient();
   const refetch = () => client.invalidateQueries({ queryKey: ["notifications"] });
 
-  const read = useMutation({ mutationFn: markAsRead, onSuccess: refetch });
+  const read = useMutation({
+    mutationFn: ({ id }: { id: number; onRead?: ((item: Notification) => void) | undefined }) =>
+      markAsRead(id),
+    // Told before the refetch, which takes a resolved item out of the list: what keeps it open must know by then. A
+    // callback given to `mutate` would run only once every notifications query was read again.
+    onSuccess: (item, { onRead }) => {
+      onRead?.(item);
+      return refetch();
+    },
+  });
 
   const answer = useMutation({
     mutationFn: ({
@@ -54,7 +63,7 @@ export function useInboxActions() {
   const { mutate } = read;
   const markRead = useCallback(
     (id: number, onRead?: (item: Notification) => void) => {
-      mutate(id, onRead && { onSuccess: onRead });
+      mutate({ id, onRead });
     },
     [mutate],
   );

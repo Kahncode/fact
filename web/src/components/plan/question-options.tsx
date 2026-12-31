@@ -83,9 +83,11 @@ function OptionRow({
 
 /** The frame of what the agent asks; past 45% of the window's height it scrolls. */
 export function AskSurface({
+  label = "The agent asks",
   children,
   onClick,
 }: {
+  label?: string;
   children: ReactNode;
   /** The card folded: a press anywhere on it, and its padding is that of one line. */
   onClick?: () => void;
@@ -93,7 +95,7 @@ export function AskSurface({
   return (
     <Surface
       role="group"
-      aria-label="The agent asks"
+      aria-label={label}
       padding="compact"
       className={cn(
         "flex max-h-[calc(var(--popup-height,100vh)*0.45)] flex-col gap-1 overflow-y-auto",

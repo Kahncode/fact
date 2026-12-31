@@ -21,6 +21,8 @@ from typing import Annotated, Self
 
 from fact.api import audit
 from fact.api.auth import RUNNER, USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.policy import runner
 from fact.api.auth.resolvers import by_project
@@ -124,7 +126,18 @@ async def list_scored_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
     return await scored_runs(session, scorer, score, order, limit=limit, offset=offset)
 
 
-@router.post("/projects/{project}/scorers/{name}/score", dependencies=[USER, project_policy("write", by_project())])
+@router.post(
+    "/projects/{project}/scorers/{name}/score",
+    dependencies=[
+        USER,
+        project_policy("write", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Score the past runs of {}", "Scored the past runs of {}", words.SPENDS),
+            starts_run=True,
+        ),
+    ],
+)
 async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
     project: str, name: str, body: ScoreRange, request: Request, session: Session, background: BackgroundTasks
 ) -> ScoreStarted:

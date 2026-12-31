@@ -8,6 +8,7 @@ from pathlib import Path
 from fact.api import analytics
 from fact.api.auth import authenticator, mount, signing_secret, url_signer
 from fact.api.breaking_upgrade import carry_out
+from fact.api.chat_request_middleware import ChatActMiddleware
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
 from fact.api.invitations.inviter import inviter
@@ -30,6 +31,7 @@ from fact.api.routers import (
     breaking_upgrades,
     chat_choices,
     chat_prepare,
+    chat_requests,
     chat_tokens,
     chat_uploads,
     chats,
@@ -177,6 +179,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
 
     # No FastAPI /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(ChatActMiddleware)
     app.add_middleware(NoStoreMiddleware)
     app.add_middleware(RevokedPoolsMiddleware)
     app.add_middleware(RequestIdMiddleware)
@@ -254,6 +257,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         runner_github,
         runner_github_jobs,
         runner_runs,
+        chat_requests,
         chat_tokens,
         runner_results,
         runner_ended_runs,

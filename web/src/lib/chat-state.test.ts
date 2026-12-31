@@ -89,10 +89,18 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
     "ready_to_commit",
   ],
 ])("a chat that %s", (_what, over, session, messages, state) => {
-  expect(chatState({ run: run(over), session, messages, sent: false })).toBe(state);
+  expect(chatState({ run: run(over), session, messages, sent: false, asks: false })).toBe(state);
 });
 
 test("a message just sent is being answered, whatever was read before it", () => {
-  const read = { session: doing("waiting"), messages: says("agent"), sent: true };
+  const read = { session: doing("waiting"), messages: says("agent"), sent: true, asks: false };
   expect(chatState({ ...read, run: run() })).toBe("answering");
+});
+
+test("a chat whose agent asks to act is the person's turn, whatever else it does", () => {
+  const read = { session: doing("thinking"), messages: says("person"), sent: true, asks: true };
+  expect(chatState({ ...read, run: run() })).toBe("your_turn");
+  expect(chatState({ ...read, run: run({ status: "finished", outcome: "stopped" }) })).toBe(
+    "your_turn",
+  );
 });

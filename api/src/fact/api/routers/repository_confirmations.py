@@ -15,6 +15,8 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -96,7 +98,20 @@ async def _repository(session: AsyncSession, project: Project, full_name: str) -
     return repo
 
 
-@router.post("/projects/{project}/repositories/{owner}/{name}/confirm", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/repositories/{owner}/{name}/confirm",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Confirm a repository of {}",
+                "Confirmed a repository of {}",
+                f"fact may then write to it. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def confirm_repository(
     project: str, owner: str, name: str, request: Request, session: Session
 ) -> ConfirmedRepository:

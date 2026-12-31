@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.api.auth import chat_gate
 from fact.api.auth import policy as policy_module
 from fact.api.auth.mounting import route_policies
 from fact.api.auth.policy import Policy
@@ -100,7 +101,8 @@ async def test_a_read_marked_anonymous_against_its_row_fails_the_matrix(seeded: 
 
 
 async def test_access_letting_anyone_in_fails_the_matrix(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(policy_module, "can", lambda *_args: True)
+    for asks in (policy_module, chat_gate):  # a chat's token is asked about its person's access first, by its gate
+        monkeypatch.setattr(asks, "can", lambda *_args: True)
     loose = await mismatches(seeded, "GET", "/api/v1/runs/{run_id}")
     hidden = {(who, name) for who in [*ANYONE, Who.USER, Who.TOKEN_OPERATOR] for name in [PRIVATE, INTERNAL]}
     roled = [Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.TOKEN_READ, Who.TOKEN_MEMBER, Who.TOKEN_CHAT]

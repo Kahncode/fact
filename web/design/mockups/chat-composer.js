@@ -58,6 +58,18 @@
   }
   const OWN_WORDS = "Or answer in your own words…";
 
+  /**
+   * What the agent needs allowed (`RequestCard`), in the question's place and before any question. o: { at, of, text (what will happen, its object
+   * linked), why, allow (the button's words) }.
+   */
+  function request({ at = 1, of = 1, text, why, allow = "Allow" }) {
+    const place = of > 1 ? `<span class="n">${at} of ${of}</span>` : "";
+    return `<div class="fx-ask" role="group" aria-label="The agent asks to act"><div class="h">${icon("approve")}<b>${text}?</b>${place}</div><p class="fx-allow-why">${why}</p><div class="row fx-allow-acts">${btn("Deny", { variant: "tertiary", size: "sm" })}${btn(allow, { variant: "default", size: "sm", icon: "approve" })}</div></div>`;
+  }
+  /** Allow all actions: the first row of `⋯` (`cls`: a menu's row, or a sheet's), and what the composer says under its bar while it is on. */
+  const allowRow = (on, cls = "item") => `<div class="${cls}">${icon("approve")}<span>Allow all actions</span><span class="fx-switch${on ? " on" : ""}" role="switch" aria-checked="${Boolean(on)}"><span class="track"></span></span></div>`;
+  const allowOn = (on) => (on ? `<p class="fx-allow-on" role="status">${icon("approve")}<span>Allow all actions is on in this chat</span>${btn("Turn off", { variant: "link", size: "sm" })}</p>` : "");
+
   /** Attach, in every chat's composer: opens the device's files (on a phone its photos and camera too). */
   const attach = (disabled) => btn("", { size: "icon", icon: "attach", aria: "Attach files", disabled });
 
@@ -65,7 +77,7 @@
   const dictate = (o, disabled) => (o.listening ? `<span class="fx-listen" role="status"><i class="fx-dot failed pulse"></i>${mono(o.listening)}</span>` : btn("", { size: "icon", icon: "dictate", aria: "Dictate", disabled }));
 
   /**
-   * The composer. opts: ask (`ask`'s options: what the agent asks), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
+   * The composer. opts: ask (`ask`'s options: what the agent asks), request (`request`'s: what it needs allowed), allowAll (Allow all actions is on), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
    * ("Discard", "Discard draft" or false), pause, model (false, "closed", "open"), sendPrimary, after (the commit's
    * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar),
    * attached (the message's files above the field, chat-attach.js), listening (dictating: how long).
@@ -73,12 +85,12 @@
   function composer(o = {}) {
     const off = o.off || o.readOnly;
     const rows = [...(o.pause === false ? [] : [["held", "Pause"]]), ...(o.discard === false ? [] : [["delete", o.discard ?? "Discard", true]])];
-    const more = rows.length ? moreBtn({ rows, start: true, top: true, open: o.moreOpen }) : "";
+    const more = rows.length ? moreBtn({ rows: [allowRow(o.allowAll), ...rows], start: true, top: true, open: o.moreOpen }) : "";
     const model = o.model && !o.off ? picker(o.model === "open", o.readOnly) : "";
     const send = o.listening ? btn("Stop", { variant: "default", icon: "stop" }) : btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the agent…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     const tip = o.readOnly ? `<div class="mk-float" style="bottom:calc(100% - 4px);right:0"><span class="fx-tip" role="tooltip">${READ_ONLY}</span></div>` : "";
-    return `<form class="fx-composer" aria-label="Message the agent" style="position:relative">${o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}${dictate(o, off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
+    return `<form class="fx-composer" aria-label="Message the agent" style="position:relative">${o.request ? request(o.request) : o.ask ? ask(o.ask, off) : ""}${o.attached ?? ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}${attach(off)}${dictate(o, off)}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${allowOn(o.allowAll)}${o.line ?? ""}${tip}</form>`;
   }
   /** The narrow layout's composer: the field, then ⋯ (Pause, the model, Discard), Attach, Dictate, the commit and Send. */
   function phoneComposer(o = {}) {
@@ -87,7 +99,7 @@
     const commitBtn = o.commit ?? btn("Commit plan", { size: "sm", icon: "done", disabled: true });
     const send = o.listening ? btn("", { size: "icon", variant: "default", icon: "stop", aria: "Stop dictating" }) : btn("", { size: "icon", variant: o.sendPrimary === false ? "secondary" : "default", icon: "send", aria: "Send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="1" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the agent…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
-    return `<form class="bar" aria-label="Message">${o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}${dictate(o, off)}<span class="gap"></span>${commitBtn}${send}</div>${o.line ?? ""}</form>`;
+    return `<form class="bar" aria-label="Message">${o.request ? request(o.request) : o.ask ? ask(o.ask, off) : ""}${o.menu ? `<div style="position:relative">${commands()}</div>` : ""}${o.attached ?? ""}${field}<div class="row">${more}${attach(off)}${dictate(o, off)}<span class="gap"></span>${commitBtn}${send}</div>${allowOn(o.allowAll)}${o.line ?? ""}</form>`;
   }
   /** The model picker as the narrow layout's sheet. */
   function modelSheet() {
@@ -95,8 +107,8 @@
     const off = `<span class="cap">No runner pool has Codex</span>`;
     return sheet([{ title: "Claude Code" }, it(CLAUDE, "Opus", `<span class="cap">default</span>${icon("passed")}`, true), it(CLAUDE, "Sonnet"), { title: "Codex" }, ...["Astra", "Sol"].map((name) => ({ html: `<div class="it" aria-disabled="true">${OPENAI}<span>${name}</span>${off}</div>` }))], "Model");
   }
-  /** ⋯ in an open chat: Pause, Change model, then Discard apart. */
-  const moreSheet = () => sheet([{ row: ["held", "Pause"] }, { row: ["ai", "Change model"] }, { row: ["delete", "Discard"], danger: true }], "More actions");
+  /** ⋯ in an open chat: Allow all actions, Pause, Change model, then Discard apart. */
+  const moreSheet = (allowAll = false) => sheet([{ html: allowRow(allowAll, "it") }, { row: ["held", "Pause"] }, { row: ["ai", "Change model"] }, { row: ["delete", "Discard"], danger: true }], "More actions");
 
   Object.assign(MK_CHATS, { CLAUDE, BEFORE, READ_ONLY, composer, commit, phoneComposer, modelSheet, moreSheet });
 })();

@@ -15,6 +15,8 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
@@ -44,7 +46,14 @@ class ExperimentRunIn(BaseModel):
 
 @router.post(
     "/projects/{project}/experiments/{name}/runs",
-    dependencies=[project_policy("write", by_project())],
+    dependencies=[
+        project_policy("write", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Start an experiment's run of {}", "Started an experiment's run of {}", words.SPENDS),
+            starts_run=True,
+        ),
+    ],
     status_code=HTTPStatus.CREATED,
 )
 async def run_on_task(  # noqa: PLR0913, PLR0917 - what a route takes

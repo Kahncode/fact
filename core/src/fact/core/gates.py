@@ -124,13 +124,15 @@ class SessionActionType(StrEnum):
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
     PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
     CANCEL = "cancel"  # drop the message queued while a turn runs (`SessionStatus.queued`): it never runs
+    # the person answered what the agent asked to do in fact, after its turn ended: the agent's next turn is told so
+    ANSWERED = "answered"
 
 
 class SessionAction(_Model):
     """What a person does in an interactive step (`send_message`); a `send` while a turn runs is queued."""
 
     action: SessionActionType
-    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
+    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message, or what an `answered` says
     # a `send` a button made (an ending taken, `fact.core.results_endings`): its name, shown in place of `text`
     label: str = Field(default="", max_length=100)
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them

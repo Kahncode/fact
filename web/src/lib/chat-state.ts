@@ -41,6 +41,8 @@ export interface ChatReads {
   messages: readonly Pick<Schemas["MessageOut"], "run_id" | "author_type">[] | undefined;
   /** A message was just sent, which the session read last does not know of. */
   sent: boolean;
+  /** Its agent asks to be allowed an action: the chat waits for the person, whatever its session does. */
+  asks: boolean;
 }
 
 /** Whether the session's commit opens its `.fact/` PR and writes nothing else: its proposal holds the PR alone. */
@@ -77,6 +79,7 @@ function unpaused({ run, session, messages, sent }: ChatReads): ChatState | unde
 
 /** The state of a chat that has a run; none until what tells it is read. */
 export function chatState(reads: ChatReads): ChatState | undefined {
+  if (reads.asks) return "your_turn";
   const state = unpaused(reads);
   return state && reads.run?.paused && WORKING.has(state) ? "paused" : state;
 }

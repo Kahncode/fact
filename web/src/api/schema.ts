@@ -2490,7 +2490,7 @@ export interface paths {
         put?: never;
         /**
          * Issue Chat Token
-         * @description Answer the token of the person whose message the chat's turn answers; it only reads the chat's project.
+         * @description Answer the token of the person whose message the chat's turn answers; it asks them before it writes.
          */
         post: operations["issue_chat_token_api_v1_runner_runs__run_id__chat_token_post"];
         delete?: never;
@@ -2864,6 +2864,29 @@ export interface paths {
         patch: operations["update_run_api_v1_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/chat/allow-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Allow All
+         * @description Turn the person's Allow all actions in this chat on or off: admin actions and another project still ask.
+         *
+         *     On, it also allows their requests already open that it covers. In a chat whose run ended, that starts its next one,
+         *     as answering them does: refused, it stays off.
+         */
+        put: operations["set_allow_all_api_v1_runs__run_id__chat_allow_all_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/chat/choices": {
         parameters: {
             query?: never;
@@ -2898,6 +2921,69 @@ export interface paths {
          * @description Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.
          */
         post: operations["read_chat_api_v1_runs__run_id__chat_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/chat/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat Requests
+         * @description List what the chat's agent asks its person to allow, oldest first, and what it did or was denied.
+         */
+        get: operations["chat_requests_api_v1_runs__run_id__chat_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/chat/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Request
+         * @description Allow or deny what the chat's agent asked: its person alone, once (409 when answered already).
+         *
+         *     Allow lets the agent make that exact call once, or holds in the chat for an action easy to undo and for another
+         *     project, with the requests already open that it covers. A chat whose run ended starts its next one with the answer, refused as a message to it would be.
+         */
+        post: operations["answer_request_api_v1_runs__run_id__chat_requests__request_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/chat/requests/{request_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Request Answer
+         * @description Wait for the person's answer to a request of the chat's agent, up to `wait` seconds and 10 minutes in all.
+         */
+        get: operations["request_answer_api_v1_runs__run_id__chat_requests__request_id__answer_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4032,6 +4118,11 @@ export interface components {
             /** Docs Url */
             docs_url: string;
         };
+        /** AllowAll */
+        AllowAll: {
+            /** On */
+            on: boolean;
+        };
         /** AnalysisAsked */
         AnalysisAsked: {
             /** Run Id */
@@ -4048,6 +4139,11 @@ export interface components {
          * @enum {string}
          */
         AnswerAction: "reschedule" | "done" | "drop";
+        /** AnswerIn */
+        AnswerIn: {
+            /** Allow */
+            allow: boolean;
+        };
         /** ApiTokenCreate */
         ApiTokenCreate: {
             /**
@@ -4495,6 +4591,27 @@ export interface components {
             subject: components["schemas"]["AboutSubject"];
         };
         /**
+         * ChatAllowance
+         * @description How a chat's action was allowed, for its row in the chat and the audit log.
+         * @enum {string}
+         */
+        ChatAllowance: "once" | "chat" | "allow_all";
+        /**
+         * ChatAnswer
+         * @description What the agent hears of its request.
+         */
+        ChatAnswer: {
+            /** Say */
+            say: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "allowed" | "denied";
+            /** Waits */
+            waits: boolean;
+        };
+        /**
          * ChatChoices
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
          */
@@ -4630,6 +4747,54 @@ export interface components {
              * @default false
              */
             recommended: boolean;
+        };
+        /**
+         * ChatRequestLevel
+         * @description Why a chat's agent asks its person, or would: how much the call matters.
+         * @enum {string}
+         */
+        ChatRequestLevel: "easy" | "consequences" | "admin" | "project";
+        /**
+         * ChatRequestOut
+         * @description One request of a chat's agent, or what it did, in fact's own words.
+         */
+        ChatRequestOut: {
+            allowed_by: components["schemas"]["ChatAllowance"] | null;
+            /** Ask */
+            ask: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: string;
+            /** Done */
+            done: string;
+            /** Id */
+            id: string;
+            level: components["schemas"]["ChatRequestLevel"];
+            /** Mine */
+            mine: boolean;
+            object: components["schemas"]["Thing"] | null;
+            /** Person */
+            person: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "allowed" | "denied" | "done" | "failed";
+        };
+        /** ChatRequests */
+        ChatRequests: {
+            /** Acts */
+            acts: components["schemas"]["ChatRequestOut"][];
+            /** Allow All */
+            allow_all: boolean;
+            /** Asks */
+            asks: components["schemas"]["ChatRequestOut"][];
         };
         /** ChatTokenIn */
         ChatTokenIn: {
@@ -10168,6 +10333,16 @@ export interface components {
             token: string;
         };
         /**
+         * Thing
+         * @description What an action is about, as fact names it: a task's number, a project's name, linked to its page.
+         */
+        Thing: {
+            /** Text */
+            text: string;
+            /** Url */
+            url?: string | null;
+        };
+        /**
          * TimeDay
          * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
@@ -15577,6 +15752,41 @@ export interface operations {
             };
         };
     };
+    set_allow_all_api_v1_runs__run_id__chat_allow_all_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowAll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllowAll"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_chat_choices_api_v1_runs__run_id__chat_choices_get: {
         parameters: {
             query?: never;
@@ -15625,6 +15835,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_requests_api_v1_runs__run_id__chat_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatRequests"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_request_api_v1_runs__run_id__chat_requests__request_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_answer_api_v1_runs__run_id__chat_requests__request_id__answer_get: {
+        parameters: {
+            query?: {
+                wait?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
             };
             /** @description Validation Error */
             422: {

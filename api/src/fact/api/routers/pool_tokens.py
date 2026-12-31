@@ -23,7 +23,9 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
 from fact.api.auth import pool_tokens as tokens
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import factory_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.capacity import seen
@@ -228,7 +230,16 @@ async def create_pool_token(
     return PoolTokenCreated(record=_out(created.row), token=created.token)
 
 
-@router.patch("/pools/{project}/{pool}/tokens/{token_id}", dependencies=[ADMIN])
+@router.patch(
+    "/pools/{project}/{pool}/tokens/{token_id}",
+    dependencies=[
+        ADMIN,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Rename a runner token of {}", "Renamed a runner token of {}", f" {words.ADMIN}"),
+        ),
+    ],
+)
 async def rename_pool_token(  # noqa: PLR0913, PLR0917 - the path, the body and the request
     project: str, pool: str, token_id: int, body: PoolTokenRename, request: Request, session: Session
 ) -> PoolTokenOut:
@@ -242,7 +253,19 @@ async def rename_pool_token(  # noqa: PLR0913, PLR0917 - the path, the body and 
 
 
 @router.delete(
-    "/pools/{project}/{pool}/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[ADMIN]
+    "/pools/{project}/{pool}/tokens/{token_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        ADMIN,
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Revoke a runner token of {}",
+                "Revoked a runner token of {}",
+                f"Its runner stops serving the project. {words.ADMIN}",
+            ),
+        ),
+    ],
 )
 async def revoke_pool_token(project: str, pool: str, token_id: int, request: Request, session: Session) -> Response:
     key = pool_key(project, pool)

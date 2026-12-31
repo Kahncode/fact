@@ -4,7 +4,8 @@ The audit log (`docs/spec/access.md`, Factory admins reach everything, listed no
 `record` appends one `audit_log` row for an action a person takes, in the caller's transaction (the caller commits):
 `actor` is their `users` id, and `via` is `factory_admin` when they are a factory admin with no role on the project
 acted on. A write made with an API token records the token's id and name in `detail` (`api_token`), so a program's
-action is told from the person's own. Only a person is an actor: for the service or a runner (`Viewer.user_id` None)
+action is told from the person's own, and one a chat's agent made the chat's run, its request and how it was allowed
+(`chat`); such a write is recorded even where a person's own is not (`fact.api.chat_requests.end_act`). Only a person is an actor: for the service or a runner (`Viewer.user_id` None)
 it records nothing.
 
 `record_pool` appends what fact did to a runner pool by itself (`pool_audit_log`): the pause of a runner configuration
@@ -17,7 +18,7 @@ write route is a reviewed diff.
 from dataclasses import dataclass
 from typing import Any
 
-from fact.api.auth.access import TokenGrant, Viewer
+from fact.api.auth.access import ChatActed, TokenGrant, Viewer
 from fact.core.access_models import ProjectAccess, User
 from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.enums import AuditVia
@@ -25,6 +26,8 @@ from fact.core.models import Project, Run
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+SUBJECT_MAX = 300  # `audit_log.subject`
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class Actor:
     user_id: int
     via: AuditVia | None = None
     token: TokenGrant | None = None  # the API token they acted with, None for their own session
+    acted: ChatActed | None = None  # in a chat, through its agent: which one, and how they allowed it
 
 
 async def actor_of(session: AsyncSession, viewer: Viewer, project: Project | None) -> Actor | None:
@@ -47,11 +51,11 @@ async def actor_of(session: AsyncSession, viewer: Viewer, project: Project | Non
         return None
     admin = await session.scalar(select(User.factory_admin).where(User.id == viewer.user_id))
     if not admin or project is None:
-        return Actor(viewer.user_id, token=viewer.token)
+        return Actor(viewer.user_id, token=viewer.token, acted=viewer.acted)
     role = await session.scalar(
         select(ProjectAccess.id).where(ProjectAccess.user_id == viewer.user_id, ProjectAccess.project_id == project.id)
     )
-    return Actor(viewer.user_id, None if role is not None else AuditVia.FACTORY_ADMIN, viewer.token)
+    return Actor(viewer.user_id, None if role is not None else AuditVia.FACTORY_ADMIN, viewer.token, viewer.acted)
 
 
 async def record(  # noqa: PLR0913 - the row's fields
@@ -77,6 +81,9 @@ async def record(  # noqa: PLR0913 - the row's fields
         return
     if actor.token is not None:  # a program's action, told apart from the person's own
         detail = {**(detail or {}), "api_token": {"id": actor.token.id, "name": actor.token.name}}
+    if actor.acted is not None:
+        detail = {**(detail or {}), "chat": actor.acted.detail()}
+        actor.acted.recorded.append(action)
     session.add(
         AuditEntry(
             actor=actor.user_id,

@@ -8,6 +8,7 @@ reason, and `api/tests/test_scrubbing.py` fails on a column in neither.
 # `table.column` of what agents and people wrote
 SCRUBBED = frozenset({
     "audit_log.detail",  # a person's gate note, instructions, a stop reason
+    "chat_requests.call",  # the body a chat's agent sent
     "factory_halt.reason",  # a person's reason for halting the factory
     "lost_runs.note",  # a refused restart's error
     "notifications.title",

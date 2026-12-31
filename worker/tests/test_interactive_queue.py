@@ -75,6 +75,31 @@ async def test_a_message_sent_while_the_last_turn_saves_is_taken_and_runs_once_t
     assert people == ["Plan the widget", "Plan the gizmo"]  # the replaced one never joins the conversation
 
 
+async def test_what_the_person_answered_during_a_turn_starts_one_of_its_own_before_the_queued_message() -> None:
+    turns, fakes = Turns(), Holds()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Planning, real=[getattr(turns, name) for name in REAL]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive-answered", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            hold = fakes.hold(CHECKPOINT)
+            await held(hold)
+            await act(handle, SessionActionType.SEND, "Plan the widget")
+            await act(handle, SessionActionType.SEND, "Plan the gadget")
+            await act(handle, SessionActionType.ANSWERED, "I allowed this")
+            hold.release.set()
+            await _waiting(handle, 4)
+            await act(handle, SessionActionType.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert [t.context for t in turns.specs[1:]] == ["Plan the widget", "I allowed this", "Plan the gadget"]
+    people = [m.body for m in turns.messages if m.author_type == AuthorType.PERSON]
+    assert people == ["Plan the widget", "Plan the gadget"]  # the chat shows the answer as a row of its own
+
+
 async def test_a_cancelled_message_never_runs() -> None:
     turns, fakes = Turns(), Holds()
     env = await time_skipping_env()

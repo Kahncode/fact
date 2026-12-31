@@ -34,7 +34,8 @@ function btn(label, { variant = "secondary", size = "", icon: name, after, kbd, 
  * `open`: rows of [icon, label, danger], the destructive one last, under a rule.
  */
 function moreBtn({ rows = [], open = false, sm = false, start = false, top = false, disabled } = {}) {
-  const row = ([name, label, danger]) => `${danger && rows.length > 1 ? '<div class="sep"></div>' : ""}<div class="item${danger ? " danger" : ""}">${icon(name)}${label}</div>`;
+  const row = (each) => (typeof each === "string" ? each : named(each)); // a row of its own, as HTML
+  const named = ([name, label, danger]) => `${danger && rows.length > 1 ? '<div class="sep"></div>' : ""}<div class="item${danger ? " danger" : ""}">${icon(name)}${label}</div>`;
   const place = `position:absolute;z-index:30;width:224px;${top ? "bottom" : "top"}:calc(100% + 4px);${start ? "left" : "right"}:0`;
   const menu = open ? `<div class="fx-popover fx-menu" role="dialog" aria-label="More actions" style="${place}">${rows.map(row).join("")}</div>` : "";
   return `<span style="position:relative;display:inline-flex">${btn("", { size: sm ? "icon-sm" : "icon", icon: "actions", aria: "More actions", disabled })}${menu}</span>`;

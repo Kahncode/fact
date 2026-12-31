@@ -147,6 +147,8 @@ class Session[O: BaseModel]:
     check_summary: str | None = None
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
+    # what the person allowed or denied while a turn ran (`answered`): each turn's prompt, before any queued message
+    answered: list[SessionAction] = field(default_factory=list)
     # the messages sent before the agent's first reply, which join its first turn; None once it replied, or for a
     # restored draft, whose agent already did
     early: EarlyMessages | None = None
@@ -235,13 +237,21 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     picked = action.choice if action.action == SessionActionType.SEND else None
     if picked is not None and (problem := pick_refusal(session.step, picked, session.choice, run)) is not None:
         return problem
-    if action.action == SessionActionType.CANCEL:
-        return None if session.queued is not None else "no message is queued"
+    if action.action in {SessionActionType.CANCEL, SessionActionType.ANSWERED}:
+        return _beside_refusal(session, action.action)
     if action.action == SessionActionType.SEND and session.state == SessionState.THINKING and not action.label:
         return None  # queued behind the turn
     if session.state != SessionState.WAITING:
         return f"the step is {session.state}: wait for it to finish"
     return _waiting_refusal(session, action, run)
+
+
+def _beside_refusal(session: Session, action: SessionActionType) -> str | None:
+    """Say why Cancel, or the person's answer to a request of the agent's, is not taken: neither waits for a turn."""
+    if action == SessionActionType.CANCEL:
+        return None if session.queued is not None else "no message is queued"
+    ends = session.state in {SessionState.COMMITTING, SessionState.STOPPING}
+    return f"the step is {session.state}: its session ends" if ends else None
 
 
 # what waits for the last turn's save (`fact.sdk.interactive_saves`): a message, an edit and Cancel do not

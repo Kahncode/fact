@@ -12,6 +12,7 @@ import pytest
 from fact.api.app import create_app
 from fact.api.auth import AuthClass
 from fact.api.auth.access import Action
+from fact.api.auth.chat_acts import UNDECLARED, act_of
 from fact.api.auth.guard import route_classes
 from fact.api.auth.mounting import route_policies
 from fact.api.auth.policy import PolicyType
@@ -69,6 +70,12 @@ def test_each_user_route_naming_a_project_resource_never_writes_on_a_get(setting
         assert policies[0].action in expected, f"{route.method} {route.path}"
 
 
+def test_only_a_write_route_declares_what_a_chat_may_do(settings: Settings) -> None:
+    """Nothing reads the declaration of a GET: it was meant for the route beside it, which asks without its words."""
+    reads = [route for route in _user_routes(create_app(settings)) if route.method == "GET"]
+    assert [route.path for route in reads if act_of(route.dependant) is not UNDECLARED] == []
+
+
 def _mismatched(route: Route) -> str:
     """Fill the route's path with another project's task, or a run, gate, step, project, artifact or repository that is not there."""
     params = _params(route.path)
@@ -89,6 +96,7 @@ def _mismatched(route: Route) -> str:
         "token_id": "1",
         "comparison_id": "1",
         "file_id": "nope",
+        "request_id": "nope",
         "owner": "nope",  # a repository, as `{owner}/{name}`
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)

@@ -53,7 +53,8 @@ export function MoreActions({
   const rows = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // the sheet moves the focus itself
-    if (open && !narrow) rows.current?.querySelector<HTMLElement>("a, button:enabled")?.focus();
+    if (open && !narrow)
+      rows.current?.querySelector<HTMLElement>("a, button:enabled, input:enabled")?.focus();
   }, [open, narrow]);
   const close = () => {
     setOpen(false);

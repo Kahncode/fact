@@ -19,6 +19,7 @@ const RUN_GROUPS: Record<string, RefreshGroup> = {
   conversation: "chat",
   "gate-chat": "chat",
   "chat-choices": "chat",
+  "chat-requests": "chat",
   "chat-count": "count",
   chats: "list",
   "chat-history": "list",
@@ -121,6 +122,7 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
     case "conversation": // a message recorded is its run's hint
     case "scores":
     case "chat-choices":
+    case "chat-requests": // one opened or answered is too
       return !step && third === run;
     case "task": {
       const runs = query.state.data as { id: string }[] | undefined;

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { runChoicesQuery } from "@/api/chat-choice-queries";
+import { useChatRequests } from "@/api/chat-request-queries";
 import { useConversation } from "@/api/conversation-queries";
 import { sessionQuery, useCancelQueued, usePause, useSendMessage } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
@@ -53,6 +54,7 @@ export function useSession(
   const session = useQuery(sessionQuery(id, going));
   const live = going ? session.data : undefined;
   const conversation = useConversation(runId);
+  const requests = useChatRequests(runId);
   const send = useSendMessage(id);
   // the model picker's: the chat's choices, and the person's pick, which goes with each message from the next on
   const choices = useQuery({ ...runChoicesQuery(id), enabled: going && withChoices });
@@ -106,6 +108,7 @@ export function useSession(
     session: inNoSession ? "none" : (session.data ?? (session.isError ? "unknown" : undefined)),
     messages: conversation.data,
     sent: stale || waited.length > 0,
+    asks: (requests?.asks.length ?? 0) > 0,
   });
   /** Send a message, or the answers to what the agent asked, whose words the card keeps (`useQuestions`). */
   const sendMessage = (text: string, answers: QuestionAnswer[]) => {
@@ -149,6 +152,8 @@ export function useSession(
     /** Where the chat stands, as its header and its row say it; none before it starts, and until it is read. */
     state,
     messages,
+    /** What its agent asks to do in fact, and what it did. */
+    requests,
     pending: waited,
     /** The last message sent replaced the one queued before it. */
     replaced: send.data?.replaced === true && live?.queued !== null && live?.queued !== undefined,

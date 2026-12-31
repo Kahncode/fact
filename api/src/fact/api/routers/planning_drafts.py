@@ -20,6 +20,8 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.counted_runs import last_open_or_started
@@ -71,7 +73,21 @@ async def discard(
     return discarded
 
 
-@router.post("/projects/{project}/tasks/{key:path}/draft/discard", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/draft/discard",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Discard the draft of {}",
+                "Discarded the draft of {}",
+                "Its work branch and its proposal are deleted. This cannot be undone.",
+            ),
+            own=True,
+        ),
+    ],
+)
 async def discard_draft(project: str, key: str, request: Request, session: Session) -> DraftDiscarded:
     """Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR."""
     try:

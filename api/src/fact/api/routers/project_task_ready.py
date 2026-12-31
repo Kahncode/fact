@@ -18,6 +18,8 @@ from typing import Annotated
 from fact.api import analytics_tasks, audit, run_instructions
 from fact.api.analytics import AnalyticsEvent
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
@@ -73,7 +75,15 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/ready", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/ready",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(
+            ChatLevel.CONSEQUENCES, words.says("Mark {} ready", "Marked {} ready", "fact may then start it by itself.")
+        ),
+    ],
+)
 async def mark_ready(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
@@ -110,7 +120,17 @@ class ReleaseIn(BaseModel):
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/release", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/release",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says("Release {} from its hold", "Released {} from its hold", "fact may then start it by itself."),
+            own=True,
+        ),
+    ],
+)
 async def release_task(  # noqa: PLR0913 - the route's parameters
     project: str,
     key: str,

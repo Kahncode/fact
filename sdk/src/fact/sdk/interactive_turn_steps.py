@@ -14,7 +14,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.chat_files import not_shown_note
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.enums import StepOutcome
-    from fact.core.gates import SessionPhase, SessionState
+    from fact.core.gates import SessionAction, SessionPhase, SessionState
     from fact.core.harness_protocol import SESSION_END_OUTPUT
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.core.types import StepResult
@@ -134,6 +134,20 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         session.state = SessionState.THINKING
         prompt, rules = turn_message(session.notes, asked, session.instructions)
         await self._turn(session, prompt, None, rules)
+
+    async def _answered(self, session: Session, action: SessionAction) -> None:
+        """
+        Start the agent's own turn on what the person allowed or denied, as that person (`docs/spec/chat-access.md`).
+
+        No message is recorded: the chat shows the answer as a row of its own. What the agent asked before stays open.
+        """
+        session.state = SessionState.THINKING
+        session.phase = SessionPhase.CHECKPOINTING if session.saving else SessionPhase.STARTING_AGENT
+        session.access.user_id = action.user_id
+        clock = TurnClock(workflow.now())
+        await self._settle(clock)
+        prompt, rules = turn_message(session.notes, action.text, session.instructions)
+        await self._turn(session, prompt, clock, rules)
 
     async def _fix(self, session: Session) -> None:
         """Start the agent's own turn on the check that failed after its last one (its output in the notes)."""

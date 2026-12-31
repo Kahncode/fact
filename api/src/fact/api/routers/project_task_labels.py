@@ -16,6 +16,8 @@ task only (an issue, or another internal task, is 422).
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.mirror_writes.label_write import write_labels
@@ -74,7 +76,10 @@ def label_changes(labels: tuple[str, ...], change: TaskLabelsIn) -> tuple[list[s
     return add, remove
 
 
-@router.patch("/projects/{project}/tasks/{key:path}/labels", dependencies=[project("write", by_task())])
+@router.patch(
+    "/projects/{project}/tasks/{key:path}/labels",
+    dependencies=[project("write", by_task()), chat_act(ChatLevel.EASY, words.change_labels)],
+)
 async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependencies
     project: str, key: str, body: TaskLabelsIn, *, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
@@ -98,7 +103,20 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
     return TaskOut.of(await _view(request, session, project, view.task.key))
 
 
-@router.post("/projects/{project}/tasks/{key:path}/planned", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/planned",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(
+            ChatLevel.EASY,
+            words.says(
+                "Mark {} planned",
+                "Marked {} planned",
+                f"It ignores its schedule until it is ready again. {words.AGAIN}",
+            ),
+        ),
+    ],
+)
 async def mark_planned(project: str, key: str, request: Request, session: Session) -> TaskOut:
     """Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task."""
     _check_key(key)

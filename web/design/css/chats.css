@@ -121,3 +121,10 @@
 .fx-chatpop .of, .fx-chatpop .fx-menu small.of { display: inline; font-size: 12px; font-weight: 500; color: var(--ink); }
 /* what a chat was started from, over its conversation */
 .fx-about { flex: none; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 16px; color: var(--ink-muted); } .fx-about b { font-weight: 500; color: var(--ink); } .fx-about .fx-btn { margin-left: auto; }
+/* what the agent needs allowed, in the question's place; Allow all actions while it is on, under the bar */
+.fx-ask .h a { color: var(--sage-ink); }
+.fx-allow-why { margin: 0; padding: 0 4px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.fx-allow-acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.mk-phone .fx-allow-acts .fx-btn { min-height: 44px; }
+.fx-allow-on { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-allow-on .fx-btn { margin-left: auto; }

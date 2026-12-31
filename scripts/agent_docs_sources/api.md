@@ -45,6 +45,34 @@ What each route takes and returns is in the OpenAPI schema of the factory's own 
 `GET <factory>/api/v1/version`:
 `https://raw.githubusercontent.com/Kahncode/fact/<factory_sha>/api/openapi.json`.
 
+## In a chat of fact
+
+Your chat's token acts as the person whose message you answer, on the chat's own project. fact asks them first, in the
+chat and in its own words, for whatever needs it:
+
+| What you do | It asks |
+| --- | --- |
+| Read | Never, on the chat's project |
+| Use another project of theirs, a read included | The first time in the chat |
+| A write that is easy to undo: labels, Mark planned, reading again from GitHub | The first time in the chat |
+| Any other write | Every time, unless they turned on **Allow all actions** |
+| A write whose right is *admin* below | Every time |
+| Start a run, once the chat started 10 | Every time |
+
+A call that must ask does nothing and answers 428:
+
+```json
+{"detail": {"needs_person": "<request_id>", "wait": "/api/v1/runs/<run_id>/chat/requests/<request_id>/answer", "say": "..."}}
+```
+
+1. `GET <factory><wait>` waits for the answer, up to 50 seconds a call. Call it again while `state` is `open` and `waits` is true.
+2. `allowed`: make the very same call again. It goes through once, and any change to it asks again.
+3. `denied`: go on without it.
+4. `open` with `waits` false, after 10 minutes: end your turn. The request stays, and its answer starts your next one.
+
+403 is what no chat does: make a token, answer a request, turn on Allow all actions, write in or commit the chat
+itself, or answer the gate it is about. The factory's own controls are never a chat's either.
+
 ## Answering a gate
 
 `GET <factory>/api/v1/runs/<run_id>/status` gives the open gate: `gate`, with its `gate_id`, or null for none. Answer it with a Read and write token, only with what

@@ -41,7 +41,7 @@ Why the person chooses: the token is where the agent runs, on the first project'
 
 An action nobody sorted has consequences.
 
-**Allow all actions**, in the chat's `⋯`, stops the asking for that chat, for its person alone, until they turn it off. Two things still ask:
+**Allow all actions**, in the chat's `⋯`, stops the asking for that chat, for its person alone, until they turn it off. What this or **Allow in this chat** covers of the requests already open is allowed with it. Two things still ask:
 
 - an action that needs `admin`;
 - another project, the first time.

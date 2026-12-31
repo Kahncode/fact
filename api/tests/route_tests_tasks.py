@@ -113,6 +113,21 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/chat-choices", "GET"): [
         "test_chat_choices.test_a_new_chat_starts_on_the_first_choice_a_pool_can_run_and_one_none_can_is_refused",
     ],
+    ("/api/v1/runs/{run_id}/chat/requests", "GET"): [
+        "test_chat_requests.test_only_its_person_answers_and_others_read_whom_the_chat_waits_for",
+    ],
+    ("/api/v1/runs/{run_id}/chat/requests/{request_id}", "POST"): [
+        "test_chat_requests.test_an_action_with_consequences_happens_once_after_its_person_allows_it",
+        "test_chat_requests.test_deny_lets_nothing_through_and_is_told_to_the_agent",
+        "test_chat_requests.test_only_its_person_answers_and_others_read_whom_the_chat_waits_for",
+    ],
+    ("/api/v1/runs/{run_id}/chat/requests/{request_id}/answer", "GET"): [
+        "test_chat_requests.test_the_agent_that_waits_hears_the_answer_and_is_not_told_twice",
+        "test_chat_requests.test_after_ten_minutes_the_request_stays_and_its_answer_starts_the_next_turn",
+    ],
+    ("/api/v1/runs/{run_id}/chat/allow-all", "PUT"): [
+        "test_chat_requests.test_allow_all_covers_everything_but_admin_actions_and_another_project",
+    ],
     ("/api/v1/runs/{run_id}/chat/choices", "GET"): [
         "test_chat_choices.test_a_draft_keeps_its_pick_and_refuses_another_harness_s",
     ],

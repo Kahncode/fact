@@ -3,6 +3,7 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 
 `chat_state` is the one rule, the first match first, which the open chat's header applies too (`web/src/lib/chat-state.ts`):
 
+- the chat has a request open (`fact.api.chat_requests`): `your_turn`, whatever its run does;
 - its run succeeded, which leaves a chat in the list only while its PR is open: `in_review`; it ended otherwise: `draft`;
 - nobody spoke yet in this run, or the person spoke last: `answering`;
 - the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
@@ -86,12 +87,15 @@ def _session_state(status: WorkflowStatus | None) -> ChatState:
     return "your_turn"
 
 
-def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) -> ChatState:
+def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool, asks: bool = False) -> ChatState:
     """
     Return the state of the chat whose last run is `run`, pauses aside.
 
-    `agent_spoke`: the agent or fact spoke last in it. `status`: its workflow's, None when it was not or cannot be read.
+    `asks`: its agent waits for its person to allow something. `agent_spoke`: the agent or fact spoke last in
+    it. `status`: its workflow's, None when it was not or cannot be read.
     """
+    if asks:
+        return "your_turn"
     if run.status == RunStatus.FINISHED:
         return "in_review" if run.outcome == RunOutcome.SUCCEEDED else "draft"
     return _session_state(status) if agent_spoke else "answering"

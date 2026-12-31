@@ -26,6 +26,8 @@ from typing import Annotated
 import httpx
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -165,7 +167,10 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
     return ProjectWorkflows(workflows=workflows)
 
 
-@router.put("/projects/{project}/visibility", dependencies=[project("admin", by_project())])
+@router.put(
+    "/projects/{project}/visibility",
+    dependencies=[project("admin", by_project()), chat_act(ChatLevel.CONSEQUENCES, words.change_visibility)],
+)
 async def set_project_visibility(
     project: str, body: VisibilityChange, request: Request, session: Session
 ) -> ProjectOut:
@@ -206,7 +211,20 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
     )
 
 
-@router.post("/projects/{project}/github/check", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/github/check",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Check what GitHub gives fact of {}",
+                "Checked what GitHub gives fact of {}",
+                f"Nothing changes. {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
     """
     Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token).
@@ -230,7 +248,20 @@ async def check_github_access(project: str, request: Request, session: Session) 
     )
 
 
-@router.post("/projects/{project}/labels/sync", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/labels/sync",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Create fact's labels in the repository of {}",
+                "Created fact's labels in the repository of {}",
+                f" {words.ADMIN}",
+            ),
+        ),
+    ],
+)
 async def sync_project_labels(project: str, request: Request, session: Session) -> LabelSync:
     """Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues)."""
     row = await project_or_404(session, project)

@@ -22,6 +22,8 @@ from typing import Annotated
 
 from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import home_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
@@ -137,7 +139,16 @@ async def get_onboarding(project: str, request: Request, session: Session) -> On
     return await _onboarding(request, session, row)
 
 
-@router.post("/projects/{project}/onboarding/check", dependencies=[USER, project("write", by_project())])
+@router.post(
+    "/projects/{project}/onboarding/check",
+    dependencies=[
+        USER,
+        project("write", by_project()),
+        chat_act(
+            ChatLevel.EASY, words.says("Check the setup of {} again", "Checked the setup of {} again", words.AGAIN)
+        ),
+    ],
+)
 async def check_onboarding(project: str, request: Request, session: Session) -> Onboarding:
     """Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again)."""
     row = await project_or_404(session, project)

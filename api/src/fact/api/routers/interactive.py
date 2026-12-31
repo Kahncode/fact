@@ -13,6 +13,8 @@ from typing import Annotated, Any
 
 from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.chat_tokens import note_writer
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_run
@@ -38,6 +40,7 @@ from fact.core.gates import (
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi.params import Depends as DependsParam
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import (
@@ -99,7 +102,19 @@ async def act(request: Request, session: AsyncSession, run_id: str, action: Sess
     return run, ack
 
 
-@router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])
+def _own(ask: str, done: str, detail: str) -> DependsParam:
+    """Declare an action on a chat: a chat's agent asks each time, and never takes it on its own chat."""
+    return chat_act(ChatLevel.CONSEQUENCES, words.says(ask, done, detail), own=True)
+
+
+@router.post(
+    "/runs/{run_id}/session/messages",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("Write in the chat of {}", "Wrote in the chat of {}", words.WRITTEN),
+    ],
+)
 async def send_message(run_id: str, body: MessageIn, request: Request, session: Session) -> Sent:
     """
     Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
@@ -131,7 +146,14 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     return Sent(**touched.model_dump(), queued=ack.queued, replaced=ack.replaced)
 
 
-@router.post("/runs/{run_id}/session/cancel", dependencies=[USER, project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/session/cancel",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("Cancel the message queued in the chat of {}", "Canceled the message queued in the chat of {}", ""),
+    ],
+)
 async def cancel_queued(run_id: str, request: Request, session: Session) -> Touched:
     """Drop the message queued behind the running turn: it never runs. 409 when none is queued."""
     action = SessionAction(action=SessionActionType.CANCEL, author=await author_of(request, session))
@@ -140,7 +162,14 @@ async def cancel_queued(run_id: str, request: Request, session: Session) -> Touc
     return await touch(session, run)
 
 
-@router.put("/runs/{run_id}/session/output", dependencies=[USER, project("write", by_run())])
+@router.put(
+    "/runs/{run_id}/session/output",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("Edit the plan of the chat of {}", "Edited the plan of the chat of {}", words.WRITTEN),
+    ],
+)
 async def edit_output(run_id: str, body: OutputIn, request: Request, session: Session) -> Touched:
     """
     Replace the step's current output with the person's edit (a card edited in the planning view).
@@ -154,7 +183,14 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/session/apply",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("Apply the output of {}", "Applied the output of {}", ""),
+    ],
+)
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
     action = SessionAction(action=SessionActionType.APPLY, author=await author_of(request, session))
@@ -163,7 +199,18 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/session/commit", dependencies=[USER, project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/session/commit",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own(
+            "Commit the plan of the chat of {}",
+            "Committed the plan of the chat of {}",
+            "Its spec lands and its tasks are written.",
+        ),
+    ],
+)
 async def commit(run_id: str, request: Request, session: Session) -> Touched:
     """
     Commit a planning session's plan: land its spec, write its tasks, end the run (`planning-sessions.md`, Proposal and commit).
@@ -178,7 +225,14 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/session/pause", dependencies=[USER, project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/session/pause",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("Pause the chat of {}", "Paused the chat of {}", ""),
+    ],
+)
 async def pause(run_id: str, request: Request, session: Session) -> Touched:
     """
     Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).
@@ -192,7 +246,14 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
+@router.post(
+    "/runs/{run_id}/session/finish",
+    dependencies=[
+        USER,
+        project("write", by_run()),
+        _own("End the conversation of {}", "Ended the conversation of {}", "Its run goes on with the last output."),
+    ],
+)
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionType.FINISH, author=await author_of(request, session))

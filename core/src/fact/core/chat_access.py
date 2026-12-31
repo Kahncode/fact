@@ -1,5 +1,5 @@
 """
-How a chat's agent reads its project in fact (`docs/spec/chat-access.md`): where its token is in the workspace.
+How a chat's agent reads and acts in fact (`docs/spec/chat-access.md`): where its token is in the workspace.
 
 `place_chat_access` writes `CURL_CONFIG`, a curl config file with the authorization header, before each turn, beside
 the clones and in none of them. Its input names the person, never the token: the value goes from the API to the worker

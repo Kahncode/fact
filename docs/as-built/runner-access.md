@@ -91,7 +91,7 @@ A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/
 
 ## A chat's token
 
-`POST /api/v1/runner/runs/{run_id}/chat-token` answers the [token a chat's agent reads fact with](auth.md#a-chats-token), for the person the runner names: the one whose message the turn answers.
+`POST /api/v1/runner/runs/{run_id}/chat-token` answers the [token a chat's agent uses fact with](chat-access.md#a-chats-token), for the person the runner names: the one whose message the turn answers.
 
 - 403 for a runner that does not serve the run's pool, for the factory's own credential, and for a person who wrote nothing in the chat;
 - 409 for a run that is no open chat, and on a factory without accounts.

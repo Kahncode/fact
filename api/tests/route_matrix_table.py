@@ -7,6 +7,34 @@ too (`test_route_matrix`).
 
 from route_matrix_oracle import Rule
 
+# What no chat's token does, on any project; with `CHAT_ITSELF`, on the chat's own run, task or gate alone
+CHAT_NEVER = {
+    ("POST", "/api/v1/notifications/{notification_id}/read"),
+    ("POST", "/api/v1/projects/{project}/chat/files"),
+    ("DELETE", "/api/v1/projects/{project}/chat/files/{file_id}"),
+    ("POST", "/api/v1/projects/{project}/chat/prepare"),
+    ("POST", "/api/v1/runs/{run_id}/chat/read"),
+    ("POST", "/api/v1/runs/{run_id}/chat/requests/{request_id}"),
+    ("PUT", "/api/v1/runs/{run_id}/chat/allow-all"),
+}
+CHAT_ITSELF = {
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/draft/discard"),
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/drop"),
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/plan"),
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/release"),
+    ("POST", "/api/v1/runs/{run_id}/ending/change"),
+    ("POST", "/api/v1/runs/{run_id}/ending/start"),
+    ("POST", "/api/v1/runs/{run_id}/instructions"),
+    ("POST", "/api/v1/runs/{run_id}/session/apply"),
+    ("POST", "/api/v1/runs/{run_id}/session/cancel"),
+    ("POST", "/api/v1/runs/{run_id}/session/commit"),
+    ("POST", "/api/v1/runs/{run_id}/session/finish"),
+    ("POST", "/api/v1/runs/{run_id}/session/messages"),
+    ("POST", "/api/v1/runs/{run_id}/session/pause"),
+    ("PUT", "/api/v1/runs/{run_id}/session/output"),
+    ("POST", "/api/v1/runs/{run_id}/stop"),
+}
+
 TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/account/api-tokens"): Rule.ACCOUNT,
     ("POST", "/api/v1/account/api-tokens"): Rule.ACCOUNT,
@@ -180,6 +208,10 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/projects/{project}/benchmarks/tasks/{key:path}"): Rule.WRITE,
     ("GET", "/api/v1/projects/{project}/benchmarks/tasks/{key:path}/points"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/chat/read"): Rule.WRITE,
+    ("GET", "/api/v1/runs/{run_id}/chat/requests"): Rule.ANON_READ,
+    ("POST", "/api/v1/runs/{run_id}/chat/requests/{request_id}"): Rule.WRITE,
+    ("GET", "/api/v1/runs/{run_id}/chat/requests/{request_id}/answer"): Rule.READ,
+    ("PUT", "/api/v1/runs/{run_id}/chat/allow-all"): Rule.WRITE,
     ("GET", "/api/v1/runs/{run_id}/chat/choices"): Rule.READ,
     ("GET", "/api/v1/runs/{run_id}/session"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/session/apply"): Rule.WRITE,

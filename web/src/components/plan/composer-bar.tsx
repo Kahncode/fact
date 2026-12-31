@@ -12,13 +12,15 @@ import { currentChoice, type ModelPick } from "@/lib/model-choice";
 import { useNarrow, useNarrowChat } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
-// The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
+// The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Allow all actions, Pause, then
 // Discard), the model picker, Attach files and Dictate at its left, then Send and the commit at its right. On a narrow
 // window Attach files, Dictate, the session's main action and Send, its icon alone, stay in view, and the others are in
 // the `⋯` sheet, Discard last; the chat's model is there alone (Change model). A choice's two buttons take a row under
 // the bar.
 
 export interface ComposerActions {
+  /** Allow all actions, in a chat whose agent may act in fact. */
+  allow?: ReactNode;
   discard?: ReactNode;
   pause?: ReactNode;
   /** The model picker's choices and pick; none while an action runs, or in a chat that offers no choice. */
@@ -41,6 +43,7 @@ interface SendState {
 }
 
 function NarrowBar({
+  allow,
   discard,
   pause,
   model,
@@ -55,7 +58,8 @@ function NarrowBar({
 }: ComposerActions & SendState) {
   const { banner, hint } = useAllowed();
   const thumb = useNarrow(); // a thumb's 44 px, or the popup's 36 px
-  const more = Boolean(discard) || Boolean(pause) || Boolean(model && currentChoice(model));
+  const more =
+    Boolean(allow) || Boolean(discard) || Boolean(pause) || Boolean(model && currentChoice(model));
   return (
     <>
       <div
@@ -66,6 +70,7 @@ function NarrowBar({
       >
         {more && (
           <MoreActions align="start" side="top">
+            {allow}
             {pause}
             {model && <ModelPicker {...model} />}
             {discard}
@@ -103,11 +108,12 @@ function NarrowBar({
 export function ComposerBar(props: ComposerActions & SendState) {
   const narrow = useNarrowChat();
   if (narrow) return <NarrowBar {...props} />;
-  const { discard, pause, model, beside, after, sendable, sending, sendPrimary } = props;
+  const { allow, discard, pause, model, beside, after, sendable, sending, sendPrimary } = props;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {Boolean(discard ?? pause) && (
+      {(Boolean(allow) || Boolean(discard ?? pause)) && (
         <MoreActions align="start" side="top">
+          {allow}
           {pause}
           {discard}
         </MoreActions>

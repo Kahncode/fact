@@ -50,6 +50,7 @@ test("a message recorded shows in its open chat within 2 seconds: planning, a ga
   const { reads } = await page([
     { key: ["runs", "conversation", "r1"] },
     { key: ["runs", "session", "r1"] },
+    { key: ["runs", "chat-requests", "r1"] },
     { key: ["runs", "gate-chat", "gated", "g-1"], data: { run_id: "r1", running: true } },
     { key: ["runs", "gate-chat", "gated", "g-2"], data: { run_id: null, running: false } }, // it may just have started
     { key: ["runs", "gate-chat", "gated", "g-3"], data: { run_id: "r9", running: true } },
@@ -60,7 +61,7 @@ test("a message recorded shows in its open chat within 2 seconds: planning, a ga
   runHint("r1");
   await pass(2_000);
 
-  expect(reads()).toEqual([1, 1, 1, 1, 0, 0, 1]);
+  expect(reads()).toEqual([1, 1, 1, 1, 1, 0, 0, 1]);
 });
 
 test("a run hint reads the open task's page only for a run of that task, and no other project's lists", async () => {

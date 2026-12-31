@@ -73,6 +73,32 @@ test("its body is formatted and its button starts a planning chat with its messa
   expect(sent).toEqual([MESSAGE]);
 });
 
+test("read, it stays open while the rest of the inbox is still read again", async () => {
+  const told = notice();
+  serve([told]);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let resolved = false;
+  server.use(
+    http.get("/api/v1/problems-to-fix", async ({ response }) => {
+      if (resolved) await held; // read again after the item, it answers last
+      return response(200).json([]);
+    }),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ response }) => {
+      resolved = true;
+      Object.assign(told, { resolved_at: "2026-11-29T10:00:00Z" });
+      return response(200).json({ ...told });
+    }),
+  );
+  renderWithRouter(asSignedIn("write", <OpenInbox item={5} home />));
+
+  await screen.findByText("Nothing in your inbox"); // it left the list
+  expect(screen.getByRole("complementary", { name: "Inbox item" })).toBeInTheDocument();
+  release();
+});
+
 test("pressed again, its button opens the chat already open with its message, sending nothing", async () => {
   serve([notice()]);
   const sent = serveSessionStart("fact:demo/plan-8");

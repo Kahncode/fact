@@ -16,6 +16,7 @@ from fact.api.auth import RUNNER, USER
 from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import require_run_pool
+from fact.api.chat_answered import tell_answered
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.lookups import run_or_404
@@ -27,6 +28,7 @@ from fact.core.chat_files import ANY_TYPE, PAGE_TYPE, PICTURE_TYPES, SVG_TYPE, T
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
+from fact.core.enums import RunTrigger
 from fact.core.models import Run
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
@@ -106,6 +108,8 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
         await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
         await session.commit()
         background.add_task(deliver_soon, request.app.state)
+        if body.author_type != AuthorType.PERSON and run.trigger == RunTrigger.PLAN:  # its turn waits for no answer now
+            background.add_task(tell_answered, request.app.state, run_id, replied=True)
     return _out(row, deleted_at)
 
 

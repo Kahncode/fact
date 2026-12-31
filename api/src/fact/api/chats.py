@@ -22,12 +22,13 @@ newer than the reader's last opening of it (`mark_read`). A reader who is no per
 project, the service) has read nothing and has nothing unread: every chat reads `unread` false.
 
 `count_your_turn` counts the list's `your_turn` chats, for the badges of the Chats tabs, without loading the list: the
-open runs, who spoke last in each and, as the list does, what its session is doing.
+open runs, who spoke last in each, which chats have a request open and, as the list does, what its session is doing.
 """
 
 from datetime import datetime
 from typing import Any
 
+from fact.api.chat_requests import has_request, open_chats
 from fact.api.chat_rule import open_chat
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
 from fact.api.chat_states import WORKING, chat_state, read_statuses
@@ -43,24 +44,24 @@ from fact.core.pool_pause import RunPause
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.tasks import gate_of_chat, results_chat_of
 from fastapi import Request
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 LINE_CHARS = 300  # of the last message a row shows: its first lines
 
 
-async def _open_runs(session: AsyncSession, projects: frozenset[int] | None, *, only_open: bool = False) -> list[Run]:
+async def _open_runs(session: AsyncSession, projects: frozenset[int] | None, *, may_wait: bool = False) -> list[Run]:
     """
     Return the last run of each unsettled chat of `projects` (None: every project), by `fact.api.chat_rule.open_chat`.
 
-    `only_open`: of those, the runs still open, the only ones whose chat can wait on a person.
+    `may_wait`: of those, the ones that can wait on a person: their run is open, or a request of their agent's is.
     """
     query = select(Run).where(open_chat())
     if projects is not None:
         query = query.where(Run.project_id.in_(projects))
-    if only_open:
-        query = query.where(Run.status.in_(OPEN_RUN_STATUSES))
+    if may_wait:
+        query = query.where(or_(Run.status.in_(OPEN_RUN_STATUSES), has_request()))
     return list(await session.scalars(query))
 
 
@@ -147,7 +148,10 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
     spoke = {run.id for run in runs if _agent_spoke(run, messages.get((run.project_id, run.task_key.lower())))}
     waiting = [run for run in runs if run.status != RunStatus.FINISHED and run.id in spoke]
     statuses = await read_statuses(request.app.state.temporal, session, waiting)
-    states = {run.id: chat_state(run, statuses.get(run.id), agent_spoke=run.id in spoke) for run in runs}
+    asks = await open_chats(session, runs)
+    states = {
+        run.id: chat_state(run, statuses.get(run.id), agent_spoke=run.id in spoke, asks=run.id in asks) for run in runs
+    }
     pauses, fact_prs = await _pauses(request, session, states), await _fact_prs_alone(session, runs)
     chats = []
     for run in runs:
@@ -199,11 +203,13 @@ async def _agent_spoke_last(session: AsyncSession, runs: list[Run]) -> list[Run]
 
 async def count_your_turn(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> ChatCount:
     """Count the chats `list_chats` gives as `your_turn`, reading only what tells them."""
-    runs = await _open_runs(session, projects, only_open=True)
+    chats = await _open_runs(session, projects, may_wait=True)
+    asks = await open_chats(session, chats)  # a draft's too
+    runs = [run for run in chats if run.status in OPEN_RUN_STATUSES and run.id not in asks]
     waiting = await _agent_spoke_last(session, runs)
     statuses = await read_statuses(request.app.state.temporal, session, waiting)
     states = [chat_state(run, statuses.get(run.id), agent_spoke=True) for run in waiting]
-    return ChatCount(your_turn=states.count("your_turn"))
+    return ChatCount(your_turn=states.count("your_turn") + len(asks))
 
 
 async def mark_read(session: AsyncSession, user_id: int, task_key: str) -> None:

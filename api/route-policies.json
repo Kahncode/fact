@@ -9,31 +9,36 @@
     "method": "POST",
     "path": "/api/v1/account/api-tokens",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/account/api-tokens/{api_token_id}",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "POST",
     "path": "/api/v1/account/devices",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/account/devices/{device_id}",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "PUT",
     "path": "/api/v1/account/devices/{device_id}",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -51,19 +56,22 @@
     "method": "DELETE",
     "path": "/api/v1/account/views/{view_id}",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "PUT",
     "path": "/api/v1/account/views/{view_id}",
     "class": "user",
-    "policy": "account"
+    "policy": "account",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/admin/halt",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -75,13 +83,15 @@
     "method": "PUT",
     "path": "/api/v1/admin/halt",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/runs/stop",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "POST",
@@ -117,7 +127,8 @@
     "method": "POST",
     "path": "/api/v1/auth/logout",
     "class": "user",
-    "policy": "signed_in(stale)"
+    "policy": "signed_in(stale)",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -129,7 +140,8 @@
     "method": "POST",
     "path": "/api/v1/auth/session",
     "class": "user",
-    "policy": "signed_in"
+    "policy": "signed_in",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -177,7 +189,8 @@
     "method": "POST",
     "path": "/api/v1/invitations",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -207,7 +220,8 @@
     "method": "POST",
     "path": "/api/v1/notifications/{notification_id}/read",
     "class": "user",
-    "policy": "listed"
+    "policy": "listed",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -225,31 +239,36 @@
     "method": "DELETE",
     "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "user",
-    "policy": "pool_writer"
+    "policy": "pool_writer",
+    "chat": "admin"
   },
   {
     "method": "PUT",
     "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "pool",
-    "policy": "pool_writer"
+    "policy": "pool_writer",
+    "chat": "admin"
   },
   {
     "method": "POST",
     "path": "/api/v1/pools/{project}/{pool}/tokens",
     "class": "user",
-    "policy": "project(admin, by_project(project), session)"
+    "policy": "project(admin, by_project(project), session)",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "PATCH",
     "path": "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -285,13 +304,15 @@
     "method": "POST",
     "path": "/api/v1/projects",
     "class": "user",
-    "policy": "home_admin"
+    "policy": "home_admin",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/projects/{project}",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -309,7 +330,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/benchmarks",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -321,13 +343,15 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/benchmarks/run",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -345,13 +369,15 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/budget/lift",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/catch-up",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "easy"
   },
   {
     "method": "GET",
@@ -381,19 +407,22 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/chat/files",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "never"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/projects/{project}/chat/files/{file_id}",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "never"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/chat/prepare",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -423,7 +452,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/comparisons",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -435,7 +465,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -447,7 +478,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/stop",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -465,19 +497,22 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/analyze",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/runs",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -501,7 +536,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/labels/sync",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -519,7 +555,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/onboarding/check",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "easy"
   },
   {
     "method": "GET",
@@ -531,13 +568,15 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/pause",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/planning-sessions",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -549,7 +588,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -573,7 +613,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -603,7 +644,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/scorers/{name}/score",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(write, by_project(project))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -621,7 +663,8 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/task-comparison",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -651,25 +694,29 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/draft/discard",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/drop",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "PATCH",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/labels",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "easy"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/plan",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
@@ -681,25 +728,29 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/planned",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "easy"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/ready",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/release",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/sync",
     "class": "user",
-    "policy": "project(write, by_task(key))"
+    "policy": "project(write, by_task(key))",
+    "chat": "easy"
   },
   {
     "method": "GET",
@@ -711,7 +762,8 @@
     "method": "PUT",
     "path": "/api/v1/projects/{project}/visibility",
     "class": "user",
-    "policy": "project(admin, by_project(project))"
+    "policy": "project(admin, by_project(project))",
+    "chat": "admin"
   },
   {
     "method": "GET",
@@ -927,7 +979,8 @@
     "method": "POST",
     "path": "/api/v1/runs",
     "class": "user",
-    "policy": "project(write, by_start(project, task_key))"
+    "policy": "project(write, by_start(project, task_key))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -942,6 +995,13 @@
     "policy": "runner(run)"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/chat/allow-all",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))",
+    "chat": "never"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/chat/choices",
     "class": "user",
@@ -951,7 +1011,27 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/chat/read",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "never"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/chat/requests",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/chat/requests/{request_id}",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))",
+    "chat": "never"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/chat/requests/{request_id}/answer",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
   },
   {
     "method": "GET",
@@ -963,13 +1043,15 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/ending/change",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/ending/start",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "PUT",
@@ -981,7 +1063,8 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}",
     "class": "user",
-    "policy": "project(write, by_gate(gate_id, run_id))"
+    "policy": "project(write, by_gate(gate_id, run_id))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -999,7 +1082,8 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/instructions",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "PUT",
@@ -1065,43 +1149,50 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/apply",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/cancel",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/commit",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/finish",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/messages",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/session/output",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/pause",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "POST",
@@ -1131,7 +1222,8 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/stop",
     "class": "user",
-    "policy": "project(write, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))",
+    "chat": "consequences"
   },
   {
     "method": "GET",
@@ -1143,13 +1235,15 @@
     "method": "POST",
     "path": "/api/v1/scheduler/off",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "POST",
     "path": "/api/v1/scheduler/on",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "GET",
@@ -1161,7 +1255,8 @@
     "method": "POST",
     "path": "/api/v1/scheduler/run-next",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "factory_admin",
+    "chat": "never"
   },
   {
     "method": "GET",

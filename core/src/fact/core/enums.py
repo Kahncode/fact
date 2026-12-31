@@ -231,3 +231,29 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.BUDGET_REACHED: NotificationSeverity.WARNING,
     NotificationType.BUDGET_WARNING: NotificationSeverity.WARNING,
 }
+
+
+class ChatRequestLevel(StrEnum):
+    """Why a chat's agent asks its person, or would: how much the call matters."""
+
+    EASY = "easy"  # easy to undo: once allowed, it asks no more in that chat
+    CONSEQUENCES = "consequences"  # asks every time, unless Allow all actions is on
+    ADMIN = "admin"  # needs the project's `admin`: asks every time, whatever else was allowed
+    PROJECT = "project"  # the first use of another project in the chat
+
+
+class ChatRequestState(StrEnum):
+    OPEN = "open"  # waits for its person
+    DENIED = "denied"
+    ALLOWED = "allowed"  # the agent may make the call, once
+    ACTING = "acting"  # the call was let through, and has not ended (or the API stopped during it)
+    DONE = "done"
+    FAILED = "failed"  # let through, and the route refused it or failed
+
+
+class ChatAllowance(StrEnum):
+    """How a chat's action was allowed, for its row in the chat and the audit log."""
+
+    ONCE = "once"  # this very call
+    CHAT = "chat"  # that action, or that project, in this chat
+    ALLOW_ALL = "allow_all"  # Allow all actions was on

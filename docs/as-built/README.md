@@ -190,6 +190,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 - [API](api.md): app start, route conventions, runs, steps and outputs, the published snapshot.
 - [Auth](auth.md): route classes and policies, sign-in, access to projects, public projects, the audit log.
+- [A chat's access to fact](chat-access.md): a chat's token, what its agent asks its person first, the requests and their answers.
 - [Runner credentials](runner-access.md): pool tokens, run tokens, Temporal namespaces and JWTs, GitHub's OIDC.
 - [Projects](projects.md): the registry, pause and delete, visibility, setup checks.
 - [Onboarding](onboarding.md): from New project to an active project.

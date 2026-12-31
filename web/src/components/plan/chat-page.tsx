@@ -11,6 +11,7 @@ import { GoingComposer } from "@/components/plan/going-composer";
 import { PlanHeader } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
+import { requestRows } from "@/components/plan/request-rows";
 import { RestingComposer } from "@/components/plan/resting-composer";
 import { CommitButton } from "@/components/plan/session-actions";
 import { useActionRows } from "@/components/plan/use-action-rows";
@@ -114,7 +115,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
           paused={session.state === "paused" ? run?.paused : undefined}
           cancelling={session.cancel.isPending}
           onCancel={session.onCancel}
-          rows={[...action.rows, ...own.rows]}
+          rows={[...action.rows, ...own.rows, ...requestRows(session.requests?.acts ?? [])]}
           tail={
             <>
               {action.refused}
@@ -147,6 +148,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
               source={source}
               rest={rest}
               asked={session.asked}
+              requests={session.requests}
               reading={session.reading}
               buttons={buttons}
               refusal={answer?.error ?? null}

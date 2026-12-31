@@ -9,6 +9,7 @@ import { PlanRedBranch } from "@/components/home/plan-red-branch";
 import { CHAT, KEY as RESULTS_KEY, said } from "@/components/results-chat/results-chat.fixtures";
 import { ResultsChatButton } from "@/components/results-chat/results-chat-button";
 import { RUN, SESSION, STARTED, TASK } from "@/routes/plan.fixtures";
+import { noRequests } from "@/test/chat-requests";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -47,6 +48,7 @@ function serveRun(messages: Schemas["MessageOut"][] = []) {
         joins_turn: true,
       }),
     ),
+    noRequests,
     http.get("/api/v1/runs/{run_id}/conversation", ({ response }) => response(200).json(messages)),
   );
 }

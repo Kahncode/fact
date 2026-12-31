@@ -3,6 +3,7 @@
 from http import HTTPStatus
 
 from fact.api.auth.access import Action, Principal, Viewer, can, is_factory_admin
+from fact.api.auth.chat_gate import require_project
 from fact.api.auth.guard import SIGNED_OUT, unauthorized
 from fact.api.auth.resolvers import find_project, not_found
 from fact.core.pools import pool_key
@@ -36,6 +37,8 @@ async def _pool_writer(request: Request, viewer: Viewer) -> None:
     if viewer.principal is Principal.ANONYMOUS:
         raise unauthorized(SIGNED_OUT)
     if viewer.principal is Principal.USER:
+        if found is not None:
+            await require_project(request, viewer, found)
         if found is None or not can(viewer, found, Action.READ):
             raise not_found()
         if can(viewer, found, Action.ADMIN):

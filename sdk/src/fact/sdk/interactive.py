@@ -126,7 +126,7 @@ class InteractiveSteps(InteractiveCommitSteps):
                 if action.action == SessionActionType.PAUSE:
                     await self._pause(session)
                     continue
-                await self._send(session, action)
+                await (self._answered if action.action == SessionActionType.ANSWERED else self._send)(session, action)
         finally:
             await self._drain()  # a stop during the last turn's save: its push ends first
             self._session = None
@@ -218,10 +218,13 @@ class InteractiveSteps(InteractiveCommitSteps):
         """
         Return the person's next action, or None for the agent's own turn (`fix_due`, `title_due` of `Session`).
 
-        The message queued during the last turn comes at once. Otherwise the session waits for the person while the
+        What the person answered to a request of the agent's during the last turn comes first, then the message queued,
+        at once. Otherwise the session waits for the person while the
         last turn's save ends: an action sent meanwhile comes at once (a message's turn waits for the save), and a
         fix starts once it ended, unless the person wrote first.
         """
+        if session.answered:
+            return session.answered.pop(0)
         if (queued := session.take_queued()) is not None:
             return queued
         session.state = SessionState.WAITING

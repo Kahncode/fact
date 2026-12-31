@@ -54,7 +54,7 @@ async def _require_serving(request: Request, session: AsyncSession, run: Run) ->
 
 @router.post("/runner/runs/{run_id}/chat-token", dependencies=[RUNNER, runner(run=True)])
 async def issue_chat_token(run_id: str, body: ChatTokenIn, request: Request, session: Session) -> ChatTokenOut:
-    """Answer the token of the person whose message the chat's turn answers; it only reads the chat's project."""
+    """Answer the token of the person whose message the chat's turn answers; it asks them before it writes."""
     run = await run_or_404(session, run_id)
     await _require_serving(request, session, run)
     if run.trigger != RunTrigger.PLAN or run.status not in OPEN_RUN_STATUSES:

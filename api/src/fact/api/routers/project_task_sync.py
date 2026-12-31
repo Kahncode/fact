@@ -13,6 +13,8 @@ It reads the project's config to name the repository, and nothing else.
 
 from fact.api import audit
 from fact.api.auth import USER
+from fact.api.auth import chat_words as words
+from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.lookups import project_or_404, ref_or_404
@@ -38,7 +40,13 @@ class TaskSynced(BaseModel):
     mirrored: bool  # False: the tracker has no such issue now (it left the mirror)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/sync", dependencies=[project("write", by_task())])
+@router.post(
+    "/projects/{project}/tasks/{key:path}/sync",
+    dependencies=[
+        project("write", by_task()),
+        chat_act(ChatLevel.EASY, words.says("Read {} again from GitHub", "Read {} again from GitHub", words.AGAIN)),
+    ],
+)
 async def sync_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskSynced:
@@ -57,7 +65,18 @@ class ComparisonAsked(BaseModel):
     repo: str  # the task repository the next sync pass compares
 
 
-@router.post("/projects/{project}/task-comparison", dependencies=[project("admin", by_project())])
+@router.post(
+    "/projects/{project}/task-comparison",
+    dependencies=[
+        project("admin", by_project()),
+        chat_act(
+            ChatLevel.CONSEQUENCES,
+            words.says(
+                "Compare the tasks of {} with GitHub", "Asked to compare the tasks of {} with GitHub", words.ADMIN
+            ),
+        ),
+    ],
+)
 async def ask_task_comparison(project: str, request: Request, session: Session) -> ComparisonAsked:
     """Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs."""
     await ref_or_404(session, project, onboarding=False)

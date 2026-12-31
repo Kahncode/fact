@@ -46,8 +46,8 @@ class ApiToken(Base):
     `write` lets it do more than read, `admin` carries its person's admin rights (`docs/spec/access.md`, API tokens).
     It ends at `expires_at`; a revoked one stays, refused, and is listed no more.
 
-    With `run_id` it is a chat's (`fact.api.auth.chat_tokens`): made by fact for its person in that run, it only reads,
-    reaches the run's project alone, ends with the run and is never listed.
+    With `run_id` it is a chat's (`fact.api.auth.chat_tokens`): made by fact for its person in that run, it asks them
+    before it writes or reaches another project than the run's, ends with the run and is never listed.
     """
 
     __tablename__ = "api_tokens"

@@ -1,8 +1,8 @@
 """
-A chat's API tokens (`docs/spec/chat-access.md`): how its agent reads the chat's project as the person who writes to it.
+A chat's API tokens (`docs/spec/chat-access.md`): how its agent acts in fact as the person who writes to it.
 
-A row of `api_tokens` with its run (`run_id`): it only reads, without Admin, and reaches the run's project alone
-(`fact.api.auth.api_tokens.narrow`). The chat's runner asks for the token of the person each turn answers
+A row of `api_tokens` with its run (`run_id`): it reads and writes as its person on the chat's projects alone
+(`fact.api.auth.api_tokens.narrow`), and asks them before it acts (`fact.api.auth.chat_gate`). The chat's runner asks for the token of the person each turn answers
 (`fact.api.routers.chat_tokens`), whom the API itself saw write there (`ChatWriter`, or who started the run).
 
 Each person has one per run. Its value is not random but derived from the API's own secret, the run and the person, so
@@ -64,7 +64,7 @@ async def issue(
             run_id=run_id,
             name=NAME,
             token_hash=token_hash(value),
-            write=False,
+            write=True,
             admin=False,
             created_at=now,
             expires_at=expires,
