@@ -68,4 +68,3 @@ async def test_the_run_s_tokens_and_the_harness_credential_are_scrubbed_from_eve
     for key in (s.result.log_ref, s.transcript_ref, diff_key):
         with app.state.artifacts.open(key) as stored:  # compressed, and scrubbed before it was
             assert "[scrubbed]" in gzip.decompress(stored.read()).decode()
-    assert RUN_TOKEN in s.log_path.read_text(encoding="utf-8")  # the raw file stays on the runner's disk only

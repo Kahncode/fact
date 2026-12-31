@@ -103,6 +103,6 @@ async def test_access_letting_anyone_in_fails_the_matrix(seeded: Seeded, monkeyp
     monkeypatch.setattr(policy_module, "can", lambda *_args: True)
     loose = await mismatches(seeded, "GET", "/api/v1/runs/{run_id}")
     hidden = {(who, name) for who in [*ANYONE, Who.USER, Who.TOKEN_OPERATOR] for name in [PRIVATE, INTERNAL]}
-    roled = [Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.TOKEN_READ, Who.TOKEN_MEMBER]
+    roled = [Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.TOKEN_READ, Who.TOKEN_MEMBER, Who.TOKEN_CHAT]
     no_role_counts = {(who, INTERNAL) for who in roled}
     assert {(cell.who, cell.project) for cell in loose} == hidden | no_role_counts

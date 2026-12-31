@@ -42,7 +42,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `audit_log` | One row per action a person took, never updated. The service and runners record none. |
 | `pool_audit_log` | One row per pause fact itself set on a runner pool, never updated. |
 | `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-access.md)). |
-| `api_tokens` | A person's API tokens, stored only as hashes; a revoked one is kept ([API tokens](auth.md#api-tokens)). |
+| `api_tokens` | A person's API tokens, stored only as hashes; a revoked one is kept ([API tokens](auth.md#api-tokens)). One with a `run_id` is [a chat's](auth.md#a-chats-token). |
+| `chat_writers` | Who sent a message in a chat's run, one row per run and person; who started it is on the run. Their tokens are those its runner may ask for ([a chat's token](runner-access.md#a-chats-token)). |
 
 ### Runs
 

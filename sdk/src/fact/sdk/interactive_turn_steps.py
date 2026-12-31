@@ -64,7 +64,9 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         message_at = None if clock is None else clock.message_at
-        turn = Turn(turns.turn_schema(step.output), step.writes, message_at, session.early, session.attached)
+        turn = Turn(
+            turns.turn_schema(step.output), step.writes, message_at, session.early, session.attached, session.access
+        )
         try:
             result = await self._agent_turn(session, prompt, message, turn, rules)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again

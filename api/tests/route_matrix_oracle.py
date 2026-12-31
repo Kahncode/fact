@@ -15,7 +15,7 @@ visitor reads a public one.
 from enum import StrEnum
 
 from route_matrix_client import PEOPLE, Outcome, Who
-from route_matrix_seed import API_TOKENS
+from route_matrix_seed import API_TOKENS, CHAT_TOKEN
 
 PASS, UNAUTHORIZED, FORBIDDEN, NOT_FOUND = Outcome.PASS, Outcome.UNAUTHORIZED, Outcome.FORBIDDEN, Outcome.NOT_FOUND
 
@@ -35,7 +35,7 @@ class Rule(StrEnum):
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused
     RUNNER = "runner"  # a runner of any pool, or the factory
     POOL_TOKEN = "pool_token"  # noqa: S105 - a rule, no secret: a runner of any pool, never the factory
-    PROJECT_POOL = "project_pool"  # as POOL_TOKEN, and of the path's project
+    PROJECT_POOL = "project_pool"  # as POOL_TOKEN, and of the path's project or its run's pool
     POOL_RUNNER = (
         "pool_runner"  # a runner of a pool of the run's project, or the factory: "every run of its own project"
     )
@@ -112,11 +112,14 @@ def _token(rule: Rule, who: Who, case: ProjectCase, method: str) -> Outcome:
     Return what a person's API token gets: what its person gets, without Admin as if they had no admin right.
 
     A Read token is refused every method but GET and HEAD on a route that reads a credential; no token makes a token,
-    and registering a project takes Admin.
+    and registering a project takes Admin. A chat's has its person's role on the chat's project, the private one, alone.
     """
     name, write, admin = API_TOKENS[who]
     person = Who(name)
-    found = expect(rule, person if admin else _ACTS_AS.get(person, person), case, method)
+    acts_as = person if admin else _ACTS_AS.get(person, person)
+    if who == CHAT_TOKEN and case is not ProjectCase.PRIVATE:
+        acts_as = Who.USER
+    found = expect(rule, acts_as, case, method)
     if found is not UNAUTHORIZED and not write and method not in _READS:
         return FORBIDDEN
     if rule in _NEVER_TOKENS or (rule is Rule.HOME_ADMIN and not admin):

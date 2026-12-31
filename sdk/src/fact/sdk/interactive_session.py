@@ -21,6 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
     from fact.sdk.attached_files import AttachedFiles
+    from fact.sdk.chat_access import ChatAccess
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
     from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.interactive_fact import chat_refusal, missing_texts
@@ -150,6 +151,7 @@ class Session[O: BaseModel]:
     # restored draft, whose agent already did
     early: EarlyMessages | None = None
     attached: AttachedFiles = field(default_factory=AttachedFiles)  # the files of the chat's messages
+    access: ChatAccess = field(default_factory=ChatAccess)  # whose message the turn answers: it reads fact as them
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
     # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
@@ -177,7 +179,7 @@ class Session[O: BaseModel]:
         queued, self.queued = self.queued, None
         if queued is None:
             return None
-        said = {name: getattr(queued, name) for name in ("text", "author", "choice", "answers", "files")}
+        said = {name: getattr(queued, name) for name in ("text", "author", "user_id", "choice", "answers", "files")}
         return SessionAction(action=SessionActionType.SEND, **said)
 
     def refusal(self, run: RunInput) -> str | None:

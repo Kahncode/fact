@@ -38,6 +38,7 @@ from fact.core.activity_contract import (
     OPEN_PLAN_PR,
     PAUSE_MISCONFIGURED_POOL,
     PLACE_ATTACHED,
+    PLACE_CHAT_ACCESS,
     POST_COMMENT,
     POST_REPLIES,
     PREPARE_AGENT,
@@ -193,6 +194,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WRITE_RESULTS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the API, then writes through the runner
     WRITE_FACT_DOCS: ActivitySpec("workspace", CONTROL_DURATION),  # its own files, written through the runner
     PLACE_ATTACHED: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then writes through the runner
+    PLACE_CHAT_ACCESS: ActivitySpec("workspace", CONTROL_DURATION),  # asks the API, then writes through the runner
     STORE_CHAT_FILES: ActivitySpec("workspace", CONTROL_DURATION),  # reads through the runner, then uploads
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days

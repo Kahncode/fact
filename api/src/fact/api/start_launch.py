@@ -113,10 +113,17 @@ async def _build_input(
             "resume_message": _resume_message(options),
             "scores_runs": list(options.scores_runs or []),
             "starts_without_slot": start.placed.waits,
+            "started_by_user": run.started_by_user,
+            "factory_url": _factory_url(settings),
             **start.placed.picked,
         }
     )
     return dry_input(spec, start.bases, options.dry)
+
+
+def _factory_url(settings: Settings) -> str:
+    """Return the address a chat's agent calls fact at, the UI's; "" on a factory without accounts, which has no token."""
+    return (settings.ui.url or settings.api_url).rstrip("/") if settings.supabase.url else ""
 
 
 async def _with_files(session: AsyncSession, run: Run, saved: SavedSession) -> SavedSession:

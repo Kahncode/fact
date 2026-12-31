@@ -67,6 +67,7 @@ INSIDE = {
     names.WRITE_RESULTS,
     names.WRITE_FACT_DOCS,
     names.PLACE_ATTACHED,
+    names.PLACE_CHAT_ACCESS,
     names.STORE_CHAT_FILES,
     names.WAIT_FOR_CI,
     names.WAIT_FOR_REVIEW,

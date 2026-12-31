@@ -822,6 +822,12 @@
     "policy": "runner(pool)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/chat-token",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/runner/runs/{run_id}/comparison",
     "class": "runner",

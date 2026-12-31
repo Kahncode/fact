@@ -3,8 +3,8 @@ Run a harness command for one agent step: its raw output to the transcript, its 
 
 The command runs through `Runner.exec` in the run's sandbox (in the run's container on `docker`); canceling the run
 kills its process tree there. Its stdout is the agent's raw output, written line by line to the step's
-`transcript.jsonl`; its stderr goes to the step's log. Every line it stores is scrubbed of the secrets the command was
-given (`StepContext.held`). While it runs, its events file is read every
+`transcript.jsonl`; its stderr goes to the step's log. Every line it stores is scrubbed of the secrets the step
+holds, the runner's and the command's (`StepContext.held_now`). While it runs, its events file is read every
 `FOLLOW_INTERVAL_S` and mirrored to the step's `events.jsonl` (both sent live with the log), and the events give the
 heartbeats their progress: the turns so far and the session id, which a worker that dies hands to the next attempt
 (`fact.sdk.sessions`). The text deltas of a poll (`text_delta`, the agent's text as it is written) go as one line, so
@@ -43,7 +43,7 @@ from fact.core.harness_protocol import (
 from fact.core.secrets import scrub_held, scrub_held_head
 from fact.core.turn_timings import TurnTimings
 from fact.core.types import Usage, WorkspaceHandle
-from fact.worker.harness_files import EventsFollower
+from fact.worker.harness_files import EventsFollower, read_result
 from fact.worker.heartbeats import beat_now, report
 from fact.worker.reporting import EVENTS_NAME, TRANSCRIPT_NAME, StepContext
 from fact.worker.runners import ExecExit, Runner, RunnerError
@@ -54,6 +54,7 @@ from pydantic import ValidationError
 FOLLOW_INTERVAL_S = 2.0
 INTERACTIVE_FOLLOW_INTERVAL_S = 0.1  # an interactive turn's: its reply reaches the person as it is written
 STDERR_TAIL = 4096
+AGENT_WRITTEN = ("answer", "final_message", "detail", "denied_tools")  # a result's fields an agent can put a secret in
 
 
 class Progress:
@@ -131,7 +132,7 @@ class HarnessRun:
     ) -> None:
         """`push`: send the events to the API after each poll that wrote some, not on the live upload's tick."""
         self._runner, self._handle, self._step, self._progress = runner, handle, step, progress
-        self._follower = EventsFollower(runner, handle, folder)
+        self._folder, self._follower = folder, EventsFollower(runner, handle, folder)
         self._interval, self._push = interval, push
         self.transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         self.events = step.log_path.with_name(EVENTS_NAME)
@@ -174,6 +175,19 @@ class HarnessRun:
             with contextlib.suppress(RunnerError):
                 await self._poll(events, final=True)  # what the harness wrote last
         return code
+
+    async def result(self) -> HarnessResult | str:
+        """
+        Return the result the command wrote, or why there is none (`read_result`).
+
+        What the agent wrote in it is scrubbed here, before a log line, a summary or an error quotes or cuts it.
+        """
+        result = await read_result(self._runner, self._handle, self._folder)
+        if isinstance(result, str):
+            return result
+        data = result.model_dump(mode="json")
+        written = {name: self._step.scrub_data(data[name]) for name in AGENT_WRITTEN}
+        return HarnessResult.model_validate(data | written)
 
     async def _follow(self, events: IO[str]) -> None:
         while True:

@@ -89,6 +89,17 @@ Some of its routes reach a little wider, never outside the run's project:
 
 A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/fire`, which takes a pool token.
 
+## A chat's token
+
+`POST /api/v1/runner/runs/{run_id}/chat-token` answers the [token a chat's agent reads fact with](auth.md#a-chats-token), for the person the runner names: the one whose message the turn answers.
+
+- 403 for a runner that does not serve the run's pool, for the factory's own credential, and for a person who wrote nothing in the chat;
+- 409 for a run that is no open chat, and on a factory without accounts.
+
+It checks the run's pool and not only its project, unlike the other routes. Why: the token is a person's, and only the runner whose agent answers them needs it. A run token passes for its own run when a GitHub runners job runs it.
+
+Who wrote is what the API recorded itself: who started the run, or a `chat_writers` row added before the workflow gets the message. Why not the conversation: the runner writes it, so it could name anyone.
+
 ## GitHub tokens for a run
 
 `POST /api/v1/runner/runs/{run_id}/github-token` mints an installation token that reaches only the repositories the request names. The App's key stays with the API.

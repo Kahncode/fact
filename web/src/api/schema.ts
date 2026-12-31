@@ -2479,6 +2479,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}/chat-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Chat Token
+         * @description Answer the token of the person whose message the chat's turn answers; it only reads the chat's project.
+         */
+        post: operations["issue_chat_token_api_v1_runner_runs__run_id__chat_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/runs/{run_id}/comparison": {
         parameters: {
             query?: never;
@@ -4610,6 +4630,21 @@ export interface components {
              * @default false
              */
             recommended: boolean;
+        };
+        /** ChatTokenIn */
+        ChatTokenIn: {
+            /** User Id */
+            user_id: number;
+        };
+        /** ChatTokenOut */
+        ChatTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
         };
         /** ChoiceOut */
         ChoiceOut: {
@@ -7540,6 +7575,8 @@ export interface components {
             files?: components["schemas"]["ChatFile"][];
             /** Text */
             text: string;
+            /** User Id */
+            user_id?: number | null;
         };
         /** RankedSetup */
         RankedSetup: {
@@ -14870,6 +14907,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_chat_token_api_v1_runner_runs__run_id__chat_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTokenOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -6,6 +6,9 @@ theirs. Below, `<factory>` is the factory's address: the scheme and host of this
 
 ## The token
 
+In a chat of fact, your instructions name a curl config file that holds your token: use that file, and leave out the rest
+of this section.
+
 The token is read from the environment variable `FACT_API_TOKEN`. Check that it is set without printing it. When it is
 not, ask the person to make one, and give them these steps:
 

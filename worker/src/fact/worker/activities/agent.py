@@ -228,7 +228,7 @@ class AgentActivities:
             progress.timing.mark_command()
             code = await run.run(argv, env, time_left(spec, started))
             progress.timing.mark_ended()
-            result = await harness_files.read_result(self._runner, spec.handle, folder)
+            result = await run.result()
             if isinstance(result, str) and run.timed_out:  # killed before it wrote one
                 result = progress.interrupted(result)
             step.reported_usage = progress.reported_usage() if isinstance(result, str) else result.usage
@@ -294,4 +294,4 @@ class AgentActivities:
         if LIMIT_OUTPUT in judged[2]:
             step.log(judged[1])
         if result.end in {"answered", "command"} and step.result is not None:  # an interactive turn's reply, or notice
-            step.result = step.result.model_copy(update={"final_message": final_text(step.scrub(result.final_message))})
+            step.result = step.result.model_copy(update={"final_message": final_text(result.final_message)})

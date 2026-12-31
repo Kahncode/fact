@@ -53,12 +53,14 @@ PEOPLE: dict[str, tuple[str | None, bool]] = {
     "admin": ("admin", False),
     "factory_admin": (None, True),
 }
+CHAT_TOKEN = "token_chat"  # noqa: S105 - the caller whose token is a chat's, of a run of `PRIVATE`
 # an API token's caller (`route_matrix_client.Who`) -> (its person of `PEOPLE`, Read and write, Admin)
 API_TOKENS: dict[str, tuple[str, bool, bool]] = {
     "token_read": ("admin", False, True),
     "token_member": ("admin", True, False),
     "token_operator": ("factory_admin", True, False),
     "token_factory_admin": ("factory_admin", True, True),
+    "token_chat": ("admin", False, False),
 }
 PROJECT_YAML = """name: {name}
 fact: ">=0.0.0"
@@ -202,6 +204,7 @@ async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: b
                 project_id=row.id,
                 task_key=task_key(name),
                 workflow_type="standard",
+                pool=pool_key(name, POOL),
             )
         )
         step = Step(run_id=run_id, stage_id="implement", executor="agent", attempt=1, status=StepStatus.FINISHED)
@@ -280,4 +283,6 @@ async def _seed_people(seeded: Seeded, now: datetime) -> None:
             users[name] = user.id
         for who, (name, writes, admin) in API_TOKENS.items():
             made = await api_tokens.create(session, users[name], who, write=writes, admin=admin, days=30, now=now)
+            if who == CHAT_TOKEN:
+                made.row.run_id = f"r-{PRIVATE}"
             seeded.api_tokens[who] = made.token

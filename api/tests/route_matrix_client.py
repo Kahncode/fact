@@ -44,11 +44,12 @@ class Who(StrEnum):
     TOKEN_MEMBER = "token_member"  # noqa: S105 - the admin's Read and write token, without Admin
     TOKEN_OPERATOR = "token_operator"  # noqa: S105 - the factory admin's Read and write token, without Admin
     TOKEN_FACTORY_ADMIN = "token_factory_admin"  # noqa: S105 - the factory admin's Read and write token, with Admin
+    TOKEN_CHAT = "token_chat"  # noqa: S105 - the admin's token in a chat of the private project
     SERVICE = "service"  # the factory itself
 
 
 PEOPLE = frozenset({Who.USER, Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.FACTORY_ADMIN})
-TOKENS = frozenset({Who.TOKEN_READ, Who.TOKEN_MEMBER, Who.TOKEN_OPERATOR, Who.TOKEN_FACTORY_ADMIN})
+TOKENS = frozenset({Who.TOKEN_READ, Who.TOKEN_MEMBER, Who.TOKEN_OPERATOR, Who.TOKEN_FACTORY_ADMIN, Who.TOKEN_CHAT})
 
 
 class Outcome(StrEnum):

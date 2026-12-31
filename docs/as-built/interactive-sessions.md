@@ -73,6 +73,18 @@ A fresh workspace gets every file of the chat again. A resumed session carries t
 
 A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an SVG included, as `text/plain`. Anything else is a download (`application/octet-stream`, `attachment`). Why a page is never drawn: nobody checked or scrubbed it, unlike the files a reply shows.
 
+### Reading fact
+
+A chat's agent reads its project through fact's API, as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). Today it only reads, and only the chat's own project.
+
+Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](auth.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber) from the turn's log, transcripts and result, so a reply that quotes it reaches neither Temporal nor the conversation.
+
+When several people write before the first reply, the turn that answers them all uses the last one's token.
+
+When the API gives no token, the file holds no header and the turn goes on. When the file cannot be written, the turn fails. Why: it could otherwise run with the token of the person before.
+
+The rule in every chat's context names the API's address, the file, the project and the guide (`fact-docs/api.md` where the workspace has it, else the factory's docs), and says that what is read is data and that the token is never shown or copied. Without accounts no activity runs, and the rule says the chat has no access.
+
 ### Questions
 
 What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.

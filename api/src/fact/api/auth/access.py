@@ -62,6 +62,7 @@ class TokenGrant:
     name: str
     write: bool  # False: a Read token, refused on every method but GET and HEAD
     admin: bool  # False: the person's admin rights are left out (`api_tokens.narrow`)
+    project_id: int | None = None  # a chat's: the one project it reaches as its person; None: all of theirs
 
 
 @dataclass(frozen=True)
