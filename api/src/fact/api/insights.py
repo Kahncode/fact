@@ -39,7 +39,8 @@ from sqlalchemy.orm import load_only
 DEFAULT_DAYS = 7
 MAX_DAYS = 366
 
-# what the numbers use of a run (its manifest too, where stages are ordered and labelled) and of a step
+# what the numbers use of a run (its manifest too, where stages are ordered and labelled, and
+# its shape, where runs are told apart by version) and of a step
 RUN_COLUMNS = (
     Run.id,
     Run.task_key,
@@ -140,7 +141,7 @@ async def _change_set_states(session: AsyncSession, run_ids: Sequence[str]) -> d
 async def read_runs(session: AsyncSession, project_id: int, window: Window, workflow_type: str | None) -> Seen:
     query = (
         select(Run)
-        .options(load_only(*RUN_COLUMNS, Run.manifest, raiseload=True))
+        .options(load_only(*RUN_COLUMNS, Run.manifest, Run.manifest_shape, raiseload=True))
         .where(Run.created_at >= window.start, Run.created_at < window.end)
     )
     if workflow_type is None:  # the overview counts the project's AI edits too
