@@ -113,7 +113,7 @@ test("a step that ended without an answer shows its outcome and its last message
   const step = {
     ...STEP,
     outcome: "failed_error" as const,
-    outputs: {},
+    outputs: { error: "the harness exited without a result" },
     tokens_in: 5000,
     tokens_out: 50,
   };
@@ -123,5 +123,7 @@ test("a step that ended without an answer shows its outcome and its last message
   const answer = screen.getByRole("region", { name: "Answer" });
   expect(answer).toHaveTextContent("failed_error");
   expect(answer).toHaveTextContent("Done: the widget returns 1.");
+  expect(answer).toHaveTextContent("the harness exited without a result");
+  expect(within(answer).queryByRole("listitem")).not.toBeInTheDocument(); // no field of an answer
   expect(answer).toHaveTextContent("cost unknown · 5K tokens in · 50 out · 22s"); // as the step recorded it
 });

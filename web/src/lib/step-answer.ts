@@ -25,7 +25,13 @@ function durationMs(step: Step): number | undefined {
 /** The step's answer, or undefined while it runs. */
 export function stepAnswer(step: Step, root: Agent): Answer | undefined {
   if (step.status !== "finished") return undefined;
-  const outputs = step.outputs && Object.keys(step.outputs).length > 0 ? step.outputs : undefined;
+  const keys = Object.keys(step.outputs ?? {});
+  // why a failed step ended, which the runner adds to its outputs: alone, it is no answer of the agent's
+  const error =
+    step.outcome === "failed_error" && keys.length === 1 && typeof step.outputs?.error === "string"
+      ? step.outputs.error
+      : undefined;
+  const outputs = keys.length > 0 && error === undefined ? (step.outputs ?? undefined) : undefined;
   const recorded = step.tokens_in > 0 || step.tokens_out > 0 || step.cost_usd !== null;
   const usage = root.usage;
   const cost = recorded ? step.cost_usd : usage?.costUsd;
@@ -34,6 +40,7 @@ export function stepAnswer(step: Step, root: Agent): Answer | undefined {
     outcome: step.outcome ?? "unknown",
     text: outputs ? "" : lastAgentText(root),
     structured: outputs,
+    error,
     costUsd: cost === null || cost === undefined ? undefined : Number(cost),
     tokensIn: recorded ? step.tokens_in : (usage?.tokensIn ?? 0),
     tokensOut: recorded ? step.tokens_out : (usage?.tokensOut ?? 0),
