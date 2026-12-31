@@ -114,11 +114,8 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/inbox", "GET"): [
         "test_inbox_rows.test_a_search_finds_a_row_by_what_it_names_never_by_its_body",
-        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
-    ],
-    ("/api/v1/projects/{project}/notifications", "GET"): [
-        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
         "test_access_listing.test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing",
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
     ],
     ("/api/v1/projects/{project}/notifications/{notification_id}", "GET"): [
         "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found"

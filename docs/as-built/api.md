@@ -99,7 +99,7 @@ The filters Insights links to use the SQL expressions Insights counts with (`fac
 
 What each number counts is in [insights](insights.md).
 
-A row adds the task's title from the mirror, the current stage of an active run, and the change set's PRs. The current stage is the latest step not finished, else the latest step, labelled from the manifest.
+A row adds the task's title from the mirror, the current stage of an active run, the change set's PRs, and whether its task waits on a person (`needs_you`): an open notification of the task or of the run asks something (`fact.api.task_needs.needing_you`, one query for the page). The current stage is the latest step not finished, else the latest step, labelled from the manifest.
 
 A PR in a row carries its change set's state and, once merged, whether a review was needed. A PR's own state is not stored.
 

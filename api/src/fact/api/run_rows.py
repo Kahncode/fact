@@ -7,7 +7,7 @@ runs asking for a slot or holding one alone, so the rows and their count stay on
 
 Active runs (any status but `finished`) come first, then the newest, unless `sort` asks for the most expensive or the
 slowest first; a page is `limit` runs after `offset`, beside how many the filters match. A row adds its task's title
-(from the task mirror), the stage it is at while active, and its change set's PRs, each with the change set's state and,
+(from the task mirror), the stage it is at while active, whether its task waits on a person, and its change set's PRs, each with the change set's state and,
 once merged, how it merged (auto merged or human review, from its change set output).
 """
 
@@ -21,6 +21,7 @@ from fact.api.run_outputs import outputs_by_run
 from fact.api.run_predicates import Merge, merge_review
 from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
+from fact.api.task_needs import needing_you
 from fact.api.task_run_waits import manifests
 from fact.api.tracker_links import task_url
 from fact.core.change_set_data import change_set_prs
@@ -95,6 +96,7 @@ async def _rows(
     stages = await current_stages(session, [r.id for r in runs if r.status != RunStatus.FINISHED])
     with_prs = [r.id for r in runs if any(o.output_type == OutputType.CHANGE_SET for o in outputs.get(r.id, []))]
     reviews = await merge_reviews(session, with_prs)
+    waiting = await needing_you(session, runs)
     return [
         RunRow(
             **RunOut.model_validate(run).model_dump(exclude={"outputs", "paused"}),
@@ -103,6 +105,7 @@ async def _rows(
             task_title=title,
             task_url=task_url(run.task_key),
             current_stage=stages.get(run.id),
+            needs_you=run.id in waiting,
             prs=prs_of(outputs.get(run.id, []), reviews.get(run.id)),
         )
         for run, title in found

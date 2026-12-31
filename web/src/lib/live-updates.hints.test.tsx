@@ -93,6 +93,32 @@ test.each(["run", "notification"] as const)(
   },
 );
 
+test("a notification's hint reads Home's runs, which say whether their task waits on a person", async () => {
+  const { reads } = await page([
+    { key: ["runs", "active", "demo"], data: [] },
+    { key: ["runs", "active", "other"], data: [] },
+    { key: ["runs", "list", "demo"], data: [] },
+  ]);
+
+  hint({ type: "notification", id: "7", project: "demo" });
+  await pass(WINDOW_MS.list);
+
+  expect(reads()).toEqual([1, 0, 0]);
+});
+
+test("a task's hint reads Home's rows that need a person, which its priority orders, not another project's", async () => {
+  const { reads } = await page([
+    { key: ["notifications", "asks", null, 5] },
+    { key: ["notifications", "asks", "demo", 5] },
+    { key: ["notifications", "asks", "other", 5] },
+  ]);
+
+  hint({ type: "task", id: "gh:o/r#1" });
+  await pass(WINDOW_MS.count);
+
+  expect(reads()).toEqual([1, 1, 0]);
+});
+
 test("a task's hint reads the lists of tasks and chats, and its own page alone", async () => {
   const { reads } = await page([
     { key: ["tasks", "demo", "list"], data: [] },

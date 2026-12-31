@@ -2,11 +2,11 @@
 The inbox: notifications listed, read one by one and marked read (`fact.api.routers.notifications` records them).
 
 A person sees only the notifications of their own projects (`listed`), and a factory admin those about no project too
-(the factory's problems); one outside that is not found. The service sees every one. One project's Inbox is also read
-under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
-on a public project, an anonymous visitor read the same items a member sees (`docs/spec/access.md`, Public
+(the factory's problems); one outside that is not found. The service sees every one. One item of a
+project's Inbox is also read under the project (`GET /projects/{project}/notifications/{notification_id}`): a project
+read, so a `viewer` and, on a public project, an anonymous visitor read it as a member does (`docs/spec/access.md`, Public
 projects). `GET /needs-you-counts` counts the tasks that need a person in each project,
-which the switcher, the tabs and Home's cards show without loading the inbox. The Inbox page's rows, one per task, are
+which the switcher, the tabs and Home's cards show without loading the inbox. The rows of the Inbox page and of Home, one per task, are
 `fact.api.routers.inbox`'s. Marking an item read changes it for
 everyone, so it is a write: a person who may not write its project gets 403.
 
@@ -24,12 +24,12 @@ from fact.api.auth.access import Action, Principal, Viewer, acts_in, can, listed
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
-from fact.api.inbox_rows import row_key
+from fact.api.inbox_rows import asks, row_key
 from fact.api.notification_out import NotificationOut, notifications_out
 from fact.api.notification_resolve import read_resolves
 from fact.api.project_problem_items import is_problem
 from fact.api.project_problem_rows import ProblemRow, to_fix
-from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationSeverity, NotificationType
+from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -58,15 +58,6 @@ class NotificationFilter(BaseModel):
     project: str | None = None  # a project's name: only the notifications addressed to it
     resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED
     unread: bool = False  # only those not read yet
-    notification_type: NotificationType | None = None
-    severity: NotificationSeverity | None = None
-
-
-class ProjectNotificationFilter(BaseModel):
-    """One project's Inbox, filtered as the inbox is, its project the path's."""
-
-    resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED
-    unread: bool = False
     notification_type: NotificationType | None = None
     severity: NotificationSeverity | None = None
 
@@ -133,7 +124,13 @@ async def list_notifications(
     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
     (the badge).
     """
-    return await _page(session, scope, visible_to(request.state.viewer), limit, offset)
+    visible = visible_to(request.state.viewer)
+    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope, visible)) or 0
+    if limit == 0:
+        return NotificationList(items=[], count=count)
+    order = (Notification.created_at.desc(), Notification.id.desc())
+    query = _filtered(select(Notification), scope, visible).order_by(*order).offset(offset).limit(limit)
+    return NotificationList(items=await notifications_out(session, *(await session.scalars(query)).all()), count=count)
 
 
 @router.get("/needs-you-counts", dependencies=[USER, listed()])
@@ -149,7 +146,7 @@ async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouC
         .select_from(Notification)
         .join(Project, Project.id == Notification.project_id)
         .outerjoin(Run, Run.id == Notification.run_id)
-        .where(Notification.notification_type.not_in(list(INFORMATIONAL_NOTIFICATION_TYPES)))
+        .where(asks())
         .group_by(Project.name)
         .order_by(Project.name)
     )
@@ -172,39 +169,6 @@ async def problems_to_fix(request: Request, session: Session) -> list[ProblemRow
         query = query.where(Project.id.in_(acts_in(viewer)))
     names = dict((await session.execute(query)).all())
     return [each.row() for each in await to_fix(session, names)]
-
-
-async def _page(
-    session: AsyncSession, scope: NotificationFilter, visible: ColumnElement[bool] | None, limit: int, offset: int
-) -> NotificationList:
-    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope, visible)) or 0
-    if limit == 0:
-        return NotificationList(items=[], count=count)
-    order = (Notification.created_at.desc(), Notification.id.desc())
-    query = _filtered(select(Notification), scope, visible).order_by(*order).offset(offset).limit(limit)
-    return NotificationList(items=await notifications_out(session, *(await session.scalars(query)).all()), count=count)
-
-
-@router.get("/projects/{project}/notifications", dependencies=[USER, project("read", by_project(), anonymous=True)])
-async def list_project_notifications(  # noqa: PLR0913 - the route's parameters
-    project: str,
-    request: Request,
-    session: Session,
-    scope: Annotated[ProjectNotificationFilter, Query()],
-    *,
-    limit: Annotated[int, Query(ge=0, le=LIST_MAX)] = LIST_DEFAULT,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> NotificationList:
-    """
-    One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
-
-    A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
-    """
-    del project  # the policy resolved it
-    found: Project = request.state.project
-    return await _page(
-        session, NotificationFilter(**scope.model_dump()), Notification.project_id == found.id, limit, offset
-    )
 
 
 async def _notification_or_404(

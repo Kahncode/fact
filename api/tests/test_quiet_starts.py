@@ -140,7 +140,7 @@ async def test_a_waiting_run_its_route_refuses_ends_failed_and_tells_its_person(
 
     run = await _run(app, run_id)
     assert (run.status, run.outcome, temporal.started) == ("finished", "failed", [])
-    items = (await client.get(f"/api/v1/projects/{PROJECT}/notifications")).json()["items"]
+    items = (await client.get("/api/v1/notifications", params={"project": PROJECT})).json()["items"]
     assert ("run_failed", "routing failed: no workflow for it") in [(i["notification_type"], i["body"]) for i in items]
 
 

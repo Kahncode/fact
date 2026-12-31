@@ -143,11 +143,11 @@ Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discar
 
 `GET /api/v1/notifications` lists the unresolved notifications, newest first. `resolved=true` lists the resolved ones and `resolved=all` every one. `project`, `notification_type`, `severity` and `unread=true` narrow the list. A [project's problem](project-problems.md#stored-as-notifications) is stored as a notification but is in no list, count or single read here, resolved ones included.
 
-A page holds 100 items by default and at most 500 (`limit`, `offset`). Home's cards read it; the Inbox page reads [rows](#the-inboxs-rows). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
+A page holds 100 items by default and at most 500 (`limit`, `offset`). The Inbox page and Home read [rows](#the-inboxs-rows) instead. The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
 
 `GET /api/v1/needs-you-counts` counts the tasks that need the person in each project their pages list, for the open project switcher's rows, the project's Inbox tab, the bottom bar, Home and the Projects page. A task counts once however many unresolved notifications ask about it, and those that only inform do not count. A project where nothing does is left out.
 
-A person sees the notifications of their own projects, and a factory admin also those about no project. `GET /projects/{project}/notifications` is the same list as a project read, so a viewer, and anyone on a public project, reads it too.
+A person sees the notifications of their own projects, and a factory admin also those about no project. One project's [rows](#the-inboxs-rows) and one item of it (`GET /projects/{project}/notifications/{id}`) are project reads, so a viewer, and anyone on a public project, reads them too.
 
 `GET /notifications/{id}` returns one whatever the filters, which is what an inbox link opens.
 
@@ -155,11 +155,12 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 ### The Inbox's rows
 
-`GET /api/v1/projects/{project}/inbox`, and `GET /api/v1/inbox` across the viewer's projects, give what the Inbox page lists: a page of rows (30 by default, `limit`, `offset`), how many the list has, and how many open rows each filter has. Who sees what is the lists' above. The query is `fact.api.inbox_rows`; the database groups, filters, searches, orders, counts and pages, so the API reads one page's rows whatever the list holds. The database goes through the open notifications the viewer sees, and through the resolved ones only with `resolved=true`.
+`GET /api/v1/projects/{project}/inbox`, and `GET /api/v1/inbox` across the viewer's projects, give what the Inbox page and Home list: a page of rows (30 by default, `limit`, `offset`), how many the list has, and how many open rows each filter has. Who sees what is the lists' above. The query is `fact.api.inbox_rows`; the database groups, filters, searches, orders, counts and pages, so the API reads one page's rows whatever the list holds. The database goes through the open notifications the viewer sees, and through the resolved ones only with `resolved=true`.
 
 - **A row** is a task's open notifications; a notification without a task goes with its run's, else alone. Its newest item is the one it shows and the one its filter follows. `resolved=true` adds the rows of tasks with nothing open.
 - **The order** is the items about no project, then the open rows by priority (or `sort=newest`), then the resolved ones, newest first. A row whose task the mirror does not hold comes after every priority.
 - **The search** (`q`) looks for each word in the row's task key and title and in its newest item's title. The counts follow it, whatever `filter` is chosen.
+- **`asks=true`** keeps only the notifications that ask something of a person, every type but the informational ones, before the grouping: a task whose question is followed by news is still a row, showing the question. The total and the counts are of those rows. The items about no project then take their place in the order like any other. Home reads its first 5 rows this way. Why no Factory group there: Home's short list has no such section, and an urgent task comes first.
 - **`item`** leaves only the row that holds that notification, so the page knows whether the list has an item it has not loaded.
 
 A gate's need is read from its gate step's JSON (`outputs.details.human_need`), found by the run and the gate id its notification's key holds. Why not a column on the notification: the step is where the need is recorded and where the card reads it (`fact.api.human_needs`), so the filter and the card cannot disagree, and the items sent before need nothing. Only a row's newest item is looked up, through the index on the steps' run.

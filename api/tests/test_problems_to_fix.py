@@ -64,8 +64,9 @@ async def test_no_problem_of_a_project_is_in_an_inbox_or_a_count(
     async with app.state.sessions() as session:
         ids = list(await session.scalars(select(Notification.id)))
 
+    listed = await client.get("/api/v1/notifications", params={"resolved": "all"})
+    assert listed.json() == {"items": [], "count": 0}
     for inbox in ("/api/v1/notifications", "/api/v1/projects/fact/notifications"):
-        assert (await client.get(inbox, params={"resolved": "all"})).json() == {"items": [], "count": 0}
         assert (await client.get(f"{inbox}/{ids[0]}")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.get("/api/v1/needs-you-counts")).json() == []
 

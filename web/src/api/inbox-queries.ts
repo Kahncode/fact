@@ -12,7 +12,7 @@ export type InboxRow = Schemas["InboxRow"];
 type InboxPage = Schemas["InboxPage"];
 type InboxQuery = NonNullable<paths["/api/v1/inbox"]["get"]["parameters"]["query"]>;
 /** What the list takes: its search, its filter, its order, and whether it has the resolved rows. */
-export type InboxListed = Omit<InboxQuery, "limit" | "offset" | "item">;
+export type InboxListed = Omit<InboxQuery, "limit" | "offset" | "item" | "asks">;
 
 /** How many rows a page holds. */
 export const INBOX_PAGE = 30;
@@ -38,6 +38,17 @@ export function inboxPagesQuery(project: string | undefined, listed: InboxListed
       return next < last.total ? next : undefined;
     },
     placeholderData: (before: InfiniteData<InboxPage, number> | undefined) => before,
+  });
+}
+
+/**
+ * Home's: the first `limit` rows that ask something of a person, by priority, and how many there are (`total`). A
+ * task's hint refetches them too (`isStaleBy`).
+ */
+export function needsYouQuery(project: string | undefined, limit: number) {
+  return queryOptions({
+    queryKey: ["notifications", "asks", project ?? null, limit],
+    queryFn: () => readPage(project, { asks: true, limit }),
   });
 }
 

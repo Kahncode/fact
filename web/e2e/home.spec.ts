@@ -37,7 +37,14 @@ test("Home at / shows your projects, each a link to it, then what needs you", as
     /^Needs you \d+/,
   ]);
   const needs = page.getByRole("region", { name: /^Needs you/ });
-  await expect(needs.getByRole("listitem")).toHaveCount(5);
+  // what asks something of a person, by its task's priority, then the chat whose turn it is; the seed's news (a failed
+  // run, a filed task) is no row
+  await expect(needs.getByRole("listitem")).toContainText([
+    "Wire the settings form",
+    "Add the payments API key",
+    "seed-passed",
+    "Rename the queue states",
+  ]);
   await expect(needs.getByRole("button")).toHaveCount(0);
 
   const projects = page.getByRole("region", { name: "Your projects" });

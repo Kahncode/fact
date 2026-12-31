@@ -2,28 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { activeRunsQuery } from "@/api/home-queries";
-import { notificationsQuery } from "@/api/queries";
-import { groupRows, type InboxRow, type Notification } from "@/components/inbox/model";
 import { pauseWords } from "@/lib/run-wait";
 
-// What Home's Needs you, Running and Paused read of the notifications and the runs (docs/spec/ui-home.md,
-// Home). What only informs (a failed run, what a workflow tells) is not asked of you.
+// What Home's Running and Paused read of the runs (docs/spec/ui-home.md, Home).
 
 type Run = Schemas["RunRow"];
-
-const LIMIT = 200;
-
-/** The unresolved notifications of `project` (anyone who reads it reads its Inbox) or every project. */
-export function useOpenNotifications(project: string | undefined) {
-  return useQuery(
-    notificationsQuery({ resolved: "false", limit: LIMIT, ...(project && { project }) }),
-  );
-}
-
-/** The rows that need a person, one per task, newest first, as the inbox groups them. */
-export function needsYouRows(items: readonly Notification[]): InboxRow[] {
-  return groupRows(items.filter((item) => !item.informs));
-}
 
 /** One task in flight: its newest run going, and what that run does now, in a few words. */
 export interface InFlight {
@@ -40,18 +23,15 @@ function doing(run: Run, needsYou: boolean): string {
   return run.current_stage.label;
 }
 
-/** The runs going, one row per task (its newest run), each with what it does; `items` are the open notifications. */
-export function inFlight(runs: readonly Run[], items: readonly Notification[]): InFlight[] {
-  const waiting = new Set(
-    needsYouRows(items).flatMap((row) => (row.taskKey ? [row.taskKey.toLowerCase()] : [])),
-  );
+/** The runs going, one row per task (its newest run), each with what it does. */
+function inFlight(runs: readonly Run[]): InFlight[] {
   const seen = new Set<string>();
   const found: InFlight[] = [];
   for (const run of runs) {
     const key = run.task_key.toLowerCase();
     if (run.status === "finished" || seen.has(key)) continue;
     seen.add(key);
-    const needsYou = waiting.has(key);
+    const needsYou = run.needs_you;
     found.push({ run, doing: doing(run, needsYou), needsYou });
   }
   return found;
@@ -63,8 +43,7 @@ export function inFlight(runs: readonly Run[], items: readonly Notification[]): 
  */
 export function useRunning(project: string | undefined) {
   const runs = useQuery(activeRunsQuery(project));
-  const open = useOpenNotifications(project);
-  const rows = inFlight(runs.data ?? [], open.data ?? []).filter((entry) => !entry.needsYou);
+  const rows = inFlight(runs.data ?? []).filter((entry) => !entry.needsYou);
   return {
     runs,
     running: rows.filter((entry) => !entry.run.paused),
