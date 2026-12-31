@@ -124,7 +124,7 @@ A run tells its task what it does through `TaskStatusSteps.report` (`sdk/src/fac
 
 Any other `failed` end sends nothing: the scheduler retries it, up to the failure cap.
 
-A planning run's end closes nothing: its task is the one it plans. An AI edit that ends `succeeded` with its PR open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. A chat that ends with its [`.fact/` PR](planning.md#a-fact-change) open sends none either. Waiting for a review sends no gate event, because nobody answers it as a gate.
+A planning run's end closes nothing: its task is the one it plans. A chat that ends with its [`.fact/` PR](planning.md#a-fact-change) open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. Waiting for a review sends no gate event, because nobody answers it as a gate.
 
 An end that holds or closes the task is reported before the run's row is finished ([run lifecycle](run-lifecycle.md#what-the-end-says-to-the-task)).
 

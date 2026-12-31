@@ -8,24 +8,22 @@ import { ProblemBanner, PublicViewBanner, ViewerBanner } from "@/components/home
 import { Page } from "@/components/page";
 import { Empty, ErrorState } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
-import { EDIT_CHAT } from "@/lib/chats";
 import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem (for
 // whoever may write it) and of a public view top each of them. Until the project is live, every page of it opens
 // its setup, whose last step, Connect a runner, stays there once it is. A page the viewer is not allowed
-// (`@/lib/access`: a viewer's onboarding, a member's Settings and AI edit) opens its Home; the Inbox is every reader's, read only for a viewer.
+// (`@/lib/access`: a viewer's onboarding, a member's Settings) opens its Home; the Inbox is every reader's, read only for a viewer.
 
 /** The pages not every viewer has, with what the viewer must be allowed to open each. */
 const GUARDED = new Map<string, keyof Pick<Allowed, "admin" | "onboarding">>([
   ["settings", "admin"],
-  [`chats/${EDIT_CHAT}`, "admin"],
   ["onboarding", "onboarding"],
 ]);
 
 /** Whether the viewer may open `pathname`, a page of the project. */
 function mayOpen(pathname: string, allowed: Allowed): boolean {
-  const page = /^\/projects\/[^/]+\/(chats\/[^/]+|[^/]+)\/?$/.exec(pathname)?.[1];
+  const page = /^\/projects\/[^/]+\/([^/]+)\/?$/.exec(pathname)?.[1];
   const needs = page === undefined ? undefined : GUARDED.get(page);
   return needs === undefined || allowed[needs];
 }

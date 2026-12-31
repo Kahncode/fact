@@ -4,7 +4,7 @@ fact's SDK commands (`fact-check`) named alone by a `Script`: the run's worker's
 A `Script` whose command starts with one of `fact.core.fact_check.FACT_TOOLS` runs that command as the runner installed
 it ahead for the factory SHA the worker runs (`Runner.fact_tool`): on a `docker` runner beside `fact-harness` in its
 read-only harness volume (`fact.worker.runners.sandbox_harness`), on a `local` runner from the worker's own
-environment. Nothing is resolved, downloaded or built when the step runs, so AI edit's check after a turn opens no
+environment. Nothing is resolved, downloaded or built when the step runs, so a chat's check after a turn opens no
 connection and checks with the factory's version, the one its SDK snapshot names. When the runner has none, the step
 fails at once, naming how it is installed (`FactToolMissingError`).
 """

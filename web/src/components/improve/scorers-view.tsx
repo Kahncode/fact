@@ -18,7 +18,7 @@ import type { Column } from "@/lib/table";
 // Improve's Scorers view (docs/spec/experiments.md, Scorers): the project's scorers (`.fact/scorers/`,
 // its own or its base's), each with the scores it writes, what its scoring runs run as, what asks for it (experiments,
 // the benchmarks), its sample rate, the runs it scored and its cost over 30 days; Score past runs asks it to score the
-// runs of a recent range, and a scorer whose task is held says it needs you. A row opens the scorer. New scorer opens AI edit with the scorer's prompt.
+// runs of a recent range, and a scorer whose task is held says it needs you. A row opens the scorer. New scorer starts a chat with the scorer's prompt.
 
 type Scorer = Schemas["ScorerOut"];
 

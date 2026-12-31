@@ -53,7 +53,7 @@ A policy (`api/src/fact/api/auth/policy.py`) is a dependency that carries its da
 
 A `user` route that names a project, run, task, gate, step or artifact declares `project(...)`: `read` or `admin` on a GET, `write` or `admin` otherwise.
 
-`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, and starting an AI edit.
+`admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations and pool tokens.
 
 `factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools and the kill switch.
 
@@ -79,7 +79,7 @@ A resolver finds the project from the project's name, a run id, a task key, a ga
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
-An AI edit's run is the project's own, but a `write` on it needs `admin` on the project, as it changes `.fact/`: its admins answer its gates, stop it and use its session, and its members and viewers read it.
+A chat that changes `.fact/` needs `write`, as every chat. Why: who may write can push to `.fact/` already, and the PR follows its repository's rules.
 
 ## Roles
 

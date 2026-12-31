@@ -12,8 +12,6 @@ Run more and Compare start a comparison, which counts the runs already done at t
 from dataclasses import dataclass
 from typing import NoReturn
 
-from fact.api.ai_edit import current_edit
-from fact.api.ai_edit_offer import offered
 from fact.api.benchmark_config import benchmark_config
 from fact.api.benchmark_fills import current_key, open_fill
 from fact.api.benchmark_points import point_runs
@@ -21,6 +19,7 @@ from fact.api.comparison_asks import Asked, asked, preview
 from fact.api.comparison_schemas import ComparisonAsk
 from fact.api.results_chat_schemas import EndingOffer
 from fact.api.results_chats import comparison_of
+from fact.api.results_offer import offered
 from fact.core.benchmarks import BenchmarkPoint
 from fact.core.comparisons import ComparisonTask
 from fact.core.experiments import DEFAULT_VARIANT, ExperimentConfig
@@ -107,9 +106,6 @@ async def _change(  # noqa: PLR0913, PLR0917 - the ending and where it is read
         _refuse(f"Experiment {name} is no longer declared in .fact/project.yaml.")
     variants = () if ending.name == EndingName.DROP else (_variant(name, experiment, ending.variants),)
     await offered(settings, session, project)
-    edit = await current_edit(session, project.name)
-    if edit.state != "none":
-        _refuse(f"{project.name} has an AI edit going: finish or discard it first.")
     said = INSTRUCTIONS[ending.name].format(name=name, variant=variants[0] if variants else "")
     return Worked(offer, config, instruction=said, variants=variants)
 

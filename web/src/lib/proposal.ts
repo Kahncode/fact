@@ -114,7 +114,7 @@ export function asProposal(output: unknown): Proposal | undefined {
   };
 }
 
-/** The title of the PR a chat's `.fact/` change opens as: its proposal's `fact_pr`, or an AI edit's whole output. */
+/** The title of the PR a chat's `.fact/` change opens as: its proposal's `fact_pr`, or a results chat's whole output. */
 export function prTitleOf(output: unknown): string | undefined {
   if (!isRecord(output)) return undefined;
   const { title } = isRecord(output.fact_pr) ? output.fact_pr : output;

@@ -72,7 +72,7 @@ class CheckpointInput(_Input):
     `allowed_paths`: the checkpoint of a step limited to these paths (`Agent(paths=...)`, globs matched whole,
     `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
     at the step's start) or an uncommitted or untracked file touching another path restores every clone to its head
-    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. With `planning` too (an AI edit's
+    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. With `planning` too (a chat's
     session, `.fact/**`): checked before the clones' changes are committed.
 
     `fact_home`: a chat's checkpoint, with `planning`: the repository whose `.fact/` it may change. Its spec changes are

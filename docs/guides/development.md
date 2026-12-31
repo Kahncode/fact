@@ -38,7 +38,7 @@ A local factory starts with no project. Add one in the UI, then connect it: **Co
 uv run fact runner join --dev --pool <project>/<pool> --token <token>
 ```
 
-It asks how this machine runs the pool, how many runs at once, which harnesses it runs and how each signs in. `fact dev`'s runner serves the pool within seconds, with no restart, and again at each start. The same command connects each other project, and `uv run fact runner configure --dev` changes the answers. Without a pool nothing runs: no task, no scheduled task, no AI edit.
+It asks how this machine runs the pool, how many runs at once, which harnesses it runs and how each signs in. `fact dev`'s runner serves the pool within seconds, with no restart, and again at each start. The same command connects each other project, and `uv run fact runner configure --dev` changes the answers. Without a pool nothing runs: no task, no scheduled task, no chat.
 
 What is this machine's own is in two git-ignored files, which these commands write and you may edit:
 
@@ -123,7 +123,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
-| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's or a comparison's analysis, a gate's chat, a chat on results) and their prompts, which each project's runner serves |
+| `builtin/.fact/` | fact's built-in workflows (an experiment's or a comparison's analysis, a gate's chat, a chat on results) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings |
 

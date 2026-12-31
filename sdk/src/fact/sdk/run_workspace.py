@@ -33,7 +33,7 @@ def is_chat(cls: type[object]) -> bool:
     """
     Whether the workflow is a chat: a light workspace that plans or has an `Interactive` step.
 
-    Planning, AI edit and a gate's chat are. Its session folder goes in its pool's shared light sandbox, where a session
+    A chat is, a gate's and one on results too. Its session folder goes in its pool's shared light sandbox, where a session
     prepared before its first message waits for it (`fact.core.prepared_sessions`); a dry run's never does.
     """
     if not getattr(cls, "light_workspace", False):

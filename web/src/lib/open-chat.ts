@@ -25,7 +25,7 @@ export function prOf(run: Run | undefined): ChatPr | undefined {
   return pr?.state ? { ...pr, state: pr.state } : undefined;
 }
 
-/** What a chat is about. An AI edit and a new chat are about nothing in particular. */
+/** What a chat is about. A new chat is about nothing in particular. */
 export type ChatAbout =
   | { subject: "nothing" }
   | { subject: "task"; taskKey: string }

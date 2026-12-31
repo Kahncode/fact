@@ -37,7 +37,7 @@
     Viewer: () => ({ ...drawn("Viewer", TASK), readOnly: true }),
   };
 
-  const RECENT = [["Why did this run fail?", "waiting", "Your turn"], ["Rename the queue states", "waiting", "Your turn"], ["Edit .fact/ of atlas", "running", "Answering"], ["Group runs by workflow", "queued", "Draft"]];
+  const RECENT = [["Why did this run fail?", "waiting", "Your turn"], ["Rename the queue states", "waiting", "Your turn"], ["What is out of date in .fact/?", "running", "Answering"], ["Group runs by workflow", "queued", "Draft"]];
   const menu = (open) =>
     `<div class="fx-popover fx-menu" role="menu" aria-label="Recent chats">${RECENT.map(([title, status, word]) => `<div class="item${title === open ? " active" : ""}" role="menuitem">${M.small(status)}<span class="t">${title}</span><small>${word}</small></div>`).join("")}<div class="sep"></div><div class="item" role="menuitem"${go("home-chats")}>${icon("ai")}All chats</div></div>`;
 

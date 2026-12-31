@@ -13,7 +13,6 @@ const TYPED: Record<string, string[]> = {
   "BenchmarkAdd.task_key": ["/src/components/improve/add-benchmark.tsx"],
   "BenchmarkAdd.title": ["/src/components/improve/add-benchmark.tsx"],
   "DropIn.note": ["/src/components/tasks/drop-task.tsx"],
-  "EditIn.message": ["/src/routes/edit.tsx"],
   "ExperimentRunIn.task_key": ["/src/components/improve/run-on-task.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
   "GateChatIn.message": ["/src/components/gate-chat/gate-chat.tsx"],
@@ -29,7 +28,6 @@ const TYPED: Record<string, string[]> = {
   // Run now, and a message continuing an open PR of .fact/ (its run's instructions)
   "RunStart.instructions": [
     "/src/components/tasks/run-now-form.tsx",
-    "/src/routes/edit.tsx",
     "/src/components/results-chat/results-chat.tsx",
   ],
   "ResultsChatIn.message": ["/src/components/results-chat/results-chat.tsx"],

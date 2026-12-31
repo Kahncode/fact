@@ -5,7 +5,7 @@ In fact's own repository (the home repository whose role is `factory`) it is the
 the SDK and the workflows that use it pass together. Any other project runs it with `uvx` from fact `main`, the
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 
-The factory's own sessions (AI edit's `Script` steps) run `fact-check` by name
+The factory's own sessions (the chats' `Script` steps) run `fact-check` by name
 instead (`FACT_TOOLS`): the run's worker resolves it to its own fact version's, installed on the runner ahead
 (`fact.worker.fact_tools`), never fetched during a turn.
 

@@ -54,7 +54,7 @@ async def test_a_held_run_is_looked_for_in_each_namespace_its_pools_runs_live_in
     for run_id, workflow_id in [("edit", "wf-edit"), ("gone", "wf-gone"), ("own", "wf-own")]:
         Slots(POOL, MachineSlots(3), path).claim(run_id, workflow_id)
     project = _Temporal({"wf-own": WorkflowExecutionStatus.RUNNING})
-    factory = _Temporal({"wf-edit": WorkflowExecutionStatus.RUNNING})  # an AI edit on the pool: the factory's
+    factory = _Temporal({"wf-edit": WorkflowExecutionStatus.RUNNING})  # a run on the pool: the factory's
 
     restarted = Slots(POOL, MachineSlots(3), path, [project, factory])
     await restarted.reconcile()

@@ -4,7 +4,6 @@ import type { ChatSubject } from "@/components/agent-prompt/chat-prompts";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { OutsideSheet } from "@/components/header-actions";
-import { AdminOnly } from "@/components/settings/edit-button";
 import { ActionError } from "@/components/ui/action-error";
 
 // What opens a chat on results (docs/spec/experiments.md, A chat on the results): Chat on the page of a comparison, an
@@ -16,7 +15,6 @@ export function ResultsChatButton({
   label = "Chat",
   message = "",
   prompt,
-  admins = false,
   variant = "secondary",
   size,
   disabled = false,
@@ -28,8 +26,6 @@ export function ResultsChatButton({
   message?: string;
   /** What the prompt for the person's agent is written from, when not from the results alone. */
   prompt?: ChatSubject;
-  /** What it asks for is an admin's: off for others. */
-  admins?: boolean;
   variant?: "default" | "secondary";
   size?: "sm";
   disabled?: boolean;
@@ -43,19 +39,19 @@ export function ResultsChatButton({
       chat.start({ chat: "results", ...about }, message);
     },
   });
-  const button = (off: boolean) => (
+  const button = (
     <AgentSplitButton
       label={label}
       start={start}
       variant={variant}
       {...(size && { size })}
-      disabled={off || disabled}
+      disabled={disabled}
       pending={chat.pending}
     />
   );
   return (
     <>
-      {admins ? <AdminOnly>{button}</AdminOnly> : button(false)}
+      {button}
       <OutsideSheet>
         <ActionError error={chat.error} what="open the chat" className="basis-full" />
       </OutsideSheet>

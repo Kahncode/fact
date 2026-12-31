@@ -23,7 +23,3 @@ export const ENDINGS: Record<EndingName, { label: string; icon: IconName; change
   compare: { label: "Compare", icon: "compare", changes: false },
   run: { label: "Run", icon: "start", changes: false },
 };
-
-/** Why an ending that changes `.fact/`, and the PR it ends in, are off for whoever is not an admin of the project. */
-export const ENDING_ADMINS =
-  "This is for the project's admins: it changes .fact/, which runs on the factory.";

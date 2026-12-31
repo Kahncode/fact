@@ -14,10 +14,9 @@ run saved (`latest_draft`). Continue (Plan on a closed session task): a `dropped
 drafts) opens again (`reopen_session_task`); after a committed one a new session task starts whose body is the old
 conversation and the keys it created (`continuation_body`), and the old one is left as it was.
 
-An AI edit's session task (`fact:<project>/edit-<n>`, `fact.api.ai_edit`) is one too, with one difference: its session
-ends by opening a PR, so its run's success leaves it open, and the task sync closes it once the PR merges
-(`completed`) or is closed unmerged (`dropped`, `chat_change_set_ended`). So does the session task of a chat whose
-commit also opened a `.fact/` PR; one that wrote a plan too is `completed` either way.
+The session task of a chat whose commit opened a `.fact/` PR stays open until the task sync closes it, once the PR
+merges (`completed`) or is closed unmerged (`dropped`, `chat_change_set_ended`); one that wrote a plan too is
+`completed` either way.
 """
 
 from dataclasses import dataclass
@@ -40,7 +39,6 @@ from fact.core.tasks import (
     DROPPED,
     SESSION_TASK_PREFIX,
     internal_key,
-    is_edit_task,
     is_session_task,
     opens_own_pr,
     session_task_number,
@@ -58,18 +56,18 @@ CREATE_ATTEMPTS = 3
 DEFAULT_TITLE = "Planning session"
 
 
-async def next_session_name(session: AsyncSession, project: str, prefix: str = SESSION_TASK_PREFIX) -> str:
+async def next_session_name(session: AsyncSession, project: str) -> str:
     """
-    Return `plan-<n>` (`prefix`, `edit-` for AI edit's), one past the project's highest such number, never reused.
+    Return `plan-<n>`, one past the project's highest such number, never reused.
 
     Runs count too: a session task whose start failed keeps its failed run (and, with it, its row, closed:
     `session_not_started`), and a new session task under that number would take the run as its own.
     """
-    start = internal_key(project, prefix)
+    start = internal_key(project, SESSION_TASK_PREFIX)
     rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(start, autoescape=True)))
     runs = await session.scalars(select(Run.task_key).where(Run.task_key.startswith(start, autoescape=True)))
     used = [n for key in [*rows, *runs] if (n := session_task_number(key)) is not None]
-    return f"{prefix}{max(used, default=0) + 1}"
+    return f"{SESSION_TASK_PREFIX}{max(used, default=0) + 1}"
 
 
 def session_title(message: str) -> str:
@@ -118,7 +116,7 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED or not is_session_task(run.task_key):
         return
-    if run.outcome != RunOutcome.SUCCEEDED or is_edit_task(run.task_key):
+    if run.outcome != RunOutcome.SUCCEEDED:
         return
     if await _output_state(session, run.id, CHANGE_SET_KEY) == ChangeSetState.OPEN:
         return

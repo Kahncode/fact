@@ -51,7 +51,7 @@
       return P.wrap(callout("neutral", "info", words, `<a class="fx-set-link" href="#"${go("project-home")}>Open Home →</a>`), n);
     }
     const actions = P.headActions(ACTIONS[state]);
-    const failed = state === "AI edit error" ? actionError("Could not start the AI edit: the API did not answer.") : "";
+    const failed = state === "AI edit error" ? actionError("Could not start the chat: the API did not answer.") : "";
     return P.wrap(P.head(actions, n) + failed + (NOTE[state] ?? "") + sections(state, n), n);
   }
 

@@ -17,6 +17,7 @@ from fact.core.enums import ChangeSetState
 from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
 from fact.core.models import Project
 from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.runner_models import RunnerHeartbeat
 from fact.core.settings import Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
@@ -25,7 +26,7 @@ from planning_env import FakeGitHub, FakeTemporal, add_output, fake_github, plan
 from results_chat_env import CHAT, MESSAGE, as_member, open_chat, propose, read_chat, say, take
 from run_start_env import finish
 from scheduler_env import connect_runner
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 from temporalio.client import WorkflowUpdateFailedError, WorkflowUpdateRPCTimeoutOrCancelledError
@@ -156,7 +157,7 @@ async def test_two_first_messages_at_once_open_one_chat(
     assert chat["key"].endswith(f"results-experiment.{NAME}.1")
 
 
-async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins(
+async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_for_whoever_writes(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     async with await as_member(app) as ada:
@@ -164,15 +165,8 @@ async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_th
         await propose(app, chat["run_id"], "ship")
         offer = (await read_chat(ada, chat["key"]))["offer"]
         assert (offer["label"], offer["changes"], offer["runs"], offer["refused"]) == ("Ship", True, None, None)
-        messages = f"/api/v1/runs/{chat['run_id']}/session/messages"
 
-        refused = await take(ada, chat["run_id"], "change", "ship")
-
-        assert refused.status_code == HTTPStatus.FORBIDDEN  # also through a chat they opened
-        assert temporal.updates == []
-        assert (await ada.post(messages, json={"text": "Why?"})).status_code == HTTPStatus.OK
-
-        taken = await take(client, chat["run_id"], "change", "ship")
+        taken = await take(ada, chat["run_id"], "change", "ship")
 
         assert taken.status_code == HTTPStatus.OK, taken.text
         action = temporal.updates[-1][1]
@@ -181,13 +175,10 @@ async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_th
         assert "keep its variant `on`" in action.text
         read = await read_chat(client, chat["key"])
         assert (read["taken"]["name"], read["taken"]["variants"], read["offer"]) == ("ship", ["on"], None)
-        # it changes `.fact/` now: a member neither writes in it, resumes it nor discards it
-        assert (await ada.post(messages, json={"text": "Wait"})).status_code == HTTPStatus.FORBIDDEN
+        messages = f"/api/v1/runs/{chat['run_id']}/session/messages"  # it changes `.fact/` now, still theirs
+        assert (await ada.post(messages, json={"text": "Wait"})).status_code == HTTPStatus.OK
         await finish(client, chat["run_id"], "stopped")
-        assert (await say(ada, "experiment", NAME)).status_code == HTTPStatus.FORBIDDEN
-        discarded = await ada.post(f"{CHAT}/discard", params={"key": chat["key"]})
-        assert discarded.status_code == HTTPStatus.FORBIDDEN
-        assert (await say(client, "experiment", NAME, "Go on")).status_code == HTTPStatus.CREATED
+        assert (await say(ada, "experiment", NAME, "Go on")).status_code == HTTPStatus.CREATED
         assert temporal.started[-1][1].changes_files
 
 
@@ -204,21 +195,18 @@ async def test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion(
     assert (read["taken"], read["offer"]["name"], temporal.updates) == (None, "drop", [])
 
 
-async def test_an_ending_the_session_did_not_answer_in_time_stays_the_admins_and_is_taken_again(
+async def test_an_ending_the_session_did_not_answer_in_time_stays_and_is_taken_again(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async with await as_member(app) as ada:
-        chat = await open_chat(ada, "experiment", NAME)
-        await propose(app, chat["run_id"], "ship")
-        messages = f"/api/v1/runs/{chat['run_id']}/session/messages"
+    chat = await open_chat(client, "experiment", NAME)
+    await propose(app, chat["run_id"], "ship")
 
-        answer_updates(monkeypatch, WorkflowUpdateRPCTimeoutOrCancelledError())
-        late = await take(client, chat["run_id"], "change", "ship")
+    answer_updates(monkeypatch, WorkflowUpdateRPCTimeoutOrCancelledError())
+    late = await take(client, chat["run_id"], "change", "ship")
 
-        assert late.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-        read = await read_chat(client, chat["key"])  # the session may have it: only an admin goes on
-        assert (read["taken"]["unconfirmed"], read["offer"]["name"]) == (True, "ship")
-        assert (await ada.post(messages, json={"text": "Wait"})).status_code == HTTPStatus.FORBIDDEN
+    assert late.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    read = await read_chat(client, chat["key"])  # the session may have it
+    assert (read["taken"]["unconfirmed"], read["offer"]["name"]) == (True, "ship")
 
     answer_updates(monkeypatch, refusal("the step is thinking: wait for it to finish"))  # it took it and works
     assert (await take(client, chat["run_id"], "change", "ship")).status_code == HTTPStatus.CONFLICT
@@ -230,18 +218,18 @@ async def test_an_ending_the_session_did_not_answer_in_time_stays_the_admins_and
     assert (read["taken"]["name"], read["taken"]["unconfirmed"], read["offer"]) == ("ship", False, None)
 
 
-async def test_an_ending_is_refused_while_an_ai_edit_goes_or_when_the_agent_proposes_another(
+async def test_an_ending_is_refused_when_the_agent_proposes_another_or_no_runner_is_connected(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     chat = await open_chat(client, "experiment", NAME)
     await propose(app, chat["run_id"], "ship", variants=["on"])
     assert (await take(client, chat["run_id"], "change", "drop")).status_code == HTTPStatus.CONFLICT
-    edit = await client.post(f"/api/v1/projects/{PROJECT}/edit", json={"message": "Move the range"})
-    assert edit.status_code == HTTPStatus.CREATED, edit.text
+    async with app.state.sessions() as session, session.begin():  # its one runner left
+        await session.execute(delete(RunnerHeartbeat))
 
     offer = (await read_chat(client, chat["key"]))["offer"]
 
-    assert "has an AI edit going" in offer["refused"]
+    assert "no runner of its pool" in offer["refused"]
     assert (await take(client, chat["run_id"], "change", "ship")).status_code == HTTPStatus.CONFLICT
     assert temporal.updates == []
 

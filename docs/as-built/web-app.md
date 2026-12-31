@@ -28,13 +28,13 @@ Once that commit differs from the first one the page load saw, a banner under th
 
 Routes are declared in code, not generated from files, so a fresh clone type-checks with no code generation step first.
 
-A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
+A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key or `new`: a key always holds a `:`, so `new` is never one.
 
 Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and Chats), `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/account/api-tokens`, `/admin` (its Danger zone), `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
-What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, the notice of a deleted project, and that the project switcher opened the page ([the shell](#the-shell)). It survives a reload and Back, and a copied link does not carry it.
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): the notice of a deleted project, and that the project switcher opened the page ([the shell](#the-shell)). It survives a reload and Back, and a copied link does not carry it.
 
 ### Back closes what covers the page
 
@@ -149,11 +149,11 @@ A query invalidated during its first read is read once more when that read ends 
 
 A change to a task's labels (ready, priority, type, complexity) shows on its page at once (`useSetTaskLabels`, `web/src/api/task-label-queries.ts`). When the save answers, the page takes the labels it returned and drops any read of the task still under way, then reads again. Why: a hint may start a read during the save, and its answer, from before the save, would put the old value back.
 
-In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). Every start of a chat, from its page or a button, keeps the run and message of its answer in memory (`web/src/api/started-chats.ts`), and the chat's page shows them at once, with no page loader: until the task, the AI edit or the results chat is read, the page stands on what that start knows (`web/src/lib/started-task.ts` and the like), and the same mounted page takes the read, so the composer keeps its text and focus. A new session task's first message is its body, shown as the conversation's opening; any other is a message the conversation records, shown pending until then (`isTaskBody`). A first message with files is recorded too, so it shows as that message, its files with it, and the opening does not repeat it. The loader is left to a chat opened with nothing known of it. An AI edit's first message sent from its own page shows while it starts (`useSendingEdit`).
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). Every start of a chat, from its page or a button, keeps the run and message of its answer in memory (`web/src/api/started-chats.ts`), and the chat's page shows them at once, with no page loader: until the task or the results chat is read, the page stands on what that start knows (`web/src/lib/started-task.ts` and the like), and the same mounted page takes the read, so the composer keeps its text and focus. A new session task's first message is its body, shown as the conversation's opening; any other is a message the conversation records, shown pending until then (`isTaskBody`). A first message with files is recorded too, so it shows as that message, its files with it, and the opening does not repeat it. The loader is left to a chat opened with nothing known of it.
 
 ### Chats saved on the device
 
-The last 20 chats opened are kept in IndexedDB (`web/src/lib/chat-store.ts`), each with the API's answers its page is drawn from: what names its run (the task, the AI edit, the gate's chat or the results chat), the run and the conversation. Opening one (`SavedChat`, `web/src/components/chats/saved-chat.tsx`) puts them back in the app's cache as stale answers (`web/src/api/saved-chats.ts`), so the page draws them and refetches as for any stale query. Each new answer saves the chat again. The session's live state is not saved, so nothing is offered to send or commit before a fresh read.
+The last 20 chats opened are kept in IndexedDB (`web/src/lib/chat-store.ts`), each with the API's answers its page is drawn from: what names its run (the task, the gate's chat or the results chat), the run and the conversation. Opening one (`SavedChat`, `web/src/components/chats/saved-chat.tsx`) puts them back in the app's cache as stale answers (`web/src/api/saved-chats.ts`), so the page draws them and refetches as for any stale query. Each new answer saves the chat again. The session's live state is not saved, so nothing is offered to send or commit before a fresh read.
 
 Every read of a conversation after the first, a hint's included, sends what is held (`after`, `held`, `held_deleted`) and joins the answer to it by id (`web/src/api/conversation-queries.ts`). A chat's new run starts from the messages its last run held ([the conversation](interactive-sessions.md#the-conversation)).
 
@@ -182,7 +182,7 @@ What no hint tells is polled, never in a hidden tab:
 | The API's version, the factory's halt, an upgrade | 1 min |
 | Lists and counts, a safety net for a lost hint | 5 min |
 
-Conversations, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
+Conversations, a gate's chat and a chat on results have no fast poll: each recorded message sends its run's hint.
 
 ### Only what shows
 
@@ -206,7 +206,7 @@ The API says what a viewer may do on a project (`read`, `write` or `admin`). The
 
 Until the API answers, the viewer may only read, so nothing is offered that they may not do.
 
-`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read, and the project's problems are neither shown nor asked for. `write` enables the actions and the setup page, and shows the project's problems. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems, except a red default branch's Plan, which `write` enables.
+`read` shows every page but Settings and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read, and the project's problems are neither shown nor asked for. `write` enables the actions, every chat included, and the setup page, and shows the project's problems. `admin` adds Settings, the Danger zone and the actions on a project's problems, except Fix with AI and a red default branch's Plan, which `write` enables.
 
 Signed out, the switcher, the inbox and chats icons, the tabs' counts and Notify this device are gone too.
 

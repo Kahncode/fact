@@ -9,8 +9,6 @@ import {
   serve,
   TRY_LIVE,
 } from "@/components/results-chat/results-chat.fixtures";
-import { ENDING_ADMINS } from "@/lib/results-chat";
-import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results): only the person's click takes an ending.
@@ -68,16 +66,9 @@ test("a number of runs that changed since is refused, saying so, and read again"
   expect(await button(/^Run more: 8 runs$/)).toBeInTheDocument();
 });
 
-test("an ending that changes .fact/ is an admin's", async () => {
-  serve({ offer: TRY_LIVE });
-  openChat("write");
-
-  await expectReadOnly(await button(/^Try on live runs$/), ENDING_ADMINS);
-});
-
-test("an admin's Try on live runs goes on in the same chat", async () => {
+test("a member's Try on live runs goes on in the same chat", async () => {
   const calls = serve({ offer: TRY_LIVE });
-  openChat();
+  openChat("write");
 
   const live = await ready(/^Try on live runs$/);
   fireEvent.click(live);

@@ -5,9 +5,8 @@ import type { Schemas } from "@/api/client";
 import { ComparisonView } from "@/components/improve/comparison-page";
 import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fixtures";
 import { PROJECT } from "@/components/improve/improve.fixtures";
-import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import type { Access } from "@/lib/access";
-import { asSignedIn, expectReadOnly } from "@/test/read-only";
+import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -75,14 +74,13 @@ async function steps(access: Access) {
   return report.getAllByRole("button", { name: STEPS });
 }
 
-test("the step the report recommends is first, and those that change .fact/ are an admin's", async () => {
+test("the step the report recommends is first, and a member may take them all", async () => {
   serveChat();
   const [first, ...others] = await steps("write");
 
   expect(first).toHaveTextContent("Run more");
-  expect(first).toBeEnabled();
   expect(others.map((each) => each.textContent)).toEqual(["Ship", "Try on live runs", "Drop"]);
-  for (const each of others) await expectReadOnly(each, AI_EDIT_ADMINS);
+  for (const each of [first, ...others]) expect(each).toBeEnabled();
 });
 
 test("no step is offered once the experiment ended", async () => {

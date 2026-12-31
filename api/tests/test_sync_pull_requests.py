@@ -209,8 +209,6 @@ async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_
 @pytest.mark.parametrize(
     ("name", "planned", "ended", "reason"),
     [
-        ("edit-1", False, "merged", "completed"),
-        ("edit-1", False, "closed", "dropped"),
         ("plan-1", False, "merged", "completed"),  # the project's chat, its `.fact/` change alone
         ("plan-1", False, "closed", "dropped"),
         ("plan-1", True, "closed", "completed"),  # with a plan, which was written

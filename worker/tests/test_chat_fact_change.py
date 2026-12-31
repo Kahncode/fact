@@ -7,18 +7,29 @@ The check runs on each `.fact/` it has not seen; the commit lands the spec, writ
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.activity_contract import CHECKPOINT, OPEN_CHANGE_SET, RECORD_OUTPUT, SCRIPT_STEP
+from fact.core.activity_contract import (
+    CHECKPOINT,
+    OPEN_CHANGE_SET,
+    PAUSE_MISCONFIGURED_POOL,
+    RECORD_OUTPUT,
+    SCRIPT_STEP,
+)
 from fact.core.artifacts import session_key
 from fact.core.change_set_inputs import OpenChangeSetInput
+from fact.core.conversation import AuthorType
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
 from fact.core.gates import SessionActionType
 from fact.core.git_inputs import CheckpointResult
+from fact.core.harness_protocol import MISSING_SECRETS_OUTPUT
+from fact.core.payload_text import untrusted_block
 from fact.core.plan_inputs import LandPlanResult
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.saved_sessions import SavedSession
 from fact.core.step_inputs import ScriptStepInput
 from fact.core.types import PRRef, RunInstruction, StepResult
 from fact.sdk.interactive_fact import ONLY_PR_LEFT
+from fact.sdk.interactive_turns import FIX, LAST_FIX
+from interactive_holds import Holds, held
 from plan_env import PROPOSAL, PUSHED, Chat, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
@@ -33,12 +44,15 @@ PLAN = {**PROPOSAL, "fact_pr": FACT_PR}
 SPLIT = PUSHED.model_copy(update={"fact_head": "work1"})  # the spec apart, the work branch kept
 KEPT = LandPlanResult(fact_head="work2")  # the spec merged: the work branch holds `.fact/` alone
 OPENED = PRRef(repo=REPO, number=9, url=f"https://github.com/{REPO}/pull/9", head_sha="work2")
+BROKEN = "chat.py: cannot import name 'Old'"
+FAILED = StepResult(outcome=StepOutcome.FAILED_CHECKS, summary=BROKEN)
+PASSED = StepResult(outcome=StepOutcome.PASSED, summary="checked")
 
 
 class FactPlanner(Planner):
     """The planner's world with the check's results (then passed) and how many times the `.fact/` PR fails to open."""
 
-    def __init__(self, turns: list[dict], checks: list[StepOutcome] | None = None, pr_failures: int = 0) -> None:
+    def __init__(self, turns: list[dict], checks: list[StepResult] | None = None, pr_failures: int = 0) -> None:
         super().__init__(turns, [SPLIT, KEPT])
         self.checks, self.pr_failures = checks or [], pr_failures
         self.checked = 0
@@ -48,7 +62,7 @@ class FactPlanner(Planner):
     async def script_step(self, spec: ScriptStepInput) -> StepResult:
         assert spec.argv == ["fact-check", ".fact"]
         self.checked += 1
-        return StepResult(outcome=self.checks.pop(0) if self.checks else StepOutcome.PASSED, summary="checked")
+        return self.checks.pop(0) if self.checks else PASSED
 
     @activity.defn(name=OPEN_CHANGE_SET)
     async def open_change_set(self, spec: OpenChangeSetInput) -> list[PRRef]:
@@ -139,23 +153,75 @@ async def test_a_fact_change_alone_is_checked_once_and_its_commit_only_opens_the
     assert all(c.chat_paths and c.fact_home == REPO for c in fakes.of(CHECKPOINT)[:2])  # each turn's limit
 
 
-async def test_a_commit_is_refused_before_anything_lands_while_the_fact_check_fails() -> None:
-    planner = FactPlanner([_turn(PLAN)] * 3, checks=[StepOutcome.FAILED_CHECKS] * 3)
+async def test_a_failed_check_is_the_agents_to_fix_twice_then_again_after_the_persons_message() -> None:
+    planner = FactPlanner([_turn(PLAN)] * 5, checks=[FAILED] * 4)
     fakes = FakeActivities()
-    fakes.checkpoints = [CheckpointResult(recorded=True, work_files=1, fact_tree=f"t{i}") for i in range(3)]
+    fakes.checkpoints = [CheckpointResult(recorded=True, work_files=1, fact_tree=f"t{i}") for i in range(5)]
     env = await time_skipping_env()
     async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-chat-unchecked")
         try:
-            status = await _waiting(handle, 3)  # the opening turn, then the agent's own two fixes
+            stuck = await _waiting(handle, 3)  # the opening turn, then the agent's own two fixes
             with pytest.raises(WorkflowUpdateFailedError) as refused:
                 await _act(handle, SessionActionType.COMMIT)
+            await _act(handle, SessionActionType.SEND, "Keep the old stage")
+            fixed = await _waiting(handle, 5)  # the person's turn, then one fix of its own
         finally:
             await terminate_if_running(handle)
 
-    assert (status.check_passed, status.can_commit) == (False, False)
+    assert (stuck.check_passed, stuck.can_commit) == (False, False)
     assert "did not pass" in str(refused.value.cause)
     assert planner.order == []
+    assert (fixed.check_passed, fixed.can_commit) == (True, True)
+    _, first_fix, last_fix, answer, fix = planner.turns
+    assert untrusted_block("Check .fact/", BROKEN) in first_fix.context  # the check's output, as data
+    assert (FIX in first_fix.context, LAST_FIX in last_fix.context) == (True, True)
+    assert BROKEN in answer.context  # the failure goes with the message
+    assert answer.context.endswith("Keep the old stage")
+    assert FIX in fix.context  # its fixes started over
+    assert all(m.author_type != AuthorType.FACT for m in planner.messages)  # fact never says the check
+
+
+async def test_a_message_sent_while_the_turn_saves_goes_before_the_fix_with_the_failure() -> None:
+    planner, fakes = FactPlanner([_turn(PLAN)] * 2, checks=[FAILED]), Holds()
+    fakes.checkpoints = [CheckpointResult(recorded=True, work_files=1, fact_tree=f"t{i}") for i in range(2)]
+    hold = fakes.hold(CHECKPOINT)
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Chat, real=planner.real()):
+        handle = await _start(env, run_input(), "run-chat-message-first")
+        try:
+            await held(hold)
+            await _act(handle, SessionActionType.SEND, "Move the range")
+            hold.release.set()
+            await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    _, answer = planner.turns  # no fix of its own between
+    assert BROKEN in answer.context
+    assert answer.context.endswith("Move the range")
+    assert FIX not in answer.context
+
+
+async def test_a_check_whose_secret_is_missing_is_told_to_the_person_and_runs_after_the_next_turn() -> None:
+    lacking = StepResult(outcome=StepOutcome.FAILED_ERROR, outputs={MISSING_SECRETS_OUTPUT: ["CHECK_KEY"]})
+    planner, fakes = FactPlanner([_turn(PLAN)] * 2, checks=[lacking]), FakeActivities()
+    # the same `.fact/` after both turns: it was not checked, so the second turn's check is still due
+    fakes.checkpoints = [CheckpointResult(recorded=True, work_files=1, fact_tree="t1") for _ in range(2)]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Chat, real=planner.real()):
+        handle = await _start(env, run_input(), "run-chat-lacking")
+        try:
+            unchecked = await _waiting(handle, 1)  # no turn of the agent's own: it cannot fix the machine
+            await _act(handle, SessionActionType.SEND, "It is set now")
+            checked = await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    assert (unchecked.check_passed, unchecked.can_commit) == (None, False)
+    assert (checked.check_passed, checked.can_commit) == (True, True)
+    assert ["CHECK_KEY" in p.reason for p in fakes.of(PAUSE_MISCONFIGURED_POOL)] == [True]
+    assert any("CHECK_KEY" in m.body for m in planner.messages if m.author_type == AuthorType.FACT)
 
 
 async def test_a_draft_resumed_with_only_its_pr_left_tells_its_agent_the_plan_was_written() -> None:

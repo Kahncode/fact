@@ -1,4 +1,4 @@
-// Chats: chats about something else than a new task: an AI edit of `.fact/` (web/src/routes/edit.tsx),
+// Chats: chats about something else than a new task: AI edit's, which changes `.fact/`,
 // a chat on a task before its first reply and one on a held task. A gate's: chat-gate.js.
 (() => {
   const M = MK_CHATS;
@@ -13,8 +13,7 @@
   });
   const EDITED = [E0, E1, E2, M.edited([[".fact/workflows/standard.py", "+3 −0"]]), E3];
   const PR_TITLE = "Deploy to staging after each merge";
-  const editCrumbs = (pr) => `<a href="#"${go("settings")}>Settings</a> / AI edit${pr ? ` · <a href="#">PR #419</a>` : ""}`;
-  const editHead = (state, pr = false) => ({ crumbs: editCrumbs(pr), title: `Edit .fact/ of ${DATA.project}`, facts: "2 turns · $0.44", state });
+  const editHead = (state) => ({ crumbs: M.taskCrumbs(`fact:${DATA.project}/plan-7`), title: "What is out of date in .fact/?", facts: "2 turns · $0.44", state });
   const TABS = [["Chat"], ["Changes", 1]];
   const OPEN_PR = (ready) => M.commit({ label: "Open PR", glyph: "pr", ready });
 
@@ -60,7 +59,7 @@
   });
   /** Its PR open: the card ends the conversation, Review PR the main action; Send starts a session on the PR's branch. */
   const editReview = (state) => ({
-    head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"], true),
+    head: editHead(state === "open" ? M.SAYS.inReview : ["passed", "Merged"]),
     rows: [...EDITED, M.prCard(PR_TITLE, 419, state)],
     composer: state === "open" ? M.composer({ placeholder: "Ask for a change to this PR…", discard: false, pause: false }) : M.composer({ placeholder: "Ask for a follow-up…", discard: false, pause: false, sendPrimary: true, beside: split("New chat", { to: ["chat", "New chat"] }) }),
     panel: M.edit({}),

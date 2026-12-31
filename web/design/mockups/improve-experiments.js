@@ -1,5 +1,5 @@
 // Improve: the Experiments view (web/src/components/improve/experiments-view.tsx): active experiments, declared in
-// .fact/project.yaml, then ended ones, kept in their runs; New experiment opens AI edit.
+// .fact/project.yaml, then ended ones, kept in their runs; New experiment starts a chat.
 (() => {
   const C = INSIGHT_CHARTS;
   const I = IMPROVE;
