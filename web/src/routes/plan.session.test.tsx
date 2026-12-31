@@ -187,7 +187,7 @@ test("a public view shows the planning's actions, each off with why", async () =
   fireEvent.click(within(route).getByRole("button", { name: "Details" }));
   const cardMore = await openMore(route);
   await expectReadOnly(cardMore.getByRole("button", { name: "Remove" }));
-  const more = await openMore(screen.getByRole("form", { name: "Message the planner" }));
+  const more = await openMore(screen.getByRole("form", { name: "Message the agent" }));
   for (const button of [
     more.getByRole("button", { name: "Discard" }),
     more.getByRole("button", { name: "Pause" }),

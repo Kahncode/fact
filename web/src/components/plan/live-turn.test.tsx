@@ -122,7 +122,7 @@ test("a running turn shows its reply growing as it is written, then the recorded
   });
   expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
   expect(screen.getAllByText("1.1 Which storage? Recommended: Postgres.")).toHaveLength(1); // in its place, once
-  expect(screen.getByText("Planner")).toBeInTheDocument();
+  expect(screen.getByText("Agent")).toBeInTheDocument();
 });
 
 test("a running turn's reply grows by each batch the stream sends", async () => {

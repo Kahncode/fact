@@ -145,7 +145,7 @@ export function postMessage(runId: string, { text, answers = [], choice, files }
 }
 
 /**
- * Send the planner a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
+ * Send the agent a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
  * replacing one queued before (`replaced`).
  */
 export function useSendMessage(runId: string) {
@@ -171,7 +171,7 @@ export function useCancelQueued(runId: string) {
   });
 }
 
-/** Replace the proposal with the person's edit: it is stored, the commit writes it, the planner hears of it next turn. */
+/** Replace the proposal with the person's edit: it is stored, the commit writes it, the agent hears of it next turn. */
 export function useEditProposal(runId: string) {
   const client = useQueryClient();
   return useMutation({

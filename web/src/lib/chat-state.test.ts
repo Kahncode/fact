@@ -3,6 +3,13 @@ import { expect, test } from "vitest";
 import { chatState, type ChatReads } from "@/lib/chat-state";
 
 const PAUSE = { cause: "no_runner" as const };
+const PR = {
+  repo: "acme/app",
+  number: 7,
+  url: "https://github.com/acme/app/pull/7",
+  state: "open" as const,
+  merge_review: null,
+};
 const EDIT = "fact:acme/edit-1";
 const RESULTS = "fact:acme/results-experiment.always.1";
 
@@ -27,6 +34,13 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
     undefined,
     "in_review",
   ],
+  [
+    "opened its .fact/ PR beside a plan",
+    { status: "finished", outcome: "succeeded", prs: [PR] },
+    undefined,
+    undefined,
+    "in_review",
+  ],
   ["spoke in an earlier run alone", {}, doing("waiting"), says("agent", "r1"), "answering"],
   ["asked", {}, doing("waiting"), says("person"), "answering"],
   ["thinks by itself", {}, doing("thinking"), says("agent"), "answering"],
@@ -38,6 +52,20 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["stops", {}, doing("stopping"), says("agent"), "saving_draft"],
   ["may commit", {}, doing("waiting"), says("fact"), "ready_to_commit"],
   ["may open its PR", { task_key: EDIT }, doing("waiting"), says("agent"), "ready_for_pr"],
+  [
+    "may open its .fact/ PR and writes nothing else",
+    {},
+    { ...doing("waiting"), output: { fact_pr: { title: "chore: a check" }, create: [] } },
+    says("agent"),
+    "ready_for_pr",
+  ],
+  [
+    "commits a plan with its .fact/ PR",
+    {},
+    { ...doing("committing"), output: { fact_pr: {}, create: [{}] } },
+    says("agent"),
+    "committing_plan",
+  ],
   [
     "failed its commit",
     {},

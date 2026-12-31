@@ -120,7 +120,7 @@ test("with its PR open, the chat ends with its card, Review PR its main action, 
   });
 });
 
-test("once its PR merged, the chat says so, links the PR and offers New AI edit alone", async () => {
+test("once its PR merged, the chat says so, links the PR and takes a follow-up", async () => {
   const done = runDetail({
     ...RUN,
     status: "finished",
@@ -134,8 +134,7 @@ test("once its PR merged, the chat says so, links the PR and offers New AI edit 
   const card = await screen.findByRole("listitem", { name: "PR #7" });
   expect(within(card).getByRole("link", { name: "View PR" })).toHaveAttribute("href", PR.url);
   expect(screen.getByRole("status")).toHaveTextContent("Merged");
-  expect(screen.getByRole("button", { name: "New AI edit" })).toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Ask for a follow-up…")).toBeEnabled();
 });
 
 test("an edit's conversation starts with the message that started it", async () => {

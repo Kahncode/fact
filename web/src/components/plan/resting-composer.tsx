@@ -1,0 +1,98 @@
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+import { runChoicesQuery } from "@/api/chat-choice-queries";
+import { NewChatButton } from "@/components/chats/new-chat";
+import type { ChatSource, Rest } from "@/components/plan/chat-source";
+import { Composer } from "@/components/plan/composer";
+import { DiscardButton } from "@/components/plan/session-actions";
+import { useRestart } from "@/components/plan/use-restart";
+import { ActionError } from "@/components/ui/action-error";
+import type { ChatQuestion } from "@/lib/chat-questions";
+
+// The composer of a chat whose run ended (docs/spec/ui-chats.md, Once the run ended): Send resumes a draft (Discard
+// draft beside it), starts a session on the branch of a PR in review, or, once committed, a new chat from this one (New
+// chat beside it). Discarded, the field holds the default message. Nothing starts without a message.
+
+const PLACEHOLDERS: Record<Rest, string> = {
+  draft: "Message the agent…",
+  in_review: "Ask for a change to this PR…",
+  committed: "Ask for a follow-up…",
+  afresh: "Message the agent…",
+};
+
+export function RestingComposer({
+  source,
+  rest,
+  asked,
+  reading,
+  buttons,
+  refusal,
+  discards,
+}: {
+  source: ChatSource;
+  rest: Rest;
+  /** What a draft's agent asked and nobody answered. */
+  asked: readonly ChatQuestion[];
+  /** The conversation, which holds what was asked, is being read. */
+  reading: boolean;
+  /** What sends the answer a draft proposes. */
+  buttons: (() => ReactNode) | undefined;
+  /** Why the API refused it. */
+  refusal: Error | null;
+  /** The draft holds something Discard deletes. */
+  discards: boolean;
+}) {
+  const { project, restart } = source;
+  const choices = useQuery({
+    ...runChoicesQuery(source.runId ?? ""), // the session's pick: the next one starts on it
+    enabled: source.offers,
+  });
+  const { composing, attached, picked, setPicked, type, send, message } = useRestart(source, rest);
+  const draft = rest === "draft";
+  const after = draft ? buttons?.() : undefined;
+  return (
+    <Composer
+      commandsOf={source.offers ? project : undefined}
+      value={composing}
+      attached={attached}
+      max={restart.max}
+      onChange={type}
+      onSend={send}
+      asking={
+        draft
+          ? {
+              questions: asked,
+              reading,
+              sent: message === "sent",
+              refused: message === "refused",
+              onAnswer: (answers) => {
+                send("", answers);
+              },
+            }
+          : undefined
+      }
+      canSend
+      sending={restart.isPending}
+      sendPrimary={rest !== "in_review" && !after}
+      after={after}
+      placeholder={PLACEHOLDERS[rest]}
+      error={
+        restart.error ? (
+          <ActionError error={restart.error} what="start the session" />
+        ) : (
+          <ActionError error={refusal} />
+        )
+      }
+      discard={
+        draft && discards && <DiscardButton discard={source.discard} label="Discard draft" />
+      }
+      model={source.offers ? { choices: choices.data, picked, onPick: setPicked } : undefined}
+      beside={
+        rest === "committed" && (
+          <NewChatButton project={project} size="default" variant="secondary" />
+        )
+      }
+    />
+  );
+}

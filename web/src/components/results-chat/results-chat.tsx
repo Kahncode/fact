@@ -1,170 +1,105 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 
-import { useCommitPlan } from "@/api/planning-queries";
-import { resultsChatQuery, useTakeEnding, type ResultsChat } from "@/api/results-chat-queries";
+import type { Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
+import {
+  resultsChatQuery,
+  useDiscardResultsChat,
+  useStartResultsChat,
+  type ResultsChat,
+} from "@/api/results-chat-queries";
 import { isSaid, startedTitle, useStartedChat, type StartedChat } from "@/api/started-chats";
-import { EditChanges, EditPrCard, PrLink } from "@/components/plan/edit-parts";
-import { prEnded } from "@/components/plan/edit-state";
-import { CommitButton } from "@/components/plan/session-actions";
-import { SessionView } from "@/components/plan/session-view";
-import { useSession, type SessionModel } from "@/components/plan/use-session";
-import { EndingButton, EndingPanel } from "@/components/results-chat/ending-panel";
+import { ChatPage } from "@/components/plan/chat-page";
+import type { Rest } from "@/components/plan/chat-source";
+import { PrLink } from "@/components/plan/pr-card";
 import { endingRows } from "@/components/results-chat/ending-rows";
-import { ResultsEnded } from "@/components/results-chat/results-ended";
 import { SubjectCrumbs } from "@/components/results-chat/subject-link";
 import { ErrorState, Loading } from "@/components/states";
 import { useAllowed } from "@/lib/access";
-import { ANSWER_FIRST } from "@/lib/chat-questions";
-import { useNarrow } from "@/lib/narrow";
+import type { ChatEnds } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
-import { latestChanges } from "@/lib/plan-changes";
 import { ENDING_ADMINS, ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
-import { openPrWhy } from "@/lib/session-outputs";
-import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results; docs/spec/ui-chats.md, Chats), opened beside the
-// Chats list: on a comparison, an experiment or a benchmark task. It starts as a discussion, with no panel. Once the
-// agent proposes an ending, the panel says what it does and the composer's main button takes it (`ending-panel`): one
-// that starts runs ends the chat; one that changes `.fact/` goes on here, where the page becomes AI edit's, with its
-// diff, Open PR and the PR's card. Each ending taken is a row of the conversation (`ending-rows`).
+// Chats list on the page of every chat (`ChatPage`): on a comparison, an experiment or a benchmark task. It starts as a
+// discussion. Once the agent proposes an ending, the panel says what it does and the composer's main button takes it
+// (`ending-button`): one that starts runs ends the chat; one that changes `.fact/` goes on here, to its PR. Each ending
+// taken is a row of the conversation (`ending-rows`).
 
-const PLACEHOLDER = "Message the agent…";
-
-/** Whether the person took an ending that changes `.fact/`: the live session says it, else what the chat recorded. */
-function isChanging(chat: ResultsChat, live: SessionModel["live"]): boolean {
-  if (live) return !live.discussing;
-  return chat.taken != null && ENDINGS[chat.taken.name].changes;
+/** What the chat is to end in: a PR once the person took an ending that changes `.fact/`, which its session says. */
+function endsIn(chat: ResultsChat, live: Schemas["SessionStatus"] | undefined): ChatEnds {
+  const changing = live ? !live.discussing : chat.taken != null && ENDINGS[chat.taken.name].changes;
+  return changing ? "fact_pr" : "answer";
 }
 
-/** What both phases of the page show. */
-function usePage(chat: ResultsChat, model: SessionModel) {
-  const { messages, rows } = endingRows(chat, model.messages);
-  return {
-    project: chat.project,
-    title: chat.title,
-    model: { ...model, messages },
-    rows,
-    crumbs: (
-      <>
-        <SubjectCrumbs project={chat.project} about={chat} />
-        {chat.pr && (
-          <>
-            {" · "}
-            <PrLink pr={chat.pr} />
-          </>
-        )}
-      </>
-    ),
-    discardKey: chat.key ?? "",
-  };
+/** Where the chat stands once no run of it goes; none once an ending started its runs, or it was discarded. */
+function restOf({ state, pr }: ResultsChat): Rest | undefined {
+  if (state === "draft") return "draft";
+  if (state === "open_pr") return "in_review";
+  return state === "ended" && pr ? "committed" : undefined;
 }
 
-function Discussing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
-  const take = useTakeEnding(model.runId);
-  const narrow = useNarrow();
-  const { live } = model;
-  const offer = chat.offer ?? undefined;
-  // a draft's proposal waits for nobody: its run ended
-  const working = live?.state !== "waiting" || model.stale;
-  const why = !model.going
-    ? undefined
-    : model.asked.length > 0
-      ? ANSWER_FIRST
-      : working
-        ? "The agent is working: wait for its answer"
-        : undefined;
-  const button = (size?: "sm") =>
-    offer ? <EndingButton offer={offer} why={why} take={take} size={size} /> : undefined;
-  const page = usePage(chat, { ...model, actionError: model.actionError ?? take.error });
+function Crumbs({ chat }: { chat: ResultsChat }) {
   return (
-    <SessionView
-      {...page}
-      placeholder={PLACEHOLDER}
-      sendPrimary={offer === undefined}
-      commit={button()}
-      ended={
-        <ResultsEnded
-          chat={chat}
-          asked={model.asked}
-          reading={model.reading}
-          after={button()}
-          refused={take.error}
-        />
-      }
-      endedWord={
-        chat.state === "ended" && chat.taken ? { status: "passed", word: "Answered" } : undefined
-      }
-      panel={
-        offer ? (
-          <EndingPanel
-            project={chat.project}
-            offer={offer}
-            live={model.going ? live?.state === "thinking" : undefined}
-            foot={narrow ? button("sm") : undefined}
-          />
-        ) : undefined
-      }
-    />
+    <>
+      <SubjectCrumbs project={chat.project} about={chat} />
+      {chat.pr && (
+        <>
+          {" · "}
+          <PrLink pr={chat.pr} />
+        </>
+      )}
+    </>
   );
 }
 
-function Changing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
-  const commit = useCommitPlan(model.runId);
+function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
+  const { project, subject, name } = chat;
+  const started = useStartedChat(chat.key);
+  const start = useStartResultsChat(project);
+  const discard = useDiscardResultsChat(project);
   const { admin } = useAllowed();
-  const { live, run } = model;
-  const changes = latestChanges(run);
-  const why = admin ? openPrWhy(live, model.stale) : ENDING_ADMINS;
-  const ready = model.waiting && why === undefined;
-  const open = () => {
-    commit.mutate();
-  };
   return (
-    <SessionView
-      {...usePage(chat, model)}
-      placeholder={ready ? "Ask for another change…" : PLACEHOLDER}
-      sendPrimary={!ready}
-      actions={{
-        onRetry: open,
-        retrying: commit.isPending,
-        refused: commit.error?.message,
-        keepDone: false,
+    <ChatPage
+      source={{
+        project,
+        about: { subject: "results", results: chat },
+        taskKey: chat.key ?? "",
+        title: chat.title,
+        crumbs: <Crumbs chat={chat} />,
+        runId: chat.run_id ?? undefined,
+        runStatus: chat.state === "running" ? "running" : "finished",
+        started,
+        offers: false,
+        ends: (live) => endsIn(chat, live),
+        refused: admin ? undefined : ENDING_ADMINS,
+        pr: chat.pr ?? undefined,
+        discard: {
+          go: (onDone) => {
+            discard.mutate(chat.key ?? "", { onSuccess: onDone });
+          },
+          isPending: discard.isPending,
+          error: discard.error,
+        },
+        rest: () => restOf(chat),
+        restart: {
+          send: ({ text, answers, files }, onRefused) => {
+            start.mutate({ subject, name, message: text, answers, files }, { onError: onRefused });
+          },
+          isPending: start.isPending,
+          error: start.error,
+          // a message continuing an open PR is its run's instructions, whose limit is lower
+          max:
+            chat.state === "open_pr" ? LIMITS.RunStart.instructions : LIMITS.ResultsChatIn.message,
+          prepares: () => undefined,
+          first: "",
+        },
+        rows: (messages) => endingRows(chat, messages),
+        // the ending proposed is the API's to work out: its runs, whether it can be taken
+        onTurn: onAnswered,
       }}
-      tail={!model.going && <EditPrCard edit={chat} run={run} />}
-      endedWord={prEnded(chat)}
-      commit={<CommitButton why={why} pending={commit.isPending} onCommit={open} />}
-      ended={<ResultsEnded chat={chat} asked={model.asked} reading={model.reading} />}
-      panelCount={changes.length}
-      panel={
-        <EditChanges
-          changes={changes}
-          live={model.going ? live?.state === "thinking" : undefined}
-        />
-      }
     />
-  );
-}
-
-function Session({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
-  const first = useStartedChat(chat.key);
-  const model = useSession(
-    chat.project,
-    chat.run_id ?? undefined,
-    chat.state === "running" ? "running" : "finished",
-    false,
-    first,
-  );
-  // the ending proposed is the API's to work out (its runs, whether it can be taken), after each of the agent's answers
-  const turns = model.live?.turns;
-  useEffect(() => {
-    if (turns) onAnswered();
-  }, [turns, onAnswered]);
-  const changing = isChanging(chat, model.live);
-  return (
-    <SessionVariantContext value={changing ? "results_change" : "results"}>
-      {changing ? <Changing chat={chat} model={model} /> : <Discussing chat={chat} model={model} />}
-    </SessionVariantContext>
   );
 }
 
@@ -180,7 +115,7 @@ function startedResultsChat(
   return { project, ...about, title, key, state: "running", run_id: started.runId };
 }
 
-/** The chat on results of task `chatKey`, loaded: its session, else its loading or error state. */
+/** The chat on results of task `chatKey`, loaded: its page, else its loading or error state. */
 export function ResultsChatPage({ project, chatKey }: { project: string; chatKey: string }) {
   const chat = useQuery(resultsChatQuery(project, chatKey));
   const started = useStartedChat(chatKey);
@@ -198,10 +133,7 @@ export function ResultsChatPage({ project, chatKey }: { project: string; chatKey
           />
         </div>
       )}
-      {shown && (
-        // a new run is a new session: its composer and its reads start afresh
-        <Session key={shown.run_id ?? "none"} chat={shown} onAnswered={refetch} />
-      )}
+      {shown && <Discussing chat={shown} onAnswered={refetch} />}
     </>
   );
 }

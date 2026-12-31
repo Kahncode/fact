@@ -125,13 +125,13 @@ test("editing an existing task's title leaves its body and criteria to its track
   });
 });
 
-test("Commit plan stays off, saying why, until the planner says its plan is complete", async () => {
+test("Commit plan stays off, saying why, until the agent says its plan is complete", async () => {
   serve();
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const commit = await screen.findByRole("button", { name: /^Commit / });
   expect(commit).toBeDisabled();
-  expect(await tooltipOf(commit)).toBe("The planner has not finished its plan");
+  expect(await tooltipOf(commit)).toBe("The agent has not finished its plan");
 });
 
 test("Commit plan waits, saying so, while the last turn's changes are saved after its reply", async () => {

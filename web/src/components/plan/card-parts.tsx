@@ -9,7 +9,6 @@ import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { ShowChatContext } from "@/lib/chat-head";
-import { useSessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
 // What every card of the Tasks tab shares: its badge, the planned/ready toggle, its chips, its actions and the form
@@ -86,7 +85,6 @@ export function CardActions({
   onAsk: () => void;
   onRemove: () => void;
 }) {
-  const agent = useSessionCopy().agent.toLowerCase();
   const showChat = useContext(ShowChatContext);
   return (
     <div className="flex flex-wrap gap-2">
@@ -112,7 +110,7 @@ export function CardActions({
         }}
       >
         <Icon name="ai" />
-        Ask the {agent} about this
+        Ask the agent about this
       </Button>
       <MoreActions size="sm" align="start">
         <Button writes size="sm" variant="destructive" disabled={disabled} onClick={onRemove}>

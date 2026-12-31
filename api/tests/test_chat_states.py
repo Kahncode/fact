@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from chats_env import T0, add_edit, run_of, say, start_chat
@@ -41,9 +42,9 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
         yield application
 
 
-def _doing(state: SessionState) -> WorkflowStatus:
+def _doing(state: SessionState, output: dict[str, Any] | None = None) -> WorkflowStatus:
     """Return a status whose session is in `state`; it could commit, as before its commit started."""
-    return WorkflowStatus(session=SessionStatus(stage_id="plan", state=state, can_commit=True))
+    return WorkflowStatus(session=SessionStatus(stage_id="plan", state=state, can_commit=True, output=output))
 
 
 async def _open(app: FastAPI, name: str, key: str, *, holds_slot: bool = False) -> None:
@@ -65,6 +66,7 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
     await say(app, await run_of(app, edit), "agent", "Its checks pass.", 6)
     statuses = {
         "committing": _doing(SessionState.COMMITTING),
+        "opening": _doing(SessionState.COMMITTING, {"fact_pr": {"title": "chore: a check"}}),
         "thinking": _doing(SessionState.THINKING),
         "applying": _doing(SessionState.APPLYING),
         "stopping": _doing(SessionState.STOPPING),
@@ -89,6 +91,7 @@ async def test_a_chat_reads_what_its_session_is_doing_though_the_agent_spoke_las
     states = {chat["run_id"]: chat["state"] for chat in listed}
     assert states == {
         "committing": "committing_plan",
+        "opening": "opening_pr",
         "thinking": "answering",
         "applying": "answering",
         "stopping": "saving_draft",

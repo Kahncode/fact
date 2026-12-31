@@ -100,7 +100,7 @@ test("on a narrow window the bar holds no model name and it is changed from the 
   const { sent } = serveChoices(STARTED);
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const composer = await screen.findByRole("form", { name: "Message the planner" });
+  const composer = await screen.findByRole("form", { name: "Message the agent" });
   fireEvent.click(await within(composer).findByRole("button", { name: "More actions" }));
   const change = await screen.findByRole("button", { name: /Change model.*Opus/ });
   // the model is named in `⋯` alone, never in the bar

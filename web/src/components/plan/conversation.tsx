@@ -19,7 +19,7 @@ import {
 import type { Notice } from "@/lib/transcript-notices";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
-// runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
+// runs recorded them, a note of what the agent edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
 // message then takes). What the agent asks is on the composer; the person's answers show here, each under its question. A
 // command the agent ran by itself (`/compact`) is a notice row. What scrolls it, and follows its end, is the page's

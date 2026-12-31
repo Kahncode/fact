@@ -6,7 +6,7 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 - its run succeeded, which leaves a chat in the list only while its PR is open: `in_review`; it ended otherwise: `draft`;
 - nobody spoke yet in this run, or the person spoke last: `answering`;
 - the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
-  `committing_plan`, or `opening_pr` for a chat that opens its own PR; it saves its draft: `saving_draft`;
+  `committing_plan`, or `opening_pr` when it opens a PR and writes nothing else (`_opens_pr_alone`); it saves its draft: `saving_draft`;
 - the run is in no session any more, its step ended: it finishes its commit, `committing_plan` or `opening_pr`;
 - the session waits and may commit: `ready_to_commit` or `ready_for_pr`, unless its last commit failed (`commit_error`,
   until the agent says the plan is complete again);
@@ -63,11 +63,19 @@ async def read_statuses(
     return {run_id: status for (run_id, _), status in zip(handles, found, strict=True) if status is not None}
 
 
+def _opens_pr_alone(live: SessionStatus) -> bool:
+    """Whether the session's commit opens its `.fact/` PR and writes nothing else: its proposal holds the PR alone."""
+    output = live.output or {}
+    writes = any(output.get(key) for key in ("create", "edit", "close", "commit_title"))
+    return output.get("fact_pr") is not None and not writes
+
+
 def _session_state(status: WorkflowStatus | None, *, own_pr: bool) -> ChatState:
     """Return the state of an open chat where the agent or fact spoke last, from its workflow's status."""
     if status is None:
         return "your_turn"
     live = status.session
+    own_pr = own_pr or (live is not None and _opens_pr_alone(live))
     if live is None or live.state == SessionState.COMMITTING:
         return "opening_pr" if own_pr else "committing_plan"
     if live.state in {SessionState.THINKING, SessionState.APPLYING}:
@@ -105,7 +113,7 @@ def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | No
         return None
     if live.commit_error is not None:
         return "your_turn"
-    if opens_own_pr(task_key):
+    if opens_own_pr(task_key) or _opens_pr_alone(live):
         return "ready_for_pr" if live.can_commit else "your_turn"
     unsaved = live.state == SessionState.THINKING or live.saving
     changes_fact = (live.output or {}).get("fact_pr") is not None

@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { NarrowSession, type PanelTab } from "@/components/plan/narrow-session";
 import { PanelHandle } from "@/components/ui/panel-handle";
-import { Segmented } from "@/components/ui/segmented";
 import { StatusDot } from "@/components/ui/status-dot";
 import { ToEndContext, useFollowEnd } from "@/lib/follow-end";
 import { useNarrow } from "@/lib/narrow";
@@ -10,37 +9,9 @@ import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { cn } from "@/lib/utils";
 
-// The session page's side panel (docs/spec/ui-chats.md, Planning view; AI edit): what the session
-// changes, under its head (planning's two tabs, Spec and Tasks, each with its count; AI edit's `.fact/` changes and
-// their count), and whether it is changing now (the agent works: the dot pulses) or up to date. Its body scrolls on
+// The session page's side panel (docs/spec/ui-chats.md, Planning view): what the chat changes or
+// proposes (`ChatPanel`), under its head (a plan's tabs, each with its count, or what it is), and whether it is changing now (the agent works: the dot pulses) or up to date. Its body scrolls on
 // its own.
-
-export type PlanTab = "spec" | "tasks";
-
-/** Planning's head: its Spec and Tasks tabs. */
-export function PlanTabs({
-  tab,
-  onTabChange,
-  specCount,
-  taskCount,
-}: {
-  tab: PlanTab;
-  onTabChange: (tab: PlanTab) => void;
-  specCount: number;
-  taskCount: number;
-}) {
-  return (
-    <Segmented
-      label="Plan"
-      segments={[
-        { id: "spec", label: "Spec", count: specCount },
-        { id: "tasks", label: "Tasks", count: taskCount },
-      ]}
-      value={tab}
-      onChange={onTabChange}
-    />
-  );
-}
 
 export function PlanPanel({
   label,

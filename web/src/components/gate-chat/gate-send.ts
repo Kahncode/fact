@@ -49,6 +49,15 @@ export function gateButtons(
   ];
 }
 
+/** What the panel calls the answer's text: a choice's is a note, giving up's a reason. */
+export function gateAnswerTitle(
+  need: string | null | undefined,
+  decision: GateAnswer["decision"],
+): string {
+  if (!need) return "Your note";
+  return decision === "reject" ? "Reason" : "Your answer";
+}
+
 /** The request of a gate's chat's button: the answer, or the run's Stop; one of them at a time. */
 export function useGateSend(runId: string, gateId: string) {
   const answer = useAnswerGate(runId);

@@ -10,7 +10,6 @@ import { ReplyContext } from "@/lib/chat-files";
 import { formatDuration } from "@/lib/format";
 import { pauseText } from "@/lib/run-wait";
 import { phaseLabel, type SessionPhase } from "@/lib/session-phase";
-import { useSessionCopy } from "@/lib/session-variant";
 import { useNow } from "@/lib/use-now";
 import { useTurn } from "@/lib/use-turn";
 
@@ -26,11 +25,10 @@ type Pause = Schemas["RunPause"];
 
 /** Who answers, and where the turn is, with its seconds. */
 function Heading({ doing, since }: { doing: string; since: number }) {
-  const copy = useSessionCopy();
   const current = useNow();
   return (
     <>
-      <b className="text-sm font-medium">{copy.agent}</b>
+      <b className="text-sm font-medium">Agent</b>
       <span className="flex items-center gap-2 text-sm font-medium">
         <StatusDot status="running" size={8} pulse />
         <span>{doing}…</span>
@@ -44,10 +42,9 @@ function Heading({ doing, since }: { doing: string; since: number }) {
 
 /** A paused chat's heading: what paused it, nothing counting. */
 function PausedHeading({ pause }: { pause: Pause }) {
-  const copy = useSessionCopy();
   return (
     <>
-      <b className="text-sm font-medium">{copy.agent}</b>
+      <b className="text-sm font-medium">Agent</b>
       <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
         <StatusDot status="paused" size={8} />
         Paused
