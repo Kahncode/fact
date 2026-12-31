@@ -5,12 +5,12 @@ The workflow records each message through `record_message` (`PUT /runs/{id}/mess
 of that run), its files stored before it (`docs/spec/chat-files.md`). A file is an agent's own work, so it is served
 shut in: never sniffed, and a page or an SVG under `FILE_POLICY`, which lets its inline scripts run and gives it no
 origin, no network and no other file, whether the UI frames it or its address is opened directly. A file a person
-attached is a picture or a download, never a page (`fact.api.chat_uploads`).
+attached is a picture, a text or a download, never a page (`fact.api.chat_uploads`). A text is served as plain text.
 """
 
 import asyncio
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.policy import project, runner
@@ -22,16 +22,15 @@ from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.routers.artifacts import Store, stored_file
-from fact.core.artifacts import ArtifactStore
-from fact.core.attached_files import ANY_TYPE, PICTURE_TYPES, attached_key
-from fact.core.chat_files import PAGE_TYPE, SVG_TYPE, ChatFile, chat_file_key
+from fact.core.attached_files import attached_key
+from fact.core.chat_files import ANY_TYPE, PAGE_TYPE, PICTURE_TYPES, SVG_TYPE, TEXT_TYPE, ChatFile, chat_file_key
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +38,7 @@ router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 Key = Annotated[str, Path(max_length=100)]
+MAX_ID = 2**31 - 1  # an `Integer` column's: Postgres refuses to compare it with more
 FILE_POLICY = (
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     "img-src data: blob:; font-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
@@ -110,15 +110,42 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
 
 
 @router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def conversation(run_id: str, session: Session) -> list[MessageOut]:
-    """Read the run's task's whole conversation, across all its runs, oldest first."""
+async def conversation(
+    run_id: str,
+    session: Session,
+    after: Annotated[int | None, Query(ge=0, le=MAX_ID, description="The highest message id the reader has")] = None,
+    held: Annotated[int, Query(ge=0, description="With `after`: how many messages the reader has")] = 0,
+    held_deleted: Annotated[
+        int, Query(ge=0, description="With `after`: how many of them it has with `files_deleted`")
+    ] = 0,
+) -> list[MessageOut]:
+    """
+    Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.
+
+    The marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher
+    id. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at
+    once may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's
+    files are deleted long after its messages (`held_deleted` differs, and the messages without files are answered
+    again). The reader joins the answer to what it has by id, the answer's message winning.
+    """
     run = await run_or_404(session, run_id)
+    of_task = (TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
     query = (
         select(TaskMessage, Run.files_deleted_at)
         .join(Run, Run.id == TaskMessage.run_id)
-        .where(TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
+        .where(*of_task)
         .order_by(TaskMessage.at, TaskMessage.id)
     )
+    if after is not None:
+        counts = (
+            select(func.count(TaskMessage.id), func.count(Run.files_deleted_at))
+            .join(Run, Run.id == TaskMessage.run_id)
+            .where(*of_task, TaskMessage.id <= after)
+        )
+        recorded, deleted = (await session.execute(counts)).one()
+        if recorded == held:
+            later = TaskMessage.id > after
+            query = query.where(later if deleted == held_deleted else or_(later, Run.files_deleted_at.is_not(None)))
     return [_out(row, deleted_at) for row, deleted_at in (await session.execute(query)).all()]
 
 
@@ -130,9 +157,9 @@ async def conversation(run_id: str, session: Session) -> list[MessageOut]:
 )
 async def message_file(run_id: str, key: Key, file_id: str, store: Store, session: Session) -> Response:
     """
-    Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.
+    Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline.
 
-    Anything else a person attached, a page and an SVG included, is a download.
+    A text is plain text, a person's HTML and SVG included, and an agent's page is HTML. Anything else is a download.
 
     404 for a file its message does not show, and once its run's files are deleted.
     """
@@ -142,24 +169,28 @@ async def message_file(run_id: str, key: Key, file_id: str, store: Store, sessio
     if file is None or file.media_type is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     headers = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": FILE_POLICY}
-    if row is not None and row.author_type == AuthorType.PERSON:
-        return await asyncio.to_thread(_attached, store, run_id, file, headers)
-    media = f"{file.media_type}; charset=utf-8" if file.media_type in {PAGE_TYPE, SVG_TYPE} else file.media_type
-    return await asyncio.to_thread(stored_file, store, chat_file_key(run_id, file.id, file.name), media, headers)
-
-
-def _attached(store: ArtifactStore, run_id: str, file: ChatFile, headers: dict[str, str]) -> Response:
-    """Return a person's file as they sent it: a picture to draw, or a download."""
-    drawn = file.media_type in PICTURE_TYPES
-    return stored_file(
+    person = row is not None and row.author_type == AuthorType.PERSON
+    media, disposition = _served(file.media_type, person=person)
+    key_of = attached_key if person else chat_file_key
+    return await asyncio.to_thread(
+        stored_file,
         store,
-        attached_key(run_id, file.id, file.name),
-        file.media_type if drawn and file.media_type else ANY_TYPE,
+        key_of(run_id, file.id, file.name),
+        media,
         headers,
-        disposition="inline" if drawn else "attachment",
-        as_stored=True,
+        disposition=disposition,
+        as_stored=person,  # as they sent it
         name=file.name,
     )
+
+
+def _served(media: str, *, person: bool) -> tuple[str, Literal["inline", "attachment"]]:
+    """Return the media type and the disposition a file is served with: a page and an SVG are drawn only of an agent's."""
+    if media in PICTURE_TYPES:
+        return media, "inline"
+    if media == TEXT_TYPE or (media in {PAGE_TYPE, SVG_TYPE} and not person):
+        return f"{media}; charset=utf-8", "inline"
+    return ANY_TYPE, "attachment"
 
 
 async def _message(session: AsyncSession, run_id: str, key: str) -> TaskMessage | None:

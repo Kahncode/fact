@@ -50,11 +50,11 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 ### Files a reply shows
 
-A reply places a picture or a page in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
+A reply places a file in the conversation as a markdown image, `![caption](chat-files/<name>)` ([Files in chats](../spec/chat-files.md)).
 
 Each turn, and an agent prepared ahead of one, makes `chat-files/` at the workspace's root, beside the clones and in none of them, and names it in the harness request (`writable_folders`), so an agent whose own sandbox holds it to its clone may write there too. How to use it is `RULE` in `sdk/src/fact/sdk/chat_files.py`, added to every interactive step's context: the instructions on a harness that takes them, the opening prompt on any other.
 
-Before the reply is recorded, the workflow reads the names in it (`named_files`) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its format, first bytes and size (PNG, JPEG, GIF, WebP, SVG or HTML, 20 MB), scrubs a page or an SVG with the secrets the runner holds, and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A text that is not UTF-8 is refused, since the scan would not find a secret in it.
+Before the reply is recorded, the workflow reads the names in it (`named_files`) and, when there is one, runs `store_chat_files` where the workspace is. It reads each file without following a link, checks its size (20 MB) and uploads it ([the artifact store](artifacts-and-streams.md#what-is-stored)). A picture (PNG, JPEG, GIF, WebP) must have its format's first bytes. A page or an SVG must be UTF-8, since the scan would not find a secret in it otherwise. Any other file is a text when its bytes are UTF-8 without a NUL (`TextCheck`), kept as `text/plain`, else a download, kept as `application/octet-stream`. A page, an SVG and a text are scrubbed with the secrets the runner holds; a picture and a download cannot be.
 
 `named_files` parses the reply as markdown (`markdown-it-py`), as the conversation draws it. Why: an image the page draws and the workflow misses is never uploaded, and nobody is told, and only a parser agrees with the page on what is code.
 
@@ -64,7 +64,7 @@ A fresh workspace (after a long wait, or a resumed draft) has an empty folder. F
 
 ### Files a person attaches
 
-A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
+A file is uploaded before its message, and before any run: `POST /projects/{project}/chat/files?name=` streams the body to the store, refuses it past 20 MB while it reads, and adds a row to `chat_uploads`. Its name is made safe there (`fact.core.attached_files.safe_name`), so every place shows and writes the same one. It is kept as sent, unscrubbed. Its bytes are checked as they stream: a UTF-8 text, HTML and SVG included, is recorded as `text/plain`, and served as that alone. Uploading and deleting one are audited (`chat_file.upload`, `chat_file.delete`).
 
 Every route that takes a chat's message takes `files`, up to 10 ids. `fact.api.chat_uploads.sending` marks them sent before anything else, so two messages at once never share one, and gives them back when the message is refused. `store_with_run` copies the bytes under the run before the workflow hears of them, since the turn reads them at once. Payloads carry ids, names and sizes: `SessionAction.files`, `QueuedMessage.files`, and `RunInput.resume_message.files` for a run a message starts. The upload's row stays up to a day after it is sent, so sending it again is refused as already sent.
 
@@ -72,7 +72,7 @@ Before each turn, `AttachedFiles.place` (`sdk/src/fact/sdk/attached_files.py`) r
 
 A fresh workspace gets every file of the chat again. A resumed session carries those of its earlier runs (`SavedSession.files`), and the agent is told once of the ones deleted with their run's files.
 
-A person's file is served as itself only when it is a PNG, JPEG, GIF or WebP. Anything else, a page and an SVG included, is a download (`application/octet-stream`, `attachment`). Why: nobody checked or scrubbed it, unlike the files a reply shows.
+A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an SVG included, as `text/plain`. Anything else is a download (`application/octet-stream`, `attachment`). Why a page is never drawn: nobody checked or scrubbed it, unlike the files a reply shows.
 
 ### Questions
 
@@ -196,7 +196,9 @@ The runs and the conversation stay. Why: [History is never unlinked or deleted](
 
 Each message is a row of `task_messages`, by run and key, with its author and source, so a task's conversation reads across its runs (`GET /runs/{id}/conversation`). Workflows record messages through the `record_message` activity.
 
-Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
+A reader who has a part of it asks for the rest: `after`, the highest message id it has, with `held`, how many messages it has, and `held_deleted`, how many of them have their files deleted. The answer is the messages with a later id, filtered in SQL. When `held_deleted` differs, the messages whose files are gone are answered again too. When `held` differs from what is recorded up to `after`, everything is answered. Why an id and counts, not a time: a message recorded late has an earlier time, two recorded at once may commit in the other order of their ids, and a deletion changes a message without a new one.
+
+Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the messages it does not have.
 
 A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.
 

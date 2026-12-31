@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { answered } from "@/api/refusal";
+import { answered, retryUnrefused } from "@/api/refusal";
 import { openRunsPoll, RUN_STATUS_POLL_MS } from "@/lib/refresh-times";
 
 // The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
@@ -46,6 +46,7 @@ export function runQuery(runId: string) {
         }),
         "could not load the run",
       ),
+    retry: retryUnrefused,
     refetchInterval: ({ state }) => openRunsPoll([state.data], false),
   });
 }

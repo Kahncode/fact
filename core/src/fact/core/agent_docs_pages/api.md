@@ -144,7 +144,7 @@ project.
 | `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links. |
 | `GET /api/v1/runs/{run_id}/chat/choices` | read | Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started. |
 | `POST /api/v1/runs/{run_id}/chat/read` | write | Mark the chat of the run's task read by this person; the service, which is no person, marks nothing. |
-| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's whole conversation, across all its runs, oldest first. |
+| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have. |
 | `POST /api/v1/runs/{run_id}/ending/change` | admin | Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/ending/start` | write | Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open. |
@@ -152,7 +152,7 @@ project.
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
-| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML. |
+| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |
 | `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none. |

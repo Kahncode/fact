@@ -22,6 +22,7 @@ import { inboxSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
 import { ApiTokensPage } from "@/routes/api-tokens";
 import { GitHubInstalledPage } from "@/routes/github-installed";
+import { coversOf } from "@/lib/covers";
 import { homeChatsSearch } from "@/lib/chats-search";
 import { HomeChatsPage } from "@/routes/chats";
 import { HomePage } from "@/routes/home";
@@ -204,6 +205,7 @@ export const routeTree = rootRoute.addChildren([
 ]);
 
 export const router = createRouter({ routeTree });
+coversOf(router.history);
 
 function goTo(to: string) {
   void router.navigate({ href: to, replace: true });

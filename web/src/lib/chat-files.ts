@@ -14,9 +14,11 @@ export const ReplyContext = createContext<Shown | "streaming" | undefined>(undef
 /** Whether what is shown is a link's own text, where another link cannot go. */
 export const InLinkContext = createContext(false);
 
+export const PAGE = "text/html";
+export const TEXT = "text/plain";
 const PICTURES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-/** Whether a file a person attached is drawn: never an SVG, which can hold a script. */
+/** Whether a file is drawn as a picture whoever gave it: never an SVG, which can hold a script. */
 export function isPicture(mediaType: string | null | undefined): boolean {
   return PICTURES.has(mediaType ?? "");
 }

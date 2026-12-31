@@ -26381,7 +26381,7 @@
     },
     "/api/v1/runs/{run_id}/conversation": {
       "get": {
-        "description": "Read the run's task's whole conversation, across all its runs, oldest first.",
+        "description": "Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.\n\nThe marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher\nid. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at\nonce may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's\nfiles are deleted long after its messages (`held_deleted` differs, and the messages without files are answered\nagain). The reader joins the answer to what it has by id, the answer's message winning.",
         "operationId": "conversation_api_v1_runs__run_id__conversation_get",
         "parameters": [
           {
@@ -26391,6 +26391,52 @@
             "schema": {
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The highest message id the reader has",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The highest message id the reader has",
+              "title": "After"
+            }
+          },
+          {
+            "description": "With `after`: how many messages the reader has",
+            "in": "query",
+            "name": "held",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "With `after`: how many messages the reader has",
+              "minimum": 0,
+              "title": "Held",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "With `after`: how many of them it has with `files_deleted`",
+            "in": "query",
+            "name": "held_deleted",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "With `after`: how many of them it has with `files_deleted`",
+              "minimum": 0,
+              "title": "Held Deleted",
+              "type": "integer"
             }
           }
         ],
@@ -26949,7 +26995,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}/files/{file_id}": {
       "get": {
-        "description": "Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.\n\nAnything else a person attached, a page and an SVG included, is a download.\n\n404 for a file its message does not show, and once its run's files are deleted.",
+        "description": "Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline.\n\nA text is plain text, a person's HTML and SVG included, and an agent's page is HTML. Anything else is a download.\n\n404 for a file its message does not show, and once its run's files are deleted.",
         "operationId": "message_file_api_v1_runs__run_id__messages__key__files__file_id__get",
         "parameters": [
           {

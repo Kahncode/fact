@@ -3,42 +3,16 @@ import { sse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { AgentTurn } from "@/components/plan/agent-turn";
+import { FILES, PICTURE, reply } from "@/components/plan/chat-file.fixtures";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
-// The images of an agent's reply (docs/spec/chat-files.md): its message's files are drawn, any other is a link.
+// The images of an agent's reply (docs/spec/chat-files.md): its message's files show, any other is a link.
 
 type Message = Schemas["MessageOut"];
-const PICTURE = { id: "a1", name: "my chart.png", media_type: "image/png", size: 10 };
 const PAGE = { id: "b2", name: "page.html", media_type: "text/html", size: 10 };
-const FILES = "/api/v1/runs/r1/messages/turn%2F1/files";
-
-function reply(fields: Partial<Message>) {
-  const message: Message = {
-    id: 1,
-    run_id: "r1",
-    key: "turn/1",
-    stage_id: "plan",
-    author_type: "agent",
-    author: "Plan",
-    source: "session",
-    questions: [],
-    answers: [],
-    files: [],
-    files_deleted: false,
-    body: "",
-    at: "2026-11-29T08:01:00Z",
-    ...fields,
-  };
-  renderWithRouter(
-    <ol>
-      <AgentTurn message={message} run={runDetail({ id: "r1" })} project="acme" />
-    </ol>,
-  );
-}
 
 test("an image that is no file of its message is a link, never loaded", async () => {
   reply({
@@ -70,7 +44,11 @@ test("a picture opens full screen, and Escape closes it", async () => {
     "src",
     `${FILES}/a1`,
   );
-  expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus();
+  expect(within(dialog).getByRole("link", { name: "Download" })).toHaveAttribute(
+    "download",
+    "my chart.png",
+  );
+  expect(within(dialog).getByRole("button", { name: "Back to chat" })).toHaveFocus();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -82,7 +60,7 @@ test("a page is shut in, as a preview nobody can use and full screen", async () 
   const preview = figure.querySelector("iframe");
   expect(preview).toHaveAttribute("src", `${FILES}/b2`);
   expect(preview).toHaveAttribute("inert");
-  fireEvent.click(screen.getByRole("button", { name: "Open The new list" }));
+  fireEvent.click(screen.getByRole("button", { name: "Full screen: The new list" }));
   const full = screen.getByRole("dialog").querySelector("iframe");
   expect(full).not.toHaveAttribute("inert");
   for (const frame of [preview, full]) expect(frame).toHaveAttribute("sandbox", "allow-scripts");

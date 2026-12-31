@@ -22,7 +22,7 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 | `.../prompt.md` | The prompt an agent step was given, rendered. |
 | `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
 | `.../changes.json` | What a writing step's commits changed, each file with its diff. |
-| `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
+| `runs/<run>/chat/<file id>/<name>` | A file a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
 | `chat-uploads/<file id>/<name>` | A file attached to a message not sent yet ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
 
@@ -79,7 +79,7 @@ Artifacts are untrusted agent output: logs and transcripts are served as plain t
 
 ### Files of a chat
 
-One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: an agent's file as the media type recorded there, a person's as a picture or a download ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
+One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: a picture as its recorded media type, a text as `text/plain`, and any other file as a download (`application/octet-stream`). A page and an SVG are served as themselves only when an agent made them ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
 
 Every response carries `FILE_POLICY`: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, inline scripts and styles, and `data:` and `blob:` images and fonts. A page's scripts run, but it has no origin, no session and no network, in the conversation's frame or opened by its address.
 

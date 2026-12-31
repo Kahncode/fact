@@ -240,7 +240,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 ### The UI and the rest
 
-- [Web app](web-app.md): stack, routing, live updates, session, tests.
+- [Web app](web-app.md): stack, routing, live updates, chats saved on the device, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.

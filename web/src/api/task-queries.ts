@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { answered, Refusal } from "@/api/refusal";
+import { answered, retryUnrefused } from "@/api/refusal";
 import { tasksByKeyQuery } from "@/api/task-list-queries";
 import { openRunsPoll } from "@/lib/refresh-times";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
@@ -48,15 +48,9 @@ export function taskQuery(project: string, key: string) {
         api.GET("/api/v1/projects/{project}/tasks/{key}", { params: { path: { project, key } } }),
         `could not load task ${key}`,
       ),
-    // a refusal (an unknown or malformed key, no access) answers the same again: shown at once, not after the backoff
-    retry: (failures, error) => !isRefused(error) && failures < 3,
+    retry: retryUnrefused,
     refetchInterval: ({ state }) => openRunsPoll(state.data?.runs ?? [], false),
   });
-}
-
-/** Whether the API would not give it: it answered 4xx, which asking again will not change. */
-function isRefused(error: Error): boolean {
-  return error instanceof Refusal && error.status >= 400 && error.status < 500;
 }
 
 /** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
