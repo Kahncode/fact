@@ -149,7 +149,7 @@ The last 20 chats opened are kept in IndexedDB (`web/src/lib/chat-store.ts`), ea
 
 Every read of a conversation after the first, a hint's included, sends what is held (`after`, `held`, `held_deleted`) and joins the answer to it by id (`web/src/api/conversation-queries.ts`). A chat's new run starts from the messages its last run held ([the conversation](interactive-sessions.md#the-conversation)).
 
-- **Whose they are.** The store has one owner, the person of the last session check, which every page load waits for before it draws. Another person's check empties it, signing out deletes all of it, and each read and write checks the owner in its own transaction, so a tab left open after a sign-out in another one saves nothing. Signed out, nothing is read.
+- **Whose they are.** The store has one owner, the person of the last session check, which every page load waits for before it draws. Another person's check empties it, signing out deletes all of it, and each read and write checks the owner in its own transaction, so a tab left open after a sign-out in another one saves nothing. While nobody is signed in, as once a session expired, nothing is read or saved, and the chats stay for the same person's return.
 - **A new UI.** The owner includes a hash of `web/src/api/schema.ts`, set at build: once the API's shapes changed, what was saved is deleted rather than drawn by code that expects other fields.
 - **Refused.** A 403 or 404 on any of a chat's reads deletes it from the device and from the cache, so the page shows the refusal alone.
 - **Failures.** An IndexedDB that is missing, full or broken saves nothing, and one that hangs is waited for half a second.
