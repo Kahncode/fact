@@ -209,6 +209,8 @@ Every activity has an `ActivitySpec` (`core/src/fact/core/activity_specs.py`): i
 
 Payloads hold artifact references, never logs, transcripts or diffs. A step's summary is at most 2048 bytes and its outputs 64 KiB.
 
+A step that ends `failed_error` with a summary has it on its row as `outputs.error`, unless its outputs already name one (`recorded_outputs`, `worker/src/fact/worker/step_row.py`). This covers a step whose activity raised, which has no other outputs. It is added to what the API is sent alone, not to the result the workflow gets. So when the workflow writes the row's outputs again (what a checkpoint changed, a refused path), the API keeps the `error` already there (`keep_error`, `api/src/fact/api/step_writes.py`). An agent step's outputs that hold that `error` alone are not its answer: its Output tab shows the session's last message with the error, and a scorer gets no answer.
+
 `untrusted_block` wraps text from a source fact does not trust, with every delimiter inside it escaped, and cuts the text to fit.
 
 ## Project hooks

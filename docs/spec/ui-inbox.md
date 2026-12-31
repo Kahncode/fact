@@ -132,6 +132,8 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 - **Needs human action**, when no run held it: a [human task](#a-human-task), a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
 - **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
 
+When the run that held the task ended `failed`, the card shows the error of its last failed step (the step's `outputs.error`) as plain text, with **Open the step** beside **Open the last run**. The error takes the place of the handoff note, which is written for the next run's agent and hides the one line a person needs; the run's page still shows it. A failed run with no such error shows its note when it has one. A scoring run writes no note, so the error is all its card says about why.
+
 A task whose run failed while it asked something shows that question's own card instead, without Stop ([asking-a-person.md](asking-a-person.md#a-run-that-fails-while-it-asks)).
 
 **Done** and **Reschedule** release the hold: the label is removed, the item resolves, and the scheduler may start the task again. Their optional instructions go to the task's next run ([asking-a-person.md](asking-a-person.md)).

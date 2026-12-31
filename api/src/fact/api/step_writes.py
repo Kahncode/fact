@@ -4,7 +4,7 @@ from typing import Any
 
 from fact.api.step_schemas import StepCreate, StepUpdate
 from fact.core.artifacts import InvalidArtifactKeyError, run_prefix, validate_key
-from fact.core.enums import StepStatus
+from fact.core.enums import StepOutcome, StepStatus
 from fact.core.models import Run, Step
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -24,6 +24,18 @@ def require_own_refs(run_id: str, body: StepUpdate) -> None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field}: {exc}") from exc
         if not ref.startswith(prefix):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field} must be under {prefix}")
+
+
+def keep_error(step: Step, changes: dict[str, Any]) -> None:
+    """
+    Keep a failed step's `outputs.error` when `changes` replace its outputs with ones that name none.
+
+    The workflow writes a step's outputs again (what a checkpoint changed, ...) from the result it got, which has not
+    the error the runner recorded on the row alone.
+    """
+    outputs, error = changes.get("outputs"), (step.outputs or {}).get("error")
+    if outputs is not None and error is not None and changes.get("outcome", step.outcome) == StepOutcome.FAILED_ERROR:
+        changes["outputs"] = {"error": error, **outputs}
 
 
 def initial_status(body: StepCreate) -> StepStatus:

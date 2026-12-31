@@ -226,6 +226,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
       ) : (
         <AnswerFields answer={answer} />
       )}
+      {answer.error && <p className="reading break-words whitespace-pre-wrap">{answer.error}</p>}
       <UsageLine usage={answer} />
     </section>
   );

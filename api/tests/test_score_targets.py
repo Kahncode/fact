@@ -97,6 +97,7 @@ async def test_a_target_has_its_tasks_text_and_its_agent_steps_answers(
                 step("implement", 2, 10, start + timedelta(minutes=30)),
                 step("test", 1, 30, start + timedelta(minutes=31), executor="shell", outputs={"exit_code": 0}),
                 step("review", 1, 31, start + timedelta(minutes=40), outputs=answer),
+                step("fix", 1, 40, start + timedelta(minutes=41), outcome="failed_error", outputs={"error": "boom"}),
             ]
         )
         await session.commit()
@@ -113,6 +114,7 @@ async def test_a_target_has_its_tasks_text_and_its_agent_steps_answers(
         ("implement", 1200, None),
         ("test", 60, None),
         ("review", 540, answer),
+        ("fix", 60, None),  # why it failed is no answer
     ]
 
 

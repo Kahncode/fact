@@ -18,7 +18,7 @@ from typing import Any
 from fact.api.task_schedules import with_prompt_text
 from fact.core.change_set_data import change_set_prs
 from fact.core.dry_run import BASES_FIELD, BUNDLES_FIELD, RESULT_KEY
-from fact.core.enums import StepExecutor
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.scorers import ScoreTarget, TargetResult, TargetStep
@@ -134,11 +134,18 @@ def _step(step: Step, next_start: datetime | None) -> TargetStep:
         tokens_out=step.tokens_out,
         cost_usd=step.cost_usd,
         turns=step.turns,
-        answer=(step.outputs or None) if step.executor == StepExecutor.AGENT else None,
+        answer=_answer(step),
         log=step.log_ref,
         transcript=step.transcript_ref,
         diff=step.changes_ref,
     )
+
+
+def _answer(step: Step) -> dict[str, Any] | None:
+    """Return an agent step's structured answer; a failed step's `error` alone, which the runner adds, is none."""
+    outputs = step.outputs or {}
+    failed_without = step.outcome == StepOutcome.FAILED_ERROR and outputs.keys() == {"error"}
+    return None if step.executor != StepExecutor.AGENT or failed_without else outputs or None
 
 
 def results_of(outputs: dict[str, RunOutputRow]) -> list[TargetResult]:

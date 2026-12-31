@@ -44,6 +44,8 @@ export interface Answer {
   outcome: string;
   text: string;
   structured: Record<string, unknown> | undefined;
+  /** Why a step that recorded no answer failed, when it says. */
+  error?: string | undefined;
   costUsd: number | undefined;
   tokensIn: number;
   tokensOut: number;
