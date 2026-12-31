@@ -17,9 +17,24 @@
     return `<nav class="fx-side" aria-label="Inbox">${group("Show", showItems)}${group("Sort by", sortItems)}${group("Include", include)}</nav>`;
   };
 
+  /** What a search for `login` leaves: its rows and every filter's count follow it. */
+  const QUERY = "login";
+  const NOTHING = "kafka";
+  const NONE = Object.fromEntries(FILTERS.map(([label]) => [label, 0]));
+  const FOUND = { ...NONE, All: 2, "Needs instruction": 2 };
+  const matches = (each) => INBOX.rowOf(each).title.toLowerCase().includes(QUERY);
+  const typed = (state) => (state === "Search" ? QUERY : state === "Search matches nothing" ? NOTHING : "");
+  /** The next rows on their way, as the list's end comes into view. */
+  const MORE = `<div class="row" style="justify-content:center">${loading("Loading more…")}</div>`;
+  INBOX.noFind = () => noMatch(`No item matches "${NOTHING}"`);
+  INBOX.search = { QUERY, NOTHING, NONE, FOUND, matches, typed };
+
+  /** The title's row: the title, and the search at its right end. */
+  INBOX.head = (query = "") => `<div class="head fx-ihead">${pageHead("Inbox")}${searchField("Search the inbox", "Key or title", query)}</div>`;
+
   /** The list with `opened` open; each row opens its own state. */
-  const itemList = (opened, { resolved = false } = {}) => {
-    const open = ITEMS.map((each) => row(INBOX.rowOf(each), { opened: each.state === opened, to: ["inbox", each.state] })).join("");
+  const itemList = (opened, { resolved = false, find = false } = {}) => {
+    const open = ITEMS.filter((each) => !find || matches(each)).map((each) => row(INBOX.rowOf(each), { opened: each.state === opened, to: ["inbox", each.state] })).join("");
     const done = resolved ? RESOLVED.map((r) => row({ ...r, resolved: true }, { opened: r.state === opened })).join("") : "";
     return rows(open + done);
   };
@@ -54,6 +69,9 @@
     "Answer near the limit": { item: INBOX.item("Needs instruction"), o: { note: { value: LONG, count: "3,962" } } },
     "Answer past the limit": { item: INBOX.item("Needs instruction"), o: { note: { value: `${LONG} Then rerun the sign-in tests on both providers and…`, count: "4,312", over: true } } },
     "Resolved shown": { item: resolvedItem, o: { resolved: true }, resolved: true },
+    "Loading more": { item: ITEMS[0], more: true },
+    Search: { item: ITEMS[0], find: true },
+    "Search matches nothing": { item: ITEMS[0], none: true },
     "Read-only viewer": { item: INBOX.item("Needs instruction"), o: { readOnly: true } },
   };
   const LIST_STATES = ["Filter matches nothing", "Empty", "Loading", "Error"];
@@ -66,7 +84,7 @@
   }
 
   function desktop(state) {
-    const head = `<div class="head">${pageHead("Inbox")}</div>`;
+    const head = INBOX.head(typed(state));
     if (state === "Empty") return page(`${pageHead("Inbox")}<div class="fx-iwhole">${empty("coffee", "Nothing in your inbox", "You're free!", "page")}</div>`);
     if (LIST_STATES.includes(state)) {
       const { side, list: body } = listOnly(state);
@@ -74,7 +92,7 @@
     }
     const v = variant(state);
     const pane = INBOX.pane(v.item, { keys: true, ...v.o });
-    const grid = `<div class="fx-inbox"><div class="side">${INBOX.side({ resolved: v.resolved })}</div>${head}<section class="items" aria-label="Inbox items">${itemList(v.item.state, { resolved: v.resolved })}</section><div class="pane">${pane}</div></div>`;
+    const grid = `<div class="fx-inbox"><div class="side">${INBOX.side({ resolved: v.resolved, counts: v.find ? FOUND : v.none ? NONE : COUNTS })}</div>${head}<section class="items" aria-label="Inbox items">${v.none ? INBOX.noFind() : itemList(v.item.state, v)}${v.more ? MORE : ""}</section><div class="pane">${pane}</div></div>`;
     return page(grid);
   }
 
@@ -90,6 +108,9 @@
 
   /** `SideNavSheet`'s button, under the title, and the sheet it opens. */
   INBOX.viewButton = (label = "All", count = COUNTS.All, name = "inbox") => btn(`${label} ${mono(`<b>${count}</b>`)}`, { icon: name, after: "picker", size: "lg" });
+  /** The narrow list's bar: the views' button, and the search's, which opens the field under them. */
+  INBOX.bar = (label, count, name, query = "") =>
+    `<div class="fx-ibar">${INBOX.viewButton(label, count, name)}<button class="fx-btn lg find" aria-label="Search the inbox" aria-expanded="${query !== ""}">${icon("search")}</button></div>${query ? searchField("Search the inbox", "Key or title", query) : ""}`;
   INBOX.viewSheet = (counts = COUNTS) =>
     sheet([{ title: "Show" }, ...FILTERS.map(([label, name]) => ({ row: [name, label, counts[label]], current: label === "All" })), { title: "Sort by" }, { row: ["queue", "Priority"], current: true }, { row: ["time", "Newest"] }, { title: "Include" }, { html: `<div class="it">${toggle("Resolved", "", false)}</div>` }], "Inbox");
 
@@ -98,11 +119,13 @@
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
-    if (state === "Filter matches nothing") return head + INBOX.viewButton("Reviews", 0, "pr") + noMatch("No reviews");
-    const entries = ITEMS.map((each) => ({ r: INBOX.rowOf(each), to: ["inbox", each.state] }));
-    return head + INBOX.viewButton() + INBOX.phoneRows(entries) + (state === "Views sheet" ? INBOX.viewSheet() : "");
+    if (state === "Filter matches nothing") return head + INBOX.bar("Reviews", 0, "pr") + noMatch("No reviews");
+    if (state === "Search matches nothing") return head + INBOX.bar("All", 0, "inbox", NOTHING) + INBOX.noFind();
+    const find = state === "Search";
+    const entries = ITEMS.filter((each) => !find || matches(each)).map((each) => ({ r: INBOX.rowOf(each), to: ["inbox", each.state] }));
+    return head + INBOX.bar("All", find ? FOUND.All : COUNTS.All, "inbox", typed(state)) + INBOX.phoneRows(entries) + (state === "Loading more" ? MORE : "") + (state === "Views sheet" ? INBOX.viewSheet() : "");
   }
-  const onList = (state) => state === "Inbox" || state === "Views sheet" || LIST_STATES.includes(state);
+  const onList = (state) => state === "Inbox" || state === "Views sheet" || state === "Loading more" || typed(state) !== "" || LIST_STATES.includes(state);
 
   function phone(state) {
     if (onList(state)) return phoneList(state);
@@ -116,7 +139,7 @@
     name: "Inbox",
     tab: "Inbox",
     note: "Everything open in the project that waits on you or tells you something, one row per task. Open an item to act on it; it leaves once what it asked for is done.",
-    states: ["Inbox", ...ITEMS.map((each) => each.state), "Question with options", "Options past the limit", "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Resolved shown", "Read-only viewer", "Views sheet", "Filter matches nothing", "Empty", "Loading", "Error"],
+    states: ["Inbox", ...ITEMS.map((each) => each.state), "Question with options", "Options past the limit", "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Resolved shown", "Read-only viewer", "Views sheet", "Loading more", "Search", "Search matches nothing", "Filter matches nothing", "Empty", "Loading", "Error"],
     desktop,
     phone,
     narrow: (state) => (onList(state) ? {} : { back: true, title: "Inbox", line: DATA.project }),
