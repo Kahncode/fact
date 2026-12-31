@@ -32,7 +32,7 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   page,
 }) => {
   await startSession(page, "Export items as CSV");
-  await expect(page.getByText("No proposal yet")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Plan" })).toHaveCount(0); // it holds nothing yet
 
   const card = page.getByRole("group", { name: "The agent asks" });
   await card.getByRole("button", { name: /^No/ }).click();

@@ -211,7 +211,7 @@ A command the planner ran by itself (`/compact`), or one a chat does not offer, 
 
 ### DiffBlock
 
-`plan/spec-changes`. A file's diff in a `Surface` with no padding. A sunken header row holds the path in mono and a muted `Tag` (`+14 −2`). The lines follow in mono 12/18, without git's headers.
+`plan/file-changes`. A file's diff in a `Surface` with no padding. A sunken header row holds the path in mono and a muted `Tag` (`+14 −2`). The lines follow in mono 12/18, without git's headers.
 
 - An added line is on `status-passed` at 14%.
 - A removed line is struck through, muted, on `status-failed` at 12%.
@@ -256,7 +256,7 @@ There is one primary on the page: Send, until Commit plan is on, which then take
 
 On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, Attach, Dictate, the commit and Send (its icon alone), each 44 px high and 4 px apart. The model is in `⋯` alone. The commit with a PR drops its icon; a choice's two buttons have a row of their own under it. An attached file's Remove is 44 px too. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
 
-The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
+The field says where the session stands: "Message the agent…", then, once the commit is on, "Ask for a change to the plan…", or "Ask for another change…" when it only opens a PR. From the commit on it is "Ask for a change to this PR…" when the chat opened one, else "Ask for a follow-up…".
 
 The commit of a `.fact/` change alone is **Open PR** (`pr`), off until `.fact/` passes its checks, and the panel shows the `.fact/` changes with no Tasks. With a plan too, they are the panel's third tab, `.fact/`. No text names `fact-check` outside a turn's folded calls.
 
@@ -269,7 +269,7 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 
 A chat opened on something shows it as its conversation's first row: a held task's reason as an `attention` `Callout`, what a run asks as a `Surface` headed "The run asks" (Small, medium, muted) with its text as `Markdown`. Until the agent's first reply the field says "Add anything it should know…".
 
-A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the answer above the tabs when the commit gives it.
+A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are the plan's, the answer above the tabs when the commit gives it.
 
 A chat on results has a panel only once the agent proposes an ending (`results-chat/ending-panel`): the ending's name as its heading over its text as `Markdown`, with no Edit. The button that takes it is in Commit plan's place, with the ending's icon and the runs it starts (**Run more: 12 runs**), primary, Drop's destructive. Once the person took one that changes `.fact/`, the panel and **Open PR** are AI edit's.
 
@@ -354,9 +354,9 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 - Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed`), the task's key as a link when it has one, and the planned/ready `Segmented` at the right.
 - The title sits under that row, at the card's full width (an edit's old title struck through in `status-failed`, its new one in `status-passed`, the colours of its body's diff). Beside the key, a narrow panel broke a long title into many short lines.
 - Its labels, priority and dependencies are muted `Tag`s.
-- Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit and Ask the planner about this (secondary, small), and Remove behind `⋯`.
+- Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit and Ask the agent about this (secondary, small), and Remove behind `⋯`.
 - An edit that changes the body counts the lines added and removed at the row's right (`+2 −1`, mono 12). Opened, the body's source shows whole, its added lines on a `status-passed` tint, its removed ones struck through on a `status-failed` tint.
-- A task to close comes after the others: its chip is `drop` (`queued`, `dropped` once committed) or `done` (`passed`), then its key, its title and the reason in muted ink. It has no toggle, and its Details open the task's own text, with Ask the planner about this and Remove behind `⋯`, never Edit.
+- A task to close comes after the others: its chip is `drop` (`queued`, `dropped` once committed) or `done` (`passed`), then its key, its title and the reason in muted ink. It has no toggle, and its Details open the task's own text, with Ask the agent about this and Remove behind `⋯`, never Edit.
 
 ## Settings and Admin
 

@@ -14,7 +14,7 @@
 
   const RUN_ROWS = [
     M.user("Why did this fail?"),
-    M.turn(["The review ran out of turns: it read the whole test suite to judge a one-line fix.", "I can write a task that gives it only the changed files."], { who: "Agent", age: "just now", work: M.fold("Worked 38s · read 6 files") }),
+    M.turn(["The review ran out of turns: it read the whole test suite to judge a one-line fix.", "I can write a task that gives it only the changed files."], { age: "just now", work: M.fold("Worked 38s · read 6 files") }),
   ];
   const BLANK = [`<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`];
   const fresh = (at) => ({ at, title: "New chat", said: ["queued", "Not started"], rows: BLANK, tabs: false, above: at.about ? about(at, { fixed: false }) : "", composer: M.phoneComposer({}) });

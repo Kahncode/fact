@@ -1,6 +1,6 @@
 // Chats: what the agent shows in a reply beside its text (docs/spec/chat-files.md): a picture or a page in the
 // conversation with its caption, the page full screen, and a file still uploading, deleted or not shown. Drawn in the
-// draft chat "Group runs by workflow" (#246), whose planner shows the two views it asks about.
+// draft chat "Group runs by workflow" (#246), whose agent shows the two views it asks about.
 (() => {
   const M = MK_CHATS;
   const PICTURE = "The two views, side by side";

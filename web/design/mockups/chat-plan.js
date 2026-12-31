@@ -1,6 +1,6 @@
-// Chats: the session page's side panel (web/src/components/plan/plan-panel.tsx, planning-panel, spec-changes,
-// proposal-cards, proposal-tasks, edit-parts; gate-chat/answer-panel.tsx, gate-plan.tsx): planning's Spec and Tasks,
-// an AI edit's `.fact/` changes, the answer a gate's or a held task's chat proposes; and the narrow layout's Plan tab.
+// Chats: a chat's side panel (web/src/components/plan/plan-panel.tsx, chat-panel, file-changes, proposal-cards,
+// proposal-tasks, task-answer; gate-chat/gate-answer.tsx), by what the chat holds: a plan's Spec and Tasks, its `.fact/`
+// change, the answer it proposes; and the narrow layout's Plan tab.
 (() => {
   const { small } = MK_CHATS;
 
@@ -22,7 +22,7 @@
 
   /** A proposed task: its badge (new, edited, created), the toggle, title (an edit's old one struck through), tags, and
    * its Details row; `diff` is an edit's body, its lines "+…", "-…" or context. */
-  function pcard({ badge = "new", title, old, ready = false, tags = [], open = false, key, human = false, depth = 0, off = false, agent = "planner", diff }) {
+  function pcard({ badge = "new", title, old, ready = false, tags = [], open = false, key, human = false, depth = 0, off = false, diff }) {
     const chipOf = chip(badge === "edited" ? "waiting" : "passed", badge);
     const lead = key ? `${chipOf}${taskRef(key)}` : chipOf;
     const name = old ? `<s>${old}</s> <ins>${title}</ins>` : title;
@@ -30,13 +30,13 @@
     const meta = tags.length ? `<div class="meta">${tags.map((t) => tag(t, true)).join("")}</div>` : "";
     const count = (sign) => diff.filter((l) => l.startsWith(sign)).length;
     const stat = diff ? `<span class="stat"><ins>+${count("+")}</ins><b>−${count("-")}</b></span>` : "";
-    const details = `<details class="det"${open ? " open" : ""}><summary><svg class="fx-icon"><use href="#i-more"/></svg>Details${stat}</summary>${openedBody(off, agent, diff)}</details>`;
+    const details = `<details class="det"${open ? " open" : ""}><summary><svg class="fx-icon"><use href="#i-more"/></svg>Details${stat}</summary>${openedBody(off, diff)}</details>`;
     return `<div class="fx-surface fx-pcard"${depth ? ` style="margin-left:${depth * 24}px"` : ""}><div class="top">${lead}<span class="end">${toggle}</span></div><div class="t">${name}</div>${meta}${details}</div>`;
   }
   const bodyDiff = (lines) =>
     `<div class="lines">${lines.map((l) => `<div${l.startsWith("+") ? ' class="add"' : l.startsWith("-") ? ' class="del"' : ""}>${l.slice(1)}</div>`).join("")}</div>`;
-  const openedBody = (off, agent, diff) =>
-    `<div class="body">${diff ? bodyDiff(diff) : `<p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p>`}<div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div></div>`;
+  const openedBody = (off, diff) =>
+    `<div class="body">${diff ? bodyDiff(diff) : `<p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p>`}<div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn("Ask the agent about this", { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div></div>`;
 
   // the plan of "Rename the queue states": its commit's subject, its spec files, its tasks
   const SUBJECT = "Waiting replaces Blocked in the queue";
@@ -52,19 +52,18 @@
 
   const specBody = () => `<h2 style="font-size:18px;line-height:28px">${SUBJECT}</h2>${FILES.map(([p, s, l]) => diffCard(p, s, l)).join("")}`;
   function tasksBody(o) {
-    const note = o.editable ? `<p class="fx-panelnote">Your edits reach the ${o.agent ?? "planner"} with your next message.</p>` : "";
-    return note + TASKS(o).map((t) => pcard({ ...t, agent: o.agent, badge: o.created && t.key ? "created" : t.badge, off: !o.editable })).join("");
+    const note = o.editable ? `<p class="fx-panelnote">Your edits reach the agent with your next message.</p>` : "";
+    return note + TASKS(o).map((t) => pcard({ ...t, badge: o.created && t.key ? "created" : t.badge, off: !o.editable })).join("");
   }
 
-  /** Planning's panel: Spec or Tasks, and .fact/ once it changed. o: { tab, live, empty, open, created, editable, specAlone, changes (`diffCard`'s) }. */
+  /** Planning's panel: Spec or Tasks, and .fact/ once it changed. o: { tab, live, open, created, editable, specAlone, changes (`diffCard`'s) }. */
   function plan(o = {}) {
     const answer = o.answer ?? "";
     const tab = o.tab ?? "Spec";
     const more = o.changes ? [[".fact/", 1]] : [];
-    const head = o.empty ? seg([["Spec", 0], ["Tasks", 0]], tab) : seg([["Spec", 2], ["Tasks", o.specAlone ? 0 : 3], ...more], tab);
+    const head = seg([["Spec", 2], ["Tasks", o.specAlone ? 0 : 3], ...more], tab);
     let body;
-    if (o.empty) body = tab === "Spec" ? empty("folder", "No spec change yet", "Blank pages, for now.") : empty("seedling", "No proposal yet", "Questions first.");
-    else if (tab === ".fact/") body = diffCard(...o.changes);
+    if (tab === ".fact/") body = diffCard(...o.changes);
     else body = tab === "Spec" ? specBody() : tasksBody(o);
     return panel("Plan", head, o.live, answer + body + (o.after ?? ""));
   }
@@ -107,13 +106,12 @@
       tab: "Tasks",
       live: "done",
       editable: true,
-      agent: "agent",
       answer: `<h2>Your answer</h2>${answerText({ text })}`,
       after: `<p class="cap" style="font-size:12px">Committing also sends your answer, and the run of ${taskRef("#228")} goes on.</p>`,
     });
 
   const INSTRUCTIONS = ["Raise <code>test_login</code>'s timeout to 30 s: the checks' runner is slower than a laptop.", "Then run the checks again."];
-  /** A chat on a held task's panel: Reschedule, with the instructions the planner proposes. */
+  /** A chat on a held task's panel: Reschedule, with the instructions the agent proposes. */
   const taskAnswer = ({ answered = false } = {}) => answer({ head: "Answer: Reschedule", text: INSTRUCTIONS, label: "Instructions for the next run", sent: answered });
 
   /** The same proposing Drop, which takes no instructions: what it does, nothing to edit. */
@@ -127,13 +125,13 @@
   /** A task to close: its marker, key, title and reason, and its Details; no planned or ready toggle, nothing to edit. */
   function closeCard({ how, key, title, reason, text }, { open = false, committed = false } = {}) {
     const marker = chip(how === "drop" ? "queued" : "passed", how === "drop" && committed ? "dropped" : how);
-    const actions = `<div class="row" style="flex-wrap:wrap">${btn("Ask the planner about this", { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div>`;
+    const actions = `<div class="row" style="flex-wrap:wrap">${btn("Ask the agent about this", { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div>`;
     const details = `<details class="det"${open ? " open" : ""}><summary><svg class="fx-icon"><use href="#i-more"/></svg>Details</summary><div class="body"><p>${text}</p>${actions}</div></details>`;
     return `<div class="fx-surface fx-pcard"><div class="top">${marker}${taskRef(key)}</div><div class="t">${title}</div><p class="fx-reading" style="color:var(--ink-muted)">${reason}</p>${details}</div>`;
   }
   /** The tasks of a plan that closes some: one new, two to close. o: { open (the first's Details), committed }. */
   function closesBody(o = {}) {
-    const note = o.committed ? "" : `<p class="fx-panelnote">Your edits reach the planner with your next message.</p>`;
+    const note = o.committed ? "" : `<p class="fx-panelnote">Your edits reach the agent with your next message.</p>`;
     const made = pcard({ badge: o.committed ? "created" : "new", key: o.committed && "#252", title: "Time every scrub in the logs", ready: true, tags: ["type:feature", "complexity:standard"], off: o.committed });
     return note + made + CLOSES.map((c, i) => closeCard(c, { open: o.open && i === 0, committed: o.committed })).join("");
   }
@@ -144,8 +142,9 @@
   /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
   function phonePlan(changes) {
     const tasks = tasksBody({ editable: true });
-    const spec = FILES.map(([p, s, l]) => fold(mono(p), mono(s), `<div class="fx-diff">${l.map((r) => `<div>${r}</div>`).join("")}</div>`)).join("");
-    return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}${changes ? `<h3>.fact/ ${mono("1")}</h3>${diffCard(...changes)}` : ""}</div>`;
+    const folded = ([p, s, l]) => fold(mono(p), mono(s), `<div class="fx-diff">${l.map((r) => `<div>${r}</div>`).join("")}</div>`);
+    const spec = FILES.map(folded).join("");
+    return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}${changes ? `<h3>.fact/ ${mono("1")}</h3>${folded(changes)}` : ""}</div>`;
   }
 
   Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan, closesPlan, phoneClosesPlan });

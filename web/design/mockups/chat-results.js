@@ -11,7 +11,7 @@
     experiment: { crumbs: crumbs("improve-experiment", "Experiment"), title: "short_plan" },
     task: { crumbs: crumbs("improve-benchmark", "Benchmark task"), title: "Retry flaky checks once" },
   };
-  const said = (paras, age, work) => M.turn(paras, { who: "Agent", age, work: M.fold(work) });
+  const said = (paras, age, work) => M.turn(paras, { age, work: M.fold(work) });
   const ask = (text) => M.user(text);
 
   /** A chat with no ending proposed: it is a discussion, and may stay one. */
@@ -34,7 +34,7 @@
   const HELP = ask("Help me decide what to do with these results.");
   const WHY = ask("Why did haiku fail on the flaky checks task?");
   const FAILED = said(["All 3 of haiku's reviews passed a retry that swallowed the first failure's log. The checks caught it later, twice too late to fix in the run.", "sonnet and the default both asked for the log in their first review."], "4 min ago", "Worked 38s · read 6 transcripts");
-  const starting = () => talk("comparison", M.SAYS.answering, "", [HELP, M.live("Getting ready", "6s", { who: "Agent" })], { placeholder: M.BEFORE, busy: true });
+  const starting = () => talk("comparison", M.SAYS.answering, "", [HELP, M.live("Getting ready", "6s")], { placeholder: M.BEFORE, busy: true });
   const discussing = () => talk("comparison", M.SAYS.yourTurn, "2 turns · $0.38", [HELP, said(["sonnet is the best of the three: 35% cheaper, and it succeeds as often as the default.", "I would try it on live runs next. Anything you want to look into first?"], "6 min ago", "Worked 24s · read the report"), WHY, FAILED]);
 
   const TRY = ["Give <code>sonnet</code> 20% of the live runs that review, and leave <code>default</code> the rest.", "It changes one line of <code>.fact/project.yaml</code>, in a PR you review."];

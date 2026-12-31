@@ -50,7 +50,7 @@ Components take a status, never a `bg-status-*` class string.
 
 ### StatusChip
 
-`ui/chip`. A square chip: dot and word. Sizes are `default` and `sm`; `pulse` is for something going on now, such as the planner thinking.
+`ui/chip`. A square chip: dot and word. Sizes are `default` and `sm`; `pulse` is for something going on now, such as the agent thinking.
 
 A task's one state uses these tones (`web/src/lib/task-status.ts`, words and tones in `web/src/lib/task-states.ts`):
 

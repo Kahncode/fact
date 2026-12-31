@@ -171,9 +171,9 @@ A message is headed **You** for the person reading, from the moment it is sent, 
 **The panel** has two tabs, and a third once the chat changed `.fact/`:
 
 - **Spec**: the commit's subject, then the files the session changed against the default branch, each with its diff.
-- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the planner about this and Remove.
+- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the agent about this and Remove.
 
-  A task the plan [closes](planning-sessions.md#closing-tasks) is a card too, after the others: marked **drop** or **done**, with its title and the reason, and no planned or ready toggle. Its Details row opens the task's text, with Ask the planner about this and Remove, which keeps the task open.
+  A task the plan [closes](planning-sessions.md#closing-tasks) is a card too, after the others: marked **drop** or **done**, with its title and the reason, and no planned or ready toggle. Its Details row opens the task's text, with Ask the agent about this and Remove, which keeps the task open.
 
 - **.fact/**: the files of `.fact/` it changed, each with its diff.
 

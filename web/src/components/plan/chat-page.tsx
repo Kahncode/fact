@@ -231,7 +231,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
             <>
               {action.refused}
               {answer?.row}
-              {!going && pr && (
+              {!going && run && pr && (
                 <PrCard pr={pr} title={chat.prTitle ?? `PR #${String(pr.number)}`} />
               )}
             </>

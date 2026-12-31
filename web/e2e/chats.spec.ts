@@ -60,7 +60,7 @@ test("an open chat fills the window between its two sidebars, each resizable and
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/projects/demo/chats");
-  await page.getByRole("button", { name: /Rename the queue states/ }).click();
+  await page.getByRole("button", { name: new RegExp(TITLES[2]) }).click(); // its plan is in the panel
 
   const send = page.getByRole("button", { name: "Send", exact: true });
   await expect(send).toBeInViewport(); // the composer is docked, whatever the conversation's length
@@ -185,7 +185,6 @@ test.describe("on a phone", () => {
       await expect(header).toContainText(/demo · .* · \$/);
       await expect(rows).toHaveCount(0);
       await expect(bottomBar).toHaveCount(0);
-      await expect(chatSwitch(page, "Chat")).toBeInViewport({ ratio: 1 });
       await expect(page.getByText("Should Blocked become Waiting?")).toBeInViewport();
       const send = page.getByRole("button", { name: "Send", exact: true });
       await expect(send).toBeInViewport({ ratio: 1 });
