@@ -30,16 +30,17 @@ Tests read a stream event by event with `tests/sse_stream.py`, since httpx's ASG
 
 1. Declare exactly one class (`USER`, `RUNNER`, `SERVICE`, `POOL`, `WEBHOOK`, `PRESIGNED`, `PUBLIC`) and one policy, on the route or its router. Include the router with `auth.mount`.
 2. Put each name a person or a tracker chooses under a fixed word. A path level holds fixed words or one parameter, never both (`tests/test_route_paths.py`).
-3. List the route with the tests that cover it (`tests/test_routes.py` and its `route_tests_*.py`).
-4. Add its row to the route matrix (below).
-5. Regenerate both snapshots: `uv run python scripts/route_policies_snapshot.py` and `uv run python scripts/openapi_snapshot.py`.
-6. When the UI calls it, regenerate its client (`pnpm gen:api` in `web/`).
+3. Declare what a chat's agent may do on a write route with `chat_act(level, wording)`, beside the policy: its level and fact's words for it ([the levels](../docs/as-built/chat-access.md#what-a-chats-agent-may-do)). Without it the agent asks its person each time.
+4. List the route with the tests that cover it (`tests/test_routes.py` and its `route_tests_*.py`).
+5. Add its row to the route matrix (below).
+6. Regenerate both snapshots: `uv run python scripts/route_policies_snapshot.py` and `uv run python scripts/openapi_snapshot.py`.
+7. When the UI calls it, regenerate its client (`pnpm gen:api` in `web/`).
 
 Only `fact.api.app` and other route modules import `fact.api.routers` (`lint-imports` refuses the rest): what other code needs of a route goes in a module outside `routers/`.
 
 ### Route policy snapshot
 
-`route-policies.json` lists each route's method, path, class and policy. `tests/test_auth.py` fails when the app differs from it, so a loosened policy is a reviewed diff.
+`route-policies.json` lists each route's method, path, class and policy, and a write route's level for a chat (`chat`). `tests/test_auth.py` fails when the app differs from it, so a loosened policy is a reviewed diff.
 
 The route matrix has a table of its own, `tests/route_matrix_table.py`, its rules in `tests/route_matrix_oracle.py`. Write a route's row from its policy, never from the snapshot.
 

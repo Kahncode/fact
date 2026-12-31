@@ -197,7 +197,7 @@ In the narrow layout it is docked at the bottom of the window, under the thumb: 
 
 ### NoticeRow
 
-`output/notice-row`. Something that happened to an agent session rather than in its conversation: a compaction, a rate limit, a retry, a background task. It is the one notice row, in the transcript (in its agent's pane) and in planning's live turn.
+`output/notice-row`. Something that happened to an agent session rather than in its conversation: a compaction, a rate limit, a retry, a background task. It is the one notice row, in the transcript (in its agent's pane) in planning's live turn, and in a chat's conversation for [what its agent did in fact](#composer).
 
 It is one mono 12 px line with its glyph:
 

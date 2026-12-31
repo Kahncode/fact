@@ -10,7 +10,7 @@ Secrets are scrubbed where text is written, and nothing is scrubbed on read. Why
 | --- | --- |
 | API | The GitHub App key, the database password, the storage credentials, the service token, the session secret, the webhook secret, the Temporal JWT key, the Supabase secret key, the Resend API key. |
 | Foreman | The GitHub App key, the database password, the service token. |
-| Runner | Its pools' tokens, its harnesses' secrets and login files, and its scripts' secrets. It gets every GitHub and Temporal token it uses from the API, and the [tokens its chats read fact with](auth.md#a-chats-token). |
+| Runner | Its pools' tokens, its harnesses' secrets and login files, and its scripts' secrets. It gets every GitHub and Temporal token it uses from the API, and the [tokens its chats read fact with](chat-access.md#a-chats-token). |
 
 A runner refuses to start while its settings or environment hold the GitHub App key or the service token.
 
@@ -44,7 +44,7 @@ A value under 8 characters is skipped, since replacing it would mangle ordinary 
 
 A scan that cannot run, or whose report does not say it completed, raises an error, and what was about to be written is not.
 
-A runner uses the held layer alone, with no subprocess, on each line a harness writes, on each line of a step's log and on the step's result, before it goes to Temporal. It looks for every value held then: the runner's, a [chat's token](auth.md#a-chats-token) included, and those the step's command was given. For a reply streamed in pieces it keeps back an end that could begin a secret, so one written across two pieces is still caught whole.
+A runner uses the held layer alone, with no subprocess, on each line a harness writes, on each line of a step's log and on the step's result, before it goes to Temporal. It looks for every value held then: the runner's, a [chat's token](chat-access.md#a-chats-token) included, and those the step's command was given. For a reply streamed in pieces it keeps back an end that could begin a secret, so one written across two pieces is still caught whole.
 
 ## Where it runs
 

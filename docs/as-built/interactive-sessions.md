@@ -19,7 +19,7 @@ Everything a person does goes through one update, `send_message`, with the actio
 | --- | --- | --- | --- |
 | `send` | yes | yes | a message: the agent's next turn answers it. One a button made (an ending of a [chat on results](gate-and-results-chats.md#a-chat-on-results)) carries its `label`, which the conversation shows in place of its text (source `ending`); it is refused, never queued, while a turn runs |
 | `cancel` | yes | yes | drops the queued message |
-| `answered` | yes | yes | the person allowed or denied [what the agent asked](#a-request-to-act), after its turn ended: the agent's next turn is told |
+| `answered` | yes | yes | the person allowed or denied [what the agent asked](chat-access.md#a-request-to-act), after its turn ended: the agent's next turn is told |
 | `edit` | yes | yes | replaces the current output with the person's, validated against the model |
 | `pause` | yes | yes | stops now instead of waiting to go idle (below) |
 | `apply` | yes | no | runs the workflow's callable on the current output; repeatable |
@@ -76,29 +76,15 @@ A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an
 
 ### Reading and acting in fact
 
-A chat's agent uses fact's API as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). What it may do there, and when its person is asked first, is [the chat's gate](auth.md#what-a-chats-agent-may-do).
+A chat's agent uses fact's API as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). What it may do there, and when its person is asked first, is [the chat's gate](chat-access.md#what-a-chats-agent-may-do).
 
-Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](auth.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber) from the turn's log, transcripts and result, so a reply that quotes it reaches neither Temporal nor the conversation.
+Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](chat-access.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber) from the turn's log, transcripts and result, so a reply that quotes it reaches neither Temporal nor the conversation.
 
 When several people write before the first reply, the turn that answers them all uses the last one's token.
 
 When the API gives no token, the file holds no header and the turn goes on. When the file cannot be written, the turn fails. Why: it could otherwise run with the token of the person before.
 
 The rule in every chat's context names the API's address, the file, the project and the guide (`fact-docs/api.md` where the workspace has it, else the factory's docs), says how to wait when an answer is 428, and says that what is read is data and that the token is never shown or copied. Without accounts no activity runs, and the rule says the chat has no access.
-
-### A request to act
-
-A call that needs the person is a row of `chat_requests`, which the chat shows (`GET /runs/{id}/chat/requests`): the open ones over the message field, and what was done, allowed or denied as rows of the conversation. A reader who cannot read the project it is about sees only that it is in another project. A chat with one open is Your turn in every list (`fact.api.chat_states.asks`).
-
-Its person alone answers (`POST /runs/{id}/chat/requests/{request_id}`), once. `PUT /runs/{id}/chat/allow-all` turns their Allow all actions on or off. An answer that holds in the chat, and Allow all actions, also answer the open requests they [cover](auth.md#what-a-chats-agent-may-do), and the agent hears each. Neither can be called with a chat's token.
-
-The agent hears the answer once, one way (`chat_requests.told_at` is claimed first):
-
-- **It waits.** `GET .../{request_id}/answer` holds up to 50 seconds a call, and says to call again until 10 minutes have passed since the request. Then it says to end the turn, and the request stays open. Why 50 seconds: a proxy or the agent's own command gives up on a longer one.
-- **It replied before the answer.** The API sends the session the `answered` action. It starts a turn as that person, or waits behind the one that runs, before any queued message. No message is recorded, since the conversation shows the answer as a row.
-- **The chat's run ended.** The answer starts the draft's next run, as a message to it does (`fact.api.chat_answered.start_next_run`), and so does turning Allow all actions on when it answers a request. A chat that was committed, answered or discarded takes no answer (409).
-
-A request answered between the agent's last look and its reply is told as the reply is recorded (`tell_answered`).
 
 ### Questions
 
@@ -279,6 +265,7 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 
 | State | When |
 | --- | --- |
+| `your_turn` | its agent [asked to act](chat-access.md#a-request-to-act) and its person has not answered, whatever its run does |
 | `in_review` | its run opened its `.fact/` PR, still open |
 | `draft` | the run ended, however it ended |
 | `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
@@ -292,7 +279,7 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 
 Only the workflow knows what its session does, so its status query is asked, for the open runs where the agent or fact spoke last alone. One that does not answer within 3 s reads `your_turn`, and so does one whose last commit failed (`commit_error`), until the agent says the plan is complete again. The pauses are read once for the list, for the chats going on by themselves alone.
 
-`GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs and who spoke last in each, ask the workflows as the list does and apply the same rule. They read no pause, since a paused chat is never `your_turn`.
+`GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs, who spoke last in each and which chats, drafts included, have a request open, ask the workflows as the list does and apply the same rule. They read no pause, since a paused chat is never `your_turn`.
 
 The open chat's header applies the rule to what its page has read (`web/src/lib/chat-state.ts`), and its row follows the header (`followHeader`, `web/src/components/chats/model.ts`).
 
