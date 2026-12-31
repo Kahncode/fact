@@ -26,10 +26,12 @@ Why the projects first: with many projects running, their cards are the best pla
 
 The heading is a link to `/projects`, like the other Home sections' headings.
 
-**Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
+**Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox that ask something of the person, by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
 
 - Its heading, with its count, opens Home's [Inbox](ui-inbox.md) (`/inbox`), and a row opens its item there; a project problem's row opens the project.
 - A chat's row opens the chat, and the line under the list that counts the chats opens Home's [Chats](ui-chats.md).
+
+News, such as a failed run or what a workflow tells, is only in the Inbox. Why: five rows are for what waits on the person, and news would take their place.
 
 Why chats here and not in the Inbox: it is the one place that holds everything a [device's notifications](notifications.md#on-a-device) count. The Inbox stays for what blocks runs.
 
@@ -64,15 +66,17 @@ Why the same everywhere: they differed by page and by window width, so what a pe
 A project's home is about that project. From top to bottom:
 
 1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any and the viewer may write the project.
-2. Its **Inbox** beside its **Queue**. The Inbox shows what asks something of you.
+2. Its **Inbox** beside its **Queue**. The Inbox shows what asks something of you, by priority.
 3. Its **last 7 days**, with cost and human actions per day as on its [Insights](ui-insights.md) overview.
 4. **Recently finished**.
 
 **Queue** is one card of 5 rows, shared by up to three parts in this order. What runs comes first, so a later part shows only where the ones before it leave room. With nothing in any, the section says "The queue is empty":
 
-- **Running**: one row per task with what its run does, those waiting on you included.
+- **Running**: one row per task with what its run does.
 - **Paused**: one row per task whose run is [paused](runs.md#a-paused-run), with its cause and its end. Not counted in Running.
 - **Next up**: numbered in the scheduler's start order. A task that waits only on tasks running or next up joins after them, each of those a link.
+
+A task that waits on you is in neither Running nor Paused, nor in their counts. Why: the Inbox beside the Queue already shows it.
 
 Each part's heading counts all it has, and one line under them says how many more tasks the queue holds. Held tasks are not here: an empty queue then shows as one, and the Tasks page lists them by reason.
 

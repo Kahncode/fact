@@ -111,7 +111,7 @@ The run that reaches the cap holds the task once: the label, a comment, the labe
 
 A person who removes the label releases the streak, and the scheduler tries the task again until its next failure, which holds it again.
 
-Holding is best effort. If it fails, the failure is logged and the cap still keeps the task from starting.
+If holding fails (GitHub down, the project's settings unreadable), the failure is logged and the cap still keeps the task from starting. The foreman's next pass over the project writes the missing hold (`fact.api.missed_holds`), and each pass after it until one succeeds. Why: a task at the cap with no hold has no Needs you card, so nobody is told and Reschedule is nowhere.
 
 ## Only trusted text runs
 

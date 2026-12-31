@@ -2,7 +2,7 @@
 `start_next` on issues against a fake GitHub.
 
 Started by the foreman's pass, a stale candidate skipped, the preview from the mirror alone, and the failure cap held at the
-run's end and released by the label.
+run's end, or by the next pass when that failed, and released by the label.
 """
 
 from collections.abc import Iterator
@@ -113,16 +113,47 @@ async def test_status_answers_from_the_mirror_without_calling_github(
     ]
 
 
+async def _fail_to_the_cap(client: AsyncClient, number: int) -> None:
+    await client.post("/api/v1/scheduler/off")  # the runs are history only: nothing restarts the task
+    for n in range(1, 4):
+        body = {
+            "workflow_id": f"run-{n}",
+            "project": PROJECT,
+            "task_key": f"gh:acme/app#{number}",
+            "workflow_type": "x",
+        }
+        run = (await client.post("/api/v1/run-records", json={**body, "trigger": "scheduler"})).json()
+        await client.patch(f"/api/v1/runs/{run['id']}", json=FAILED)
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_hold_the_run_end_could_not_write_is_written_once_by_the_next_passes(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, tmp_path: Path
+) -> None:
+    github.add(12, READY)
+    await _sync(app, github)
+    config = tmp_path / "home" / ".fact" / "project.yaml"
+    valid = config.read_text(encoding="utf-8")
+    config.write_text(f"{valid}unknown: 1\n", encoding="utf-8")  # as an upgrade that refuses one of its keys leaves it
+    await _fail_to_the_cap(client, 12)
+    assert NEEDS_HUMAN not in github.issues[12].labels
+
+    config.write_text(valid, encoding="utf-8")
+    for _ in range(2):
+        await pass_projects(app.state, FakeApp(github), Deadline(60))
+
+    assert NEEDS_HUMAN in github.issues[12].labels
+    assert len(github.comments) == 1
+    needs = (await client.get(f"/api/v1/projects/{PROJECT}/tasks/gh:acme/app%2312")).json()["needs"]
+    assert (needs["notification_type"], needs["human_need"]) == ("task_held", "instruction")  # Reschedule's card
+
+
 async def test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
     github.add(12, READY)
     await _sync(app, github)
-    await client.post("/api/v1/scheduler/off")  # the runs below are history only: nothing restarts the task
-    for n in range(1, 4):
-        body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": "gh:acme/app#12", "workflow_type": "x"}
-        run = (await client.post("/api/v1/run-records", json={**body, "trigger": "scheduler"})).json()
-        await client.patch(f"/api/v1/runs/{run['id']}", json=FAILED)
+    await _fail_to_the_cap(client, 12)
 
     assert NEEDS_HUMAN in github.issues[12].labels
     assert len(github.comments) == 1
