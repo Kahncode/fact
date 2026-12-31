@@ -79,7 +79,7 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+    if is_results_chat_task(key):  # its own route discards it
         raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: Discard on its page ends it")
     row = await project_or_404(session, project)
     discarded = await discard(request, session, row.id, key, await project_repositories(session, row))

@@ -43,7 +43,7 @@ class EndingOffer(BaseModel):
     label: str  # what the button says: `Ship`, or `Run more: 12 runs`
     text: str  # markdown, as the agent wrote it
     runs: int | None = None  # the runs it starts now; None: it starts none
-    changes: bool  # it changes `.fact/` in the same chat: a project's admins alone take it
+    changes: bool  # it changes `.fact/` in the same chat, which then opens a PR
     refused: str | None = None  # why it cannot be taken now
 
 
