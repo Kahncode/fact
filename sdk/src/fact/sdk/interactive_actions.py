@@ -94,13 +94,12 @@ class InteractiveActionSteps(InteractiveTurnSteps):
 
     def _refusal(self, action: SessionAction) -> str | None:
         session = self._session
-        if self._ahead is not None and self.run.chat and action.action == SessionActionType.SEND:
+        typed = action.action == SessionActionType.SEND and not action.label  # an ending's never waits behind a turn
+        if self._ahead is not None and self.run.chat and typed:
             return None if action.text.strip() or action.files else "the message is blank"
         if session is None:
             return "no interactive step is waiting for you"
-        queues = action.action == SessionActionType.CANCEL or (
-            action.action == SessionActionType.SEND and self._busy(session)
-        )
+        queues = action.action == SessionActionType.CANCEL or (typed and self._busy(session))
         if self._actions and not queues:
             return "wait for the last action to finish"
         return action_refusal(session, action, self.run.input)

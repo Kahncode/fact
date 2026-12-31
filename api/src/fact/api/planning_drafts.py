@@ -18,7 +18,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY
-from fact.core.tasks import draft_branch
+from fact.core.tasks import planning_branch
 from fastapi import HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -102,7 +102,7 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     `fact.api.chat_answers`). 409 while the work branch has an open PR, before anything changes.
     """
     key = run.task_key
-    branch, app = draft_branch(key), _app(request)
+    branch, app = planning_branch(key), _app(request)
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in OPEN_RUN_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it

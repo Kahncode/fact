@@ -2,8 +2,6 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/api/client";
-import { LIMITS } from "@/api/limits";
-import { useDiscardDraft, usePlanTask } from "@/api/planning-queries";
 import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { taskMessage } from "@/components/agent-prompt/default-messages";
@@ -12,9 +10,8 @@ import { ChatPage } from "@/components/plan/chat-page";
 import type { Rest } from "@/components/plan/chat-source";
 import { HeldRow } from "@/components/plan/held-row";
 import { TaskCrumbs } from "@/components/plan/plan-header";
+import { restOfRun, useTaskChat } from "@/components/plan/use-task-chat";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { useChatFrame } from "@/lib/chat-frame";
-import { prOf } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
 import { holdsDraft, isDiscarded, lastRun } from "@/lib/planning-draft";
 import { startedTask } from "@/lib/started-task";
@@ -38,28 +35,10 @@ function planningRun(task: Task) {
 
 /** Where the task's chat stands once `run` ended. */
 function restOf(task: Task, run: Schemas["RunDetail"]): Rest {
-  if (run.outcome === "succeeded") return prOf(run)?.state === "open" ? "in_review" : "committed";
+  if (run.outcome === "succeeded") return restOfRun(run);
   const last = lastRun(task.runs);
   // the run read by itself says it ended before the task's copy does: its questions are asked at once
   return holdsDraft(last?.id === run.id ? run : last) ? "draft" : "afresh";
-}
-
-/** Send on a task's chat with no run going: the run it starts, on this task or, after a commit, on a new session's. */
-function useTaskRestart(project: string, task: Task) {
-  const { goTo } = useChatFrame(project);
-  // shown at once: the task, which names its runs, is slower to read again
-  const [startedId, setStartedId] = useState<string>();
-  const plan = usePlanTask(project, (started) => {
-    if (started.key !== task.key) {
-      goTo(started.key);
-      return;
-    }
-    // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
-    flushSync(() => {
-      setStartedId(started.run.run_id);
-    });
-  });
-  return { plan, startedId };
 }
 
 function TaskChat({
@@ -72,8 +51,14 @@ function TaskChat({
   /** The first message that just started its run. */
   first: StartedChat | undefined;
 }) {
-  const { plan, startedId } = useTaskRestart(project, task);
-  const discard = useDiscardDraft(project);
+  // shown at once: the task, which names its runs, is slower to read again
+  const [startedId, setStartedId] = useState<string>();
+  const { restart, discard } = useTaskChat(project, task.key, (runId) => {
+    // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
+    flushSync(() => {
+      setStartedId(runId);
+    });
+  });
   const latest = planningRun(task);
   // the run a message just started, until the task names it
   const ahead = [startedId, first?.runId].find(
@@ -110,30 +95,13 @@ function TaskChat({
         started: first,
         offers: true,
         // a held task's chat may end in its answer alone
-        ends: () => (task.state === "needs_human" ? "answer" : "plan"),
-        discard: {
-          go: (onDone) => {
-            discard.mutate(task.key, { onSuccess: onDone });
-          },
-          isPending: discard.isPending,
-          error: discard.error,
-        },
+        ends: task.state === "needs_human" ? "answer" : "plan",
+        discard,
         rest: (run) => restOf(task, run),
         restart: {
-          send: ({ text, answers, choice, files }, onRefused) => {
-            plan.mutate(
-              { key: task.key, message: text, answers, choice, files },
-              { onError: onRefused },
-            );
-          },
-          isPending: plan.isPending,
-          error: plan.error,
-          max: LIMITS.PlanIn.message,
-          // a draft's message resumes it; a committed chat's starts a new one, and one in review is on its PR's branch
-          prepares: (rest) =>
-            rest === "in_review"
-              ? undefined
-              : { chat: "plan", taskKey: rest === "committed" ? undefined : task.key },
+          ...restart,
+          // a committed chat's message starts a new one
+          prepares: (rest) => (rest === "committed" ? {} : restart.prepares(rest)),
           first: own ? "" : (taskMessage(task) ?? ""),
         },
       }}

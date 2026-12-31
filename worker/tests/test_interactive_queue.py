@@ -10,7 +10,7 @@ restart (the workflow's state, rebuilt from its history). A stop during the save
 import pytest
 from fact.core.activity_contract import CHECKPOINT
 from fact.core.conversation import AuthorType
-from fact.core.gates import SessionActionType, SessionPhase, SessionState
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionPhase, SessionState
 from fact.core.types import RunResult
 from fact.worker.loader import sandbox_runner
 from gate_harness import until_status
@@ -47,6 +47,9 @@ async def _messages_during_the_save(handle: WorkflowHandle, fakes: Holds, turns:
     first = await act(handle, SessionActionType.SEND, "Plan the gadget")
     second = await act(handle, SessionActionType.SEND, "Plan the gizmo")
     assert (first.queued, first.replaced, second.queued, second.replaced) == (True, False, True, True)
+    ending = SessionAction(action=SessionActionType.SEND, text="Ship it", label="Ship")
+    with pytest.raises(WorkflowUpdateFailedError):  # a button's never waits behind a turn: held, it would lose its name
+        await handle.execute_update(SEND_MESSAGE, ending)
     assert len(turns.specs) == 1  # the message's turn waits for the save
     hold.release.set()
 

@@ -39,19 +39,16 @@ export function ResultsChatButton({
       chat.start({ chat: "results", ...about }, message);
     },
   });
-  const button = (
-    <AgentSplitButton
-      label={label}
-      start={start}
-      variant={variant}
-      {...(size && { size })}
-      disabled={disabled}
-      pending={chat.pending}
-    />
-  );
   return (
     <>
-      {button}
+      <AgentSplitButton
+        label={label}
+        start={start}
+        variant={variant}
+        {...(size && { size })}
+        disabled={disabled}
+        pending={chat.pending}
+      />
       <OutsideSheet>
         <ActionError error={chat.error} what="open the chat" className="basis-full" />
       </OutsideSheet>

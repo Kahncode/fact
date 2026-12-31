@@ -155,7 +155,8 @@ const EMPTY_GATE: Schemas["GateChat"] = {
 };
 
 test("a gate's chat with no run shows what the gate asks and the default message, and Send starts it with what the person wrote", async () => {
-  const started: string[] = [];
+  const started: (string | undefined)[] = [];
+  const prepared: (string | null | undefined)[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
       response(200).json({ ...TASK, key: EMPTY_GATE.task_key, title: "Version the exports" }),
@@ -163,12 +164,16 @@ test("a gate's chat with no run shows what the gate asks and the default message
     http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ response }) =>
       response(200).json(EMPTY_GATE),
     ),
-    http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", ({ response }) =>
-      response(200).json({ prepared: true }),
+    http.get("/api/v1/projects/{project}/chat-choices", ({ response }) =>
+      response(200).json({ started: false }),
     ),
-    http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat", async ({ request, response }) => {
-      started.push((await request.json()).message);
-      return response(201).json({ ...EMPTY_GATE, run_id: "c1", running: true });
+    http.post("/api/v1/projects/{project}/chat/prepare", async ({ request, response }) => {
+      prepared.push((await request.json())?.task_key);
+      return response(200).json({ prepared: true });
+    }),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", async ({ request, response }) => {
+      started.push((await request.json())?.message);
+      return response(201).json({ key: GATE_KEY, run: STARTED });
     }),
   );
   renderWithRouter(<GateChat project="acme" taskKey={GATE_KEY} />);
@@ -187,6 +192,7 @@ test("a gate's chat with no run shows what the gate asks and the default message
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   await expect.poll(() => started).toEqual(["Do we need an app or just a token?"]);
+  expect(prepared).toContain(GATE_KEY);
 });
 
 test("a gate's chat whose draft was discarded holds the default message again", async () => {

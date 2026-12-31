@@ -42,7 +42,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
-    from fact.sdk.results_files import write_results
     from fact.sdk.review import Review
     from fact.sdk.run import Run
     from fact.sdk.run_machine import HarnessChooser
@@ -71,9 +70,6 @@ class FactWorkflow(WorkflowNotices):
     # fact's docs for agents (the SDK, the config's schemas, the authoring rules) as files in the workspace's
     # `fact-docs/`, outside the clones, for an agent that changes the project's `.fact/`
     fact_docs: ClassVar[bool] = False
-    # whether the run's end notifies and is reported to its task (`fact.sdk.lifecycle`); False: a gate's chat, which
-    # ends with its gate (the person answered it, or its run ended) and leaves the gated run's task alone
-    notify_end: ClassVar[bool] = True
     # the harness of every agent session whose step names none (`fact.sdk.harness`); None: the SDK's default,
     # `fact.sdk.step_defaults.HARNESS`. An async function of the run chooses it per session (`fact.sdk.run_machine`)
     harness: ClassVar[Harness | HarnessChooser | None] = None
@@ -134,10 +130,6 @@ class FactWorkflow(WorkflowNotices):
     async def record_report(self, report: ExperimentReport | ComparisonReport) -> None:
         """Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
-
-    async def write_results(self) -> None:
-        """Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`)."""
-        await write_results(self.fact_run)
 
     @property
     def prs(self) -> list[PRRef]:

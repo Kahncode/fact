@@ -4,7 +4,7 @@ The planning half of the push activities (`PushActivities` extends this class wi
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/planning-sessions.md`, The planner): nothing
 reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, such as
 `.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
-the clones to their heads at the turn's start and pushes nothing. A chat still discussing (`read_only`) may change none. It commits what each clone holds, then pushes each
+the clones to their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each
 work branch (the session's own, `fact/plan/<...>` for planning, never the task's branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
 rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
 default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
@@ -63,7 +63,6 @@ class PlanPushActivities(LandPlanActivities):
         return {"work_files": files, "fact_tree": tree}
 
     async def _checkpointed(self, spec: CheckpointInput) -> CheckpointResult:
-        # `limited` to nothing at all while a chat discusses first
         if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused  # a session limited to paths (such as `.fact/**`) changed another: restored, not pushed
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]

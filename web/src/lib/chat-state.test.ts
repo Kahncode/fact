@@ -27,13 +27,6 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["ended", { status: "finished", outcome: "stopped" }, undefined, undefined, "draft"],
   ["planned", { status: "finished", outcome: "succeeded" }, undefined, undefined, "draft"],
   [
-    "opened its PR",
-    { status: "finished", outcome: "succeeded", task_key: RESULTS },
-    undefined,
-    undefined,
-    "in_review",
-  ],
-  [
     "opened its .fact/ PR beside a plan",
     { status: "finished", outcome: "succeeded", prs: [PR] },
     undefined,
@@ -45,11 +38,16 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["thinks by itself", {}, doing("thinking"), says("agent"), "answering"],
   ["applies", {}, doing("applying"), says("agent"), "answering"],
   ["commits", {}, doing("committing"), says("agent"), "committing_plan"],
-  ["opens a results chat's PR", { task_key: RESULTS }, "none", says("agent"), "opening_pr"],
+  [
+    "commits a results chat's plan",
+    { task_key: RESULTS },
+    "none",
+    says("agent"),
+    "committing_plan",
+  ],
   ["left its session", {}, "none", says("agent"), "committing_plan"],
   ["stops", {}, doing("stopping"), says("agent"), "saving_draft"],
   ["may commit", {}, doing("waiting"), says("fact"), "ready_to_commit"],
-  ["may open its PR", { task_key: RESULTS }, doing("waiting"), says("agent"), "ready_for_pr"],
   [
     "may open its .fact/ PR and writes nothing else",
     {},

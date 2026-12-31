@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+from fact.core.tasks.base import gate_of_chat, is_session_task
+
 RESULTS_CHAT_PREFIX = "results-"
 
 
@@ -52,6 +54,10 @@ def results_chat_of(key: str) -> ResultsChatKey | None:
     return ResultsChatKey(m.group(1), ResultsSubject(m.group(2)), m.group(3), int(m.group(4))) if m else None
 
 
-def is_results_chat_task(key: str) -> bool:
-    """Whether `key` names a results chat's task."""
-    return results_chat_of(key) is not None
+def is_chat_task(key: str) -> bool:
+    """
+    Whether `key` names a task that exists for its chat alone: a planning session's, a gate's chat's or a results chat's.
+
+    Only its chat runs it: it never queues, and no list of tasks shows a gate's or a results chat's.
+    """
+    return is_session_task(key) or gate_of_chat(key) is not None or results_chat_of(key) is not None

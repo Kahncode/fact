@@ -156,3 +156,17 @@ test("with no answer proposed, there is no button that sends one, and no panel",
   expect(button("Answer")).toBeNull();
   expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
 });
+
+test("an ended chat of fact's former gate workflow still opens", async () => {
+  const run = runDetail({
+    ...NO_SPEC,
+    workflow_type: "gate_chat",
+    status: "finished",
+    outcome: "stopped",
+  });
+  serve(SESSION, run);
+  open({ running: false, gate_open: false });
+
+  expect(await screen.findByText("Archived items too: the spec does not say.")).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+});

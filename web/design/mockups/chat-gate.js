@@ -37,7 +37,7 @@
       opened: "c-8",
       head: head(M.SAYS.yourTurn, o.facts),
       rows: o.rows ?? [QUESTION, HELP, FIRST],
-      composer: M.composer({ placeholder: PLACEHOLDER, discard: false, model: false, after: buttons(send) }),
+      composer: M.composer({ model: "closed", placeholder: PLACEHOLDER, discard: false, after: buttons(send) }),
       panel: M.answer(answer),
       phone: { tabs: TABS, tab: o.phoneTab, plan: M.phoneAnswer(answer, buttons(send)), composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: send.length > 1 ? `<span class="two">${buttons(send, "sm")}</span>` : buttons(send, "sm") }) },
     };
@@ -48,7 +48,7 @@
     opened: "c-8",
     head: head(M.SAYS.answering, ""),
     rows: [QUESTION, HELP, ...rows, M.live(now, seconds)],
-    composer: M.composer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, discard: false, pauseOff: true, model: false, sendPrimary: true, sendOff: true }),
+    composer: M.composer({ model: "closed", placeholder: rows.length ? PLACEHOLDER : M.BEFORE, discard: false, pauseOff: true, sendPrimary: true, sendOff: true }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: rows.length ? PLACEHOLDER : M.BEFORE, commit: "" }) },
   });
@@ -57,7 +57,7 @@
     ...starting([], "", ""),
     head: head(["queued", "Not started"], ""),
     rows: [QUESTION],
-    composer: M.composer({ value: DEFAULT, discard: false, pauseOff: true, model: false, sendPrimary: true }),
+    composer: M.composer({ model: "closed", value: DEFAULT, discard: false, pauseOff: true, sendPrimary: true }),
     phone: { tabs: false, composer: M.phoneComposer({ value: DEFAULT, commit: "" }) },
   });
 
@@ -73,7 +73,7 @@
     ...starting([], "", ""),
     head: head(M.SAYS.yourTurn, "1 turn · $0.21"),
     rows: [QUESTION, HELP, M.turn(["The spec's sentence is older than the delivery table, so the code is probably right. One thing the code can't tell me."], { age: "1 min ago", work: M.fold("Worked 33s · ran 2 commands · read 4 files") })],
-    composer: M.composer({ ask: ASK, discard: false, model: false, sendPrimary: true, sendOff: true }),
+    composer: M.composer({ model: "closed", ask: ASK, discard: false, sendPrimary: true, sendOff: true }),
     phone: { tabs: false, composer: M.phoneComposer({ ask: ASK, commit: "" }) },
   });
 
@@ -106,7 +106,7 @@
       M.user("Per delivery is fine. But Blocked is the wrong word in the queue: plan that change too."),
       M.turn(["The plan is complete: two tasks for the queue's words and the spec renamed. Committing it also answers the run."], { age: "just now", work: M.fold("Worked 1 min 12s · ran 6 commands · edited 2 files") }),
     ],
-    composer: M.composer({ placeholder: "Ask for a change to the plan…", model: false, after: M.commit({ ready: true, label: "Commit 3 tasks" }) }),
+    composer: M.composer({ model: "closed", placeholder: "Ask for a change to the plan…", after: M.commit({ ready: true, label: "Commit 3 tasks" }) }),
     panel: M.gatePlan(ANSWER),
     phone: { tabs: [["Chat"], ["Plan", 3]], composer: M.phoneComposer({ placeholder: "Ask for a change to the plan…", sendPrimary: false, commit: btn("Commit 3 tasks", { size: "sm", variant: "default", icon: "done" }) }) },
   });

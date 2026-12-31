@@ -11,7 +11,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.chat_questions import ChatQuestion
     from fact.core.enums import StepExecutor
     from fact.core.gates import (
-        ALREADY_CHANGES,
         QueuedMessage,
         SessionAction,
         SessionActionType,
@@ -53,10 +52,6 @@ class Interactive[O: BaseModel](Step):
     its plan is complete). With `chat_paths` it runs after a turn that changed `.fact/` alone, and a commit needs both.
     `commit_label` names the commit to the person (`Commit plan`, an editing session's `Open PR`).
 
-    `discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
-    pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
-    `fact.core.gates.SessionActionType.CHANGE`) makes `paths`, `check` and the commit hold from its own turn on.
-
     `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
     (`fact.sdk.interactive_choices`): each must declare `resume`.
     """
@@ -77,7 +72,6 @@ class Interactive[O: BaseModel](Step):
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
         choices: Mapping[str, Harness] | None = None,
-        discusses_first: bool = False,
         description: str | None = None,
         folded: bool = False,
         hidden_until_started: bool = False,
@@ -111,7 +105,6 @@ class Interactive[O: BaseModel](Step):
         self.chat_paths = chat_paths  # they may change the planning paths and the home's `.fact/`
         self.check = check  # run after each turn; a commit waits for it to pass
         self.commit_label = commit_label
-        self.discusses_first = discusses_first  # no turn changes a file before the person's `change`
 
     @property
     def prompt(self) -> str:
@@ -167,7 +160,6 @@ class Session[O: BaseModel]:
     checked_tree: str = ""
     saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
     fixes: int = 0  # the agent's own turns on a failed check since the person's last message
-    discussing: bool = False  # its turns may change nothing yet (`Interactive.discusses_first`), until a `change`
     fix_due: bool = False  # the last check failed and the agent fixes it next, unless the person writes first
 
     @property
@@ -192,8 +184,6 @@ class Session[O: BaseModel]:
         """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
         if self.questions:
             return "the agent asked a question: answer it first"
-        if self.discussing:
-            return "nothing is changed yet: this chat is still a discussion"
         if self.step.chat_paths:
             return chat_refusal(self, run)
         check = self.step.check
@@ -227,7 +217,6 @@ class Session[O: BaseModel]:
             choice=self.choice,
             saving=self.saving,
             questions=self.questions,
-            discussing=self.discussing,
         )
 
 
@@ -235,7 +224,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     """
     Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
-    A message while a turn runs is taken (queued, `Session.queued`, or joining the first turn, `Session.early`); Cancel only while one is queued. While the last
+    A message while a turn runs is taken (queued, `Session.queued`, or joining the first turn, `Session.early`); Cancel only while one is queued. One a button made (`SessionAction.label`) waits for the turn's end. While the last
     turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
@@ -246,7 +235,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
         return problem
     if action.action == SessionActionType.CANCEL:
         return None if session.queued is not None else "no message is queued"
-    if action.action == SessionActionType.SEND and session.state == SessionState.THINKING:
+    if action.action == SessionActionType.SEND and session.state == SessionState.THINKING and not action.label:
         return None  # queued behind the turn
     if session.state != SessionState.WAITING:
         return f"the step is {session.state}: wait for it to finish"
@@ -271,10 +260,6 @@ def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> 
     match action.action:
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
-        case SessionActionType.CHANGE if not session.discussing:
-            return ALREADY_CHANGES
-        case SessionActionType.CHANGE if not action.text.strip():
-            return "the change says nothing to do"
         case SessionActionType.COMMIT if session.commit is None:
             return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:

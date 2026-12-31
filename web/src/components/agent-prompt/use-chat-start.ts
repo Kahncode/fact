@@ -2,13 +2,9 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 import { useRef } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
-import { gateChatQuery, keepGateChat, postGateChat } from "@/api/gate-chat-queries";
-import { postMessage, postPlan, postSession } from "@/api/planning-queries";
-import {
-  openResultsChatQuery,
-  postResultsChat,
-  type ResultsAbout,
-} from "@/api/results-chat-queries";
+import { gateChatQuery } from "@/api/gate-chat-queries";
+import { keepPlan, postMessage, postPlan, postSession } from "@/api/planning-queries";
+import { openResultsChatQuery, type ResultsAbout } from "@/api/results-chat-queries";
 import { runQuery } from "@/api/run-queries";
 import { keepStart } from "@/api/started-chats";
 import { taskQuery, useRefetchTasks } from "@/api/task-queries";
@@ -29,7 +25,7 @@ export type ChatAbout =
   | { chat: "new" }
   /** A chat on a comparison, an experiment or a benchmark task. */
   | ({ chat: "results" } & ResultsAbout)
-  /** A new planning chat about something with no task (a red default branch). */
+  /** A new chat about something with no task (a red default branch, a new experiment). */
   | { chat: "plan" };
 
 /** The chat to open. */
@@ -39,6 +35,8 @@ interface Opened {
 }
 
 const fresh = { staleTime: 0 };
+/** What was just read `fresh`, not read again. */
+const asRead = { staleTime: Infinity };
 
 /** Open the chat when `find` says one is open, else start it; a start another one beat opens that one. */
 async function openOrStart(
@@ -56,6 +54,18 @@ async function openOrStart(
   }
 }
 
+/** Send `message` to the chat of task `key`, no run of it going: it starts, or goes on from its draft or its PR. */
+async function sendTo(
+  client: QueryClient,
+  project: string,
+  key: string,
+  message: string,
+): Promise<Opened> {
+  const started = await postPlan(project, { key, message });
+  keepPlan(client, project, started, { message });
+  return { project, key: started.key };
+}
+
 /** Plan or Chat on a task; without `typed`, its default, and with no default the page only opens. */
 async function onTask(client: QueryClient, project: string, taskKey: string, typed: string) {
   const opened = { project, key: taskKey };
@@ -64,19 +74,15 @@ async function onTask(client: QueryClient, project: string, taskKey: string, typ
   if (!message) return opened;
   return openOrStart(
     async () => (chatStarted(await read()) ? opened : undefined),
-    async () => {
-      const started = await postPlan(project, { key: taskKey, message });
-      keepStart(client, started.key, started.run.run_id, message);
-      return { project, key: started.key };
-    },
+    () => sendTo(client, project, taskKey, message),
   );
 }
 
 async function onGate(client: QueryClient, runId: string, gateId: string, typed: string) {
-  const message = typed || HELP_ANSWER;
+  const read = gateChatQuery(runId, gateId);
   return openOrStart(
     async () => {
-      const chat = await client.query({ ...gateChatQuery(runId, gateId), ...fresh });
+      const chat = await client.query({ ...read, ...fresh });
       const opened = { project: chat.project, key: chat.key };
       if (chat.running || !chat.gate_open) return opened;
       if (!chat.run_id) return undefined;
@@ -86,16 +92,15 @@ async function onGate(client: QueryClient, runId: string, gateId: string, typed:
         : opened;
     },
     async () => {
-      const chat = await postGateChat({ runId, gateId, message });
-      keepGateChat(client, chat, message);
-      return { project: chat.project, key: chat.key };
+      const chat = await client.query({ ...read, ...asRead });
+      return sendTo(client, chat.project, chat.key, typed || HELP_ANSWER);
     },
   );
 }
 
 /** A new chat: AI edit, Fix with AI and the others that ask for a change of `.fact/`. It never reopens another. */
 async function onNew(client: QueryClient, project: string, message: string): Promise<Opened> {
-  const { key, run } = await postSession(project, message);
+  const { key, run } = await postSession(project, { message });
   keepStart(client, key, run.run_id, message, [], true);
   return { project, key };
 }
@@ -110,22 +115,23 @@ async function onResults(
   { subject, name }: ResultsAbout,
   typed: string,
 ): Promise<Opened> {
+  const about = { subject, name };
+  const read = openResultsChatQuery(project, about);
   const message = typed || HELP_DECIDE;
   const goOn = async (): Promise<Opened | undefined> => {
-    const chat = await client.query({
-      ...openResultsChatQuery(project, { subject, name }),
-      ...fresh,
-    });
+    const chat = await client.query({ ...read, ...fresh });
     if (!chat.key) return undefined;
     const opened = { project, key: chat.key };
-    if (message === HELP_DECIDE) return opened;
+    if (!typed) return opened;
     if (chat.state !== "running" || !chat.run_id) return undefined;
     await postMessage(chat.run_id, { text: message });
     return opened;
   };
   return openOrStart(goOn, async () => {
-    const { key, run_id: runId } = await postResultsChat(project, { subject, name, message });
-    keepStart(client, key, runId, message);
+    const open = await client.query({ ...read, ...asRead });
+    if (open.key) return sendTo(client, project, open.key, message);
+    const { key, run } = await postSession(project, { message, results: about });
+    keepStart(client, key, run.run_id, message);
     return { project, key };
   });
 }

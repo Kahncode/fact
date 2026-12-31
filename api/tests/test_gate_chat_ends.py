@@ -9,7 +9,7 @@ from chat_endings_env import proposal_state
 from fact.api.gate_chat_ends import end_closed_gates
 from fact.api.notification_resolve import task_released
 from fact.core.action_steps import ACTION_KEY
-from fact.core.models import Run
+from fact.core.models import Run, RunOutputRow
 from fact.core.run_output_keys import ANSWERED, PROPOSAL_KEY
 from fact.core.tasks import planning_branch
 from fastapi import FastAPI
@@ -52,10 +52,12 @@ async def test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends(
 
     assert (await task_row(app, chat["key"]))[:2] == ("closed", "completed")
     async with app.state.sessions() as session:
-        chat_run = await session.get(Run, chat["run_id"])
+        chat_run = await session.get(Run, chat["run"]["run_id"])
         assert chat_run is not None
         assert (chat_run.workflow_id, ANSWERED) in temporal.cancelled
-    assert await proposal_state(app, chat["run_id"]) == ANSWERED  # what it did not commit is gone, its branch too
+    assert (
+        await proposal_state(app, chat["run"]["run_id"]) == ANSWERED
+    )  # what it did not commit is gone, its branch too
     assert github.deleted[0] == f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []
     assert (await start_chat(client, run_id)).status_code == HTTPStatus.CONFLICT
@@ -88,15 +90,15 @@ async def test_a_draft_a_chat_left_is_discarded_with_its_branch_once_its_gate_is
 ) -> None:
     run_id, gate_step = await gated(app)
     chat = (await start_chat(client, run_id)).json()
-    await add_output(app, chat["run_id"], PROPOSAL_KEY, PLAN)
-    await finish(client, chat["run_id"], "stopped")  # idle: its draft waits for the next message
+    await add_output(app, chat["run"]["run_id"], PROPOSAL_KEY, PLAN)
+    await finish(client, chat["run"]["run_id"], "stopped")  # idle: its draft waits for the next message
     held = (await client.get(chat_url(run_id))).json()
 
     await client.patch(f"/api/v1/steps/{gate_step}", json=ANSWERED_STEP)
 
     assert (held["holds_plan"], held["running"]) == (True, False)  # its card asks before it discards the plan
     assert temporal.cancelled == []
-    assert await proposal_state(app, chat["run_id"]) == ANSWERED
+    assert await proposal_state(app, chat["run"]["run_id"]) == ANSWERED
     assert github.deleted[0] == f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"
     assert (await client.get(chat_url(run_id))).json()["holds_plan"] is False
 
@@ -106,15 +108,36 @@ async def test_a_chat_committing_its_plan_is_not_stopped_by_the_gate_its_commit_
 ) -> None:
     run_id, gate_step = await gated(app)
     chat = (await start_chat(client, run_id)).json()
-    await add_output(app, chat["run_id"], PROPOSAL_KEY, PLAN)
+    await add_output(app, chat["run"]["run_id"], PROPOSAL_KEY, PLAN)
     step = {"step_id": "tasks", "label": "Write the tasks", "state": "running"}
     action = {"label": "Commit plan", "started_at": "2026-11-01T00:00:00Z", "steps": [step]}
-    await add_output(app, chat["run_id"], ACTION_KEY, action)
+    await add_output(app, chat["run"]["run_id"], ACTION_KEY, action)
 
     await client.patch(f"/api/v1/steps/{gate_step}", json=ANSWERED_STEP)
 
     assert (temporal.cancelled, github.deleted) == ([], [])
     assert (await task_row(app, chat["key"]))[0] == "closed"
-    await finish(client, chat["run_id"], "stopped")  # the commit failed after all: its end discards the draft
-    assert await proposal_state(app, chat["run_id"]) == ANSWERED
+    await finish(client, chat["run"]["run_id"], "stopped")  # the commit failed after all: its end discards the draft
+    assert await proposal_state(app, chat["run"]["run_id"]) == ANSWERED
     assert github.deleted  # only now
+
+
+async def test_an_answered_gate_keeps_its_chats_branch_while_its_fact_pr_is_in_review(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, github: FakeGitHub
+) -> None:
+    run_id, gate_step = await gated(app)
+    chat = (await start_chat(client, run_id)).json()
+    pr = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12"}
+    async with app.state.sessions() as session, session.begin():  # its commit opened one, from the chat's branch
+        opened = RunOutputRow(run_id=chat["run"]["run_id"], key="change_set", output_type="change_set")
+        opened.state, opened.data = "open", {"prs": [pr]}
+        session.add(opened)
+    await finish(client, chat["run"]["run_id"])
+    going_on = await start_chat(client, run_id, "And the docs?")
+    assert going_on.status_code == HTTPStatus.CREATED, going_on.text
+
+    await client.patch(f"/api/v1/steps/{gate_step}", json=ANSWERED_STEP)
+
+    assert [reason for _, reason in temporal.cancelled] == [ANSWERED]
+    assert (await task_row(app, chat["key"]))[0] == "closed"
+    assert github.deleted == []

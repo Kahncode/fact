@@ -19,14 +19,14 @@
     opened: "c-13",
     head: { ...ABOUT[about], facts, state },
     rows,
-    composer: M.composer({ placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, model: false, sendPrimary: true, sendOff: true }),
+    composer: M.composer({ model: "closed", placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, sendPrimary: true, sendOff: true }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: o.placeholder ?? PLACEHOLDER, commit: "" }) },
   });
   /** An ending proposed: the panel says what it does, the button beside Send does it. button: [label, icon, variant]. */
   const proposed = (about, facts, rows, answer, [label, glyph, variant = "default"]) => ({
     ...talk(about, M.SAYS.yourTurn, facts, rows),
-    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: btn(label, { variant, icon: glyph }) }),
+    composer: M.composer({ model: "closed", placeholder: PLACEHOLDER, after: btn(label, { variant, icon: glyph }) }),
     panel: M.answer({ ...answer, fixed: true }),
     phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: btn(label, { size: "sm", variant, icon: glyph }) }) },
   });
@@ -35,7 +35,7 @@
   const WHY = ask("Why did haiku fail on the flaky checks task?");
   const FAILED = said(["All 3 of haiku's reviews passed a retry that swallowed the first failure's log. The checks caught it later, twice too late to fix in the run.", "sonnet and the default both asked for the log in their first review."], "4 min ago", "Worked 38s · read 6 transcripts");
   const starting = () => talk("comparison", M.SAYS.answering, "", [HELP, M.live("Getting ready", "6s")], { placeholder: M.BEFORE, busy: true });
-  const discussing = () => talk("comparison", M.SAYS.yourTurn, "2 turns · $0.38", [HELP, said(["sonnet is the best of the three: 35% cheaper, and it succeeds as often as the default.", "I would try it on live runs next. Anything you want to look into first?"], "6 min ago", "Worked 24s · read the report"), WHY, FAILED]);
+  const talking = () => talk("comparison", M.SAYS.yourTurn, "2 turns · $0.38", [HELP, said(["sonnet is the best of the three: 35% cheaper, and it succeeds as often as the default.", "I would try it on live runs next. Anything you want to look into first?"], "6 min ago", "Worked 24s · read the report"), WHY, FAILED]);
 
   const TRY = ["Give <code>sonnet</code> 20% of the live runs that review, and leave <code>default</code> the rest.", "It changes one line of <code>.fact/project.yaml</code>, in a PR you review."];
   const TRY_ROWS = [ask("Try sonnet on live runs."), said(["20% gives about 4 sonnet runs a day here, enough to compare in 10 days or so. haiku stays at 0.", "Shall I make the change?"], "1 min ago", "Worked 19s · ran 2 commands")];
@@ -43,7 +43,7 @@
   const CHANGE = { path: ".fact/project.yaml", stat: "+1 −1", lines: ["@@ -31,5 +31,5 @@ experiments:", "   sonnet_review:", "     variants:", "       default: {}", "-      sonnet: { probability: 0 }", "+      sonnet: { probability: 0.2 }", "       haiku: { probability: 0 }"] };
   const changed = () => ({
     ...talk("comparison", M.SAYS.readyForPr, "2 turns · $0.29", [...TRY_ROWS, M.action("done", "Try on live runs", [["ok", "Told the agent to go on"]]), M.edited([[CHANGE.path, CHANGE.stat]]), said(["sonnet now takes 20% of the live runs. The project's checks pass.", "Open the PR when it reads right to you."], "just now", "Worked 31s · ran 3 commands · edited 1 file")]),
-    composer: M.composer({ placeholder: "Ask for another change…", model: false, after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
+    composer: M.composer({ model: "closed", placeholder: "Ask for another change…", after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
     panel: M.edit({ live: "done", ...CHANGE }),
     phone: { tabs: [["Chat"], ["Changes", 1]], composer: M.phoneComposer({ placeholder: "Ask for another change…", sendPrimary: false, commit: btn("Open PR", { size: "sm", variant: "default", icon: "pr" }) }) },
   });
@@ -57,7 +57,7 @@
 
   Object.assign(M.STATES, {
     "Comparison's chat: starting": starting,
-    "Comparison's chat": discussing,
+    "Comparison's chat": talking,
     "Comparison's chat: Try on live runs proposed": tryLive,
     "Comparison's chat: changing .fact/": changed,
     "Comparison's chat: Run more proposed": more,

@@ -35,6 +35,7 @@ export function useAgentStart({
 }: {
   label: string;
   project: string;
+  /** What the prompt for the person's agent is written from. */
   chat: ChatSubject;
   inFact: () => void;
 }): AgentStart {

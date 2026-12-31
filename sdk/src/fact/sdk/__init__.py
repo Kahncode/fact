@@ -34,7 +34,6 @@ from fact.core.hooks import TaskInfo
 from fact.core.notices import NotificationChat
 from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
-from fact.core.results_endings import ResultsAnswer
 from fact.core.types import RunResult
 from fact.sdk.agent_results import AgentResult
 from fact.sdk.base import FactWorkflow as Workflow
@@ -79,7 +78,6 @@ __all__ = [
     "Proposal",
     "ProposedAnswer",
     "RefusedCredentialError",
-    "ResultsAnswer",
     "Review",
     "RunMachine",
     "RunOutcome",

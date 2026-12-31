@@ -15,8 +15,8 @@ user, which the runner's clones commit as: no run's data, so a run token gets it
 token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`). A chat prepared while
 its person types has no run yet: its reserved run id gets `read` alone, from a pool token of its project's pool, while
 it may still be taken (`fact.core.prepared_sessions`), for its clones.
-A built-in run (a chat on results) of a project whose `.fact/project.yaml` is missing or invalid gets the project's home
-alone, so it can fix the file. 503 while the API has no GitHub App or cannot read the config otherwise.
+A built-in run (an analysis) of a project whose `.fact/project.yaml` is missing or invalid gets the project's home
+alone, which it reads. 503 while the API has no GitHub App or cannot read the config otherwise.
 """
 
 from datetime import UTC, datetime
@@ -116,14 +116,14 @@ async def _project_repositories(
     """
     Return the project's repositories a run token may reach.
 
-    `built_in`: a run of a built-in workflow (a chat on results), which may fix the project's config: it gets its registered home
-    alone while that config does not read.
+    `built_in`: a run of a built-in workflow (an analysis): it gets the project's registered home alone
+    while its config does not read.
     """
     ref = ref_of(project)
     try:
         config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
-        # the run may fix this file: its registered home needs no config to trust
+        # a built-in run's registered home needs no config to trust
         if isinstance(exc, HomeConfigError) and built_in:
             return {ref.home.lower()}
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc

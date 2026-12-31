@@ -41,7 +41,7 @@ from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.pool_pause import RunPause
 from fact.core.run_output_keys import PROPOSAL_KEY
-from fact.core.tasks import is_gate_chat_task, is_results_chat_task
+from fact.core.tasks import gate_of_chat, results_chat_of
 from fastapi import Request
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -109,9 +109,9 @@ def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
 
 def chat_workflow(key: str, *, fact_pr_alone: bool) -> ChatWorkflow:
     """Return what the chat of task `key` is for, a row's tag; `fact_pr_alone`: it changes `.fact/` and plans nothing."""
-    if is_results_chat_task(key):
+    if results_chat_of(key) is not None:
         return "improve"
-    if is_gate_chat_task(key):
+    if gate_of_chat(key) is not None:
         return "gate"
     return "edit" if fact_pr_alone else "plan"
 

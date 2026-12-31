@@ -137,13 +137,13 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 - a planning session's task (`plan-<n>`, or an old AI edit's `edit-<n>`), which runs only its session ([interactive sessions](interactive-sessions.md));
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
 - an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page;
-- a gate's chat and a [chat on results](builtin-workflows.md#a-chat-on-results), which only a person's message starts.
+- a gate's chat and a [chat on results](gate-and-results-chats.md#a-chat-on-results), which only a person's message starts.
 
 ### A workspace of its own
 
 Some internal tasks have a workspace of their own (`fact.api.run_start_internal`):
 
-- an analysis's and a chat's on results is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
-- a gate's chat gets the project's repositories on a work branch of its own, and reads the gated run's branch.
+- an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
+- a gate's chat and a chat on results get the project's repositories on a work branch of their own, as every chat of the project's does, and a gate's also reads the gated run's branch.
 
-The workspace and the run's GitHub tokens hold only the repositories the API admitted. An analysis, a gate's chat and a chat on results are [built-in workflows](builtin-workflows.md): the project's own runs on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.
+The workspace and the run's GitHub tokens hold only the repositories the API admitted. An analysis is a [built-in workflow](builtin-workflows.md): the project's own run on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.

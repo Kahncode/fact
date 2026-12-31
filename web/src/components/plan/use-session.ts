@@ -36,8 +36,8 @@ interface Pending extends SentMessage {
 
 /**
  * The session, in `project`, of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
- * until the run itself is read. `withChoices`: the chat may offer choices of model (a gate's chat and one on results
- * offer none). `started`: the first message that just started the run, shown until the conversation records it.
+ * until the run itself is read. `withChoices`: the chat may offer choices of model. `started`: the first message that
+ * just started the run, shown until the conversation records it.
  */
 export function useSession(
   project: string,

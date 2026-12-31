@@ -5,9 +5,10 @@ import type { Schemas } from "@/api/client";
 import { ComparisonView } from "@/components/improve/comparison-page";
 import { COMPARISON, serveComparison } from "@/components/improve/comparisons.fixtures";
 import { PROJECT } from "@/components/improve/improve.fixtures";
-import type { Access } from "@/lib/access";
+import { VIEWER_HINT, type Access } from "@/lib/access";
+import { STARTED } from "@/routes/plan.fixtures";
 import { chatOver } from "@/test/chat-over";
-import { asSignedIn } from "@/test/read-only";
+import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -33,9 +34,14 @@ function serveChat(chat: Partial<Schemas["ResultsChat"]> = {}, declared = true) 
     http.get("/api/v1/projects/{project}/results-chat", ({ response }) =>
       response(200).json({ ...about, state: "none", ...chat }),
     ),
-    http.post("/api/v1/projects/{project}/results-chat", async ({ request, response }) => {
-      sent.push(`start: ${(await request.json()).message}`);
-      return response(201).json({ key: KEY, run_id: "c1", project: PROJECT });
+    http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
+      const { message, results: of } = await request.json();
+      sent.push(`start on ${String(of?.subject)} ${String(of?.name)}: ${message}`);
+      return response(201).json({ key: KEY, run: STARTED });
+    }),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", async ({ request, response }) => {
+      sent.push(`go on: ${String((await request.json())?.message)}`);
+      return response(201).json({ key: KEY, run: STARTED });
     }),
     http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
       sent.push(`send: ${(await request.json()).text}`);
@@ -48,14 +54,15 @@ function serveChat(chat: Partial<Schemas["ResultsChat"]> = {}, declared = true) 
 const RUNNING = { key: KEY, state: "running", run_id: "c1" } as const;
 
 test.each([
-  ["Chat", {}, ["start: Help me decide what to do with these results."]],
+  ["Chat", {}, ["start on comparison 1: Help me decide what to do with these results."]],
   ["Chat", RUNNING, []],
-  ["Run more", {}, ["start: Run more."]],
+  ["Run more", {}, ["start on comparison 1: Run more."]],
   ["Run more", RUNNING, ["send: Run more."]],
-  ["Ship", { ...RUNNING, state: "draft" as const }, ["start: Ship this variant: tool."]],
+  ["Ship", { ...RUNNING, state: "draft" as const }, ["go on: Ship this variant: tool."]],
+  ["Drop", { ...RUNNING, state: "open_pr" as const }, ["go on: Drop this experiment."]],
 ])("%s opens the comparison's one chat (%o)", async (name, chat, expected) => {
   const sent = serveChat(chat);
-  renderWithRouter(asSignedIn("admin", <ComparisonView project={PROJECT} id={1} />));
+  renderWithRouter(asSignedIn("write", <ComparisonView project={PROJECT} id={1} />));
 
   fireEvent.click(await screen.findByRole("button", { name }));
 
@@ -71,13 +78,18 @@ async function steps(access: Access) {
   return report.getAllByRole("button", { name: STEPS });
 }
 
-test("the step the report recommends is first, and a member may take them all", async () => {
+test("the step the report recommends is first, and each is a member's", async () => {
   serveChat();
   const [first, ...others] = await steps("write");
 
   expect(first).toHaveTextContent("Run more");
   expect(others.map((each) => each.textContent)).toEqual(["Ship", "Try on live runs", "Drop"]);
   for (const each of [first, ...others]) expect(each).toBeEnabled();
+});
+
+test("a viewer takes no step", async () => {
+  serveChat();
+  for (const each of await steps("read")) await expectReadOnly(each, VIEWER_HINT);
 });
 
 test("no step is offered once the experiment ended", async () => {
