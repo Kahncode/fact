@@ -12,10 +12,10 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   what it pushed after the approval. A head that is not one of the run's own commits (someone else took the branch
   over) ends the run `needs_human` (`fact.sdk.heads`): at the CI poll or the review round that reads it, and before
   fact acts on an approval or a review.
-- **Merge all, review after**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an
-  auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
-  the reasons, so they review it after the fact. A change set touching one of the rules' `review_before_merge_paths`
-  (its `review_before_merge` signal) is the exception: it waits for review as under `merge`.
+- **Merge all**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an auto-merge (the
+  same path, a refusal included) and nobody is told: the reasons are in the PR's `## Review`. Two are the exception and
+  wait for review as under `merge`: one touching the rules' `review_before_merge_paths` (its `review_before_merge`
+  signal), and one both the classify session and the classifier ask a review for (`both_ask_for_review`).
 - **Described again once CI is green** (`redescribe`): before classify, and each time CI is green again after a fix, a
   resolved conflict or a rework changed the code, the step's `redescribe` session answers the PRs' text and criteria
   from the final diff. An unmet criterion is a reason for review, and like a `review_before_merge` signal it holds the
@@ -46,7 +46,7 @@ from collections.abc import Sequence
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.classification import Classification
+    from fact.core.classification import Classification, both_ask_for_review
     from fact.core.enums import RunEndCause
     from fact.core.review_inputs import ReviewEvent
     from fact.core.run_output_keys import CHANGE_SET_KEY
@@ -132,21 +132,19 @@ class ChangeSetFlow(ChangeSetCI):
         """
         CI is green: merge a change set routed `auto_merge`, else relabel it, tell a person and wait for the PRs.
 
-        Under `merge_all` a change set routed `human_review` merges too, unless it touches a review-before-merge path or
-        has an unmet criterion.
+        Under `merge_all` a change set routed `human_review` merges too, unless it touches a review-before-merge path, has
+        an unmet criterion, or both the classify session and the classifier ask for a review.
 
         A merge GitHub refuses as out of date takes the base and CI again, at most `max_base_syncs` times, and
         classifies again if that moved a PR's head; any other refusal goes to a person.
         """
         run, syncs, prs = self.run, 0, list(self.run.prs)
-        after, classification = await self.route_on_green(prs, classification, None)
+        classification = await self.route_on_green(prs, classification)
         if classification.route == "auto_merge" and not self.step.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)
         while classification.route == "auto_merge":
             merged = await self.step.merge_slot(self.step, run, prs)
             if merged == "merged":
-                if after is not None:
-                    await run.reviews.ask_review_after_merge(run.prs, after)
                 return
             if merged != "out_of_date" or syncs == self.step.max_base_syncs:
                 reason = MERGE_REFUSED if merged == "refused" else f"still out of date after {syncs} base merges"
@@ -159,27 +157,24 @@ class ChangeSetFlow(ChangeSetCI):
                 await self.redescribe()
                 classification = await self.classify()
             prs = list(run.prs)
-            after, classification = await self.route_on_green(prs, classification, after)
+            classification = await self.route_on_green(prs, classification)
         await self.until_closed(prs, reasons=classification.reasons)
 
-    async def route_on_green(
-        self, prs: Sequence[PRRef], classification: Classification, after: list[str] | None
-    ) -> tuple[list[str] | None, Classification]:
+    async def route_on_green(self, prs: Sequence[PRRef], classification: Classification) -> Classification:
         """
         Hold for a deployment approval, then under `merge_all` route a `human_review` change set `auto_merge`.
 
-        Returns the reasons to tell once the PRs merged (`after`, those given before kept) and the classification.
-        A change set touching a review-before-merge path, with an unmet criterion, or waiting on a deployment approval
-        stays `human_review`.
+        A change set touching a review-before-merge path, with an unmet criterion, that both the classify session and
+        the classifier ask a review for, or waiting on a deployment approval stays `human_review`.
         """
         waiting = bool(self.run.pull_requests.approvals(prs))  # a deployment approval is a person's, `merge_all` or not
         classification = await self.hold_for_approval(prs, classification)
-        held = waiting or self.unmet or reviewed_before_merge(classification)
+        judged = reviewed_before_merge(classification) or both_ask_for_review(classification)
+        held = waiting or self.unmet or judged
         merge_all = self.step.on_green == "merge_all" and not held
         if classification.route != "human_review" or not merge_all:
-            return after, classification
-        reasons = [*(after or []), *(r for r in classification.reasons if r not in (after or []))]
-        return reasons, classification.model_copy(update={"route": "auto_merge"})
+            return classification
+        return classification.model_copy(update={"route": "auto_merge"})
 
     async def hold_for_approval(self, prs: Sequence[PRRef], classification: Classification) -> Classification:
         """

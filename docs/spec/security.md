@@ -102,17 +102,22 @@ A maintainer approving an outsider's text, with the text pinned when it is marke
 
 ## Until 1.0, fact's own work merges itself
 
-fact's standard workflow merges every change set until 1.0, even one that classification routes to a person. The PR then gets one comment that mentions the repository owner with the reasons, for a review after the merge.
+fact's standard workflow merges every change set until 1.0, even one that classification routes to a person, with the exceptions below. The reasons are in the PR's `## Review`; nobody is asked to review it after the merge.
 
-The paths that hand out secrets or run on the host are in its classification rules, so they show among those reasons: `.github/**`, `.railway/**`, `docker/**`, `deploy/**`, `.fact/workflows/**`, and fact's own `worker/`, `sdk/` and `core/`.
+From 1.0 every change classification routes to a person waits for one before it merges.
 
-From 1.0 a change to those paths waits for a person before it merges.
+Before 1.0 these wait for a person:
 
-One exception holds before 1.0: the paths that CI's deploy runs with the production secrets wait for a person. They are `.github/**`, `.railway/**`, `docker/**`, `deploy/**` and the deploy scripts.
+- the paths that CI's deploy runs with the production secrets: `.github/**`, `.railway/**`, `docker/**`, `deploy/**` and the deploy scripts;
+- the code that keeps secrets in (the scrubber, betterleaks, the check before a push) and that checks who may do what (sign-in, credentials, policies);
+- a break of compatibility with older workers (`API_COMPAT`);
+- a change both the classify session and the classifier ask a review for ([change sets](change-sets.md#how-it-decides)).
+
+The list of paths stays short, only files where a mistake is extreme. Why: whole packages were listed until 31 Dec 2026, which flagged about half of all merged PRs, so nobody read the flag.
 
 The GitHub environment that holds the production secrets admits `main` only. The plan of a PR's `.railway/` change runs in an environment of its own, once the owner approves it: [hosting](hosting.md).
 
-Until 1.0 a steered agent's change to fact can become code the factory runs, and every deployed change runs with production's secrets. The review after the merge is the only person in that loop.
+Until 1.0 a steered agent's change to fact can become code the factory runs, and every deployed change runs with production's secrets. No person is in that loop for the paths that merge by themselves: only the exceptions above, and CI, stand between such a change and production.
 
 ## Known gaps
 

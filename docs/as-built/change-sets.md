@@ -78,7 +78,7 @@ The update is part of the step that described the change, not a step or an attem
 It runs when CI is green and the code changed since it last ran: the first time, then after a CI fix that moved the head, conflicts a session resolved, or a rework. A clean base merge does not count, since the change is the same.
 
 - An unmet criterion is a reason for `human_review` naming it, and holds the change set under `merge_all` too. After an approval it holds nothing: a person decided.
-- A session that failed, or whose answer does not parse, leaves the text as it was. That is a reason for `human_review`, which `merge_all` still merges with a comment, like a classify session without an answer.
+- A session that failed, or whose answer does not parse, leaves the text as it was. That is a reason for `human_review`, which `merge_all` still merges, like a classify session without an answer.
 - After a rework, which is never classified again, its new reasons replace its earlier ones in `## Review` and in the next `prs_ready`.
 
 It is read-only as a review reply is (`fact.sdk.read_only`): a session that changed a file or committed is undone, and its answer dropped.
@@ -123,9 +123,9 @@ The session also states how sure it is of its risk, its door and whether there i
 
 `ChangeSet(classifier=Script(..., input=ClassifierInput, output=ClassifierAnswer, workspace=False))` runs a script on each classification, again when a base sync classifies again. Inline, its stage is `classifier`. Its input names each PR's clone, base and head; the task is in its run context.
 
-It answers risk, door and security concern, each with its probability and the model's name, or `no_answer` with the reason. The answer is stored in the `Classification` once the route is decided, so it cannot change the route, and a relabel keeps it.
+It answers risk, door and security concern, each with its probability and the model's name, or `no_answer` with the reason. The answer is stored in the `Classification` once the route is decided, so it cannot change the route, and a relabel keeps it. It counts only with the session: when both ask for a review by their own answers (`both_ask_for_review`), the change set waits for a person even under `merge_all`. With no answer from either, that rule holds nothing.
 
-It never fails or holds the run (`fact.sdk.classifier`). Without a secret its `env` names on the run's machine (`run.has_secret`), the script is not started. A script that fails, times out or gives an invalid answer leaves the reason instead. A classifier that `writes` is refused when the workflow is imported, since its checkpoint could move the head CI passed on.
+It never fails the run (`fact.sdk.classifier`). Without a secret its `env` names on the run's machine (`run.has_secret`), the script is not started. A script that fails, times out or gives an invalid answer leaves the reason instead. A classifier that `writes` is refused when the workflow is imported, since its checkpoint could move the head CI passed on.
 
 With a classifier, `## Review` gets a table of the session's and the classifier's answers, each with its confidence, and whether each would ask for a review by the same rule (`asks_for_review`), the signals aside.
 
@@ -172,7 +172,7 @@ The framework notifies no one of a change set fact merged; a workflow may, as [`
 
 - `merge`: merges a change set classified `auto_merge`; any other waits for review.
 - `wait`: never classifies; every change set waits for review.
-- `merge_all`: merges a `human_review` change set too, then comments on the PR, mentioning the repository owner with classify's reasons, for a review after the merge. One touching `review_before_merge_paths`, with a criterion `redescribe` found unmet, or waiting for a deployment approval, still waits for a person. fact's own `Standard` uses it.
+- `merge_all`: merges a `human_review` change set too and tells nobody; classify's reasons stay in the PR's `## Review`. One touching `review_before_merge_paths`, with a criterion `redescribe` found unmet, that both the session and [the classifier](#the-classifier) ask a review for, or waiting for a deployment approval, still waits for a person. fact's own `Standard` uses it.
 
 ### How it merged
 

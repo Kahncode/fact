@@ -9,7 +9,6 @@ from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
-    POST_COMMENT,
     PUSH_BRANCH,
     RECORD_STEP_OUTCOME,
     UPDATE_CHANGE_SET,
@@ -149,8 +148,7 @@ async def test_without_a_usable_answer_the_text_stays_and_a_review_is_asked(
     assert (final.title, final.summary) == (opened.title, opened.summary)
     (labeled,) = fakes.of(LABEL_CHANGE_SET)
     assert labeled.change_set.classification.route == "human_review"
-    (comment,) = fakes.of(POST_COMMENT)  # merged under `merge_all`, the owner told
-    assert why in comment.body
+    assert why in "; ".join(labeled.change_set.classification.reasons)
 
 
 @pytest.mark.parametrize(("sync", "sessions"), [(["merged"], 1), (["conflicted", "merged"], 2)])

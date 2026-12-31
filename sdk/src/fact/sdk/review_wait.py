@@ -20,8 +20,7 @@ one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`); the time
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
 `reply` for a Comment review; `request_review` asks the reviewer to look again (`fact.sdk.review_requests`);
-`note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
-mentions the repository owner on a PR `merge_all` merged although classify asked for a review;
+`note_pushed_after_approval` says on a PR fact merged what it pushed after the approval;
 `hold_approval` (`fact.sdk.deployment_waits`) keeps an approval whose CI job waits for a deployment approval: the
 step then says so instead of asking for a review, and its `details.approval_ended_prs` list the PRs whose held approval's
 notification the wait's events end (`approval_settled`, `merged`, `closed`).
@@ -216,17 +215,6 @@ class ReviewWaitSteps(DeploymentWaits):
             f"fixes): [what changed since the approval]({compare})."
         )
         await self.post_comment(merged, body, f"pushed_after_approval:{event.review_id}")
-
-    async def ask_review_after_merge(self, prs: Sequence[PRRef], reasons: Sequence[str]) -> None:
-        """Mention each merged PR's repository owner with why classify asked for a review, to review it now."""
-        lines = "\n".join(f"- {reason}" for reason in reasons) or "- (no reason given)"
-        for pr in prs:
-            owner = pr.repo.split("/")[0]
-            body = (
-                f"@{owner} fact merged this without a review, but classify asked for one. Please review it after the "
-                f"fact:\n\n{lines}"
-            )
-            await self.post_comment(pr, body, "review_after_merge")
 
     async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""

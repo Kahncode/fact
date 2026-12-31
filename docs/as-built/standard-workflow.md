@@ -52,11 +52,11 @@ It files its follow-ups and ends `succeeded` with its `tasks` output, or `nothin
 
 ## Merging
 
-Once CI is green a classify session rates the change, and `ship` merges it, squashed, whatever the rating (`on_green="merge_all"`). When the rating asked for a review, the merged PR gets a comment mentioning the repository owner with the reasons, to review after the fact.
+Once CI is green a classify session rates the change, and `ship` merges it, squashed, whatever the rating (`on_green="merge_all"`). When the rating asked for a review, the reasons are in the PR's `## Review` and nobody is told.
 
-Three things still wait for a person before the merge: a change touching one of the project's `review_before_merge_paths`, an acceptance criterion `redescribe` found unmet, and a CI job waiting for someone to approve its deployment.
+Four things still wait for a person before the merge: a change touching one of the project's `review_before_merge_paths`, an acceptance criterion `redescribe` found unmet, a change both the classify session and the [classifier](#the-classifier) ask a review for, and a CI job waiting for someone to approve its deployment.
 
-fact's own `review_before_merge_paths` are the CI, deploy and Docker files, which run with production secrets. Its `always_review_paths` (the workflows, `worker/`, `sdk/`, `core/`) do merge, and are among the reasons of the comment. Both lists are `classify:` in `.fact/project.yaml`.
+fact's own `review_before_merge_paths` (`classify:` in `.fact/project.yaml`) are the CI, deploy and Docker files, which run with production secrets, the code that guards secrets and sign-in, and `api_compat.py`. It lists no `always_review_paths`.
 
 An ambiguous spec does not ask for a review by itself (`review_spec_ambiguous=False`): the classify session weighs it. A classify session without a valid answer does.
 
@@ -76,7 +76,7 @@ A PR whose head is a commit the run did not push ends the run `needs_human`: som
 
 ## The classifier
 
-`ship`'s classifier asks a decision model on OpenRouter (`CLASSIFIER_MODEL` in `_classifier.py`, beside `standard.py`) the classify session's three questions, each a probability of yes, about the task, its criteria and the whole diff. The PR's `## Review` compares the two; the model [decides nothing](change-sets.md#the-classifier).
+`ship`'s classifier asks a decision model on OpenRouter (`CLASSIFIER_MODEL` in `_classifier.py`, beside `standard.py`) the classify session's three questions, each a probability of yes, about the task, its criteria and the whole diff. The PR's `## Review` compares the two; a change both ask a review for [waits for a person](change-sets.md#the-classifier). Neither is told that size is a risk.
 
 It needs `OPENROUTER_API_KEY` on the runner. Without it, or when the call fails, the answer is invalid or the change is over the model's context, the section says so. The diff is never cut: one surely over the context (a token per 4 characters) is not sent, and a nearer miss is OpenRouter's refusal.
 

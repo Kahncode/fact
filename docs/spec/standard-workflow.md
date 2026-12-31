@@ -90,15 +90,15 @@ Once CI is green, [classify](change-sets.md) routes the change set:
 
 ### fact's own project merges first, until 1.0
 
-fact's own `Standard` uses `on_green="merge_all"`. A change set routed `human_review` merges like any other, and its PR gets one comment that mentions the repository owner with classify's reasons, for a review after the merge. One routed `auto_merge` gets no comment.
+fact's own `Standard` uses `on_green="merge_all"`. A change set routed `human_review` merges like any other, and nobody is told: classify's reasons are in the PR's `## Review`, for whoever looks.
 
-Waiting for an approval that always came held tasks back and cost base merges. What matters is knowing about the risky changes without blocking the flow.
+Waiting for an approval that always came held tasks back and cost base merges. A comment mentioning the owner after each such merge was tried and removed on 31 Dec 2026: most of them named only a path, and none was read.
 
-Three things still wait for a person: a path listed to be reviewed before the merge, such as the deploy files ([security](security.md)), an acceptance criterion the final change does not meet, and a deployment approval.
+Four things still wait for a person: a path listed to be reviewed before the merge, such as the deploy files or the code that guards secrets and sign-in ([security](security.md)), an acceptance criterion the final change does not meet, a change both the classify session and the classifier ask a review for, and a deployment approval.
 
 An ambiguous spec does not force a review on its own there (`review_spec_ambiguous` is off): before 1.0 fact makes broad breaking changes on purpose, so that signal flagged nearly every PR.
 
-At 1.0 `merge_all` becomes `merge`, and sensitive paths wait for a person first.
+At 1.0 `merge_all` becomes `merge`, and every change classify routes to a person waits for one first.
 
 ## What it tells a person
 

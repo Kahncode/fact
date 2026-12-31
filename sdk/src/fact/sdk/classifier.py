@@ -2,7 +2,7 @@
 A `ChangeSet`'s classifier: a project's `Script` asking a decision model what the classify session is asked.
 
 Classify runs it on the same change set just before its session (`fact.sdk.classify`), and the PR's `## Review` shows
-both. It decides nothing, and it never fails or holds the run: without a secret its `env` names on the run's machine it
+both. Alone it decides nothing: a change set waits for a person when both ask for a review. It never fails the run: without a secret its `env` names on the run's machine it
 is not started, and a script that fails, runs out of time or answers something invalid is a `ClassifierAnswer` saying
 why there is none. It runs before the session rather than at once with it: a session may leave its machine (a paused
 pool, a usage limit), which would take the workspace away from a script still running.

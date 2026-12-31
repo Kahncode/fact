@@ -43,15 +43,15 @@ so a workflow shared by several projects needs no paths of its own.
 
 `classifier` (none by default) is a `Script` asking a decision model what the classify session is asked, beside each
 classification: `classifier=Script(..., output=ClassifierAnswer, workspace=False)`, its input a `ClassifierInput`,
-inline its stage is `classifier`. The PR's `## Review` compares the two. It decides nothing, and without an answer the
-run goes on (`fact.sdk.classifier`).
+inline its stage is `classifier`. The PR's `## Review` compares the two. Alone it decides nothing, but
+when both ask for a review the change set waits for one, even under `merge_all`. Without an answer the run goes on (`fact.sdk.classifier`).
 
 `descriptions` replaces the framework's text saying what a stage does, by stage id: `{"merge": "..."}`.
 
 `on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` when the step's
 `auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
-any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
-owner with the reasons, to review after the merge. A review asking for
+any change set as an auto-merge, and tells nobody of one classify would have sent to review, unless a rule holds it
+(`fact.sdk.change_set_flow`). A review asking for
 changes that its `review_reply` session decides to `implement` runs the workflow's `rework(context)` (the chain from
 `rework`, the stage the manifest loops back to), then pushes and loops CI again; a Comment review gets a reply-only
 round (the same session, deciding only `reply`), and the PR waits again. An approval holds through fact's own pushes:
@@ -101,7 +101,7 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 # what to do once CI is green: `merge` an `auto_merge` change set (else wait for review), `merge_all` (every one,
-# telling the repository owner on the PR when classify asked for a review), or `wait` for review
+# those classify asked a review for included), or `wait` for review
 OnGreen = Literal["merge", "merge_all", "wait"]
 DescribeFn = Callable[["ChangeSet", "Run"], Awaitable[PRDescription]]
 DescribeSlot = DescribeFn | Script[Any, Any]  # a `Script` runs with the change set's facts as its input
