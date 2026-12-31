@@ -6,7 +6,7 @@
   const M = MK_CHATS;
   const ORDER = [
     "New chat", "New chat: model picker open", "New chat: no pool can run it", "First message sent", "Answering", "Background work", "Your turn with a question", "Your turn: back on an answered question", "Your turn: the question folded", "Your turn: several options", "Your turn: an open question",
-    "Dictating", "Command menu", "Other chats are ready", "Ready to commit", "Ready to commit: spec alone", "Ready to commit: tasks and a .fact/ change", "Ready to update its task", "Plan: a task opened", "Committing", "Paused", "Commit failed", "Plan committed", "Plan committed, its PR in review", "Draft", "Turn failed",
+    "Dictating", "Dictating: microphone refused", "Command menu", "Other chats are ready", "Ready to commit", "Ready to commit: spec alone", "Ready to commit: tasks and a .fact/ change", "Ready to update its task", "Plan: a task opened", "Committing", "Paused", "Commit failed", "Plan committed", "Plan committed, its PR in review", "Draft", "Turn failed",
     "Shows a picture", "Shows a page", "Page full screen", "Shows a text and another file", "Text full screen", "File uploading", "File deleted", "File not shown",
     "Files attached", "Attached file uploading", "Attached file refused", "Message with files",
     "Discard confirm", "Viewer", "AI edit: Answering", "AI edit: a question", "AI edit: Ready for PR", "AI edit: Opening the PR", "AI edit: In review",

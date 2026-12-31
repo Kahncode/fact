@@ -40,10 +40,12 @@
   };
 
   const SAID = "Rename Blocked to Waiting on the board, but";
+  const REFUSED = `<p class="err" role="alert">The microphone was refused: allow it for this site in your browser to dictate.</p>`;
   Object.assign(M.STATES, {
     "Your turn: back on an answered question": () => waiting(ASKED, { ask: { ...ASK, picked: 0 } }),
     "Your turn: the question folded": () => waiting(ASKED, { ask: { ...ASK, folded: true } }),
     Dictating: () => waiting(ASKED, { value: SAID, listening: "0:12" }),
+    "Dictating: microphone refused": () => waiting(ASKED, { line: REFUSED }),
     "Ready to commit: spec alone": specAlone,
     "Ready to commit: tasks and a .fact/ change": both,
     "Plan committed, its PR in review": bothDone,
