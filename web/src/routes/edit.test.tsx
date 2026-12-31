@@ -33,7 +33,7 @@ test("Open PR stays off, saying why, until .fact/ passes its checks; the panel s
   expect(await tooltipOf(open)).toBe(".fact/ does not pass its checks yet");
   expect(screen.getByLabelText(".fact/project.yaml")).toHaveTextContent('+fact: "~0.5"');
   expect(screen.queryByRole("button", { name: /^Tasks/ })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Commit / })).not.toBeInTheDocument();
 });
 
 test("what the agent asks shows on the composer, and Open PR waits for the answer", async () => {

@@ -89,7 +89,7 @@ test("a held task's chat has no panel before anything is proposed", async () => 
     "Why is this held, and what should I do?",
   );
   expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull();
 });
 
 test("a held task's started chat has no panel and no Commit plan with nothing proposed", async () => {
@@ -106,7 +106,7 @@ test("a held task's started chat has no panel and no Commit plan with nothing pr
   const more = await openMore();
   await expect.poll(() => more.queryByRole("button", { name: "Pause" })).toBeEnabled();
   expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull();
 });
 
 test("a new chat has no default message, and waits", async () => {

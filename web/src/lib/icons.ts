@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   Ellipsis,
   Menu,
   Ban,
@@ -117,7 +118,10 @@ export const Icons = {
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   enter: DoorOpen, // enters a project once its setup is over (onboarding's Open <project>)
-  back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header
+  back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header; the question before, in a chat
+  forward: ArrowRight, // the question after
+  fold: ChevronDown, // folds a chat's question card to one line
+  unfold: ChevronUp, // and opens it again
   menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
   actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)

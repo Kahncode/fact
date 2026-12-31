@@ -19,7 +19,7 @@ import { commitWhy } from "@/lib/commit-why";
 import type { GateAnswer } from "@/lib/gate-answer";
 import { GATE_NOTE_MAX } from "@/lib/gate-note";
 import { latestChanges } from "@/lib/plan-changes";
-import { asApplied, taskCount, type Proposal } from "@/lib/proposal";
+import { asApplied, commitLabel, taskCount, type Proposal } from "@/lib/proposal";
 import { outputData } from "@/lib/session-outputs";
 
 // A gate's chat that ends in a plan (docs/spec/planning-sessions.md, A plan): planning's panel, Spec and Tasks, about
@@ -109,7 +109,7 @@ export function Planned({
       commit={
         <CommitButton
           why={commitWhy(live, { ready, agent: "agent" }) ?? unstored}
-          count={`${String(changes.length)} + ${String(tasksWritten)}`}
+          label={commitLabel(proposal, chat.task_key, changes.length)}
           pending={commit.isPending}
           onCommit={() => {
             commit.mutate();
@@ -119,7 +119,7 @@ export function Planned({
       ended={
         <GateEnded discarded={false} chat={chat} asked={model.asked} reading={model.reading} />
       }
-      panelCount={changes.length + tasksWritten}
+      panelCount={tasksWritten || undefined}
       panel={
         <Plan
           project={project}
