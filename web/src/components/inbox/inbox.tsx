@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { InboxSideNav, type NotificationTypeChoice } from "@/components/inbox/inbox-filters";
+import { Listing } from "@/components/inbox/inbox-layout";
 import { InboxList } from "@/components/inbox/inbox-list";
 import { ItemPage, ItemPane } from "@/components/inbox/item-pane";
 import {
@@ -10,10 +11,9 @@ import {
   type ProblemRow,
 } from "@/components/inbox/model";
 import { ProblemRows } from "@/components/inbox/problem-rows";
-import { InboxSearchButton, InboxSearchField } from "@/components/inbox/search-field";
 import { useInbox, type InboxProps } from "@/components/inbox/use-inbox";
 import { useProblemsToFix, type ProblemsToFix } from "@/components/inbox/use-problems-to-fix";
-import { PageTitle, SidebarSlot, WithSidebar } from "@/components/page";
+import { PageTitle } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { ProjectAccess } from "@/lib/access";
 import { holdsWords, type InboxControls } from "@/lib/inbox-search";
@@ -71,40 +71,10 @@ export function Inbox(props: InboxProps) {
   const items = (
     <Items {...{ inbox, controls, project, selected }} toFix={{ ...toFix, problems }} />
   );
-  if (narrow) {
-    return (
-      <WithSidebar
-        title={title}
-        sidebar={sidebar}
-        toolbar={<InboxSearchButton open={search.shown} onToggle={search.toggle} />}
-      >
-        <div className="flex flex-col gap-3">
-          {search.shown && (
-            <InboxSearchField
-              value={search.text}
-              onChange={search.type}
-              focused={search.text === ""}
-            />
-          )}
-          {items}
-        </div>
-      </WithSidebar>
-    );
-  }
-  const titleRow = (
-    <div className="flex items-center justify-between gap-6">
-      {title}
-      <InboxSearchField
-        value={search.text}
-        onChange={search.type}
-        className="w-70 shrink-0 [&_input]:w-full"
-      />
-    </div>
-  );
   return (
-    <Panes title={titleRow} sidebar={sidebar} items={items}>
+    <Listing narrow={narrow} search={search} title={title} sidebar={sidebar} items={items}>
       {pane}
-    </Panes>
+    </Listing>
   );
 }
 
@@ -240,35 +210,6 @@ function Opened({
         onStopping={item.setStopping}
       />
     </OpenedAccess>
-  );
-}
-
-/**
- * From `lg`: the sidebar, level with the title, then the list and the opened item side by side, in columns whose widths
- * never follow what they hold: switching filters, loading or an empty list moves nothing. The title's row keeps its own
- * height: a sidebar taller than a short list grows the list's row, never the gap above the list.
- */
-function Panes({
-  title,
-  sidebar,
-  items,
-  children,
-}: {
-  title: ReactNode;
-  sidebar: ReactNode;
-  items: ReactNode;
-  /** The opened item. */
-  children: ReactNode;
-}) {
-  return (
-    <div className="relative grid w-full grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)] grid-rows-[auto_1fr] items-start gap-6 min-[108rem]:grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]">
-      <SidebarSlot className="col-start-1 row-span-2 row-start-1 lg:w-auto min-[108rem]:w-52">
-        {sidebar}
-      </SidebarSlot>
-      <div className="col-span-2 col-start-2 min-[108rem]:col-start-1">{title}</div>
-      {items}
-      <div className="sticky top-4 min-w-0">{children}</div>
-    </div>
   );
 }
 

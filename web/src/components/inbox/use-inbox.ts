@@ -88,12 +88,33 @@ function useControls({ controls, onControls, selected }: InboxProps) {
   };
 }
 
+/** The search field; `shown` on a narrow window once its button is pressed, or with a search in the address. */
+function useSearchField({
+  text,
+  setText,
+}: Pick<ReturnType<typeof useControls>, "text" | "setText">) {
+  const [searching, setSearching] = useState(false);
+  const shown = searching || text !== "";
+  return {
+    text,
+    shown,
+    type: (typed: string) => {
+      setSearching(true); // emptied by hand, it stays
+      setText(typed);
+    },
+    toggle: () => {
+      setSearching(!shown);
+      if (shown && text) setText("");
+    },
+  };
+}
+
 /** The inbox's state (`Inbox` draws it): its controls, its rows, the opened item and what opens next. */
 export function useInbox(props: InboxProps) {
   const { project, controls, selected, onSelect } = props;
   const set = useControls(props);
+  const search = useSearchField(set);
   const [cursor, setCursor] = useState<number>();
-  const [searching, setSearching] = useState(false);
   const narrow = useNarrow();
   const found = useRows(project, controls);
   const { rows } = found;
@@ -125,18 +146,5 @@ export function useInbox(props: InboxProps) {
   useInboxKeys({ step, openCursor, press: item.press });
   const { typed } = set;
   useKeptOpen({ found, controls, narrow, selected, hidden, resolved, typed, onSelect });
-  /** The search field; `shown` on a narrow window once its button is pressed, or with a search in the address. */
-  const search = {
-    text: set.text,
-    type: (text: string) => {
-      setSearching(true); // emptied by hand, it stays
-      set.setText(text);
-    },
-    shown: searching || set.text !== "",
-    toggle: () => {
-      setSearching(!search.shown);
-      if (search.shown && set.text) set.setText("");
-    },
-  };
   return { set, search, found, item, detail, narrow, cursor, open, nameOf, accessOf };
 }
