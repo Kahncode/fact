@@ -46,7 +46,7 @@ const HOME_PARTS = (() => {
     return `<span class="fx-mline" aria-hidden="true">${days.map((n) => (n ? `<i style="height:${Math.max(20, (n / peak) * 100)}%"></i>` : '<i class="z"></i>')).join("")}</span>`;
   }
   const total = (p) => p.merged.reduce((a, b) => a + b, 0);
-  const paused = (p) => (p.state === "Paused" ? '<span class="fx-paused">paused</span>' : "");
+  const paused = (p) => (p.state === "Paused" ? chip("waiting", "Paused") : "");
   const load = (p) =>
     `<p class="fx-load"><b class="${p.needsYou ? "on" : ""}">${p.needsYou}</b> <span class="${p.needsYou ? "on" : ""}">need you</span> · ${p.running} running${p.paused ? ` · ${p.paused} paused` : ""} · ${p.next} next</p>`;
   const merged = (p) => `<p class="fx-merged-l">${mline(p.merged)}<span>${total(p)} merged this week${p.last ? ` · last ${p.last}` : ""}</span></p>`;
