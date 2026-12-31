@@ -84,6 +84,7 @@ project.
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
 | `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
+| `GET /api/v1/projects/{project}/chat-about` | read | Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing. |
 | `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its project's chat workflow's step, the default picked; none without one. |
 | `GET /api/v1/projects/{project}/chat-count` | read | Count the project's chats that are the person's turn: those its list gives as `your_turn`. |
 | `GET /api/v1/projects/{project}/chat-history` | read | List the project's chats that ended (its AI edits included), newest ended first. |
