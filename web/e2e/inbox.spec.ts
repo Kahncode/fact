@@ -134,10 +134,10 @@ test.describe("at 390 px", () => {
       const links = item(page).getByRole("list", { name: "Task, run and pull requests" });
       await expect(links.getByRole("link", { name: "demo#2", exact: true })).toBeVisible();
       await page.getByRole("banner").getByRole("button", { name: "Back to Inbox" }).click();
-      // the list as it was, its filter kept, and nothing opens again
+      // the list as it was, its filter kept (the URL holds it), and nothing opens again
       await expect(page.getByRole("button", { name: "Inbox: Needs instruction" })).toBeVisible();
       await expect(row).toBeVisible();
-      expect(new URL(page.url()).search).toBe("");
+      expect(new URL(page.url()).search).toBe("?filter=instruction");
     });
   }
 
