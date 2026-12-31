@@ -72,7 +72,7 @@ Before each turn, `AttachedFiles.place` (`sdk/src/fact/sdk/attached_files.py`) r
 
 A fresh workspace gets every file of the chat again. A resumed session carries those of its earlier runs (`SavedSession.files`), and the agent is told once of the ones deleted with their run's files.
 
-A person's file is served as itself only when it is a PNG, JPEG, GIF or WebP. Anything else, a page and an SVG included, is a download (`application/octet-stream`, `attachment`). Why: nobody checked or scrubbed it, unlike the files a reply shows.
+A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an SVG included, as `text/plain`. Anything else is a download (`application/octet-stream`, `attachment`). Why a page is never drawn: nobody checked or scrubbed it, unlike the files a reply shows.
 
 ### Questions
 

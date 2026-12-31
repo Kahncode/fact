@@ -174,7 +174,8 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
 | `fold`, `unfold` | ChevronDown, ChevronUp | Folds what the agent asks to one line, and shows it again. |
 | `forward` | ArrowRight | The next of what the agent asks, beside `back`. |
-| `fullScreen` | Maximize | Opens a file full screen: an icon button at its top right, after `copy` on a text. |
+| `fullScreen` | Maximize | Opens a file full screen: an icon button at its top right, after `copy` on a text and on a reply's code block. |
+| `file` | File | A file a chat's reply shows that is only downloaded, before its name. |
 | `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header; Back to chat from a file full screen; the question before. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |

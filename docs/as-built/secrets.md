@@ -56,7 +56,7 @@ A step's log and transcripts each have a scrubbed copy beside the original. Befo
 
 A copy on disk keeps the scan incremental: each byte is scanned once though the live upload sends the whole file each time, and the original stays on the runner for debugging.
 
-Every other file a runner uploads, such as CI logs and saved sessions, is scrubbed whole. A chat's picture is the exception: only an SVG or a page is a text to scan ([files a reply shows](interactive-sessions.md#files-a-reply-shows)). The store does not scan a runner's upload again: it would not know the run's secrets.
+Every other file a runner uploads, such as CI logs and saved sessions, is scrubbed whole. A chat's files are the exception when they are no text to scan: a picture other than an SVG, and a file that is not UTF-8, go up as they are ([files a reply shows](interactive-sessions.md#files-a-reply-shows)). The store does not scan a runner's upload again: it would not know the run's secrets.
 
 The original on the runner's disk is raw, so a step that reuses one scrubs it the same way first: a CI fix's job logs go into the workspace scrubbed, never as they are on disk ([CI and review](ci-and-review.md)).
 
