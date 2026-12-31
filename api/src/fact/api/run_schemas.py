@@ -182,6 +182,7 @@ class RunRow(RunOut):
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
     current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
+    needs_you: bool = False  # its task waits on a person: an open notification of it, or of the run, asks something
     prs: list[RunPR] = Field(default_factory=list)
 
 

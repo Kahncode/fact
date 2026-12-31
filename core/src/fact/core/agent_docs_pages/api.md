@@ -110,7 +110,6 @@ project.
 | `GET /api/v1/projects/{project}/inbox` | read | List a page of one project's inbox, one row per task, with how many open rows each filter has. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
-| `GET /api/v1/projects/{project}/notifications` | read | One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows. |
 | `GET /api/v1/projects/{project}/notifications/{notification_id}` | read | One item of the project's Inbox, whatever its filter; another project's is not found. |
 | `GET /api/v1/projects/{project}/onboarding` | read | Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts. |
 | `POST /api/v1/projects/{project}/onboarding/check` | write | Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again). |

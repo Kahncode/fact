@@ -14,7 +14,8 @@ from fact.core.git_inputs import CheckpointResult
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout
-from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
+from fact.worker.git_push import push_branch
+from fact.worker.push_errors import PushRejectedError, PushSecretError, PushTooLargeError
 from fact.worker.reporting import StepContext
 from fact.worker.run_github import RunGitHub
 from fact.worker.workspace_git import WorkspaceGit
@@ -65,7 +66,8 @@ async def push_checkpoint_branch(  # noqa: PLR0913 - the push's options are keyw
     Push one branch of a checkpoint and record its new head in `pushed`; None when the checkpoint goes on.
 
     A branch taken over (`foreign`) or commits holding a secret the runner holds (`secret`) end the checkpoint: the step
-    finishes `needs_human` and the checkpoint's result is returned, never retried. Any other `PushError` is the caller's.
+    finishes `needs_human` and the checkpoint's result is returned, never retried. So does a file over GitHub's size
+    limit (`too_large`), its step `failed_error`. Any other `PushError` is the caller's.
     """
     repo = branch.repo.full_name
     step.log(f"## {repo}: {branch.name} at {branch.head[:12]}")
@@ -89,6 +91,11 @@ async def push_checkpoint_branch(  # noqa: PLR0913 - the push's options are keyw
         secret = f"{repo}: {exc}"
         step.finish(StepOutcome.NEEDS_HUMAN, secret, outputs={"pushed": pushed, "secret": secret})
         return CheckpointResult(pushed=pushed, recorded=True, secret=secret)
+    except PushTooLargeError as exc:  # no later push of the branch can pass
+        too_large = f"{repo}: {exc}"
+        step.log(too_large)
+        step.finish(StepOutcome.FAILED_ERROR, too_large, outputs={"pushed": pushed, "warning": too_large})
+        return CheckpointResult(pushed=pushed, recorded=True, too_large=too_large)
     return None
 
 

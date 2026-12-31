@@ -4,7 +4,7 @@ from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
-from fact.core.models import Run
+from fact.core.models import Notification, Run
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -135,6 +135,36 @@ async def test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged(
     row = (await client.get("/api/v1/runs")).json()[0]
     # what happened, not what classify predicted (`human_review` above)
     assert row["prs"] == [{**shown, "state": "merged", "merge_review": "auto_merged"}]
+
+
+async def test_a_row_says_whether_its_task_or_the_run_itself_waits_on_a_person(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    cases = ("own", "earlier", "of-task", "news", "answered", "elsewhere", "problem")
+    ids = {name: await _run(client, name) for name in cases}
+    earlier = await _run(client, "earlier-1", task_key="TASK:earlier")
+    other = await _run(client, "elsewhere-1", project="remote", task_key="task:elsewhere")
+    async with app.state.sessions() as session:
+        project_id = (await session.get(Run, earlier)).project_id
+        other_id = (await session.get(Run, other)).project_id
+
+        def notify(name: str, notification_type: str = "gate_waiting", **fields: object) -> None:
+            given = {"project_id": project_id, "title": name, "dedupe_key": name, **fields}
+            session.add(Notification(notification_type=notification_type, **given))
+
+        notify("own", run_id=ids["own"])
+        notify("earlier", run_id=earlier)
+        notify("of-task", "task_held", task_key="Task:of-task")
+        notify("news", "run_failed", run_id=ids["news"])
+        notify("answered", run_id=ids["answered"], resolved_at=T0)
+        notify("elsewhere", project_id=other_id, run_id=other)
+        notify("problem", "no_runner", run_id=ids["problem"])
+        await session.commit()
+
+    for path in ("/api/v1/runs", "/api/v1/projects/fact/runs"):
+        rows = (await client.get(path)).json()
+        waiting = {row["workflow_id"] for row in rows if row["needs_you"] and row["project_id"] == project_id}
+        assert waiting == {"own", "earlier", "earlier-1", "of-task"}
 
 
 async def test_a_malformed_change_set_or_classification_does_not_break_the_list(client: AsyncClient) -> None:

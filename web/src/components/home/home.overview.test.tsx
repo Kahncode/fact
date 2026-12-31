@@ -2,9 +2,9 @@ import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { seed } from "@/components/home/home.fixtures";
+import { seed, seedInbox } from "@/components/home/home.fixtures";
 import { UserHome } from "@/components/home/user-home";
-import { notification, task, taskPage } from "@/test/fixtures";
+import { notification } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -17,24 +17,13 @@ function seedNeeds(count: number, chats: Schemas["ChatOut"][]) {
   const items = keys.map((key, at) =>
     notification({ id: at + 1, task_key: key, run_id: `r${String(at)}`, title: key }),
   );
-  server.use(
-    http.get("/api/v1/notifications", ({ response }) => response(200).json({ items, count })),
-    http.get("/api/v1/chats", ({ response }) => response(200).json(chats)),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(
-        taskPage(
-          keys.map((key, at) =>
-            task({
-              key,
-              id: String(at + 1),
-              title: `Task ${String(at + 1)}`,
-              priority: at === count - 1 ? "urgent" : "low",
-            }),
-          ),
-        ),
-      ),
-    ),
-  );
+  const tasks = keys.map((key, at) => ({
+    key,
+    title: `Task ${String(at + 1)}`,
+    priority: at === count - 1 ? "urgent" : "low",
+  }));
+  server.use(http.get("/api/v1/chats", ({ response }) => response(200).json(chats)));
+  return seedInbox(items, tasks);
 }
 
 function chat(fields: Partial<Schemas["ChatOut"]>): Schemas["ChatOut"] {
@@ -55,12 +44,15 @@ function chat(fields: Partial<Schemas["ChatOut"]>): Schemas["ChatOut"] {
 
 async function needsYou() {
   const list = await screen.findByRole("list", { name: "Needs you" });
-  await within(list).findByRole("link", { name: /urgent/ }); // the priorities are read, the rows sorted
   return within(list).getAllByRole("link");
 }
 
 test("the user home's Needs you: the inbox's first 5 rows by priority, each opening Home's Inbox, and how many more", async () => {
-  seedNeeds(7, [chat({}), chat({ key: "fact:shop/plan-2" }), chat({ key: "x", state: "draft" })]);
+  const reads = seedNeeds(7, [
+    chat({}),
+    chat({ key: "fact:shop/plan-2" }),
+    chat({ key: "x", state: "draft" }),
+  ]);
   renderWithRouter(<UserHome onDismissDeleted={() => undefined} />);
 
   const rows = await needsYou();
@@ -76,6 +68,7 @@ test("the user home's Needs you: the inbox's first 5 rows by priority, each open
     "href",
     "/chats?filter=your_turn",
   );
+  expect(reads).toEqual([[null, "?asks=true&limit=5"]]);
 });
 
 test("the chats whose turn it is follow the inbox's rows, newest first, in the room they leave", async () => {
@@ -120,29 +113,4 @@ test("a project with a problem to fix is one row before the inbox's, which count
   );
   expect(rows[0]).toHaveAttribute("href", "/projects/shop");
   expect(screen.getByRole("link", { name: "1 more in Inbox" })).toBeInTheDocument();
-});
-
-test("a row keeps its task's title while the tasks of a changed list are read", async () => {
-  seedNeeds(2, []);
-  const { client } = renderWithRouter(<UserHome onDismissDeleted={() => undefined} />);
-  expect((await needsYou()).map((row) => row.textContent)).toEqual([
-    expect.stringMatching(/^Task 2/),
-    expect.stringMatching(/^Task 1/),
-  ]);
-
-  let asked = false;
-  const left = notification({ id: 1, task_key: "gh:acme/app#1", run_id: "r0", title: "item 1" });
-  server.use(
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json({ items: [left], count: 1 }),
-    ),
-    http.get("/api/v1/projects/{project}/tasks", () => {
-      asked = true;
-      return new Promise<never>(() => undefined); // never answered
-    }),
-  );
-  void client.invalidateQueries({ queryKey: ["notifications"] });
-  await expect.poll(() => asked).toBe(true);
-  const list = screen.getByRole("list", { name: "Needs you" });
-  expect(within(list).getByRole("link")).toHaveTextContent(/^Task 1/);
 });

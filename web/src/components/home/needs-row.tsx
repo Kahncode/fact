@@ -1,9 +1,9 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import type { Task } from "@/api/task-queries";
+import type { InboxRow } from "@/api/inbox-queries";
 import { ProjectChip } from "@/components/home/home-row";
-import { askOf, lookOf, type InboxRow } from "@/components/inbox/model";
+import { askOf, lookOf } from "@/components/inbox/model";
 import { NarrowRowBody } from "@/components/inbox/narrow-row";
 import { AskLine, NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { RelativeTime } from "@/components/relative-time";
@@ -91,29 +91,26 @@ export function NeedsRow({
 /** An inbox row's: `link` opens its newest item in the inbox. */
 export function InboxNeedsRow({
   row,
-  task,
   project,
   linkTo,
 }: {
   row: InboxRow;
-  task: Task | undefined;
   project?: string | undefined;
   linkTo: (item: number) => LinkProps;
 }) {
-  const [item] = row.items;
-  if (!item) return null;
+  const { item } = row;
   return (
     <NeedsRow
       link={linkTo(item.id)}
       icon={<NotificationTypeIcon item={item} />}
-      title={[task?.title, row.taskKey].find(Boolean) ?? item.title}
+      title={[row.task_title, item.task_key].find(Boolean) ?? item.title}
       label={lookOf(item).label}
       ask={askOf(item)}
       project={project}
-      taskKey={row.taskKey}
-      priority={task?.priority}
+      taskKey={item.task_key}
+      priority={row.priority ?? undefined}
       at={item.created_at}
-      unread={row.items.some((each) => each.read_at === null)}
+      unread={row.unread}
     />
   );
 }

@@ -188,7 +188,7 @@ A step limited to paths first gets back what it changed outside them, its other 
 
 A push or a session save that fails is retried on workflow timers, the delay doubling from 1 minute up to 15, for an hour: 8 tries. The run keeps its workspace meanwhile, and its status (`waiting`) says what it retries and why. The timers and what was already saved are in Temporal's history, so a worker restart loses nothing.
 
-Still failing after the hour, the run ends `failed`, its summary, and so its handoff note, naming what was not saved; its workspace is left as it is. Uncommitted work the checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once, as a retry would not change it. A push that ends a run anywhere still ends it here: a head fact did not push, or a held secret (`needs_human`).
+Still failing after the hour, the run ends `failed`, its summary, and so its handoff note, naming what was not saved; its workspace is left as it is. Uncommitted work the checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once, as a retry would not change it. A push that ends a run anywhere still ends it here: a head fact did not push, or a held secret (`needs_human`), or a file over GitHub's size limit (`failed`, at the first try; a planning run's too, as its workspace cannot go).
 
 The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner, and on another of the project's pools, unless it is [kept to one](scheduler.md#a-run-kept-to-a-pool): the grant names it ([choosing the pool](scheduler.md#choosing-the-pool)).
 

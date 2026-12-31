@@ -189,9 +189,9 @@ async def test_home_has_the_problems_of_the_projects_a_person_may_write_and_not_
 
 
 async def test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing(seeded: Seeded) -> None:
-    inbox = await send(seeded, Who.VIEWER, "GET", f"/api/v1/projects/{PRIVATE}/notifications")
-    (item,) = json.loads(inbox.body)["items"]
-    read = f"/api/v1/notifications/{item['id']}/read"
+    inbox = await send(seeded, Who.VIEWER, "GET", f"/api/v1/projects/{PRIVATE}/inbox")
+    (row,) = json.loads(inbox.body)["rows"]
+    read = f"/api/v1/notifications/{row['item']['id']}/read"
     assert (await send(seeded, Who.VIEWER, "POST", read)).status == HTTPStatus.FORBIDDEN
     answer = json.dumps({"decision": "approve", "note": ""}).encode()
     gate = await send(seeded, Who.VIEWER, "POST", f"/api/v1/runs/r-{PRIVATE}/gates/{GATE}", answer)

@@ -10,15 +10,15 @@ const HOME_PARTS = (() => {
     { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], cost: "$0.00" },
   ];
 
-  /** What waits on a person, by priority (`needs-you.tsx`): a project's problem first, one row per project; `chat` rows are the chats whose turn it is, after them. */
+  /** What waits on a person, never news (`overview-needs-you.tsx`): a project's problem first, one row per project, then by priority, the newest first; `chat` rows are the chats whose turn it is, after them. */
   const NEEDS = [
     { tile: "failed", icon: "error", title: "Runner not set up: <code>studio-mac</code>, pool <code>docker</code>", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: "Several problems" },
     { tile: "waiting", icon: "error", title: "Machines of pool <code>docker</code> sign in differently: <code>studio-mac</code> lacks Codex. Run <code>fact runner configure</code> there: until then, no run that needs it goes to this pool.", need: "Project problem", ask: "1 more in the project", project: "ledger", age: "12 min ago", unread: true, problem: "Machines sign in differently" },
+    { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },
     { tile: "waiting", icon: "needsHuman", title: "Add the deploy key to the repository's secrets", need: "Needs human action", ask: "Create the key, then add it as DEPLOY_KEY.", project: "atlas", key: "#240", priority: "high", age: "22 min ago", unread: true },
     { tile: "waiting", icon: "gate", title: "Retry failed webhook deliveries with backoff", need: "Gate", ask: "Review: the retry budget is per delivery, not per hook.", project: "atlas", key: "#228", priority: "high", age: "38 min ago", unread: true },
-    { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },
     { tile: "pr", icon: "pr", title: "Export the ledger to CSV", need: "Review", ask: "PR #88 waits for your review", project: "ledger", key: "#57", priority: "medium", age: "3 h ago" },
-    { tile: "sage", icon: "planned", title: "Cache the repository list so the picker opens at once", need: "Idea", ask: "a run filed it", project: "atlas", key: "#233", priority: "low", age: "5 h ago" },
+    { tile: "pr", icon: "pr", title: "Say in the docs how a webhook is signed", need: "Review", ask: "PR #405 waits for your review", project: "atlas", key: "#219", priority: "low", age: "5 h ago" },
     { tile: "waiting", icon: "ai", title: "Rename the queue states", need: "Your turn", ask: "Should Blocked become Waiting?", project: "atlas", age: "2 h ago", chat: true, unread: true },
   ];
 
