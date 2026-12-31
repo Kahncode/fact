@@ -36,7 +36,7 @@ Plan on a closed session task is Continue. A dropped one reopens and starts afre
 
 A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`), as for an [AI edit](interactive-sessions.md#ai-edit).
 
-A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
+A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A chat on results whose draft or PR a message was to go on with stays open as it was. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
 
 A project's list of closed tasks leaves session tasks out unless it asks for `state=closed` ([Task mirror](task-mirror.md)).
 

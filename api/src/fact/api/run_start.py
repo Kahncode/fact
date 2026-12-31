@@ -8,11 +8,12 @@ its project's `route` hook routes it, its runs share its branch and get the hand
 project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
 (`admitted_workspace`, `fact.api.repository_confirmations.admitted`), never one a refused version adds on the default branch.
 
-A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's, a gate's chat's) runs it on
-`builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's
-and an analysis's workspace is the project's home alone, from its registered row (`FoundTask.repositories`); a gate's
-chat's holds all its repositories on the chat's own work branch, and reads the gated run's (`FoundTask.gated`,
-`fact.api.run_start_internal`).
+A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's) runs it on `builtin-<project>`, as a
+run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. Its workspace is the project's home
+alone, from its registered row (`FoundTask.repositories`).
+
+A gate's chat runs the project's own `chat` workflow, as any chat: its workspace holds all the project's repositories on
+the chat's own work branch, and reads the gated run's (`FoundTask.gated`, `fact.api.run_start_internal`).
 """
 
 from dataclasses import dataclass, field, replace

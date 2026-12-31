@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from fact.api import chat_reviews, prepared_sessions
 from fact.api.authors import author_of
+from fact.api.counted_runs import last_open_or_started
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import chat_task, gate_of_key
 from fact.api.lookups import project_or_404
@@ -189,4 +190,7 @@ class ChatStart:
         prepared = await self._prepared(key)
         before = await self._review(key) or await chat_reviews.said_before(session, key)
         context = await chat_context(self.request.app.state.settings, session, row, key, before)
-        return await self._run_or_undo(key, said, context, prepared)
+        if await last_open_or_started(session, key, project_id=row.id) is None:
+            return await self._run_or_undo(key, said, context, prepared)
+        # its draft or its PR in review: a start refused leaves the chat as it was, for the next try
+        return PlanningStarted(key=key, run=await self._run(key, said, context, prepared))

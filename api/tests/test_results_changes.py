@@ -15,8 +15,8 @@ from fact.core.gates import SessionAction, SessionActionType
 from fact.core.models import RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fastapi import FastAPI
-from httpx import AsyncClient
-from planning_env import FakeTemporal, task_row
+from httpx import AsyncClient, Response
+from planning_env import FakeTemporal, plan, task_row
 from results_chat_env import (  # noqa: F401 - fixtures
     EXPERIMENT,
     add_comparison,
@@ -32,6 +32,7 @@ from results_chat_env import (  # noqa: F401 - fixtures
 from run_start_env import finish
 from temporalio.client import WorkflowUpdateFailedError
 from temporalio.exceptions import ApplicationError
+from temporalio.service import RPCError, RPCStatusCode
 
 NEEDS = {"try_live": {"variants": ["on"], "percent": 10}}  # what an ending names besides itself
 PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
@@ -106,6 +107,31 @@ async def test_an_ending_taken_on_a_draft_goes_on_in_a_new_run_of_the_same_chat(
     assert spec.resume_message is not None
     assert "keep its variant `on`" in spec.resume_message.text
     assert (await read_chat(client, chat["key"]))["taken"]["name"] == "ship"
+
+
+@pytest.mark.parametrize("how", ["message", "ending"])
+async def test_a_draft_whose_next_run_is_refused_stays_open_for_another_try(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, how: str
+) -> None:
+    chat = await open_chat(client, "experiment", EXPERIMENT)
+    await propose(app, chat["run_id"], "ship")
+    await finish(client, chat["run_id"], "stopped")
+
+    async def go_on() -> Response:
+        if how == "message":
+            return await plan(client, chat["key"], "Go on")
+        return await take(client, chat["run_id"], "change", "ship")
+
+    temporal.refuse = RPCError("down", RPCStatusCode.UNAVAILABLE, b"")
+    refused = await go_on()
+
+    assert refused.is_error
+    assert (await task_row(app, chat["key"]))[0] == "open"
+    read = await read_chat(client, chat["key"])
+    assert (read["state"], read["offer"]["name"], read["taken"]) == ("draft", "ship", None)
+    temporal.refuse = None
+    assert (await go_on()).is_success
+    assert temporal.started[-1][1].task.key == chat["key"]  # the same chat, not the subject's next
 
 
 async def test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion(
