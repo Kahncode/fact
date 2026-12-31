@@ -42,10 +42,8 @@ export interface StageData extends Record<string, unknown> {
   clickable: boolean;
   selected: boolean;
   cursor: boolean;
-  /** Pointed at, or at the other end of a link of what is. */
-  near: boolean;
-  /** Linked to another view of the stage (Insights' stage table): pointed at there, or picked. */
-  linked?: "highlighted" | "selected" | undefined;
+  /** Picked in another view of the stage (Insights' stage table). */
+  linked: boolean;
   /** The pointer or focus entered (true) or left (false) the node. */
   onHover?: ((hovered: boolean) => void) | undefined;
 }
@@ -130,7 +128,7 @@ export function NodeButton({
   children: ReactNode;
 }) {
   const { node, lines, clickable, selected, linked, onHover } = data;
-  const chosen = selected || linked === "selected";
+  const chosen = selected || linked;
   const name = describe(node, also ? [...lines, also] : lines);
   if (!clickable)
     return (

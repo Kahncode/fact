@@ -31,7 +31,7 @@ export interface FlowOptions {
   link: StageLink | undefined;
   /** Insights: each way's share, by its edge (`@/lib/edge-labels`). */
   shares: ReadonlyMap<string, string> | undefined;
-  /** The node or edge pointed at: its links are brought out, their ends ringed and the rest faded. */
+  /** The node or edge pointed at: its links and their ends stay as they are, the links thicker, and the rest fades. */
   hovered: string | undefined;
   /** The one selected or pressed: its links alone are brought out. */
   kept: string | undefined;
@@ -46,6 +46,8 @@ const TAKEN = "var(--graph-taken)";
 
 const FADE = "transition-opacity duration-150";
 const FADED = `${FADE} opacity-30`;
+// React Flow turns the pointer off on an edge that is neither selectable nor clickable
+const POINTABLE = "pointer-events-[visibleStroke]!";
 
 /** One weight for every edge, more when brought out. An edge into a chip not taken is dashed, with no arrow head. */
 function styleOf(taken: boolean, dashed: boolean, hot: boolean) {
@@ -64,45 +66,60 @@ const BETWEEN = {
   back: "back to",
 } as const;
 
-/** Whether an edge is `id`, or leaves from or ends at the node `id`. */
-const touches = ({ id, source, target }: GraphEdge, at: string | undefined) =>
-  at !== undefined && (at === id || at === source || at === target);
-
-/** The node pointed at and those at the other ends of its links, or the two ends of the edge pointed at. */
-function nearTo(graph: Graph, hovered: string | undefined): ReadonlySet<string> {
-  const ends = graph.edges
-    .filter((edge) => touches(edge, hovered))
-    .flatMap((edge) => [edge.source, edge.target]);
-  return new Set([...graph.nodes.map(({ id }) => id).filter((id) => id === hovered), ...ends]);
-}
-
 const labels = (graph: Graph) => new Map(graph.nodes.map((node) => [node.id, node.label]));
 
 /** An alternative step's share is that of the edge to it from the stage it hangs under. */
 const shareOf = ({ stage, under = "" }: GraphNode, options: FlowOptions) =>
   options.shares?.get(`${under}->${stage}`);
 
-export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): Edge[] {
-  const label = labels(graph);
-  const taken = new Set(
+/** The chips the run did not take, or on Insights no run took. */
+const untakenChips = (graph: Graph, options: FlowOptions): ReadonlySet<string> =>
+  new Set(
     graph.nodes
-      .filter((node) => (options.run ? node.attempts.length > 0 : shareOf(node, options)))
+      .filter((node) => node.under !== undefined)
+      .filter((node) => (options.run ? node.attempts.length === 0 : !shareOf(node, options)))
       .map((node) => node.id),
   );
-  const untakenStem = ({ route, target }: GraphEdge) => route === "stem" && !taken.has(target);
-  const isHot = (edge: GraphEdge) => touches(edge, options.hovered) || touches(edge, options.kept);
+
+/** The edges `at` brings out: itself, or a node's links but those with a chip not taken. */
+function broughtOut(graph: Graph, at: string | undefined, options: FlowOptions): GraphEdge[] {
+  const untaken = untakenChips(graph, options);
+  return graph.edges.filter(
+    ({ id, source, target }) =>
+      id === at ||
+      (source === at && !untaken.has(target)) ||
+      (target === at && !untaken.has(source)),
+  );
+}
+
+/** What fades while something is pointed at: every node and edge but it, its links and their ends. */
+function fading(graph: Graph, options: FlowOptions): (id: string) => boolean {
+  const { hovered } = options;
+  if (hovered === undefined) return () => false;
+  const out = broughtOut(graph, hovered, options);
+  const kept = new Set([hovered, ...out.flatMap(({ id, source, target }) => [id, source, target])]);
+  return (id) => !kept.has(id);
+}
+
+export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): Edge[] {
+  const label = labels(graph);
+  const untaken = untakenChips(graph, options);
+  const fades = fading(graph, options);
+  const untakenStem = ({ route, target }: GraphEdge) => route === "stem" && untaken.has(target);
+  const out = new Set(
+    [options.hovered, options.kept].flatMap((at) => broughtOut(graph, at, options)),
+  );
   // without a run, a chip's way back shows only when brought out; a failed stage's always does, beside its label
   return graph.edges
-    .filter((edge) => options.run || edge.route !== "back" || isHot(edge))
+    .filter((edge) => options.run || edge.route !== "back" || out.has(edge))
     // chips under one stage share their stem's way down: a taken one is drawn over the dashed ones
     .sort((a, b) => Number(untakenStem(b)) - Number(untakenStem(a)))
     .map((edge) => {
-      const hot = isHot(edge);
+      const hot = out.has(edge);
       const dashed = untakenStem(edge);
       const went = edge.route === "next" ? edge.count > 0 : !dashed;
       // without a run nothing is green but what is brought out
       const style = styleOf(options.run ? went : hot, dashed, hot);
-      const faded = options.hovered !== undefined && !touches(edge, options.hovered);
       const arrow = {
         type: MarkerType.ArrowClosed,
         color: style.stroke,
@@ -118,7 +135,7 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
         targetHandle: "in",
         type: edge.route === "loop" ? "loop" : "routed",
         data: { path: placed.paths.get(edge.id) },
-        className: cn(edge.count > 0 && "taken", faded ? FADED : FADE),
+        className: cn(edge.count > 0 && "taken", POINTABLE, fades(edge.id) ? FADED : FADE),
         style,
         ...(!dashed && { markerEnd: arrow }),
         focusable: false,
@@ -134,12 +151,7 @@ function handles({ width, height }: Box): NodeHandle[] {
   ];
 }
 
-function linked(link: StageLink | undefined, stage: string) {
-  if (link?.picked === stage) return "selected";
-  return link?.highlighted === stage ? "highlighted" : undefined;
-}
-
-function stageData(graph: Graph, node: GraphNode, near: boolean, options: FlowOptions): StageData {
+function stageData(graph: Graph, node: GraphNode, options: FlowOptions): StageData {
   const { link, onHover } = options;
   return {
     node,
@@ -147,8 +159,7 @@ function stageData(graph: Graph, node: GraphNode, near: boolean, options: FlowOp
     clickable: options.run ? options.selectable && node.attempts.length > 0 : Boolean(link),
     selected: options.selected === node.id,
     cursor: node.id === graph.cursor,
-    near,
-    linked: linked(link, node.stage),
+    linked: link?.picked === node.stage,
     onHover: (hovered) => {
       link?.onHover(hovered ? node.stage : null);
       onHover(hovered ? node.id : undefined);
@@ -159,6 +170,7 @@ function stageData(graph: Graph, node: GraphNode, near: boolean, options: FlowOp
 /** "Failed ×2" beside each failed stage's way back, or its share. */
 function failureNodes(graph: Graph, placed: Placed, options: FlowOptions): FailureNode[] {
   const label = labels(graph);
+  const fades = fading(graph, options);
   return graph.edges.flatMap((edge) => {
     const position = placed.failures.get(edge.id);
     if (!position) return [];
@@ -181,7 +193,7 @@ function failureNodes(graph: Graph, placed: Placed, options: FlowOptions): Failu
         type: "failure" as const,
         position,
         ...FAILURE_SIZE,
-        className: options.hovered !== undefined && !touches(edge, options.hovered) ? FADED : FADE,
+        className: fades(edge.id) ? FADED : FADE,
         data,
       },
     ];
@@ -190,14 +202,14 @@ function failureNodes(graph: Graph, placed: Placed, options: FlowOptions): Failu
 
 export function flowNodes(graph: Graph, placed: Placed, options: FlowOptions): FlowNode[] {
   const label = labels(graph);
-  const near = nearTo(graph, options.hovered);
+  const fades = fading(graph, options);
   const nodes = graph.nodes.flatMap((node): FlowNode[] => {
     const box = placed.boxes.get(node.id);
     if (!box) return [];
     const { x, y, width, height } = box;
-    const className = options.hovered !== undefined && !near.has(node.id) ? FADED : FADE;
+    const className = fades(node.id) ? FADED : FADE;
     const at = { id: node.id, position: { x, y }, width, height, handles: handles(box), className };
-    const data = stageData(graph, node, near.has(node.id), options);
+    const data = stageData(graph, node, options);
     if (node.under === undefined) return [{ ...at, type: "stage", data }];
     const runs = node.attempts.length;
     const count = options.run

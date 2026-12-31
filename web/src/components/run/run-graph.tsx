@@ -31,7 +31,7 @@ type Stage = Schemas["ManifestStage"];
 // arrow for each way back it took; pointing at a node or an edge brings out its links and their ends and fades the rest,
 // and a selected node's links stay brought out. Without a run (Insights) the nodes carry no status; Insights gives each node lines of
 // numbers instead (`annotations`), each way off the main path the share of runs that took it (`counts`), and links the
-// nodes to its stage table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage,
+// nodes to its stage table: the stage it points at (`highlighted`) is as if pointed at here, the one it picked (`picked`) is marked in sage,
 // and a node reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
 
 const SIZE = { width: 192, height: 64 }; // five to a row of a page 1280 px wide
