@@ -9,11 +9,11 @@ import { Popover } from "@/components/ui/popover";
 import { Sheet } from "@/components/ui/sheet";
 import { useNarrow } from "@/lib/narrow";
 import { OPEN_SWITCHER } from "@/lib/shortcuts";
-import { tabRoute } from "@/lib/switch-tab";
+import { homeTarget, projectTarget } from "@/lib/switch-project";
 
 // The project switcher (docs/spec/ui.md, Pages and URLs): first in the header on every page. It
 // names where you are (Home, or the project) and opens Home, every project as the user home's cards show it, and All
-// projects. Picking a project keeps the tab you are on. `g p` opens it. It is the switcher shape of the shared menu (a
+// projects. Picking a project opens the page you are on in it, or its closest parent (`@/lib/switch-project`). `g p` opens it. It is the switcher shape of the shared menu (a
 // search field, the list, a footer action) in a `Popover`; on a narrow window (docs/design/patterns.md, The narrow
 // layout) the same menu in a `Sheet`, opened by the project's name with the page's under it.
 
@@ -34,10 +34,15 @@ function useOpenEvent(open: () => void) {
   }, [open]);
 }
 
-function HomeItem({ current, onPick }: { current: boolean; onPick: () => void }) {
+function HomeItem({ current, onPick }: { current: string | undefined; onPick: () => void }) {
+  const location = useLocation();
   return (
     <MenuItem asChild className="aria-[current=true]:bg-sage-soft">
-      <Link to="/" aria-current={current ? "true" : undefined} onClick={onPick}>
+      <Link
+        {...homeTarget(location, current)}
+        aria-current={current === undefined ? "true" : undefined}
+        onClick={onPick}
+      >
         <span className="flex-1">
           <span className="block font-heading font-semibold">Home</span>
           <span className="text-xs text-ink-muted">Your inbox across projects</span>
@@ -47,7 +52,7 @@ function HomeItem({ current, onPick }: { current: boolean; onPick: () => void })
   );
 }
 
-/** The projects matching `filter`, each linking to the tab you are on. */
+/** The projects matching `filter`, each linking to the page you are on in it. */
 function ProjectList({
   summaries,
   filter,
@@ -59,12 +64,12 @@ function ProjectList({
   current: string | undefined;
   onPick: () => void;
 }) {
-  const { pathname } = useLocation();
+  const location = useLocation();
   const { projects } = summaries;
   const shown = summaries.summaries.filter((summary) =>
     summary.project.name.toLowerCase().includes(filter.trim().toLowerCase()),
   );
-  const to = tabRoute(pathname, current);
+  const { to, params, search } = projectTarget(location, current);
   return (
     <>
       {projects.isPending && (
@@ -81,7 +86,12 @@ function ProjectList({
           <ProjectMenuRow
             key={summary.project.id}
             summary={summary}
-            link={{ to, params: { project: summary.project.name } }}
+            link={{
+              to,
+              params: { ...params, project: summary.project.name },
+              search,
+              state: { switchedTo: summary.project.name },
+            }}
             current={summary.project.name === current}
             onPick={onPick}
           />
@@ -92,7 +102,7 @@ function ProjectList({
 }
 
 /**
- * The open menu: a search over the projects, Home, each project on the tab you are on, and All projects. It reads the
+ * The open menu: a search over the projects, Home, each project on the page you are on, and All projects. It reads the
  * projects and their activity as it opens; the closed switcher reads nothing.
  */
 function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick: () => void }) {
@@ -115,7 +125,7 @@ function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick
         }}
         className="mb-1"
       />
-      <HomeItem current={current === undefined} onPick={onPick} />
+      <HomeItem current={current} onPick={onPick} />
       <MenuSeparator />
       <ProjectList summaries={summaries} filter={filter} current={current} onPick={onPick} />
       <MenuFooter className="p-1">

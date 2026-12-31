@@ -1,8 +1,10 @@
+import { Navigate } from "@tanstack/react-router";
+
 import { DataTable } from "@/components/data-table";
 import { FromInsights } from "@/components/runs/from-insights";
 import { runColumns } from "@/components/runs/run-columns";
 import { NarrowRunsFilters, RunsFilters } from "@/components/runs/runs-filters";
-import { useRuns, useWorkflowNames } from "@/components/runs/use-runs";
+import { useRuns, useSearchWithoutLacked, useWorkflowNames } from "@/components/runs/use-runs";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { insightsChips } from "@/lib/insights-chips";
@@ -74,6 +76,7 @@ export function RunsList({
 }) {
   const runs = useRuns(search, project);
   const workflows = useWorkflowNames(project);
+  const carried = useSearchWithoutLacked(project, search);
   const now = useNow();
   const narrow = useNarrow();
   const { page = 1, ...filters } = search;
@@ -81,6 +84,9 @@ export function RunsList({
   const fromInsights = insightsChips(filters).some(
     (chip) => !["workflow", "sort"].includes(chip.key),
   );
+  if (carried) {
+    return <Navigate to="/projects/$project/runs" params={{ project }} search={carried} replace />;
+  }
   return (
     <div className="flex flex-col gap-4">
       {narrow ? (

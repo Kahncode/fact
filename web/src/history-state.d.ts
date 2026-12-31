@@ -14,5 +14,7 @@ declare module "@tanstack/react-router" {
      * Home's Chats' `?key=`) or a run's page (`?step=`).
      */
     listBehind?: boolean;
+    /** The project the switcher opened this page in: what it carried over that the project lacks falls back. */
+    switchedTo?: string;
   }
 }

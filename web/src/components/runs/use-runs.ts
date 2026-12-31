@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { projectWorkflowsQuery } from "@/api/queries";
 import { openRunsPoll, SAFETY_NET_MS } from "@/lib/refresh-times";
+import { useSwitched } from "@/lib/switched";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
 
 /**
@@ -55,4 +56,32 @@ export function useRunsPreview(
 export function useWorkflowNames(project: string): string[] {
   const workflows = useQuery(projectWorkflowsQuery(project));
   return (workflows.data?.workflows ?? []).map((workflow) => workflow.name).sort();
+}
+
+/** The filters that count at a stage, which mean nothing once none of the workflows carried over is left. */
+const STAGE_KEYS = [
+  "stage",
+  "attempts",
+  "min_attempts",
+  "max_attempts",
+  "failed_stage",
+] as const satisfies readonly (keyof RunsSearch)[];
+
+/**
+ * The search to take the page's place when a switch of project carried over workflows this project turns out not to
+ * have: without them, and without the stage filters when none is left. None while there is nothing to drop, or to know.
+ */
+export function useSearchWithoutLacked(
+  project: string,
+  search: RunsSearch,
+): RunsSearch | undefined {
+  const switched = useSwitched(project);
+  const { data, isSuccess } = useQuery(projectWorkflowsQuery(project));
+  if (!switched || !isSuccess || !search.workflow) return undefined;
+  const known = new Set(data.workflows.map((workflow) => workflow.name));
+  const workflow = search.workflow.filter((name) => known.has(name));
+  if (workflow.length === search.workflow.length) return undefined;
+  if (workflow.length > 0) return { ...search, workflow };
+  const dropped = new Set<string>(["workflow", ...STAGE_KEYS]);
+  return Object.fromEntries(Object.entries(search).filter(([key]) => !dropped.has(key)));
 }

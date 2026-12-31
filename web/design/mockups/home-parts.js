@@ -76,8 +76,8 @@ const HOME_PARTS = (() => {
   };
 
   /**
-   * The project switcher open (`project-switcher.tsx`): a search, Home, each project as its card shows it (on the
-   * tab you are on), All projects. Wide, a popover under the header's name; narrow, a sheet.
+   * The project switcher open (`project-switcher.tsx`): a search, Home, each project as its card shows it (each
+   * opening the page you are on in it), All projects. Wide, a popover under the header's name; narrow, a sheet.
    */
   function switcherMenu(current) {
     const home = `<div class="item home${current ? "" : " active"}"${go("home")}><span class="what"><b>Home</b><span class="sub">Your inbox across projects</span></span></div>`;
