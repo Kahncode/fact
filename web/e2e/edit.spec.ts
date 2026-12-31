@@ -1,6 +1,6 @@
-import { type Page } from "@playwright/test";
+import { type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, test, type SeededApi } from "./fixtures";
 import { chatSwitch, PHONE } from "./phone";
 
 // AI edit's chat against the seeded API (`scripts/seeded_api.py`): Settings' AI edit starts `demo`'s edit, the built-in
@@ -25,6 +25,27 @@ async function startEdit(page: Page) {
   await expect(
     page.getByRole("region", { name: "Conversation" }).getByText(/What would you like to change/),
   ).toBeVisible();
+}
+
+/** `demo`'s newest `.fact/` refused with `error`, as a worker reports it: its banner offers Fix with AI. */
+async function refuseConfig(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  api: SeededApi,
+  error: string,
+) {
+  const request = await playwright.request.newContext({ extraHTTPHeaders: api.service });
+  const refused = await request.post(`${api.url}/api/v1/notifications`, {
+    data: {
+      notification_type: "error",
+      project: "demo",
+      title: "fact refused the newest .fact/ of demo",
+      body: error,
+      dedupe_key: "version_refused:demo:seeded:",
+      refusal: { class: "project", file: ".fact/workflows/standard.py" },
+    },
+  });
+  expect(refused.ok(), await refused.text()).toBe(true);
+  await request.dispose();
 }
 
 test("the click starts the edit, Open PR waits for fact-check, then opens the PR, which Settings shows and AI edit opens", async ({
@@ -54,6 +75,8 @@ test("the click starts the edit, Open PR waits for fact-check, then opens the PR
 
 test("Pause keeps a draft edit; a prefilled message waits for Send, which resumes it", async ({
   page,
+  playwright,
+  seededApi,
 }) => {
   await startEdit(page);
   await page.getByRole("button", { name: "More actions" }).click();
@@ -63,10 +86,12 @@ test("Pause keeps a draft edit; a prefilled message waits for Send, which resume
   await page.goto("/projects/demo/settings");
   await expect(page.getByRole("link", { name: "Draft edit" })).toBeVisible();
 
-  await page.goto("/projects/demo/improve/experiments");
-  await page.getByRole("button", { name: "New experiment" }).click();
+  await refuseConfig(playwright, seededApi, "standard.py: cannot import name 'Plan'");
+  await page.goto("/projects/demo");
+  await page.getByRole("button", { name: "Fix with AI" }).click();
+  await expect(page).toHaveURL(EDIT_URL);
   const field = page.getByRole("textbox", { name: "Message" });
-  await expect(field).toHaveValue(/experiment/);
+  await expect(field).toHaveValue(/cannot import name 'Plan'/);
   await expect(page.getByRole("status").getByText("Draft")).toBeVisible();
   await field.fill("Fix the import error in standard.py");
   await page.getByRole("button", { name: "Send" }).click();
