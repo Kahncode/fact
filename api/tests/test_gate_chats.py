@@ -17,6 +17,8 @@ import httpx
 import pytest
 from chat_endings_env import proposal_state
 from fact.api import start_task
+from fact.api.gate_chat_ends import end_closed_gates
+from fact.api.notification_resolve import task_released
 from fact.core.action_steps import ACTION_KEY
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
@@ -175,6 +177,28 @@ async def test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends(
     assert github.deleted == [f"/repos/acme/home/git/refs/heads/{planning_branch(chat['key'])}"]
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []
     assert (await _start(client, run_id)).status_code == HTTPStatus.CONFLICT
+
+
+async def test_a_gates_chat_goes_on_once_its_run_failed_and_ends_with_its_question(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id, _ = await _gated(app)
+    item = {"run_id": run_id, "notification_type": "gate_waiting", "title": "asks"}
+    await client.post("/api/v1/notifications", json=item | {"dedupe_key": f"{run_id}:gate:{GATE}"})
+    await finish(client, run_id, "failed")
+
+    opened = await _start(client, run_id)
+
+    assert opened.status_code == HTTPStatus.CREATED, opened.text
+    chat = opened.json()
+    await end_closed_gates(app.state, PROJECT)
+    assert (await task_row(app, chat["key"]))[0] == "open"
+    async with app.state.sessions() as session:
+        await task_released(session, GATED)  # its label removed on GitHub
+        await session.commit()
+    await end_closed_gates(app.state, PROJECT)
+    assert (await task_row(app, chat["key"]))[0] == "closed"
+    assert [reason for _, reason in temporal.cancelled] == [ANSWERED]
 
 
 async def test_a_draft_a_chat_left_is_discarded_with_its_branch_once_its_gate_is_answered(

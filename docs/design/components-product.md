@@ -69,7 +69,7 @@ Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat
 
 A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…". An option that would take the answer past its limit is off, and a help line under the rows says to shorten the answer.
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
+Stop opens the run's Stop form inside the card. The question of a run that failed has no Stop, as no run is left to stop. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 

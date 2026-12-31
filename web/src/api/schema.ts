@@ -3004,7 +3004,7 @@ export interface paths {
         put?: never;
         /**
          * Answer Gate
-         * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         * @description Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;

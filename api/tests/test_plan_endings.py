@@ -20,6 +20,7 @@ from chat_endings_env import (
     open_change_set,
     proposal_state,
 )
+from fact.core.conversation_models import PendingInstruction
 from fact.core.gates import GateAnswer
 from fact.core.models import Notification, Repository, RunOutputRow
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP
@@ -123,6 +124,28 @@ async def test_a_gates_chats_plan_that_goes_on_answers_its_gate_and_leaves_one_a
     sent = GateAnswer(gate_id=GATE, decision="approve", note="Keep the old names.")
     assert temporal.updates == [(at_gate["workflow_id"], sent)]
     assert NEEDS_HUMAN in acme_github.issues[LATER].labels  # the gate is answered, nothing of the task's card
+
+
+async def test_a_gates_chats_plan_that_goes_on_answers_a_failed_runs_question_for_the_next_run(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    at_gate = await gated(app, client)
+    chat = await gate_chat(app, client, at_gate)
+    question = {"run_id": at_gate["id"], "notification_type": "gate_waiting", "title": "asks"}
+    await client.post("/api/v1/notifications", json=question | {"dedupe_key": f"{at_gate['id']}:gate:{GATE}"})
+    await finish(client, at_gate["id"], "failed")
+    answer = {"decision": "approve", "instructions": "Keep the old names."}
+    body = {"run_id": chat["id"], "subject": "goes_on", "gate_answer": answer}
+
+    ended, again = await client.post(ENDING, json=body), await client.post(ENDING, json=body)
+
+    assert (ended.status_code, again.status_code) == (HTTPStatus.OK, HTTPStatus.OK), ended.text + again.text
+    assert temporal.updates == []
+    assert NEEDS_HUMAN not in acme_github.issues[LATER].labels
+    async with app.state.sessions() as session:
+        (stored,) = await session.scalars(select(PendingInstruction.body))
+    assert stored.endswith("Keep the old names.")
 
 
 async def test_waits_releases_the_hold_ends_the_gated_run_and_the_next_run_gets_the_instructions(

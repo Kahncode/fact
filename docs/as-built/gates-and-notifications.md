@@ -31,7 +31,7 @@ In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run other than `failed`, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -52,13 +52,29 @@ Their known keys are the fields of `GateDetails` (`core/src/fact/core/gate_detai
 
 `retry` exists because Approve and Reject say nothing true where nothing is approved, and because an instruction gate requires an answer, while a person who only wants another try has nothing to say. It is fact's own need: an agent's answer schema offers only `action` and `instruction`.
 
+### A run that fails with a gate open
+
+The question outlives the run ([spec](../spec/asking-a-person.md#a-run-that-fails-while-it-asks)). The unresolved `gate_waiting` is the open question; no other row keeps it (`fact.api.failed_questions`). The gate's step stays `waiting`, even once answered, as the run never took an answer: a failed run with such a step is known to have failed asking.
+
+In the workflow (`fact.sdk.lifecycle`), once `steps()` ended, `answer_gate` refuses every answer, which would be taken and lost. A failed end with a gate not recorded as answered reports `failed_asking` to the task, before the end is recorded, and sends no `run_failed`. A gate answered in the seconds the run was failing counts as open: nothing recorded the answer, so it is asked again.
+
+`POST gates/{gate_id}` on such a run sends nothing to Temporal (`fact.api.routers.failed_gates`). It settles the task's open chat as a release does, then, in one transaction:
+
+1. resolves the `gate_waiting`: the answer that resolved it is the one that counts, and any other gets a 409, as does one after the task was released;
+2. stores the question, whole, with the answer as a [pending instruction](task-holds.md#instructions-for-the-next-run), and the decision and note on the gate's step, for the run's page. The question is wrapped as data (`untrusted_block`), since the failed run wrote it and an instruction reads as the person's own words;
+3. removes `fact:needs-human`. A tracker that refuses rolls the rest back, and the question stays open.
+
+The note's limit is checked alone, before the question is added, so a long question never makes a permitted answer too long.
+
+The card is the same one, without Stop, since its run is finished.
+
 ## Routes
 
 All are under `/api/v1/runs/{id}`.
 
 | Route | What it does |
 | --- | --- |
-| `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate` |
+| `POST gates/{gate_id}` | `decision`, `note`, optional `data`: runs `answer_gate`, or answers [a failed run's question](#a-run-that-fails-with-a-gate-open) |
 | `POST gates/{gate_id}/chat` | starts the gate's chat on the person's first message ([built-in workflows](builtin-workflows.md#a-gates-chat)) |
 | `POST instructions` | `text`, at most 8,000 characters and not blank: signals `instruct` with the signed-in person as author |
 | `GET status` | the `status` query |
@@ -96,7 +112,7 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `gate_waiting` | warning | a gate opens, once per gate; its body is the gate's summary alone |
 | `prs_ready` | info | a change set needs a review, once per review round; also when a run ends `succeeded` with its change set open |
 | `deployment_approval` | warning | an approval is held until a person approves a deployment ([change sets](change-sets.md#deployment-approvals)) |
-| `run_failed` | error | a run ends `failed` or `needs_human` |
+| `run_failed` | error | a run ends `failed` or `needs_human`, but not `failed` with a gate open |
 | `task_held` | warning | a task is held for a person (below) |
 | `chat_open` | warning | a chat nobody wrote in for 24 hours keeps a ready task from starting |
 | `task_filed` | info | a run filed its [follow-ups](planning.md#follow-ups) as an idea |
@@ -181,7 +197,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 
 | Notification type | Resolved when |
 | --- | --- |
-| `gate_waiting` | its gate step finishes, or its run ends |
+| `gate_waiting` | its gate step finishes, or its run ends other than `failed`. A failed run's: it is answered, or what resolves a `task_held` happens |
 | `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
 | `deployment_approval` | its job finishes, its PR merges or closes or its head moves, a newer one for the PR arrives, its run ends, or the change set is recorded `merged` or `closed` |
 | `run_failed` | read, its run ends `stopped`, or a later run of the task is created (not a planning run) |
@@ -196,7 +212,7 @@ Reading resolves the types that only inform (`INFORMATIONAL_NOTIFICATION_TYPES`)
 
 A run that ended with its change set open records nothing more. A `pull_request` `closed` webhook for one of its PRs records the end at once, and the task sync's pass is the backstop; both read its PRs through the same code and record the end once none is open, which resolves its `prs_ready` ([Change sets](change-sets.md)).
 
-Each task sync pass also sweeps its project from state alone, for what an event missed: held tasks released, failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches a `gate_waiting`.
+Each task sync pass also sweeps its project from state alone, for what an event missed: held tasks released (their failed run's question with them), failures of closed tasks, answered or ended reviews, triaged tasks, and chats settled or whose task is no longer ready. It never touches the `gate_waiting` of a run going.
 
 ### Refusals
 
