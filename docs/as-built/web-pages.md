@@ -122,6 +122,17 @@ Below 1024 px `ChatsView` renders the list or the open chat, never both, and ope
 - **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by what the chat holds (`panelOf`: Plan, Changes, Answer) with its count: the tasks a plan writes (none for a plan of spec changes alone), the files of a `.fact/` change alone, none for Answer. Ask the agent about this, on a task's card, goes back to Chat with the field focused.
 - **The plan** has no tabs there: the tasks, then the spec files, then those of `.fact/`, each file folded to its path and count of lines.
 
+### A chat over the page
+
+A chat opens over any page ([the spec](../spec/ui-chats.md#a-chat-over-any-page)). `useShowChat` (`lib/show-chat.ts`) is the one way to open it: in the popup from 1024 px, on the chat's page below. `ChatLink` (`chats/chat-link.tsx`) is the same as a link, whose new tab opens the page. On the Chats pages, and for a visitor who is not signed in, both go to the chat's page.
+
+- **What is kept** is in the tab's session storage (`lib/chat-popup.ts`): the chat, whether it is open, and for a new chat what it is about. A phone keeps its last chat there too. What was typed is not: a reload loses it, as it does on a chat's page.
+- **The popup** (`chats/chat-popup.tsx`) is in the shell, beside the page, so no navigation mounts it again. Closed, on the Chats pages and on a narrow window it is a hidden `Activity`: what was typed stays, while its effects and its reads stop, so it has nothing in view.
+- **Its chat is the page's own.** Both render `OpenChat`. `InPopupContext` gives it the narrow layout (`useNarrowChat`), and `useChatFrame` (`lib/chat-frame.ts`) says where a chat goes next: another address on a page, another chat in place in the popup.
+- **What a page is about** is said by its route alone, in `staticData.about` (`lib/page-about.ts`). A route that says nothing is about nothing. The name comes from `GET /projects/{project}/chat-about`, so the row reads the same before and after the first message.
+- **Full screen over a page**, the history entry says so (`HistoryState.over`) and holds that page's project and what it is about. A chat opened from there replaces the entry, so Back always returns to the page, and New chat is about it, in its project: the open chat may be another project's.
+- **Which chat the icon opens**: the last one here, unless it has run and is in no list of chats any more, which is how a settled one is known (`useLastChat`). Then it opens a new one.
+
 ### In fact or with your agent
 
 Every button that starts a chat is an `AgentSplitButton` (`components/agent-prompt/`). Open chat, which returns to a chat already started, stays a plain button. The choice is kept in the browser (`lib/chat-place.ts`) and every split button on the page follows a change at once.
@@ -134,13 +145,13 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 
 ### Starting a chat
 
-In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat's page. What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block. A workflow's notification brings its own message.
+In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat [over the page](#a-chat-over-the-page). What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block. A workflow's notification brings its own message.
 
 - It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's or a workflow's notification's an open chat with the same first message.
 - AI edit, Fix with AI, New experiment and New scorer (`settings/edit-button.tsx`) always start a new chat, whatever is open.
 - A [chat on results](builtin-workflows.md#a-chat-on-results) already open is only opened by Chat; a next step (Run more, Ship) sends it its request, whether its run goes, waits as a draft or opened its PR.
 - A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
-- Chat on a task neither held nor to plan has no default: with nothing typed, it opens the page, which waits.
+- Chat on a task neither held nor to plan has no default: with nothing typed, it opens the chat, which waits.
 
 Until the agent's first reply (`starting`, `plan/use-session.ts`), the field is focused and says "Add anything it should know…", and the turn reads "Getting ready…" until the agent has its request, unless it waits for a runner slot, which it says.
 

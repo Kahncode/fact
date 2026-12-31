@@ -6,7 +6,8 @@ unread for a visitor), `GET /chats` those of every project the person's pages li
 first. `GET /projects/{project}/chat-count` and `GET /chat-count` count those that are the person's turn, by the same
 access rules, so a page showing the count alone never loads the list.
 `GET /projects/{project}/chat-history` and `GET /chat-history` give the settled ones a page at a time, searched with `q`,
-by those rules too (`docs/spec/chat-history.md`; `fact.api.chat_history`). `POST /runs/{run_id}/chat/read` marks the chat of a run's task read by the person who opened it, for them alone:
+by those rules too (`docs/spec/chat-history.md`; `fact.api.chat_history`). `GET /projects/{project}/chat-about` names
+what a new chat opened over a page is about (`fact.api.chat_about`). `POST /runs/{run_id}/chat/read` marks the chat of a run's task read by the person who opened it, for them alone:
 like an Inbox item's read, it is a write, so a `viewer` of the project gets 403 (an anonymous visitor 401) and their
 list stays as it is.
 """
@@ -17,11 +18,13 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project, by_run
+from fact.api.chat_about import chat_about
+from fact.api.chat_about_schemas import ChatAbout, ChatAboutIn
 from fact.api.chat_history import chat_history
 from fact.api.chat_schemas import ChatCount, ChatHistoryPage, ChatOut
 from fact.api.chats import count_your_turn, list_chats, mark_read
 from fact.api.deps import get_session
-from fact.api.lookups import project_id_or_404, run_or_404
+from fact.api.lookups import project_id_or_404, project_or_404, run_or_404
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +64,15 @@ async def chats(request: Request, session: Session) -> list[ChatOut]:
 async def chat_count(request: Request, session: Session) -> ChatCount:
     """Count the chats that are the person's turn in every project their pages list."""
     return await count_your_turn(request, session, listed_ids(request.state.viewer))
+
+
+@router.get("/projects/{project}/chat-about", dependencies=[project("read", by_project())])
+async def what_chat_is_about(
+    project: str, request: Request, session: Session, about: Annotated[ChatAboutIn, Query()]
+) -> ChatAbout:
+    """Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing."""
+    owner = await project_or_404(session, project)
+    return await chat_about(request.app.state.settings, session, owner, about)
 
 
 @router.get("/projects/{project}/chat-history", dependencies=[project("read", by_project(), anonymous=True)])

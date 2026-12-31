@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { closeChat, openChatPage } from "./chat-popup";
 import { chatSwitch, PHONE } from "./phone";
 
 // Settings' AI edit against the seeded API (`scripts/seeded_api.py`): the click starts an ordinary chat with its default
@@ -10,10 +11,11 @@ import { chatSwitch, PHONE } from "./phone";
 /** A chat's address, beside the Chats list. */
 const CHAT_URL = /\/projects\/demo\/chats\/fact(:|%3A)demo(\/|%2F)plan-\d+$/;
 
-/** Settings' AI edit: a new chat opens on the message sent and the agent's reply. */
+/** Settings' AI edit: a new chat opens on the message sent and the agent's reply; then its page. */
 async function startEdit(page: Page) {
   await page.goto("/projects/demo/settings");
   await page.getByRole("button", { name: "AI edit" }).click();
+  await openChatPage(page);
   await expect(page).toHaveURL(CHAT_URL);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "What is out of date in `.fact/`?",
@@ -30,7 +32,9 @@ test("AI edit starts a chat whose .fact/ change Open PR opens a PR for, and a se
   const first = page.url();
   await page.getByRole("textbox", { name: "Message" }).fill("Raise the fact range");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText('+fact: ">=0.9"')).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Changes" }).getByText('+fact: ">=0.9"'),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Open PR" }).click();
 
   await expect(page.getByRole("status").getByText("In review")).toBeVisible();
@@ -39,6 +43,8 @@ test("AI edit starts a chat whose .fact/ change Open PR opens a PR for, and a se
     "https://github.com/example/demo/pull/50",
   );
 
+  await page.goto("/projects/demo/settings");
+  await closeChat(page); // the first one's, back on a page outside Chats
   await startEdit(page);
   expect(page.url()).not.toBe(first);
 });

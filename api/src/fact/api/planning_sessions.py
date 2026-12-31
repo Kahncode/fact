@@ -22,6 +22,7 @@ merges (`completed`) or is closed unmerged (`dropped`, `chat_change_set_ended`);
 from dataclasses import dataclass
 from typing import Any
 
+from fact.api.chat_about_schemas import ChatAbout
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import delete, find
@@ -76,14 +77,25 @@ def session_title(message: str) -> str:
 
 
 async def create_session_task(
-    session: AsyncSession, project: str, message: str, title: str | None = None
+    session: AsyncSession, project: str, message: str, title: str | None = None, about: ChatAbout | None = None
 ) -> MirroredTask:
-    """Create the project's next session task, its body `message` (the first context), and commit it; return its row."""
+    """
+    Create the project's next session task, its body `message` (the first context), and commit it; return its row.
+
+    `about`: what its chat was opened on, kept with it (`fact.api.chat_about`).
+    """
+    kept = about.model_dump(mode="json") if about is not None else None
     for _ in range(CREATE_ATTEMPTS):
         name = await next_session_name(session, project)
         try:
             return await create_internal_task(
-                session, project, name, title=title or session_title(message), body=message, work_type="feature"
+                session,
+                project,
+                name,
+                title=title or session_title(message),
+                body=message,
+                work_type="feature",
+                chat_about=kept,
             )
         except InternalTaskExistsError, IntegrityError:
             await session.rollback()  # another New task took this number: take the next one

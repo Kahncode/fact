@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
@@ -16,6 +15,7 @@ import { PrLink } from "@/components/plan/pr-card";
 import { endingRows } from "@/components/results-chat/ending-rows";
 import { SubjectCrumbs } from "@/components/results-chat/subject-link";
 import { ErrorState, Loading } from "@/components/states";
+import { useChatFrame } from "@/lib/chat-frame";
 import type { ChatEnds } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
 import { ENDINGS, resultsOfChatKey } from "@/lib/results-chat";
@@ -58,7 +58,7 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
   const { project, subject, name } = chat;
   const started = useStartedChat(chat.key);
   const start = useStartResultsChat(project);
-  const navigate = useNavigate();
+  const { goTo } = useChatFrame(project);
   const discard = useDiscardResultsChat(project);
   return (
     <ChatPage
@@ -89,11 +89,7 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
               {
                 // a follow-up once its PR merged or closed is the subject's next chat
                 onSuccess: ({ key }) => {
-                  if (key !== chat.key)
-                    void navigate({
-                      to: "/projects/$project/chats/$key",
-                      params: { project, key },
-                    });
+                  if (key !== chat.key) goTo(key);
                 },
                 onError: onRefused,
               },

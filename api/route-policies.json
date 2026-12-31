@@ -349,6 +349,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/chat-about",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/chat-choices",
     "class": "user",
     "policy": "project(read, by_project(project))"

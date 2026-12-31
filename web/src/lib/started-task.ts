@@ -23,6 +23,7 @@ export function startedTask(key: string, started: StartedChat): Schemas["TaskDet
     hold_detail: "",
     task_hold_detail: "",
     body: started.isTaskBody ? started.message : "",
+    chat_about: started.about ?? null,
     acceptance_criteria: [],
     can_benchmark: false,
     runs: [],

@@ -1,20 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useMemo } from "react";
 
-import { chatsQuery, useMarkChatRead } from "@/api/chat-queries";
-import { projectsQuery } from "@/api/queries";
+import { chatsQuery } from "@/api/chat-queries";
+import { ChatAccess } from "@/components/chats/chat-access";
 import { ChatList } from "@/components/chats/chat-list";
 import { HistoryList } from "@/components/chats/history-list";
 import { chatId, followHeader, type Chat } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
+import { useOpened, useOpenedHead } from "@/components/chats/use-opened";
 import { FillMain } from "@/components/fill-main";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
-import { ProjectAccess, useAllowed } from "@/lib/access";
 import { ChatHeadContext, type ChatHead } from "@/lib/chat-head";
 import { asSearch, filterOf, type ChatsSearch } from "@/lib/chats-search";
-import { useChatInView } from "@/lib/in-view";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
@@ -41,27 +41,7 @@ export interface OpenedChat {
   key: string;
 }
 
-/**
- * The opened chat as its project's role sees it: on Home, which lists every readable project's chats, that project's
- * own access (a viewer's chat opens read only, nothing marked read); in a project's tab, the shell's.
- */
-function OpenedAccess({
-  home,
-  project,
-  children,
-}: {
-  home: boolean;
-  /** The opened chat's project. */
-  project: string;
-  children: ReactNode;
-}) {
-  const projects = useQuery({ ...projectsQuery, enabled: home });
-  if (!home) return <>{children}</>;
-  const access = projects.data?.find((known) => known.name === project)?.access;
-  return <ProjectAccess access={access}>{children}</ProjectAccess>;
-}
-
-/** The opened chat and its read mark, under its project's access; on a narrow window, a detail page of the list. */
+/** The opened chat, under its project's access; on a narrow window, a detail page of the list, or of the page it was opened over. */
 function OpenedPane({
   opened,
   chat,
@@ -73,43 +53,23 @@ function OpenedPane({
   head: ChatHead | undefined;
   home: boolean;
 }) {
-  useReadWhileOpen(chat);
-  useChatInView(chat?.run_id);
+  useOpened(opened, chat, head);
   const { project } = opened;
+  const over = useLocation({ select: ({ state }) => state.over !== undefined });
   useNarrowFrame({
-    back: home
-      ? { label: "Chats", to: "/chats", inPlace: true }
-      : { label: "Chats", to: "/projects/$project/chats", params: { project } },
+    back: over
+      ? { label: "the page", to: "/projects/$project", params: { project }, overPage: true }
+      : home
+        ? { label: "Chats", to: "/chats", inPlace: true }
+        : { label: "Chats", to: "/projects/$project/chats", params: { project } },
     line: project,
-    title: head?.title ?? chat?.title, // the list knows it while the chat loads
+    title: head?.title ?? chat?.title ?? (over ? "Chat" : undefined), // the list knows it while the chat loads
     state: head?.said?.word,
     cost: head?.cost,
     bottomBar: false,
+    newChat: true,
   });
   return <OpenChat project={project} chatKey={opened.key} showProject={home} />;
-}
-
-/** What the header of the opened chat, `opened`, says (`ChatHeadContext`), never the chat's opened before it. */
-function useOpenedHead(opened: string | undefined) {
-  const [said, setSaid] = useState<{ opened: string | undefined; head: ChatHead | null }>();
-  const setHead = useCallback(
-    (head: ChatHead | null) => {
-      setSaid({ opened, head });
-    },
-    [opened],
-  );
-  return { head: said?.opened === opened ? (said?.head ?? undefined) : undefined, setHead };
-}
-
-/** Marks the opened chat read whenever it is unread in the list (opened now, or a message came while open). */
-function useReadWhileOpen(chat: Chat | undefined) {
-  const { write } = useAllowed();
-  const read = useMarkChatRead();
-  const { mutate } = read;
-  const runId = chat?.unread ? chat.run_id : undefined;
-  useEffect(() => {
-    if (runId && write) mutate(runId);
-  }, [runId, write, mutate, chat?.last_at]);
 }
 
 export function ChatsView({
@@ -151,6 +111,9 @@ export function ChatsView({
   const open = (chat: OpenedChat) => {
     onOpen({ project: chat.project, key: chat.key });
   };
+  const pane = (opened: OpenedChat) => (
+    <OpenedPane opened={opened} chat={openedChat} head={head} home={home} />
+  );
   return (
     <FillMain fillsNarrow={opened !== undefined}>
       {(beside || !opened) && (
@@ -201,11 +164,9 @@ export function ChatsView({
       )}
       {beside && <PanelHandle name={LIST_PANEL.name} sized={sized} />}
       {opened ? (
-        <OpenedAccess home={home} project={opened.project}>
-          <ChatHeadContext value={setHead}>
-            <OpenedPane opened={opened} chat={openedChat} head={head} home={home} />
-          </ChatHeadContext>
-        </OpenedAccess>
+        <ChatHeadContext value={setHead}>
+          {home ? <ChatAccess project={opened.project}>{pane(opened)}</ChatAccess> : pane(opened)}
+        </ChatHeadContext>
       ) : (
         chats.data &&
         !next &&

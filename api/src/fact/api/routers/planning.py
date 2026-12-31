@@ -19,6 +19,9 @@ completed) a new session task starts, its body the old conversation and the keys
 it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
 one closed again.
 
+A new chat opened over a page says what it is about (`about`, `fact.api.chat_about`): its session task keeps it, and each
+run of the chat opens on the thing as it is then (`fact.api.chat_about_context`), the person's message its first prompt.
+
 A new chat's run, and a draft's, takes the session prepared while the person typed, when there is one
 (`fact.api.prepared_sessions`): its run id and pool.
 """
@@ -31,10 +34,14 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.authors import author_of
-from fact.api.chat_uploads import FileIds, sending
+from fact.api.chat_about import chat_about
+from fact.api.chat_about_context import about_context
+from fact.api.chat_about_schemas import ChatAbout, kept_about
+from fact.api.chat_uploads import sending
 from fact.api.deps import get_session
-from fact.api.lookups import ref_or_404
+from fact.api.lookups import project_or_404, ref_or_404
 from fact.api.mirror.store import find
+from fact.api.planning_schemas import PlanIn, PlanningStarted, SessionIn
 from fact.api.planning_sessions import (
     DROPPED,
     continuation_body,
@@ -43,46 +50,23 @@ from fact.api.planning_sessions import (
     session_committed,
     session_not_started,
 )
-from fact.api.question_answers import Answers, message_text, refuse_blank
+from fact.api.question_answers import message_text, refuse_blank
 from fact.api.start_pools import Prepared
 from fact.api.start_task import RunStart, RunStarted, start_task
 from fact.core.attached_files import file_names
 from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QuestionAnswer
-from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_results_chat_task, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-
-
-class SessionIn(BaseModel):
-    # the person's first message, the task's body: blank only with `files`
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)
-    files: FileIds
-    choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
-
-
-class PlanIn(BaseModel):
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a chat's message: the new run's first prompt
-    answers: Answers  # instead of a message, to what a draft's agent asked
-    files: FileIds
-    choice: str | None = Field(
-        default=None, max_length=100
-    )  # the pick of the composer's model picker; None: the draft's
-
-
-class PlanningStarted(BaseModel):
-    key: str  # the task the planning run works on: a new session task `fact:<project>/plan-<n>` for New task
-    run: RunStarted  # its planning run
 
 
 async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared session
@@ -118,6 +102,13 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
     )
 
 
+async def _about_context(request: Request, session: AsyncSession, project: str, about: ChatAbout | None) -> str:
+    """Return what a chat's run is told of what it was opened on; "" for nothing."""
+    if about is None:
+        return ""
+    return await about_context(request.app.state.settings, session, await project_or_404(session, project), about)
+
+
 async def _start_new(  # noqa: PLR0913 - its first context, title and the person's message
     request: Request,
     session: AsyncSession,
@@ -128,12 +119,28 @@ async def _start_new(  # noqa: PLR0913 - its first context, title and the person
     said: str = "",
     files: Sequence[ChatFile] = (),
     choice: str | None = None,
+    about: ChatAbout | None = None,
 ) -> PlanningStarted:
-    """Create a session task with `message` as its body and start its run (`said` its first prompt); undone on failure."""
+    """
+    Create a session task with `message` as its body and start its run (`said` its first prompt); undone on failure.
+
+    `about`: what the chat was opened on, which its run is told of.
+    """
+    context = await _about_context(request, session, project, about)
     prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "chat", None)
-    key = (await create_session_task(session, project, message, title)).key
+    key = (await create_session_task(session, project, message, title, about)).key
     try:
-        started = await _plan(request, session, project, key, said, files=files, choice=choice, prepared=prepared)
+        started = await _plan(
+            request,
+            session,
+            project,
+            key,
+            said,
+            opening_context=context,
+            files=files,
+            choice=choice,
+            prepared=prepared,
+        )
     except Exception:  # a refusal, Temporal down or anything else: the session task got no run, so it goes
         await session.rollback()
         await session_not_started(session, key)
@@ -151,12 +158,25 @@ async def new_session(project: str, body: SessionIn, request: Request, session: 
     """Start a planning session (New task): its session task, the person's first message as its body, and its run."""
     refuse_blank(body.message, body.files)
     await ref_or_404(session, project)
+    about = None
+    if body.about is not None:
+        owner = await project_or_404(session, project)
+        about = await chat_about(request.app.state.settings, session, owner, body.about)
     async with sending(request, session, project, body.files) as files:
-        # a task's body holds no file: a message with some is also the run's first, which its conversation records
-        said = body.message if files else ""
+        # a task's body holds no file, and with a context it is not the run's first prompt: such a message is also the
+        # run's first, which its conversation records
+        said = body.message if files or about else ""
         title = file_names(files) if files and not body.message.strip() else None
         started = await _start_new(
-            request, session, project, body.message, title=title, said=said, files=files, choice=body.choice
+            request,
+            session,
+            project,
+            body.message,
+            title=title,
+            said=said,
+            files=files,
+            choice=body.choice,
+            about=about,
         )
     await audit.record(session, request, "task.new", started.key, detail={"run_id": started.run.run_id})
     if (run := await session.get(Run, started.run.run_id)) is not None:  # its first message
@@ -184,10 +204,21 @@ async def _resume(  # noqa: PLR0913 - the chat's message and pick
 ) -> PlanningStarted:
     """Open an uncommitted session's task again and start its new run; a failed start closes it again as it was."""
     key, closed = row.key, row.close_reason
+    context = await _about_context(request, session, project, await kept_about(session, key))
     await reopen_session_task(session, row)
     await session.commit()
     try:
-        started = await _plan(request, session, project, key, message, answers=answers, files=files, choice=choice)
+        started = await _plan(
+            request,
+            session,
+            project,
+            key,
+            message,
+            opening_context=context,
+            answers=answers,
+            files=files,
+            choice=choice,
+        )
     except Exception:
         await session.rollback()
         await session_not_started(session, key, closed or DROPPED)
@@ -224,7 +255,9 @@ async def plan_task(
     async with sending(request, session, project, body.files) as files:
         if row is None:
             prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "chat", key)
-            context = await chat_reviews.review_context(request.app.state.settings, session, project, key)
+            about = await _about_context(request, session, project, await kept_about(session, key))
+            review = await chat_reviews.review_context(request.app.state.settings, session, project, key)
+            context = "\n\n".join(part for part in (about, review) if part)
             run = await _plan(
                 request,
                 session,
@@ -241,7 +274,15 @@ async def plan_task(
         elif await session_committed(session, row):
             context = await continuation_body(session, row)
             started = await _start_new(
-                request, session, project, context, title=row.title, said=message, files=files, choice=choice
+                request,
+                session,
+                project,
+                context,
+                title=row.title,
+                said=message,
+                files=files,
+                choice=choice,
+                about=await kept_about(session, key),
             )
         else:
             started = await _resume(

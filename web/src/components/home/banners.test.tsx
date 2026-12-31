@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { chatOver } from "@/test/chat-over";
 import { serveSessionStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -101,7 +102,7 @@ test("a refusal while an older version runs is a warning, whose Fix with AI star
     }),
   ]);
   const sent = serveSessionStart("fact:acme/plan-7");
-  const { router } = renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
   expect(banner).toHaveAttribute("data-tone", "attention");
@@ -111,9 +112,7 @@ test("a refusal while an older version runs is a warning, whose Fix with AI star
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe(
-      `/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`,
-    );
+    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`);
   });
   expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });

@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -8,11 +7,13 @@ import { useDiscardDraft, usePlanTask } from "@/api/planning-queries";
 import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { taskMessage } from "@/components/agent-prompt/default-messages";
+import { AboutRow } from "@/components/chats/about-row";
 import { ChatPage } from "@/components/plan/chat-page";
 import type { Rest } from "@/components/plan/chat-source";
 import { HeldRow } from "@/components/plan/held-row";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { useChatFrame } from "@/lib/chat-frame";
 import { prOf } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
 import { holdsDraft, isDiscarded, lastRun } from "@/lib/planning-draft";
@@ -45,15 +46,12 @@ function restOf(task: Task, run: Schemas["RunDetail"]): Rest {
 
 /** Send on a task's chat with no run going: the run it starts, on this task or, after a commit, on a new session's. */
 function useTaskRestart(project: string, task: Task) {
-  const navigate = useNavigate();
+  const { goTo } = useChatFrame(project);
   // shown at once: the task, which names its runs, is slower to read again
   const [startedId, setStartedId] = useState<string>();
   const plan = usePlanTask(project, (started) => {
     if (started.key !== task.key) {
-      void navigate({
-        to: "/projects/$project/chats/$key",
-        params: { project, key: started.key },
-      });
+      goTo(started.key);
       return;
     }
     // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
@@ -92,9 +90,16 @@ function TaskChat({
         taskKey: task.key,
         title: task.title,
         crumbs: <TaskCrumbs project={project} taskKey={task.key} />,
+        aboutRow: task.chat_about && <AboutRow project={project} about={task.chat_about} />,
         lead: <HeldRow task={task} />,
         opening:
-          own && task.body ? { body: task.body, author: task.body_author ?? undefined } : undefined,
+          own && task.body
+            ? {
+                body: task.body,
+                author: task.body_author ?? undefined,
+                recorded: task.chat_about != null,
+              }
+            : undefined,
         empty: (
           <Empty title="What would you like to know?" sketch="cups" size="section">
             Ask anything about this task.

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { chatOver } from "@/test/chat-over";
 import { serveSessionStart } from "@/test/chat-start";
 import { projectProblem } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
@@ -52,7 +53,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
 test("+2 more opens the other problems, each with its links and its action", async () => {
   serve(PROBLEMS);
   const sent = serveSessionStart("fact:acme/plan-7");
-  const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
   expect(banner).toHaveTextContent(
@@ -74,7 +75,7 @@ test("+2 more opens the other problems, each with its links and its action", asy
 
   fireEvent.click(within(banner).getByRole("button", { name: "Plan" }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
+    expect(chatOver()).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   });
   expect(sent).toEqual([expect.stringContaining("- lint: https://ci/2")]);
 });

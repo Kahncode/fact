@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
+from fact.api.chat_about_schemas import ChatAbout
 from fact.api.run_now_rule import run_now_refusal
 from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_filter import QueueGroup, ShownState
@@ -216,6 +217,7 @@ class TaskDetail(TaskOut):
 
     body: str
     body_author: str | None = None  # who wrote a session task's body, its chat's first message; None for any other task
+    chat_about: ChatAbout | None = None  # what a session task's chat was opened on; None: nothing in particular
     acceptance_criteria: list[str]
     runs: list[RunOut]
     needs: TaskNeeds | None = None  # what it needs from a person, as far as fact knows; None when nothing asks

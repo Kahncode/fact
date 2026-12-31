@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { SettingsPage } from "@/routes/settings";
 import { NO_DELETE, serve, type State } from "@/routes/settings.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { asReader, asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
@@ -42,11 +43,11 @@ test("each workflow says whose it is and opens its file where it is kept", async
 test("AI edit starts a new chat with its default message and opens it", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
-  const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
+    expect(chatOver()).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   });
   expect(state.calls).toEqual(['chat "What is out of date in `.fact/`?"']);
 });

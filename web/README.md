@@ -46,6 +46,8 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 - A text field takes its limit from `LIMITS`, never a number typed here, and its form is off while the text is over it. `src/api/limits.test.ts` lists every limited request field with the file that uses it: add a new one there.
 - A prompt for a person's own agent links a page of the docs for agents only through `agentDocUrl` (`src/lib/agent-docs.ts`): its `AgentPage` is generated from the API's list, so a page that does not exist fails the type-check.
 - A button that starts a chat is an `AgentSplitButton` with `useAgentStart` (`src/components/agent-prompt/`), never a plain `Button`, and its prompt is written by `chatPrompt` (`chat-prompts.ts`) alone. Text fact did not write goes into a prompt through `untrustedBlock` (`src/lib/untrusted.ts`), and a token never does.
+- A button or a link that opens a chat uses `useShowChat` (`src/lib/show-chat.ts`) or `ChatLink`, never `navigate` or `Link`, so it opens over the page.
+- A page about one thing of a project says so in its route's `staticData.about` (`src/lib/page-about.ts`), nowhere else.
 
 ### Refreshing
 

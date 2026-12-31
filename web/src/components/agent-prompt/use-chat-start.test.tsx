@@ -6,8 +6,11 @@ import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { ExperimentsView } from "@/components/improve/experiments-view";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
+import { NARROW_QUERY } from "@/lib/narrow";
 import { RUN, TASK } from "@/routes/plan.fixtures";
+import { chatOver } from "@/test/chat-over";
 import { servePlanStart, serveSessionStart } from "@/test/chat-start";
+import { stubMedia } from "@/test/media";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -69,41 +72,35 @@ const gateButton = (typed?: string) => (
 test("a double click starts one chat", async () => {
   serveTask({});
   const sent = servePlanStart();
-  const { router } = renderWithRouter(
-    <TaskChatButton project="acme" taskKey={ISSUE} label="Plan" />,
-  );
+  renderWithRouter(<TaskChatButton project="acme" taskKey={ISSUE} label="Plan" />);
 
   const plan = await screen.findByRole("button", { name: "Plan" });
   fireEvent.click(plan);
   fireEvent.click(plan);
 
-  await expect.poll(() => router.state.location.pathname).toBe(chatPath(ISSUE));
+  await expect.poll(chatOver).toBe(chatPath(ISSUE));
   expect(sent).toEqual(["Plan this task."]);
 });
 
 test("a task whose chat started meanwhile is opened, nothing sent", async () => {
   serveTask({ runs: [{ ...RUN, task_key: ISSUE }] });
   const sent = servePlanStart();
-  const { router } = renderWithRouter(
-    <TaskChatButton project="acme" taskKey={ISSUE} label="Plan" />,
-  );
+  renderWithRouter(<TaskChatButton project="acme" taskKey={ISSUE} label="Plan" />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
 
-  await expect.poll(() => router.state.location.pathname).toBe(chatPath(ISSUE));
+  await expect.poll(chatOver).toBe(chatPath(ISSUE));
   expect(sent).toEqual([]);
 });
 
 test("Chat on a task neither held nor to plan opens its page and sends nothing", async () => {
   serveTask({ state: "ready" });
   const sent = servePlanStart();
-  const { router } = renderWithRouter(
-    <TaskChatButton project="acme" taskKey={ISSUE} label="Chat" />,
-  );
+  renderWithRouter(<TaskChatButton project="acme" taskKey={ISSUE} label="Chat" />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
 
-  await expect.poll(() => router.state.location.pathname).toBe(chatPath(ISSUE));
+  await expect.poll(chatOver).toBe(chatPath(ISSUE));
   expect(sent).toEqual([]);
 });
 
@@ -112,12 +109,22 @@ test.each([
   ["a draft", { run_id: "c1" }],
 ])("Chat on a gate whose chat is %s opens it and sends nothing", async (_state, chat) => {
   const sent = serveGate(chat);
-  const { router } = renderWithRouter(gateButton("The first one"));
+  renderWithRouter(gateButton("The first one"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
+
+  await expect.poll(chatOver).toBe(chatPath(GATE_KEY));
+  expect(sent).toEqual([]);
+});
+
+test("on a narrow window a gate's Chat opens the chat full screen", async () => {
+  stubMedia(NARROW_QUERY);
+  serveGate({ run_id: "c1", running: true });
+  const { router } = renderWithRouter(gateButton());
 
   fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
 
   await expect.poll(() => router.state.location.pathname).toBe(chatPath(GATE_KEY));
-  expect(sent).toEqual([]);
 });
 
 test("Chat on a gate whose chat was discarded starts it again, with what the card's field holds", async () => {
@@ -156,11 +163,11 @@ test.each(IMPROVE)(
   "%s starts a new chat with its default message",
   async (label, view, message) => {
     const sent = serveSessionStart(NEW_KEY);
-    const { router } = renderWithRouter(asSignedIn("write", view));
+    renderWithRouter(asSignedIn("write", view));
 
     fireEvent.click(await screen.findByRole("button", { name: label }));
 
-    await expect.poll(() => router.state.location.pathname).toBe(chatPath(NEW_KEY));
+    await expect.poll(chatOver).toBe(chatPath(NEW_KEY));
     expect(sent).toEqual([message]);
   },
 );
@@ -188,10 +195,10 @@ test("a button that changes .fact/ starts a new chat while one with the same mes
     ),
   );
   serveTask({ key: "fact:acme/plan-6", body: message, runs: [open] });
-  const { router } = renderWithRouter(asSignedIn("write", <ScorersView project="acme" />));
+  renderWithRouter(asSignedIn("write", <ScorersView project="acme" />));
 
   fireEvent.click(await screen.findByRole("button", { name: "New scorer" }));
 
-  await expect.poll(() => router.state.location.pathname).toBe(chatPath(NEW_KEY));
+  await expect.poll(chatOver).toBe(chatPath(NEW_KEY));
   expect(sent).toEqual([message]);
 });

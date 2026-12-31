@@ -9,7 +9,7 @@ import { useChatHead } from "@/lib/chat-head";
 import type { ChatState, ChatWord } from "@/lib/chat-state";
 import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
-import { useNarrow } from "@/lib/narrow";
+import { useNarrowChat } from "@/lib/narrow";
 
 // The session page's header (docs/spec/ui-chats.md, What goes where): where it is (a task's planning, a
 // gate's), the title, the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
@@ -74,7 +74,7 @@ export function PlanHeader({
 }) {
   const showProject = use(ShowProjectContext);
   const said = settled ?? (state ? CHAT_STATES[state] : started ? undefined : NOT_STARTED);
-  const narrow = useNarrow();
+  const narrow = useNarrowChat();
   const turns = session && `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}`;
   const cost = run && `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}`;
   const paused = state === "paused" ? run?.paused : undefined;

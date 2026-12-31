@@ -1,6 +1,7 @@
 import { queryOptions, skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import type { SentFile } from "@/api/chat-uploads";
+import type { Schemas } from "@/api/client";
 
 // The chat a first message just started: the run it started and what it said, kept in memory from the start's answer,
 // so the chat's page shows both at once, before the task, the run or the conversation is read again. Losing it changes
@@ -15,6 +16,8 @@ export interface StartedChat {
    * unless it has files, which only a recorded message holds.
    */
   isTaskBody: boolean;
+  /** What the chat was opened on, over a page. */
+  about?: Schemas["ChatAbout"] | undefined;
 }
 
 const startedKey = (key: string) => ["started-chat", key];
@@ -34,8 +37,9 @@ export function keepStart(
   message = "",
   files: readonly SentFile[] = [],
   isTaskBody = false,
+  about?: Schemas["ChatAbout"],
 ) {
-  const started: StartedChat = { runId, message, files, isTaskBody };
+  const started: StartedChat = { runId, message, files, isTaskBody, about };
   client.setQueryData<StartedChat>(startedKey(key), started);
 }
 

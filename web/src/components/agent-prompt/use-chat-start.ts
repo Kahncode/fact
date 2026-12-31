@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 
 import { chatsQuery } from "@/api/chat-queries";
@@ -15,10 +14,12 @@ import { keepStart } from "@/api/started-chats";
 import { taskQuery, useRefetchTasks } from "@/api/task-queries";
 import { HELP_ANSWER, HELP_DECIDE, taskMessage } from "@/components/agent-prompt/default-messages";
 import { chatStarted, isSettled } from "@/lib/planning-draft";
+import { useShowChat } from "@/lib/show-chat";
 
 // The one way a button starts a chat in fact (docs/spec/planning-sessions.md, Starting): the click sends its message as
-// the person's own and opens the chat's page. A second click does nothing while the first starts it. A chat already open
-// on the same thing is only opened, nothing sent, but AI edit and the others that change `.fact/` always start a new one.
+// the person's own and opens the chat over the page (`useShowChat`). A second click does nothing while the first starts
+// it. A chat already open on the same thing is only opened, nothing sent, but AI edit and the others that change `.fact/`
+// always start a new one.
 
 /** What a button's chat is about. */
 export type ChatAbout =
@@ -168,17 +169,14 @@ function open(
 
 export function useChatStart(project: string) {
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const show = useShowChat();
   const refetch = useRefetchTasks();
   const starting = useRef(false); // a second click comes before the button renders off
   const request = useMutation({
     mutationFn: ({ about, message }: { about: ChatAbout; message: string }) =>
       open(client, project, about, message),
-    onSuccess: ({ project: of, key }: Opened) => {
-      void navigate({
-        to: "/projects/$project/chats/$key",
-        params: { project: of, key },
-      });
+    onSuccess: (opened: Opened) => {
+      show(opened);
       void refetch();
     },
     onSettled: () => {

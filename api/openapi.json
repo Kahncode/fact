@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AboutSubject": {
+        "description": "What a chat opened over a page is about; the value of its `ref` in each case.",
+        "enum": [
+          "task",
+          "run",
+          "step",
+          "comparison",
+          "experiment",
+          "benchmark"
+        ],
+        "title": "AboutSubject",
+        "type": "string"
+      },
       "Access": {
         "enum": [
           "read",
@@ -1189,6 +1202,60 @@
         ],
         "title": "ChangeType",
         "type": "string"
+      },
+      "ChatAbout": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref",
+          "name"
+        ],
+        "title": "ChatAbout",
+        "type": "object"
+      },
+      "ChatAboutIn": {
+        "properties": {
+          "ref": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AboutSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "ref"
+        ],
+        "title": "ChatAboutIn",
+        "type": "object"
       },
       "ChatChoices": {
         "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
@@ -13071,6 +13138,16 @@
       },
       "SessionIn": {
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAboutIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "choice": {
             "anyOf": [
               {
@@ -15251,6 +15328,16 @@
             "default": false,
             "title": "Can Benchmark",
             "type": "boolean"
+          },
+          "chat_about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "close_reason": {
             "anyOf": [
@@ -20000,6 +20087,65 @@
           }
         },
         "summary": "Catch Up Project"
+      }
+    },
+    "/api/v1/projects/{project}/chat-about": {
+      "get": {
+        "description": "Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing.",
+        "operationId": "what_chat_is_about_api_v1_projects__project__chat_about_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AboutSubject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAbout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What Chat Is About"
       }
     },
     "/api/v1/projects/{project}/chat-choices": {

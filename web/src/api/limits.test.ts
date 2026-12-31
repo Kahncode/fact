@@ -19,7 +19,7 @@ const TYPED: Record<string, string[]> = {
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
   "InvitationIn.email": ["/src/components/admin/admin-invite.tsx"],
   "KillSwitchIn.reason": ["/src/components/admin/admin-danger-zone.tsx"],
-  "MessageIn.text": ["/src/components/plan/chat-page.tsx"],
+  "MessageIn.text": ["/src/components/plan/going-composer.tsx"],
   "PlanIn.message": ["/src/routes/plan.tsx"],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
   "PoolTokenRename.name": ["/src/components/runners/runner-command.tsx"],
