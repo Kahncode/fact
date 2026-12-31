@@ -147,7 +147,7 @@ MERGE_PLAN_PR = "merge_plan_pr"
 WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
-# the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
+# the whole logs of what failed (a check, a CI job), from the artifact store into the run's workspace, for the fix to read
 WRITE_FAILURE_LOGS = "write_failure_logs"
 # the runs a results chat is about and their transcripts, into its workspace (`fact.core.results_files`)
 WRITE_RESULTS = "write_results"
