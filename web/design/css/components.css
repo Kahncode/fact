@@ -12,6 +12,14 @@ body { margin: 0; background: var(--background); color: var(--foreground); font:
 h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; margin: 0; }
 p { margin: 0; }
 code, kbd, samp { font-family: var(--font-mono); }
+/* the one scrollbar (docs/design/foundations.md, Scrollbars) */
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-width: 24px; min-height: 24px; border: 3px solid transparent; border-radius: 6px; background: var(--graph-untaken) padding-box; }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background: var(--sage) padding-box; }
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--graph-untaken) transparent; } }
+}
 a { color: var(--sage-ink); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 /* layout helpers, standing for Tailwind's flex utilities */
@@ -141,6 +149,9 @@ a { color: var(--sage-ink); }
 .fx-chats .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
 .fx-field { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--foreground); font: 14px/20px var(--font-sans); transition: border-color .15s; }
 .fx-field.sm { height: 32px; padding: 0 10px; } .fx-field.mono { font-family: var(--font-mono); }
+/* a search field: the magnifier inside it (`Input`'s icon) */
+.fx-searchfield { position: relative; display: block; } .fx-searchfield > .fx-icon { position: absolute; left: 10px; top: 8px; color: var(--ink-muted); pointer-events: none; }
+.fx-searchfield > .fx-field { width: 100%; padding-left: 32px; }
 .fx-field::placeholder { color: var(--ink-muted); }
 .fx-field:hover { border-color: color-mix(in oklab, var(--ink-muted) 50%, transparent); }
 .fx-field:focus, .fx-field.is-focus { outline: none; background: var(--card); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); border-color: var(--ring); }

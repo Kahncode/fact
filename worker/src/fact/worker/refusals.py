@@ -170,7 +170,7 @@ async def sweep_runner(http: httpx.AsyncClient, api_url: str, who: Who, failing:
     """
     Resolve the runner's own `machine` refusals but those still `failing`, by key (it cannot list notifications).
 
-    Docker's is `fact.worker.docker_watch`'s: resolved at its first `docker info` that passes.
+    Docker's is `fact.worker.docker_watch`'s: resolved at its first check that passes.
     """
     url = api_path(api_url, "/runner/notifications/resolve")
     for cause in (GIT, FILESYSTEM, LOAD, SECRET):

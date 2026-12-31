@@ -40,6 +40,48 @@ test("a chat about the page follows the person to another, and its page shows it
   await expect(popup).toBeVisible();
 });
 
+test("moved by its title and resized, it is there again after a reload", async ({ page }) => {
+  await page.goto(TASK);
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Chats/ })
+    .click();
+  const popup = page.getByRole("dialog");
+  const box = async () => {
+    const at = await popup.boundingBox();
+    if (!at) throw new Error("the popup is not shown");
+    return at;
+  };
+  const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 3 });
+    await page.mouse.up();
+  };
+  const title = popup.getByRole("button", { name: "New chat" }).first();
+  await expect(title).toBeVisible();
+  const opened = await box();
+
+  await drag({ x: opened.x + 40, y: opened.y + 20 }, -300, -50);
+  const moved = { ...opened, x: opened.x - 300, y: opened.y - 50 };
+  await expect.poll(box).toEqual(moved);
+  await expect(title).toHaveAttribute("aria-expanded", "false"); // a drag is no click
+
+  await drag({ x: moved.x - 2, y: moved.y + moved.height + 2 }, -120, -60); // its bottom left corner
+  const resized = {
+    x: moved.x - 120,
+    y: moved.y,
+    width: moved.width + 120,
+    height: moved.height - 60,
+  };
+  await expect.poll(box).toEqual(resized);
+
+  await page.reload();
+  await expect.poll(box).toEqual(resized);
+  await title.click();
+  await expect(title).toHaveAttribute("aria-expanded", "true");
+});
+
 test.describe("on a phone", () => {
   test.use(PHONE);
 

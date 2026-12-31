@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
+import { inboxPage } from "@/components/inbox/inbox.server.fixtures";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { notification, AGENTS, NO_TELEMETRY, taskPage } from "@/test/fixtures";
@@ -128,16 +129,21 @@ test("Home's inbox lists the factory's own problems under Factory, apart from th
   );
   const gate = notification({ id: 1, title: "acme waits", created_at: "2026-11-29T08:00:00Z" });
   server.use(
-    http.get("/api/v1/notifications", ({ request, response }) => {
-      const open = new URL(request.url).searchParams.get("resolved") !== "true";
-      const items = open ? [shared, gate] : [];
-      return response(200).json({ items, count: items.length });
-    }),
+    http.get("/api/v1/inbox", ({ request, response }) =>
+      response(200).json(inboxPage([shared, gate], [], new URL(request.url).searchParams)),
+    ),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
     ),
   );
-  renderWithRouter(<Inbox selected={undefined} onSelect={() => undefined} />);
+  renderWithRouter(
+    <Inbox
+      controls={{}}
+      onControls={() => undefined}
+      selected={undefined}
+      onSelect={() => undefined}
+    />,
+  );
 
   const factory = await screen.findByRole("list", { name: "Factory items" });
   expect(within(factory).getByRole("button")).toHaveTextContent(

@@ -17,6 +17,7 @@ import {
   type QuestionAnswer,
 } from "@/lib/chat-questions";
 import { chatState } from "@/lib/chat-state";
+import { useUnsent } from "@/lib/unsent";
 
 // What a chat's page holds of its run: the run, its interactive step's live state, the conversation, the composer's text
 // and model pick, and Send (a message shown at once, pending, until the conversation or the session's queue holds it; a
@@ -58,7 +59,7 @@ export function useSession(
   const [picked, setPicked] = useState<string>();
   const cancel = useCancelQueued(id);
   const pause = usePause(id);
-  const [composing, setComposing] = useState("");
+  const [composing, setComposing] = useUnsent();
   const attached = useAttachments(project);
   const [sentAt, setSentAt] = useState(0);
   const [pending, setPending] = useState<readonly Pending[]>(() =>

@@ -6,8 +6,9 @@ why and how to release it (`fact.core.tasks.events.hold`), writes the label thro
 `task_held` notification on the last failed run, keyed `<run id>:held`. That notification is the record that the
 streak was held, so the hold is written once per streak. A last run that failed with a gate open holds its task already, by
 its question (`fact.api.failed_questions`): it counts as held, and nothing is written. Once the label is gone again, a person removed it: the streak
-is released (`released`) and the scheduler retries the issue, until its next failure holds it again. Best effort: a
-failure is logged, and the failure cap still keeps the task from starting (`fact.api.candidates`).
+is released (`released`) and the scheduler retries the issue, until its next failure holds it again. A
+failure is logged, the failure cap still keeps the task from starting (`fact.api.candidates`), and the project's next
+pass writes the hold (`fact.api.missed_holds`).
 """
 
 from collections.abc import Iterable, Sequence
@@ -97,7 +98,7 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
 
 
 async def hold_failure_capped(settings: Settings, session: AsyncSession, project: str, task_key: str) -> bool:
-    """Hold the issue (or internal task) if its last runs reached the failure cap and this streak is not held yet; best effort."""
+    """Hold the issue (or internal task) if its last runs reached the failure cap and this streak is not held yet; a failure is logged."""
     ref = await registered_ref(session, project)
     if ref is None:
         return False

@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
 
-import { notificationCountQuery, projectsQuery, type NotificationQuery } from "@/api/queries";
+import { placeOf } from "@/api/inbox-queries";
+import { projectsQuery } from "@/api/queries";
 import type { NotificationTypeChoice } from "@/components/inbox/inbox-filters";
 import type { InboxSort, Notification } from "@/components/inbox/model";
 import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useKeptOpen } from "@/components/inbox/use-kept-open";
 import { useListScroll } from "@/components/inbox/use-list-scroll";
+import { useNextRow } from "@/components/inbox/use-next-row";
 import { useOpened } from "@/components/inbox/use-opened";
 import { useRows } from "@/components/inbox/use-rows";
 import { allowed, useAllowed } from "@/lib/access";
+import { controlsWithout, type InboxControls } from "@/lib/inbox-search";
 import { useNarrow } from "@/lib/narrow";
 
 /** Opens an item, or none; `fromList`: from the list on a narrow window, whose Back returns to it. */
@@ -18,6 +21,9 @@ export type SelectItem = (id: number | undefined, fromList?: boolean) => void;
 export interface InboxProps {
   /** The project whose notifications to show; every project's when omitted, each row then naming its own. */
   project?: string | undefined;
+  /** What the list shows, from the address, and its setter. */
+  controls: InboxControls;
+  onControls: (change: (now: InboxControls) => InboxControls) => void;
   /** The opened item's id. */
   selected: number | undefined;
   onSelect: SelectItem;
@@ -41,49 +47,104 @@ function useItemProjects(project: string | undefined) {
   };
 }
 
-/** What the sidebar's controls choose. */
-function useControls() {
-  const [notificationType, setNotificationType] = useState<NotificationTypeChoice>("all");
-  const [resolved, setResolved] = useState(false);
-  const [sort, setSort] = useState<InboxSort>("priority");
-  return { notificationType, setNotificationType, resolved, setResolved, sort, setSort };
+/**
+ * What the search field and the sidebar choose, each choice made on the address as it is then: a render may still show
+ * the one before. The field shows what is typed (`text`) until the address has it.
+ */
+function useControls({ controls, onControls, selected }: InboxProps) {
+  // the search typed with nothing open, until something is chosen: typing opens nothing
+  const [typed, setTyped] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const inAddress = controls.q ?? "";
+  if (draft === inAddress) setDraft(undefined);
+  const choose = (name: keyof InboxControls, chosen: InboxControls) => {
+    setTyped(false);
+    onControls((now) => ({ ...controlsWithout(now, name), ...chosen }));
+  };
+  return {
+    typed,
+    setTyped,
+    text: draft ?? inAddress,
+    setText: (text: string) => {
+      if (selected === undefined) setTyped(true);
+      setDraft(text);
+      onControls((now) => ({ ...controlsWithout(now, "q"), ...(text && { q: text }) }));
+    },
+    setFilter: (choice: NotificationTypeChoice) => {
+      choose("filter", choice === "all" ? {} : { filter: choice });
+    },
+    setSort: (choice: InboxSort) => {
+      choose("sort", choice === "newest" ? { sort: choice } : {});
+    },
+    setResolved: (on: boolean) => {
+      choose("resolved", on ? { resolved: on } : {});
+    },
+    /** Clears the search and the filter. */
+    clear: () => {
+      setTyped(false);
+      setDraft("");
+      onControls((now) => controlsWithout(now, "q", "filter"));
+    },
+  };
+}
+
+/** The search field; `shown` on a narrow window once its button is pressed, or with a search in the address. */
+function useSearchField({
+  text,
+  setText,
+}: Pick<ReturnType<typeof useControls>, "text" | "setText">) {
+  const [searching, setSearching] = useState(false);
+  const shown = searching || text !== "";
+  return {
+    text,
+    shown,
+    type: (typed: string) => {
+      setSearching(true); // emptied by hand, it stays
+      setText(typed);
+    },
+    toggle: () => {
+      setSearching(!shown);
+      if (shown && text) setText("");
+    },
+  };
 }
 
 /** The inbox's state (`Inbox` draws it): its controls, its rows, the opened item and what opens next. */
-export function useInbox({ project, selected, onSelect }: InboxProps) {
-  const controls = useControls();
+export function useInbox(props: InboxProps) {
+  const { project, controls, selected, onSelect } = props;
+  const set = useControls(props);
+  const search = useSearchField(set);
   const [cursor, setCursor] = useState<number>();
   const narrow = useNarrow();
-  const scope: NotificationQuery = useMemo(() => (project ? { project } : {}), [project]);
-  const found = useRows(scope, controls.notificationType, controls.resolved, controls.sort);
-  const { list, rows, order } = found;
-  const stored = useQuery(notificationCountQuery({ ...scope, resolved: "false" })).data;
+  const found = useRows(project, controls);
+  const { rows } = found;
   const { nameOf, accessOf, writes } = useItemProjects(project);
-  const visible = useMemo(
-    () => new Set(rows.flatMap((row) => row.items.map((each) => each.id))),
-    [rows],
-  );
-  const shown = useCallback((id: number) => visible.has(id), [visible]);
-  const next = useCallback(
-    (id: number) => {
-      const at = rows.findIndex((row) => row.items.some((each) => each.id === id));
-      // after the last one, the one before; on a narrow window the list shows instead
-      return (rows[at + 1] ?? (narrow ? undefined : rows[at - 1]))?.items[0]?.id;
-    },
-    [rows, narrow],
-  );
-  const item = useOpened(found.listed, selected, onSelect, { project, writes, shown, next });
+  const { step, openNext } = useNextRow({
+    found,
+    narrow,
+    selected,
+    onSelect,
+    cursor,
+    setCursor,
+  });
+  const item = useOpened(rows, selected, onSelect, { project, writes, controls, openNext });
   const { hidden, resolved } = item;
   /** On a narrow window, the item that shows in the list's place. */
   const detail = narrow && !hidden ? selected : undefined;
   const noteScroll = useListScroll(detail);
-  const open = (each: Notification) => {
-    setCursor(each.id);
+  const open = (id: number) => {
+    setCursor(id);
+    set.setTyped(false);
     if (narrow) noteScroll();
-    item.open(each, narrow && detail === undefined);
+    item.open(id, narrow && detail === undefined);
   };
-  useInboxKeys({ order, cursor, setCursor, open, press: item.press });
-  const loaded = list.data !== undefined;
-  useKeptOpen({ order, loaded, narrow, selected, hidden, resolved, shown, next, onSelect });
-  return { controls, found, stored, item, detail, narrow, cursor, open, nameOf, accessOf };
+  const openCursor = () => {
+    const row = rows[placeOf(rows, cursor)];
+    if (row) open(row.item.id);
+    return row !== undefined;
+  };
+  useInboxKeys({ step, openCursor, press: item.press });
+  const { typed } = set;
+  useKeptOpen({ found, controls, narrow, selected, hidden, resolved, typed, onSelect });
+  return { set, search, found, item, detail, narrow, cursor, open, nameOf, accessOf };
 }

@@ -22,6 +22,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { Heading } from "@/components/ui/heading";
 import { Callout } from "@/components/ui/callout";
 import { CARD } from "@/components/ui/surface";
+import type { InboxControls } from "@/lib/inbox-search";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
@@ -168,16 +169,27 @@ function Asked(props: PaneProps) {
  * The opened item's own page on a narrow window (docs/spec/ui-inbox.md, On a narrow window), in the list's place: Back
  * returns to the list of `scope`'s Inbox, or of Home's.
  */
-export function ItemPage({ scope, children }: { scope: string | undefined; children: ReactNode }) {
+export function ItemPage({
+  scope,
+  controls,
+  children,
+}: {
+  scope: string | undefined;
+  /** What the list shows, which stays in the address when Back leads to it. */
+  controls: InboxControls;
+  children: ReactNode;
+}) {
+  const search = { ...controls };
   useNarrowFrame({
     back: scope
       ? {
           label: "Inbox",
           to: "/projects/$project/inbox",
           params: { project: scope },
+          search,
           inPlace: true,
         }
-      : { label: "Inbox", to: "/inbox", inPlace: true },
+      : { label: "Inbox", to: "/inbox", search, inPlace: true },
     line: scope ?? "Home",
   });
   return children;

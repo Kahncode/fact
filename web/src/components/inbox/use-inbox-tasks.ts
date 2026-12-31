@@ -34,7 +34,7 @@ function readBefore(client: QueryClient, project: string): Task[] | undefined {
 }
 
 /**
- * The tasks the inbox's rows are about, from fact's copy of each project's tasks (the mirror's rows, closed ones too:
+ * The tasks the rows of Home's cards are about, from fact's copy of each project's tasks (the mirror's rows, closed ones too:
  * History holds them): a row's title and priority. A row whose task the mirror does not hold shows its own title. One
  * project's rows (`project`) read its tasks alone, with no list of every project (a public view's visitor has none).
  */

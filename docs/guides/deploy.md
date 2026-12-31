@@ -14,6 +14,7 @@ Never deploy without the owner's explicit yes.
 | `temporal-db` | Railway's Postgres | Private |
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's web UI) | Private: only through the Cloudflare Tunnel, at `temporal-admin.sofact.dev` behind Cloudflare Access |
 | `cloudflared` | `docker/cloudflared.Dockerfile` (the Tunnel) | Private: it dials out to Cloudflare |
+| `deploy-cron` | `docker/deploy-cron.Dockerfile` ([the hourly deploy](deploy-railway.md#the-hourly-deploy)'s check), run every hour | Private |
 
 `.railway/railway.py` declares every service: its build, commands, healthcheck, restart policy, volume, domain, private host, TCP proxy and variables. Only secret values live in Railway.
 

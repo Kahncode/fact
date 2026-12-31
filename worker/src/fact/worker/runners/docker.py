@@ -128,7 +128,9 @@ class DockerRunner(DockerCommands, DockerClones, DockerSessions, DockerMounts):
             return await self._create(spec, image)
 
     async def _create(self, spec: WorkspaceSpec, image: str) -> WorkspaceHandle:
-        await docker_cli.remove(spec.run_id)  # a retry after a crash mid-prepare finds this run's half-made one
+        await docker_cli.remove(
+            spec.run_id, docker_cli.CLI_TIMEOUT
+        )  # a retry after a crash mid-prepare finds this run's half-made one
         try:
             volume = docker_cli.volume_name(spec.run_id)
             await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_RUN}={spec.run_id}", volume])
@@ -159,8 +161,8 @@ class DockerRunner(DockerCommands, DockerClones, DockerSessions, DockerMounts):
             else:
                 branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(container, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))
-        except BaseException:
-            await docker_cli.remove(spec.run_id)
+        except BaseException:  # no longer than a start: with Docker hung, the run is to move on to another runner
+            await docker_cli.remove(spec.run_id, docker_cli.CLI_TIMEOUT)
             raise
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
         handle = self._handle(spec, branches)

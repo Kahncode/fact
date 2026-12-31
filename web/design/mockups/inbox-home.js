@@ -46,17 +46,21 @@
   /** Where a row leads: a Home item of its own, else the same item in its project's Inbox. */
   const target = (each) => (each === QUESTION ? ["home-inbox", QUESTION.state] : each.state ? ["inbox", each.state] : undefined);
 
-  function list(opened) {
+  const { FOUND, NONE, matches, typed } = INBOX.search;
+  function list(opened, state) {
+    if (state === "Search matches nothing") return INBOX.noFind();
+    if (state === "Search") return rows(ITEMS.filter(matches).map((each) => row(ROW_TITLE(each), { to: target(each) })).join(""));
     const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
     const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
     return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project") + INBOX.problemRow("ledger", DIFFER, "1 more in the project", { look: "warning", state: DIFFER_STATE }))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
   }
 
-  const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
+  const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}], Search: [FACTORY, {}], "Search matches nothing": [FACTORY, {}] };
+  const countsOf = (state) => ({ Search: FOUND, "Search matches nothing": NONE })[state] ?? COUNTS;
   const LIST_STATES = ["Empty", "Loading", "Error"];
 
   function desktop(state) {
-    const head = `<div class="head">${pageHead("Inbox")}</div>`;
+    const head = INBOX.head(typed(state));
     if (state === "Empty") return page(`${pageHead("Inbox")}<div class="fx-iwhole">${empty("coffee", "Nothing in your inbox", "You're free!", "page")}</div>`);
     if (LIST_STATES.includes(state)) {
       const body = state === "Loading" ? loading("Loading the inbox…") : errorBox("Could not load the inbox: the API did not answer.");
@@ -64,7 +68,7 @@
     }
     const [opened, o] = OPENS[state];
     const pane = INBOX.pane(opened, { keys: true, ...o });
-    return page(`<div class="fx-inbox"><div class="side">${INBOX.side({ counts: COUNTS })}</div>${head}<section class="items" aria-label="Inbox items">${list(opened)}</section><div class="pane">${pane}</div></div>`);
+    return page(`<div class="fx-inbox"><div class="side">${INBOX.side({ counts: countsOf(state) })}</div>${head}<section class="items" aria-label="Inbox items">${list(opened, state)}</section><div class="pane">${pane}</div></div>`);
   }
 
   function phoneList(state) {
@@ -72,14 +76,16 @@
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
+    if (state === "Search matches nothing") return head + INBOX.bar("All", 0, "inbox", typed(state)) + INBOX.noFind();
+    if (state === "Search") return head + INBOX.bar("All", FOUND.All, "inbox", typed(state)) + INBOX.phoneRows(ITEMS.filter(matches).map((each) => ({ r: ROW_TITLE(each), to: target(each) })));
     const problemOf = (project, title, more, look, to) => `<div class="it"${go("project-home", to)}>${INBOX.tile(look)}<span class="x"><b>${INBOX.code(title)}</b><span class="cap" style="font-size:13px">${more} more in the project</span><span class="sub">${tag(project, true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
     const problems = problemOf("atlas", PROBLEM, 2, "error", "Several problems") + problemOf("ledger", DIFFER, 1, "warning", DIFFER_STATE);
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
     const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
     const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
-    return head + INBOX.viewButton("All", COUNTS.All) + `<div class="fx-list">${problems}</div>` + factory + INBOX.phoneRows(entries) + sheetOpen;
+    return head + INBOX.bar("All", COUNTS.All, "inbox") + `<div class="fx-list">${problems}</div>` + factory + INBOX.phoneRows(entries) + sheetOpen;
   }
-  const onList = (state) => state === "Every project" || state === "Views sheet" || LIST_STATES.includes(state);
+  const onList = (state) => state === "Every project" || state === "Views sheet" || typed(state) !== "" || LIST_STATES.includes(state);
 
   function phone(state) {
     if (onList(state)) return phoneList(state);
@@ -94,7 +100,7 @@
     frame: "home",
     tab: "Inbox",
     note: "Every project's inbox in one place, each item tagged with its project. A project with a problem is a row, which opens the project; then the factory's problems and the items.",
-    states: ["Every project", "Factory problem", "A project's item", "Read-only project", "Views sheet", "Empty", "Loading", "Error"],
+    states: ["Every project", "Factory problem", "A project's item", "Read-only project", "Views sheet", "Search", "Search matches nothing", "Empty", "Loading", "Error"],
     desktop,
     phone,
     narrow: (state) => (onList(state) ? {} : { back: true, title: "Inbox", line: "Home" }),

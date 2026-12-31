@@ -7,6 +7,7 @@ Values the container's commands get (a token among them) reach `docker exec` thr
 Commands inside the container run through `fact.worker.runners.docker_exec`.
 """
 
+import asyncio
 import os
 import posixpath
 import re
@@ -19,6 +20,7 @@ from fact.core.logging import get_logger
 from fact.core.machine_docker import limits_help
 from fact.core.sandboxes import container_name, volume_name
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
+from fact.worker.runners.docker_failures import FAILURES, HUNG_S, refused_by_docker
 from fact.worker.runners.process import spawn, stream
 
 log = get_logger(__name__)
@@ -30,7 +32,9 @@ HARNESS = PurePosixPath("/opt/fact-runner/harness")  # the harness volume, read-
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
 SH = "/bin/sh"
-CLI_TIMEOUT = 300.0  # `docker run` may wait on a busy daemon
+CLI_TIMEOUT = HUNG_S  # a container starts in under a second: past this, Docker hangs
+REMOVE_TIMEOUT = 300.0  # deleting a whole workspace, or copying into one, waits on the disk
+TIMED_OUT = -1  # the exit code of a command killed at its timeout
 # what Docker, or its runtime, says when it lacks the controller of a limit: it refuses the CPU's, but starts the
 # container without the memory's or the processes' ("discarded"). One on swap alone is no limit of fact's
 _LIMIT_REFUSED = re.compile(
@@ -46,20 +50,45 @@ def cache_container(run_id: str) -> str:
 
 
 async def docker(args: Sequence[str], timeout: float = CLI_TIMEOUT) -> tuple[int, list[str]]:  # noqa: ASYNC109
-    """Run `docker <args>`; return its exit code and merged output lines."""
+    """
+    Run `docker <args>`; return its exit code (`TIMED_OUT` past `timeout`) and merged output lines.
+
+    One that hangs, or that Docker itself fails, is noted for the runner's watch (`docker_failures`).
+    """
     try:
         proc = await spawn([DOCKER, *args], HOST_CWD, dict(os.environ))
     except FileNotFoundError as exc:
         msg = f"{DOCKER}: command not found; the docker runner pool needs the Docker CLI"
         raise RunnerError(msg) from exc
     lines: list[str] = []
-    code = -1
-    async for item in stream(proc, timeout):
-        if isinstance(item, ExecLine):
-            lines.append(item.text)
-        elif isinstance(item, ExecExit):
-            code = item.exit_code
+    code = TIMED_OUT
+    hung = asyncio.get_running_loop().call_later(HUNG_S, FAILURES.note, args, f"still running after {HUNG_S:.0f} s")
+    try:
+        async for item in stream(proc, timeout):
+            if isinstance(item, ExecLine):
+                lines.append(item.text)
+            elif isinstance(item, ExecExit):
+                code = item.exit_code
+                if item.timed_out:
+                    FAILURES.note(args, f"no answer in {timeout:.0f} s")
+    finally:
+        hung.cancel()
+    if code != TIMED_OUT and refused_by_docker(args, code, lines):
+        FAILURES.note(args, f"exit {code}: {' '.join(lines[-20:])}")
     return code, lines
+
+
+async def runs(args: Sequence[str]) -> tuple[bool, list[str]]:
+    """
+    Return whether the throwaway container of `args` exits 0, and its output.
+
+    `RunnerError` when Docker does not answer: that says nothing of what the container was to check.
+    """
+    code, lines = await docker(args)
+    if code == TIMED_OUT:
+        msg = f"docker {' '.join(args[:2])} did not answer in {CLI_TIMEOUT:.0f} s"
+        raise RunnerError(msg)
+    return code == 0, lines
 
 
 async def docker_ok(args: Sequence[str], timeout: float = CLI_TIMEOUT) -> list[str]:  # noqa: ASYNC109
@@ -104,10 +133,10 @@ async def ensure_running(container: str) -> None:
     await docker_ok(["start", container])
 
 
-async def remove(run_id: str) -> None:
+async def remove(run_id: str, timeout: float = REMOVE_TIMEOUT) -> None:  # noqa: ASYNC109
     """Remove the run's container, its cache container and its volume; each may already be gone."""
-    await docker_ok(["rm", "--force", "--volumes", container_name(run_id), cache_container(run_id)])
-    await docker_ok(["volume", "rm", "--force", volume_name(run_id)])
+    await docker_ok(["rm", "--force", "--volumes", container_name(run_id), cache_container(run_id)], timeout)
+    await docker_ok(["volume", "rm", "--force", volume_name(run_id)], timeout)
 
 
 def workdir(cwd: Path | str | None, root: PurePosixPath = WORKSPACE) -> PurePosixPath:

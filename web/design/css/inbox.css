@@ -19,6 +19,9 @@
 .fx-inbox > .items { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fx-inbox > .pane { min-width: 0; }
 .fx-inbox .fx-side { width: auto; }
+/* the title's row, its search at the right end; on a phone, the views' button and the search's side by side */
+.fx-ihead { display: flex; align-items: center; justify-content: space-between; gap: 24px; } .fx-ihead > .fx-searchfield { flex: none; width: 280px; }
+.fx-ibar { display: flex; gap: 8px; } .fx-ibar > :first-child { flex: 1; } .fx-ibar > .find { flex: none; width: 44px; padding: 0; justify-content: center; } .fx-ibar > .find[aria-expanded="true"] { background: var(--sage-soft); }
 
 /* InboxRowView: a quiet row, no border; hover a light fill, the opened row a soft sage one. */
 .fx-irows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

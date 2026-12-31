@@ -1,36 +1,14 @@
-import type { UseQueryResult } from "@tanstack/react-query";
-
+import { placeOf, type InboxRow } from "@/api/inbox-queries";
 import { InboxRowView } from "@/components/inbox/inbox-row";
-import type { InboxRow, Notification } from "@/components/inbox/model";
 import { NARROW_LIST } from "@/components/inbox/narrow-row";
-import type { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
-import { isFactory } from "@/components/inbox/use-rows";
+import { isFactory, type Rows } from "@/components/inbox/use-rows";
+import { LoadMore } from "@/components/load-more";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
 
-/** The open list is one page, the newest: say so when there are more than it shows. */
-export function Truncated({
-  shown,
-  total,
-}: {
-  shown: number | undefined;
-  total: number | undefined;
-}) {
-  if (shown === undefined || total === undefined || shown >= total) {
-    return null;
-  }
-  return (
-    <p className="text-sm text-muted-foreground">
-      Showing the newest {shown} of {total}.
-    </p>
-  );
-}
-
 export function InboxList({
-  list,
-  rows,
-  taskOf,
+  found: { pages, rows, loaded },
   empty,
   hideEmpty,
   onClear,
@@ -39,55 +17,47 @@ export function InboxList({
   selected,
   onOpen,
 }: {
-  list: UseQueryResult<Notification[]>;
-  rows: readonly InboxRow[];
-  taskOf: ReturnType<typeof useInboxTasks>;
+  found: Rows;
+  /** What an emptied list says. */
   empty: string;
   /** Projects with a problem to fix fill the list above, or are not read: no quiet line under them. */
   hideEmpty: boolean;
-  /** Back to every notification type, when a type emptied the list. */
+  /** Back to the whole list, when a filter or a search emptied it. */
   onClear: (() => void) | undefined;
   projectOf: ((id: number | null | undefined) => string | undefined) | undefined;
   cursor: number | undefined;
   selected: number | undefined;
-  onOpen: (item: Notification) => void;
+  onOpen: (id: number) => void;
 }) {
-  if (list.isPending) {
-    return <Loading label="Loading the inbox…" />;
-  }
-  if (list.isError) {
+  if (!pages.data) {
+    if (!pages.isError) return <Loading label="Loading the inbox…" />;
     return (
       <ErrorState
         message="Could not load the inbox"
-        error={list.error}
-        onRetry={() => void list.refetch()}
+        error={pages.error}
+        onRetry={() => void pages.refetch()}
       />
     );
   }
   if (rows.length === 0) {
-    // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line
+    if (!loaded) return <Loading label="Loading the inbox…" />; // another list's, not known empty
+    // an inbox with nothing open is `Empty`: here a filter or a search emptied it, a quiet line
     return hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className={cn("flex flex-col gap-0.5", NARROW_LIST)}>
-      {shown.map((row) => {
-        const [newest] = row.items;
-        if (!newest) return null;
-        const ids = new Set(row.items.map((each) => each.id));
-        return (
-          <InboxRowView
-            key={row.key}
-            row={row}
-            task={taskOf(row)}
-            project={projectOf?.(newest.project_id)}
-            active={cursor !== undefined && ids.has(cursor)}
-            opened={selected !== undefined && ids.has(selected)}
-            onOpen={() => {
-              onOpen(newest);
-            }}
-          />
-        );
-      })}
+      {shown.map((row) => (
+        <InboxRowView
+          key={row.key}
+          row={row}
+          project={projectOf?.(row.item.project_id)}
+          active={placeOf([row], cursor) === 0}
+          opened={placeOf([row], selected) === 0}
+          onOpen={() => {
+            onOpen(row.item.id);
+          }}
+        />
+      ))}
     </ul>
   );
   const factory = rows.filter(isFactory);
@@ -104,6 +74,7 @@ export function InboxList({
         </section>
       )}
       {others.length > 0 && itemList("Items", others)}
+      <LoadMore pages={pages} />
     </div>
   );
 }
