@@ -140,11 +140,11 @@ test("the range switch changes the search", async () => {
   );
   fireEvent.click(
     within(await screen.findByRole("group", { name: "Time range" })).getByRole("button", {
-      name: "7 days",
+      name: "30 days",
     }),
   );
 
-  expect(changes).toEqual([{ range: "7d" }]);
+  expect(changes).toEqual([{ range: "30d" }]);
 });
 
 test("the sidebar picks the dashboard: a workflow sets ?workflow=, Overview clears it and the version", async () => {

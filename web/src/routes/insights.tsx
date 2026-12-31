@@ -21,7 +21,7 @@ import { useNow } from "@/lib/use-now";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/ui-insights.md, Insights; Insights
 // navigation: Left sidebar): the dashboard picked in the left sidebar, the project overview or one workflow's dashboard
-// (`?workflow=<type>`, `?version=<n>` for one of its versions, `?stage=<id>` for a stage's open panel), over a time range (`?range=7d|30d|90d`, 30 days
+// (`?workflow=<type>`, `?version=<n>` for one of its versions, `?stage=<id>` for a stage's open panel), over a time range (`?range=7d|30d|90d`, 7 days
 // by default) switched in the bar pinned to the top of the window (a workflow's version bar, or `RangeBar` on the overview).
 
 const INSIGHTS = "/projects/$project/insights";

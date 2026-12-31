@@ -11,8 +11,8 @@ import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
 // A workflow's counts as links to the runs behind them (docs/spec/ui-insights.md, Insights navigation,
 // drill-down and numbers), and the stage panel's Failed runs, against seeded numbers (`test/workflow-insights.ts`).
 
-/** v2's runs of `standard` in the 30 days: what every link of the dashboard carries. */
-const SCOPE = { path: "/projects/acme/runs", workflow: ["standard"], version: 2, range: "30d" };
+/** v2's runs of `standard` in the 7 days: what every link of the dashboard carries. */
+const SCOPE = { path: "/projects/acme/runs", workflow: ["standard"], version: 2, range: "7d" };
 
 /** Serves the dashboard, the Runs list answering `runs` of `total`; returns the Runs queries asked. */
 function serve(runs: ReturnType<typeof runRow>[] = [], total = runs.length): URLSearchParams[] {

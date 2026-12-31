@@ -13091,7 +13091,7 @@ export interface operations {
     get_project_insights_api_v1_projects__project__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;
@@ -14505,7 +14505,7 @@ export interface operations {
     get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;

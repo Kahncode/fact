@@ -119,7 +119,7 @@ With a version picked, they are that version's alone.
 
 Insights picks its dashboard in its left sidebar: **Overview**, then a **Workflows** group with one item per workflow. The pick is a search parameter (`?workflow=`, `?version=`, `?range=`). How sidebars work on every tab is in [ui.md](ui.md).
 
-The date range switch sits at the right of the bar pinned to the top of the window: a workflow's version bar, or the overview's own.
+The date range switch sits at the right of the bar pinned to the top of the window: a workflow's version bar, or the overview's own. It opens on 7 days, the same as Home: every load reads the runs of its window, so a longer one is read only when asked for.
 
 ### Drill-down
 

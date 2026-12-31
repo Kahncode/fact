@@ -2,7 +2,7 @@
 The Insights numbers (`docs/spec/ui-insights.md`, Insights): cost, time, failures and human blockers.
 
 Both views (a workflow's in `fact.api.insight_workflow`) read the runs created in a window [`from`, `to`) (default:
-the 30 days to now) and their steps:
+the 7 days to now) and their steps:
 
 - Change sets merged per day counts the change sets merged in the window instead, by their merge day
   (`fact.api.insight_merges`); cost per day counts the steps that ended in the window, and human actions the
@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
-DEFAULT_DAYS = 30
+DEFAULT_DAYS = 7
 MAX_DAYS = 366
 
 # what the numbers use of a run (its manifest too, where stages are ordered and labelled) and of a step

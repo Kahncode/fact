@@ -16,33 +16,33 @@ function insightsFrom(url: string): string | null {
 test("switching the time range refetches the project's insights", async ({ page }) => {
   const first = page.waitForRequest((request) => insightsFrom(request.url()) !== null);
   await page.goto("/projects/demo/insights");
-  const thirtyDays = insightsFrom((await first).url()) ?? "";
-  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("15");
+  const sevenDays = insightsFrom((await first).url()) ?? "";
+  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 
-  // A change hint may refetch the 30 days meanwhile: wait for a request with another start.
+  // A change hint may refetch the 7 days meanwhile: wait for a request with another start.
   const next = page.waitForRequest((request) => {
     const from = insightsFrom(request.url());
-    return from !== null && from !== thirtyDays;
+    return from !== null && from !== sevenDays;
   });
   await page
     .getByRole("group", { name: "Time range" })
-    .getByRole("button", { name: "7 days" })
+    .getByRole("button", { name: "30 days" })
     .click();
-  const sevenDays = insightsFrom((await next).url()) ?? "";
+  const thirtyDays = insightsFrom((await next).url()) ?? "";
 
-  await expect(page).toHaveURL(/[?&]range=7d/);
+  await expect(page).toHaveURL(/[?&]range=30d/);
   expect(Date.parse(sevenDays) - Date.parse(thirtyDays)).toBe(23 * 86_400_000);
   await expect(
-    page.getByRole("group", { name: "Time range" }).getByRole("button", { name: "7 days" }),
+    page.getByRole("group", { name: "Time range" }).getByRole("button", { name: "30 days" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
+  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("15");
 });
 
 test("a workflow's dashboard shows its numbers, run times, stages and versions, and a stage opens its panel", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto("/projects/demo/insights");
+  await page.goto("/projects/demo/insights?range=30d");
   await page
     .getByRole("navigation", { name: "Insights" })
     .getByRole("link", { name: "standard" })
@@ -91,7 +91,7 @@ test("a workflow's dashboard shows its numbers, run times, stages and versions, 
 test("picking a version from a chart line filters the dashboard, and the bar goes back to every version", async ({
   page,
 }) => {
-  await page.goto("/projects/demo/insights?workflow=standard");
+  await page.goto("/projects/demo/insights?range=30d&workflow=standard");
   const chart = page.getByRole("region", { name: "How long a run takes" });
   await chart.getByRole("button", { name: "Pick v1" }).click();
 
@@ -124,7 +124,7 @@ async function countOf(link: Locator): Promise<number> {
 test("a tile, a chart's segment and legend entry and a stage's attempts row open Runs with the total clicked", async ({
   page,
 }) => {
-  await page.goto("/projects/demo/insights");
+  await page.goto("/projects/demo/insights?range=30d");
   const tile = page.getByRole("group", { name: "Runs", exact: true }).getByRole("link");
   const runs = await countOf(tile);
   await tile.click();
@@ -150,7 +150,7 @@ test("a tile, a chart's segment and legend entry and a stage's attempts row open
   await expect(page).not.toHaveURL(/[?&]day=/);
   expect(await runsTotal(page)).toBe(failed);
 
-  await page.goto("/projects/demo/insights?workflow=standard");
+  await page.goto("/projects/demo/insights?range=30d&workflow=standard");
   await page
     .getByRole("table", { name: "Stages" })
     .getByRole("row", { name: /^Implement/ })
@@ -167,7 +167,7 @@ test("a tile, a chart's segment and legend entry and a stage's attempts row open
 test("a stage's panel lists the runs that failed there, each opening its run, and links to all of them", async ({
   page,
 }) => {
-  await page.goto("/projects/demo/insights?workflow=standard");
+  await page.goto("/projects/demo/insights?range=30d&workflow=standard");
   // v1's run that needed a person ended at Review, a stage the current version no longer has
   const review = page
     .getByRole("table", { name: "Not in the current version" })
