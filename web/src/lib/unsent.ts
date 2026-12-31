@@ -2,9 +2,11 @@ import { createContext, useContext, useState, useSyncExternalStore } from "react
 
 // What the person typed in each chat and did not send (docs/spec/ui-chats.md, A chat over any page), by the chat's
 // project and key (`chatId`): kept in the browser tab's session storage, so another chat in its place, its page or a
-// reload loses none of it, and the popup and the chat's page show the same text. Signing out forgets it.
+// reload loses none of it, and the popup and the chat's page show the same text. It is one
+// person's: signing out, or another person signing in, forgets it.
 
 const PREFIX = "fact:unsent:";
+const OWNER = "fact:unsent-owner";
 
 const followers = new Set<() => void>();
 const unkept = new Map<string, string>(); // where the storage is refused (private mode)
@@ -39,6 +41,17 @@ export function forgetUnsent() {
       if (key.startsWith(PREFIX)) sessionStorage.removeItem(key);
   } catch {
     // no storage, so nothing in it
+  }
+}
+
+/** `person` is signed in: what anyone else typed in this tab is forgotten. */
+export function claimUnsent(person: string) {
+  try {
+    if (sessionStorage.getItem(OWNER) === person) return;
+    forgetUnsent();
+    sessionStorage.setItem(OWNER, person);
+  } catch {
+    // no storage: what is typed goes with the page
   }
 }
 
