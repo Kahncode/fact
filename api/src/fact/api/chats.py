@@ -10,8 +10,8 @@ it too. An AI edit whose run succeeded opened its PR: it stays, `in_review`, whi
 merges or closes and the task sync closes it. So does a chat whose commit also opened a `.fact/` PR, until its change
 set is recorded merged or closed, whatever became of its task. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
 AI edit stopped after its PR merged, an abandoned setup). A gate's chat is settled as soon as its task closed: its gate
-was answered, or its run ended (`fact.api.gate_chats`). So is a chat on results: the runs it asked for started, or its
-PR ended (`fact.api.results_chats`). `fact.api.chat_rule` is that rule, in SQL; the settled ones are the list's History
+was answered, or its run ended (`fact.api.gate_chats`). So is a chat on results: the runs it asked for started, or it
+ended otherwise (`fact.api.results_chats`). `fact.api.chat_rule` is that rule, in SQL; the settled ones are the list's History
 (`fact.api.chat_history`).
 
 Its state (`ChatState`) comes from that run, the task's conversation and, where the agent or fact spoke last in the open
@@ -41,7 +41,7 @@ from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.pool_pause import RunPause
-from fact.core.tasks import is_edit_task, is_gate_chat_task, is_results_chat_task
+from fact.core.tasks import gate_of_chat, is_edit_task, results_chat_of
 from fastapi import Request
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,9 +111,9 @@ def chat_workflow(key: str) -> ChatWorkflow:
     """Return what the chat of task `key` is for, a row's tag."""
     if is_edit_task(key):
         return "edit"
-    if is_results_chat_task(key):
+    if results_chat_of(key) is not None:
         return "improve"
-    return "gate" if is_gate_chat_task(key) else "plan"
+    return "gate" if gate_of_chat(key) is not None else "plan"
 
 
 async def _pauses(request: Request, session: AsyncSession, states: dict[str, ChatState]) -> dict[str, RunPause]:

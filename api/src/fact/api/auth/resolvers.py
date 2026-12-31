@@ -9,8 +9,7 @@ passes (`fact.api.auth.policy`): it searches every project's task source.
 
 An AI edit's run (a built-in `edit` run, `runs.built_in`) is its project's: only its admins act on it, as only they
 start it; its members and viewers read it. It resolves marked `admin_writes`, and the policy asks `admin` for every
-action that is not a read. So does a results chat's once a person took an ending that changes `.fact/` in it
-(`fact.api.results_rights`): until then, anyone who writes in the project talks in it. When the path also names a project (`{project}`), a
+action that is not a read. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -20,7 +19,6 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
-from fact.api.results_rights import changes_files
 from fact.core.models import Project, Run
 from fact.core.tasks import is_edit_task, is_internal, parse_key
 from fastapi import HTTPException, Request
@@ -47,7 +45,7 @@ class By(StrEnum):
 
 @dataclass(frozen=True)
 class Resolved:
-    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit, a results chat changing `.fact/`)."""
+    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit)."""
 
     project: Project
     admin_writes: bool = False
@@ -124,8 +122,7 @@ async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
     project = await session.get(Project, run.project_id)
     if project is None:
         return None
-    admins = run.built_in and (is_edit_task(run.task_key) or await changes_files(session, run.task_key))
-    return Resolved(project, admin_writes=admins)
+    return Resolved(project, admin_writes=run.built_in and is_edit_task(run.task_key))
 
 
 async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:

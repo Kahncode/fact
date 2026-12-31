@@ -29,7 +29,7 @@ from fact.core.enums import RunOutcome, RunStatus
 from fact.core.gates import STATUS, SessionPhase, SessionState, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Run
-from fact.core.tasks import opens_own_pr
+from fact.core.tasks import is_edit_task
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import WorkflowHandle
 
@@ -95,7 +95,7 @@ def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) ->
     """
     if run.status == RunStatus.FINISHED:
         return "in_review" if run.outcome == RunOutcome.SUCCEEDED else "draft"
-    return _session_state(status, own_pr=opens_own_pr(run.task_key)) if agent_spoke else "answering"
+    return _session_state(status, own_pr=is_edit_task(run.task_key)) if agent_spoke else "answering"
 
 
 def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | None:
@@ -113,7 +113,7 @@ def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | No
         return None
     if live.commit_error is not None:
         return "your_turn"
-    if opens_own_pr(task_key) or _opens_pr_alone(live):
+    if is_edit_task(task_key) or _opens_pr_alone(live):
         return "ready_for_pr" if live.can_commit else "your_turn"
     unsaved = live.state == SessionState.THINKING or live.saving
     changes_fact = (live.output or {}).get("fact_pr") is not None

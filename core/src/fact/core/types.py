@@ -186,7 +186,7 @@ class RunInput(_Model):
     run_id: str
     project: str
     task: Task
-    # its workflow is one of fact's built-in workflows (`edit`, `analyze`, `gate_chat`), served apart from the project's own
+    # its workflow is one of fact's built-in workflows (`edit`, `analyze`), served apart from the project's own
     # (`docs/spec/project-config.md`, Built-in workflows): its prompts are fact's, never the workspace's
     built_in: bool = False
     repos: list[RepoCheckout] = Field(default_factory=list)

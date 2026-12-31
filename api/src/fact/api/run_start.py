@@ -199,10 +199,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     deadline margin when it is a `github` one.
     """
     task = found.check.task
-    if found.planning or found.gated is not None:
-        branch = planning_branch(task.key)
-    else:
-        branch = branch_name(task.key, number if found.scheduled else None)
+    branch = planning_branch(task.key) if found.planning else branch_name(task.key, number if found.scheduled else None)
     workspace = found.repositories if found.repositories is not None else found.config.repositories
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)

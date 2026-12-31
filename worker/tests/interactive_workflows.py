@@ -66,3 +66,10 @@ class DraftPlanning(PreparedPlanning):
 
     async def commit(self, proposal: Proposal) -> str:
         return f"committed {', '.join(proposal.tasks)}"
+
+
+@workflow("draft-either")
+class DraftEither(DraftPlanning):
+    """`DraftPlanning` on Claude Code or Codex, whichever its machine has."""
+
+    harness = first_usable([claude_code(), codex()])

@@ -7,13 +7,11 @@ one. Text an agent or an outsider wrote goes in as untrusted data (`untrusted_bl
 the run writes them in its workspace itself.
 """
 
-from fact.api.ai_edit import continuation, conversation
 from fact.api.analyses import reports
 from fact.api.benchmark_points import PointOut, PointSpread, task_points
 from fact.api.benchmark_tasks import benchmark_task, benchmark_tasks
 from fact.api.comparison_analysis import comparison_data
 from fact.api.comparison_reports import latest_report
-from fact.api.edit_prs import OpenPR
 from fact.api.experiments import declared, experiment_data
 from fact.api.projects import ref_of
 from fact.api.results_chats import comparison_of
@@ -25,8 +23,7 @@ from fact.core.models import Project
 from fact.core.payload_text import cut_text, untrusted_block
 from fact.core.results_endings import ENDINGS_OF, EndingName
 from fact.core.settings import Settings
-from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import ResultsChatKey, ResultsSubject, internal_key
+from fact.core.tasks import ResultsChatKey, ResultsSubject, internal_key, results_chat_of
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CONTEXT_MAX_BYTES = 400_000  # the whole context: a run's input is a Temporal payload
@@ -63,23 +60,11 @@ async def results_context(settings: Settings, session: AsyncSession, project: Pr
     return "\n".join([*about, "", "## The endings this chat may have", "", *endings, "", *names])
 
 
-async def chat_context(  # noqa: PLR0913, PLR0917 - the subject, and the chat a run goes on with
-    settings: Settings,
-    session: AsyncSession,
-    project: Project,
-    chat: ResultsChatKey,
-    task: MirroredTask,
-    pr: OpenPR | None = None,
-    *,
-    continues: bool = False,
-) -> str:
-    """Return a run's whole first context: the subject's, then, when it `continues` one, the chat so far and its open PR's reviews (`pr`)."""
-    parts = [await results_context(settings, session, project, chat)]
-    if pr is not None:
-        parts.append(await continuation(settings, session, task, pr))
-    elif continues:
-        parts.append("\n".join(await conversation(session, task.key)))
-    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+async def chat_context(settings: Settings, session: AsyncSession, project: Project, key: str, before: str) -> str:
+    """Return the whole first context of a run of chat task `key`: its subject's, then what the chat said `before`, if anything."""
+    chat = results_chat_of(key)
+    about = await results_context(settings, session, project, chat) if chat is not None else ""
+    return cut_text("\n\n".join(filter(None, [about, before])), CONTEXT_MAX_BYTES)
 
 
 async def _comparison(settings: Settings, session: AsyncSession, project: Project, name: str) -> list[str]:

@@ -122,20 +122,13 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/results-chat", "GET"): [
         "test_results_chats.test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve",
     ],
-    ("/api/v1/projects/{project}/results-chat", "POST"): [
-        "test_results_chats.test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve",
-        "test_results_chats.test_a_chat_on_nothing_the_project_has_is_not_found",
-    ],
-    ("/api/v1/projects/{project}/results-chat/discard", "POST"): [
-        "test_results_chats.test_discard_ends_a_chat_without_its_draft",
-    ],
     ("/api/v1/runs/{run_id}/ending/start", "POST"): [
         "test_results_endings.test_run_more_starts_the_runs_its_button_names_never_one_done",
         "test_results_endings.test_run_fills_the_benchmark_task_once",
     ],
     ("/api/v1/runs/{run_id}/ending/change", "POST"): [
-        "test_results_chats.test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins",
-        "test_results_chats.test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion",
+        "test_results_changes.test_a_member_takes_an_ending_that_changes_files_and_the_same_chat_opens_its_pr",
+        "test_results_changes.test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion",
     ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",
@@ -176,13 +169,6 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "GET"): [
         "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project",
-    ],
-    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "POST"): [
-        "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project",
-        "test_gate_chat_ends.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
-    ],
-    ("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", "POST"): [
-        "test_gate_chats.test_opening_a_gates_chat_prepares_its_session_once_and_the_first_message_takes_it",
     ],
     ("/api/v1/runs/{run_id}/instructions", "POST"): [
         "test_human.test_gate_steer_and_status",

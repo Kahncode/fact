@@ -2,11 +2,11 @@
 Chats on results (`docs/spec/experiments.md`, A chat on the results): a comparison, an experiment or a benchmark task.
 
 A person talks a subject through with an agent that has read its results, and may decide there. The chat's task is an
-internal task of the subject's project, `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks`), whose
-workflow is fact's built-in `results`; its runs are the project's own (`runs.built_in`). A subject has one chat at a
-time, its newest open task (`open_chat`), in one of an AI edit's states (`fact.api.ai_edit.Edit`): `none`, `running`,
-`draft`, `open_pr`, or `ended` once its task closed: its PR merged or closed, it was discarded, or the runs it asked
-for started. The next chat of the subject is a new task, so on a work branch of its own.
+internal task of the subject's project, `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks`), run by the
+project's chat workflow as any chat (`fact.api.chat_starts`). A subject has one chat at a time, its newest open task
+(`open_chat`), in one of an AI edit's states (`fact.api.ai_edit.Edit`): `none`, `running`, `draft`, `open_pr`, or
+`ended` once its task closed: it committed its plan, its PR merged or closed, it was discarded, or the runs it asked for
+started. The next chat of the subject is a new task, so on a work branch of its own.
 
 The ending its agent proposes and the one a person took are in `fact.api.results_endings`.
 """
@@ -17,10 +17,9 @@ from fact.api.experiments import declared, exposed_names
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
 from fact.api.projects import ref_of
-from fact.core.builtin_workflows import RESULTS_CHAT_WORKFLOW
 from fact.core.comparisons import Comparison
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.results_endings import ENDING_KEY, EndingName, ProposedEnding, ResultsAnswer, TakenEnding
+from fact.core.results_endings import ENDING_KEY, ProposedEnding, TakenEnding
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.settings import Settings
 from fact.core.setups import named
@@ -108,7 +107,6 @@ async def create_chat(
                 title=title,
                 body="",
                 work_type="chore",
-                workflow=RESULTS_CHAT_WORKFLOW,
             )
         except InternalTaskExistsError, IntegrityError:
             await session.rollback()  # the next try returns the other start's task
@@ -136,11 +134,6 @@ async def taken_ending(session: AsyncSession, key: str) -> TakenEnding | None:
     return TakenEnding.model_validate(data) if data else None
 
 
-def can_take(taken: TakenEnding | None, name: EndingName) -> bool:
-    """Whether a person may take ending `name`: none was taken, or the session never confirmed that same one."""
-    return taken is None or (taken.unconfirmed and taken.name == name)
-
-
 async def proposed_ending(session: AsyncSession, run_id: str) -> ProposedEnding | None:
     """Return the ending the agent last proposed in run `run_id`; None when it proposes none, or its chat is settled."""
     query = select(RunOutputRow.data).where(
@@ -149,8 +142,8 @@ async def proposed_ending(session: AsyncSession, run_id: str) -> ProposedEnding 
         RunOutputRow.state.is_(None) | RunOutputRow.state.not_in(SETTLED_PROPOSALS),
     )
     data = await session.scalar(query)
-    try:
-        return ResultsAnswer.model_validate(data).ending if data else None
+    try:  # read apart: the rest of the proposal is the commit's
+        return ProposedEnding.model_validate(data["ending"]) if data and data.get("ending") else None
     except ValidationError:  # an earlier version's
         return None
 

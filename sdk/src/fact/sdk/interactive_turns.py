@@ -7,7 +7,6 @@ from typing import Annotated, Any
 from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal
-from fact.core.results_endings import ResultsAnswer
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput
@@ -201,9 +200,7 @@ def commit_refusal(  # noqa: PLR0911, PLR0913 - one refusal per reason, the fact
         label, passed, summary = check
         if (problem := check_refusal(label, summary, passed=passed)) is not None:
             return problem
-        if output is None:
-            return "the agent has written no output to commit yet"
-        return output.commit_refusal() if isinstance(output, ResultsAnswer) else None
+        return "the agent has written no output to commit yet" if output is None else None
     if output is None:
         return NO_PROPOSAL
     if not plan_complete:

@@ -137,7 +137,7 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 - a planning session's task (`plan-<n>`, or `edit-<n>` for AI edit), which runs only its session ([interactive sessions](interactive-sessions.md));
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
 - an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page;
-- a gate's chat and a [chat on results](builtin-workflows.md#a-chat-on-results), which only a person's message starts.
+- a gate's chat and a [chat on results](gate-and-results-chats.md#a-chat-on-results), which only a person's message starts.
 
 ### A workspace of its own
 

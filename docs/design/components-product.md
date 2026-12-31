@@ -269,9 +269,9 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 
 A chat opened on something shows it as its conversation's first row: a held task's reason as an `attention` `Callout`, what a run asks as a `Surface` headed "The run asks" (Small, medium, muted) with its text as `Markdown`. Until the agent's first reply the field says "Add anything it should know…".
 
-A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are the plan's, the answer above the tabs when the commit gives it.
+A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan or a `.fact/` change, its panel and its actions are those of any chat that does, the answer above the tabs when the commit gives it.
 
-A chat on results has a panel only once the agent proposes an ending (`plan/answer-part`, its button `results-chat/ending-button`): the ending's name as its heading over its text as `Markdown`, with no Edit. The button that takes it is in Commit plan's place, with the ending's icon and the runs it starts (**Run more: 12 runs**), primary, Drop's destructive. Once the person took one that changes `.fact/`, the panel and **Open PR** are those of any `.fact/` change alone.
+A chat on results has a panel only once the agent proposes an ending (`plan/answer-part`, its button `results-chat/ending-button`): the ending's name as its heading over its text as `Markdown`, with no Edit. The button that takes it is in Commit plan's place, with the ending's icon and the runs it starts (**Run more: 12 runs**), primary, Drop's destructive. Once the chat holds a plan or a `.fact/` change, its panel and its commit are those of any chat that does, and the ending waits. Ship, Try on live runs, Drop, New experiment and New scorer are for whoever can write to the project, as every chat.
 
 Once a session ended, what takes the composer's place depends on how:
 
@@ -494,7 +494,3 @@ A `Button` opening a `Menu` of choices, `secondary` unless it is its page's prim
 ### Recommendation
 
 A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with its confidence.
-
-### AdminOnly
-
-New experiment, New scorer, Ship, Try on live runs and Drop are for whoever can write to the project, as every chat.

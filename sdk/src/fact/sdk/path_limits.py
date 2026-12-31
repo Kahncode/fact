@@ -34,7 +34,6 @@ class _Limit:
     paths: tuple[str, ...]
     since: dict[str, str]
     read_only: bool = False
-    planning: bool = False  # read-only: a planning checkpoint keeps it too, a chat that discusses first
     chat: bool = False  # `paths` are the planning paths, and the home's `.fact/` is allowed too
     trees: dict[str, str] = field(default_factory=dict)  # read-only: each clone's files at its start
     outer: _Limit | None = None  # the limit this one runs within (a limited step's question answered by `converse`)
@@ -48,18 +47,14 @@ class PathLimitSteps(Component):
     fact_tree: str | None = None  # what it changes there, as the last checkpoint read it (`CheckpointResult.fact_tree`)
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
 
-    async def limit_to(
-        self, paths: tuple[str, ...], *, read_only: bool = False, planning: bool = False, chat: bool = False
-    ) -> None:
+    async def limit_to(self, paths: tuple[str, ...], *, read_only: bool = False, chat: bool = False) -> None:
         """
         Limit every checkpoint until `unlimit` to `paths`, restoring the clones' heads of now when one is outside.
 
         With `read_only` no path is allowed (`paths` must be empty): any change at all is refused. It also reads each
         clone's files as they are (`worktree_states`), so changes another step left uncommitted before it are neither
-        counted nor undone. A planning checkpoint keeps a read-only limit only with `planning` (a chat that discusses
-        first, `Interactive(discusses_first=True)`). With `chat`, `paths` are the project's planning paths, maybe none,
-        and `fact_home`'s `.fact/**` is allowed beside them. Limits nest: one
-        set while another runs (a `converse` answering a limited step's question) replaces it until its `unlimit`.
+        counted nor undone. A planning checkpoint keeps no read-only limit. With `chat`, `paths` are the project's
+        planning paths, maybe none, and `fact_home`'s `.fact/**` is allowed beside them. Limits nest: one set while another runs (a `converse` answering a limited step's question) replaces it until its `unlimit`.
         """
         if read_only and paths:
             msg = "a read-only limit allows no path"
@@ -75,7 +70,6 @@ class PathLimitSteps(Component):
             paths=paths,
             since={str(k): str(v) for k, v in since.items()},
             read_only=read_only,
-            planning=planning,
             chat=chat,
             trees={str(k): str(v) for k, v in trees.items()},
             outer=self.limit,

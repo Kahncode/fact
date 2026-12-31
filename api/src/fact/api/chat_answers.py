@@ -21,7 +21,7 @@ from fact.api.repository_confirmations import project_repositories
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Project
 from fact.core.run_output_keys import ANSWERED
-from fact.core.tasks import is_results_chat_task, is_session_task
+from fact.core.tasks import is_session_task, results_chat_of
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 async def settle_chat(request: Request, session: AsyncSession, project: str, key: str) -> str | None:
     """Settle the task's open chat, not committed (module docstring); return its run, None when no chat is open."""
-    if is_session_task(key) or is_results_chat_task(key):
+    if is_session_task(key) or results_chat_of(key) is not None:
         return None
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:

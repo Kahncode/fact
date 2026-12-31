@@ -1,23 +1,35 @@
 """
-A chat on the first of several harnesses its machine can use (`fact.sdk.interactive_harness`), as fact's built-in chats.
+A chat on the first of several harnesses its machine can use (`fact.sdk.interactive_harness`), as fact's built-in `edit`.
 
 It stays on the one it started on, and on a machine without that one a new session takes over with the whole context.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from fact.core.activity_contract import RECORD_OUTPUT
 from fact.core.artifacts import session_key
+from fact.core.conversation import RunInstruction
 from fact.core.enums import OutputType
 from fact.core.gates import SessionActionType
 from fact.core.saved_sessions import SavedSession
 from fact.core.types import RunInput
 from harness_machines import BOTH, CLAUDE, CODEX_ALONE, Machines
+from interactive_workflows import DraftEither
 from plan_env import Planner, _act, _waiting
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import workers
+from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
-from test_gate_chat_workflow import CONTEXT, FIRST, GateChat, _input
+
+CONTEXT = "an idea"  # the step's own (`DraftEither`)
+FIRST = "Do we need Opus for it?"  # the message that started the run
+
+
+def _input() -> RunInput:
+    said = RunInstruction(author="ada", at=datetime(2026, 1, 1, tzinfo=UTC), text=FIRST)
+    return run_input().model_copy(update={"resume_message": said})
 
 
 async def _chat(
@@ -26,8 +38,8 @@ async def _chat(
     """Run the chat's first turn, one on `says`, then pause it."""
     machines = Machines(usable)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, GateChat, real=[*planner.real(), machines.can_use_harness]):
-        handle = await env.client.start_workflow(GateChat.run, run, id="run-chat-harness", task_queue=WORKFLOW_QUEUE)
+    async with workers(env.client, fakes, DraftEither, real=[*planner.real(), machines.can_use_harness]):
+        handle = await env.client.start_workflow(DraftEither.run, run, id="run-chat-harness", task_queue=WORKFLOW_QUEUE)
         try:
             await _waiting(handle, 1)
             if says is not None:
@@ -66,7 +78,7 @@ async def test_a_draft_goes_on_with_its_session_where_its_harness_is_and_else_st
 ) -> None:
     planner, fakes = Planner([{"reply": "Yes."}], []), FakeActivities()
     fakes.sessions[session_key("run-old", "s-0")] = "s-0"
-    saved = SavedSession(run_id="run-old", stage_id="gate_chat", session_id="s-0", harness=drafted)
+    saved = SavedSession(run_id="run-old", stage_id="plan", session_id="s-0", harness=drafted)
     await _chat(planner, fakes, usable, _input().model_copy(update={"resumed_session": saved}))
 
     (turn,) = planner.turns
@@ -79,8 +91,10 @@ async def test_a_chat_that_moves_to_the_other_harness_tells_the_new_agent_where_
     planner, fakes = Planner([{"reply": "Yes, an app."}, {"reply": "Because."}], []), FakeActivities()
     machines = Machines(BOTH)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, GateChat, real=[*planner.real(), machines.can_use_harness]):
-        handle = await env.client.start_workflow(GateChat.run, _input(), id="run-chat-moves", task_queue=WORKFLOW_QUEUE)
+    async with workers(env.client, fakes, DraftEither, real=[*planner.real(), machines.can_use_harness]):
+        handle = await env.client.start_workflow(
+            DraftEither.run, _input(), id="run-chat-moves", task_queue=WORKFLOW_QUEUE
+        )
         try:
             await _waiting(handle, 1)
             machines.usable = CODEX_ALONE

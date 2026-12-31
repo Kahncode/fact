@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.41.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.42.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -240,7 +240,7 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
@@ -256,10 +256,6 @@ which its commit opens as a PR of its own (`fact.sdk.interactive_fact`).
 passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
 its plan is complete). With `chat_paths` it runs after a turn that changed `.fact/` alone, and a commit needs both.
 `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
-
-`discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
-pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
-`fact.core.gates.SessionActionType.CHANGE`) makes `paths`, `check` and the commit hold from its own turn on.
 
 `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
 (`fact.sdk.interactive_choices`): each must declare `resume`.
@@ -349,18 +345,6 @@ Members:
 - `add_note`: `attribute: method_descriptor`. Add a note to the exception
 - `args`: `attribute: getset_descriptor`
 - `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
-
-## `ResultsAnswer`
-
-```python
-class ResultsAnswer(*, ending: fact.core.results_endings.ProposedEnding | None = None, title: str | None = None, body: <class 'str'> = '') -> None
-```
-
-What a results chat's agent answers beside its reply: the ending it proposes, then the PR of its change.
-
-Members:
-
-- `commit_refusal`: `def (self) -> str | None`. Say why Open PR cannot take it; None when it can.
 
 ## `Review`
 
@@ -464,7 +448,6 @@ Members:
 - `merged_by_fact`: `property -> bool`
 - `nothing_to_change`: `property -> str | None`
 - `notify`: `async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None`. Tell a person something worth telling: a notification in the project's Inbox, until it is read.
-- `notify_end`: `attribute: ClassVar[bool]`
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
 - `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
@@ -480,7 +463,6 @@ Members:
 - `steps`: `async def (self) -> dict[str, Scores]`. Score `self.targets`: return the scores of each run scored, by run id.
 - `targets`: `property -> list[ScoreTarget]`
 - `task_name`: `property -> str`
-- `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
 - `write_tasks`: `async def (self, proposal: Proposal) -> ApplyResult`. Write a proposal's tasks through the project's task source.
 
 ## `Scores`
@@ -618,7 +600,6 @@ Members:
 - `merged_by_fact`: `property -> bool`
 - `nothing_to_change`: `property -> str | None`
 - `notify`: `async def (self, title: str, body: str = '', *, link: str | None = None, severity: NoticeSeverity = 'info', icon: NotificationIcon | None = None, chat: NotificationChat | None = None) -> None`. Tell a person something worth telling: a notification in the project's Inbox, until it is read.
-- `notify_end`: `attribute: ClassVar[bool]`
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
 - `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
@@ -632,7 +613,6 @@ Members:
 - `status`: `def (self) -> WorkflowStatus`
 - `steps`: `async def (self) -> RunResult | None`. Run the project's graph: return None once done, or a `RunResult` to end the run another way.
 - `task_name`: `property -> str`
-- `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
 - `write_tasks`: `async def (self, proposal: Proposal) -> ApplyResult`. Write a proposal's tasks through the project's task source.
 
 ## `analysis_context`

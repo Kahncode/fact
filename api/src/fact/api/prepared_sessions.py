@@ -3,8 +3,8 @@ A chat's session prepared while the person types (`fact.core.prepared_sessions`)
 
 `prepare` builds the input of the run the chat's first message would start, as `start_task` would, under a run id it
 reserves, and starts `fact.prepare_session` on the run's workflow queue: a new planning chat (its task a placeholder, its
-clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task with no planning run yet), an AI edit whose task
-exists, a gate's chat (`gate_chat`, fact's built-in workflow, kept under the gated run's project); a built-in workflow's on
+clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task or a gate with no chat yet), or an AI edit whose task
+exists; a built-in workflow's on
 its project's `builtin-<project>` queue. It answers False, preparing
 nothing, when the pool its start would take is a `github` one, paused or without a free slot, for a chat whose run is open, and anything it cannot
 read: it is best effort, and the first message prepares the session itself then. One per person and project: a fresh
@@ -56,7 +56,7 @@ from starlette.datastructures import State
 
 log = get_logger(__name__)
 
-ChatWorkflow = Literal["chat", "edit", "gate_chat"]  # the project's chat, AI edit, a gate's chat
+ChatWorkflow = Literal["chat", "edit"]  # the project's chat, AI edit
 PLACEHOLDER = "prepared"  # a new chat's task, until its first message creates it
 NO_USER = 0  # whoever has no `users` row (a local sign-in): one person
 
@@ -79,9 +79,6 @@ async def _found(
         if task is None:
             return None  # a new edit: its task is made by its first message
         key, body = task.key, RunStart(task_key=task.key, project=task.project, override_deps=True)
-        return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
-    if workflow == "gate_chat" and key is not None:  # a gate's chat: its task is the project's, made as its page opened
-        body = RunStart(task_key=key, project=project, override_deps=True, handoff=False)
         return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
     if key is not None:
         body = RunStart(task_key=key, project=project, override_deps=True)
@@ -122,7 +119,7 @@ async def _run(state: State, session: AsyncSession, found: FoundTask, key: str |
 
 @dataclass(frozen=True)
 class Chat:
-    """A person's chat in a project: `chat`, `edit` or `gate_chat`, and its task (`key`: a task's or a gate's; None: new)."""
+    """A person's chat in a project: `chat` or `edit`, and its task (`key`; None: new)."""
 
     project: str
     user: int

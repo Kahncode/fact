@@ -22,7 +22,7 @@ from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.results_endings import ENDING_KEY
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, PROPOSAL_KEY, TASKS_KEY
-from fact.core.tasks import opens_own_pr
+from fact.core.tasks import is_edit_task
 from fastapi import HTTPException, status
 from sqlalchemy import Row, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -145,9 +145,9 @@ def _committed(mine: dict[str, EndOutput]) -> tuple[ChatOutcome, int | None]:
 
 def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, int | None]:
     """Return how the chat ended and how many tasks its plan wrote (`docs/spec/chat-history.md`, The list)."""
-    if opens_own_pr(row.key):
-        if any(output.key == ENDING_KEY and output.data.get("runs") for output in outputs):
-            return "runs_started", None
+    if any(output.key == ENDING_KEY and output.data.get("runs") for output in outputs):
+        return "runs_started", None
+    if is_edit_task(row.key):
         change_set = next((output.state for output in outputs if output.key == CHANGE_SET_KEY), None)
         return PR_OUTCOMES.get(change_set or "", "closed"), None
     mine = {output.key: output for output in outputs if output.run_id == row.id}

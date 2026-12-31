@@ -11,7 +11,6 @@ from fact.api import run_instructions
 from fact.api.chat_uploads import attached_before, store_with_run
 from fact.api.dry_start import dry_input
 from fact.api.planning_sessions import latest_draft
-from fact.api.results_rights import changes_files
 from fact.api.run_start import run_input, run_number
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve
 from fact.api.start_options import RoutedStart, StartOptions
@@ -112,7 +111,6 @@ async def _build_input(
         update={
             "opening_context": options.opening_context,
             "resume_message": _resume_message(options),
-            "changes_files": options.plan and await changes_files(session, run.task_key),
             "scores_runs": list(options.scores_runs or []),
             "starts_without_slot": start.placed.waits,
             **start.placed.picked,

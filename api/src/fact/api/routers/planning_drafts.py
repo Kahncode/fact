@@ -7,7 +7,7 @@ run when one is open (reason `discarded`; that run pushes nothing more, `fact.sd
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
-Plan starts afresh), closes a session task `dropped` and resolves its `chat_open`. The runs and the
+Plan starts afresh), closes a session task, or a results chat's, `dropped` and resolves its `chat_open`. The runs and the
 conversation stay, as history.
 
 The work branch is the draft's own (`fact.core.tasks.draft_branch`): a planning session's `fact/plan/<...>`, never
@@ -32,7 +32,7 @@ from fact.api.repository_confirmations import project_repositories
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Run
 from fact.core.run_output_keys import DISCARDED
-from fact.core.tasks import is_results_chat_task, is_session_task, parse_key
+from fact.core.tasks import is_session_task, parse_key, results_chat_of
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,7 +66,7 @@ async def discard(
     """
     run = await _draft_run(session, project_id, key)
     discarded = await end_draft(request, session, run, repos, DISCARDED)
-    task = await find(session, key) if is_session_task(key) or is_results_chat_task(key) else None
+    task = await find(session, key) if is_session_task(key) or results_chat_of(key) else None
     if task is not None and task.state == "open":
         await close_session_task(session, task, DROPPED)
     return discarded
@@ -79,8 +79,6 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: Discard on its page ends it")
     row = await project_or_404(session, project)
     discarded = await discard(request, session, row.id, key, await project_repositories(session, row))
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}

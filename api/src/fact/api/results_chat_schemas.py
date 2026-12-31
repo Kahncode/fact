@@ -1,32 +1,10 @@
 """The bodies of a results chat's routes (`fact.api.routers.results_chats`, `fact.api.routers.results_endings`)."""
 
 from fact.api.ai_edit import EditState
-from fact.api.chat_uploads import FileIds
-from fact.api.question_answers import Answers
-from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
 from fact.core.results_endings import EndingName, TakenEnding
 from fact.core.tasks import ResultsSubject
 from pydantic import BaseModel, Field
-
-
-class ResultsChatIn(BaseModel):
-    """The person's message to a subject's chat: it starts one, resumes its draft or goes on with its open PR."""
-
-    subject: ResultsSubject
-    name: str = Field(
-        min_length=1, max_length=100
-    )  # a comparison's id, an experiment's name, a benchmark's `bench-<n>`
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)
-    answers: Answers  # instead of a message, to what the agent asked in the chat's last run
-    files: FileIds
-    choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
-
-
-class ResultsChatStarted(BaseModel):
-    key: str
-    run_id: str
-    project: str
 
 
 class ResultsChatPR(BaseModel):
@@ -43,7 +21,7 @@ class EndingOffer(BaseModel):
     label: str  # what the button says: `Ship`, or `Run more: 12 runs`
     text: str  # markdown, as the agent wrote it
     runs: int | None = None  # the runs it starts now; None: it starts none
-    changes: bool  # it changes `.fact/` in the same chat: a project's admins alone take it
+    changes: bool  # it changes `.fact/` in the same chat
     refused: str | None = None  # why it cannot be taken now
 
 

@@ -34,8 +34,12 @@ FAILED = (
 )
 
 
-async def gate_context(session: AsyncSession, gate: Gate, chat_key: str) -> str:
-    """Return the chat's opening context (module docstring), in markdown."""
+async def gate_context(session: AsyncSession, gate: Gate, chat_key: str, review: str = "") -> str:
+    """
+    Return the chat's opening context (module docstring), in markdown.
+
+    `review`: its conversation and the reviews of its open `.fact/` PR (`fact.api.chat_reviews`), when it has one.
+    """
     run = gate.run
     lines = [OPENING.format(gate_id=gate.gate_id, run_id=run.id, workflow=run.workflow_type), ""]
     if run.status == RunStatus.FINISHED:
@@ -45,7 +49,9 @@ async def gate_context(session: AsyncSession, gate: Gate, chat_key: str) -> str:
     lines += _gate(gate)
     lines += _steps(await _run_steps(session, run))
     lines += await _outputs(session, run)
-    if earlier := await _messages(session, chat_key):
+    if review:
+        lines += ["## This chat's PR", "", review]
+    elif earlier := await _messages(session, chat_key):
         lines += _conversation("This chat so far (an earlier session of it)", earlier)
     return "\n".join(lines).rstrip() + "\n"
 
