@@ -6,8 +6,11 @@ from pathlib import Path
 
 import pytest
 from chat_history_env import add_session, add_task, planned
+from fact.api.sync.budget import Budgets
+from fact.api.sync.pull_requests import PrReads, finished_open_change_sets, record_if_ended
 from fact.core.models import RunOutputRow
 from fact.core.settings import Settings, reset_settings
+from fact.core.tasks import planning_branch, spec_branch
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import (
@@ -28,6 +31,7 @@ from task_repo import PROJECT
 
 CHATS = f"/api/v1/projects/{PROJECT}/chats"
 PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
+LATER = 60 * 24 * 365  # minutes: after any run the API starts now
 OPEN_PR = {"change_set": ("open", {"prs": [PR]})}
 
 
@@ -51,6 +55,20 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
 async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
     async with planning_app(settings, temporal) as application:
         yield application
+
+
+async def _commit_with_a_pr(app: FastAPI, client: AsyncClient, run_id: str) -> None:
+    async with app.state.sessions() as session, session.begin():
+        state, data = OPEN_PR["change_set"]
+        session.add(RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", state=state, data=data))
+    await finish(client, run_id, "succeeded")
+
+
+async def _pr_closes(app: FastAPI, github: FakeGitHub) -> None:
+    """Record the end of the chat's PR, closed on GitHub, as the webhook and the task sync do."""
+    async with app.state.sessions() as session, session.begin():
+        row = (await session.scalars(finished_open_change_sets())).one()
+        assert await record_if_ended(PrReads(session, github, Budgets(0)), row)
 
 
 async def _states(client: AsyncClient) -> dict[str, str]:
@@ -79,11 +97,9 @@ async def test_a_message_to_a_chat_in_review_starts_a_session_on_its_branch_that
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, github: FakeGitHub
 ) -> None:
     first = await new_task(client)
-    async with app.state.sessions() as session, session.begin():
-        state, data = OPEN_PR["change_set"]
-        run_id = first["run"]["run_id"]
-        session.add(RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", state=state, data=data))
-    await finish(client, first["run"]["run_id"], "succeeded")
+    await _commit_with_a_pr(app, client, first["run"]["run_id"])
+    # its plan rescheduled the task, whose own run followed
+    await add_session(app, "work", first["key"], LATER, trigger="scheduler")
     assert (await task_row(app, first["key"]))[0] == "open"  # until its PR merges or closes
     github.open_prs = [{"user": {"login": "ada"}, "state": "COMMENTED", "body": "Keep the old stage name"}]
 
@@ -96,3 +112,35 @@ async def test_a_message_to_a_chat_in_review_starts_a_session_on_its_branch_that
     assert all(said in after.opening_context for said in (MESSAGE, str(PR["url"]), "Keep the old stage name"))
     assert after.resume_message is not None
     assert after.resume_message.text == "Address the review."
+
+
+async def test_once_its_pr_closed_the_next_chat_on_the_task_starts_without_the_refused_change(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    github = FakeGitHub()  # for the PR's end alone: the starts read the issue as usual
+    first = await plan(client, ISSUE)
+    await _commit_with_a_pr(app, client, first.json()["run"]["run_id"])
+
+    await _pr_closes(app, github)
+
+    branch = planning_branch(ISSUE)  # the next chat's too: gone, it starts from the default branch
+    refs = "/repos/acme/home/git/refs/heads/"
+    assert github.deleted == [refs + branch, refs + spec_branch(branch)]
+    again = await plan(client, ISSUE, "Something else.")
+    assert again.status_code == HTTPStatus.CREATED, again.text
+    after = temporal.started[-1][1]
+    assert ({r.branch for r in after.repos}, after.opening_context) == ({branch}, "")
+
+
+async def test_a_pr_that_closed_keeps_the_branch_a_newer_session_left_its_draft_on(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    github = FakeGitHub()  # for the PR's end alone: the starts read the issue as usual
+    first = await plan(client, ISSUE)
+    await _commit_with_a_pr(app, client, first.json()["run"]["run_id"])
+    newer = await plan(client, ISSUE, "Address the review.")
+    await finish(client, newer.json()["run"]["run_id"], "stopped")
+
+    await _pr_closes(app, github)
+
+    assert github.deleted == []

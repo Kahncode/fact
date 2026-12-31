@@ -17,7 +17,8 @@ def planning_branch(key: str) -> str:
 
     Distinct from the task's branch (`branch_name`, `fact/gh-12`), which holds a run's code once a run worked on the
     task: a plan committed from there would carry that code with it. Every planning run of the task shares it, so a
-    draft resumes on it; Commit plan merges and deletes it, and Discard deletes it.
+    draft resumes on it; Commit plan merges and deletes it (or leaves it as a `.fact/` PR's, until that
+    ends), and Discard deletes it.
     """
     return PLANNING_PREFIX + branch_name(key).removeprefix("fact/")
 

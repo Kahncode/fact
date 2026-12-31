@@ -20,10 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _pr_in_review(session: AsyncSession, project: str, key: str) -> OpenPR | None:
-    """Return the open PR of the chat on task `key`: its last run's, when that is a committed session; else None."""
+    """Return the open PR of the chat on task `key`: its last session's, once committed, whatever other run followed; else None."""
     owner = await session.scalar(select(Project.id).where(Project.name == project))
-    run = await last_open_or_started(session, key, project_id=owner)
-    if run is None or run.trigger != RunTrigger.PLAN or run.outcome != RunOutcome.SUCCEEDED:
+    run = await last_open_or_started(session, key, project_id=owner, trigger=RunTrigger.PLAN)
+    if run is None or run.outcome != RunOutcome.SUCCEEDED:
         return None
     query = select(RunOutputRow.data).where(
         RunOutputRow.run_id == run.id, RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.state == ChangeSetState.OPEN

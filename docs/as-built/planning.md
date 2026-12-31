@@ -41,7 +41,7 @@ A project's list of closed tasks leaves session tasks out unless it asks for `st
 
 A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
 
-A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. No planning run writes the task's branch. The API chooses it when it starts the project's planning workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
+A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, unless it stays as the PR of a [`.fact/` change](#a-fact-change), and Discard deletes it. That PR's end deletes it too. No planning run writes the task's branch. The API chooses it when it starts the project's planning workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
 
 Why its own: once a run worked on the task, its branch holds that run's code, and a plan committed from there carried the code with it, so the commit was refused for files outside the planning paths.
 
@@ -97,6 +97,8 @@ Before anything lands, the commit saves what the clones hold and refuses a `.fac
 - **A `.fact/` change alone** opens the PR and does nothing else, as AI edit's Open PR. It needs no `subject`.
 - **A PR that could not be opened** leaves the spec and the tasks as they landed. The session's proposal becomes what is left, its `fact_pr` alone, stored on the run: committing again only opens the PR, and so does a draft resumed by a later run, whose markers would not find the tasks of the first.
 - The run's change set is `open` until a person merges or closes the PR, and the chat is In review. The PR says `Part of owner/repo#12`, never `Closes`: the plan's `subject` decides what becomes of the task.
+- **The end of the PR**, merged or closed, deletes the work branch (`fact.api.chat_branches`, as its change set is recorded ended), so the next chat on the task starts from the default branch and not from a change refused or landed already. It stays while a newer session goes on or left a draft there. A GitHub error leaves the change set open for the next pass.
+- **A change the default branch already has** when the plan lands opens no PR: the landing says whether the work branch still changes `.fact/`.
 
 The stock `chat` has `fact_docs`: fact's docs for agents are files in the workspace's `fact-docs/`, outside every clone, which its agent reads before it changes `.fact/`.
 

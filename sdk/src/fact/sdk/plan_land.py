@@ -70,6 +70,7 @@ class PlanLanding:
         self.run = run
         self.proposal = proposal
         self.fact_home = fact_home  # the home whose `.fact/` the chat may change, left out of the spec
+        self.fact_head: str | None = None  # the work branch's head while it still changes `.fact/`, as last pushed
 
     async def land(self) -> list[PRRef]:
         """Land every work branch through its PR, squash-merged once GitHub allows it; return the PRs merged."""
@@ -114,6 +115,7 @@ class PlanLanding:
             raise CommitError(msg) from exc
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
+        self.fact_head = result.fact_head
         if self.fact_home is not None and result.fact_head is not None:  # its work branch, which stays
             run.pushed_heads.add(result.fact_head)
             run.pushed[self.fact_home] = result.fact_head

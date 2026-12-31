@@ -16,7 +16,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_fact import PLAN_WRITTEN, home_of
     from fact.sdk.interactive_session import Commit, Session
-    from fact.sdk.planning import FactChange
+    from fact.sdk.plan_fact_change import FactChange
 
 
 class InteractiveCommitSteps(InteractiveActionSteps):

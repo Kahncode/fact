@@ -37,18 +37,17 @@ uses the run's `input`, `workspace`, `activity`, `next_attempt`, `raise_if_stopp
 
 A chat may change its home's `.fact/` too (`Interactive(chat_paths=True)`; `docs/spec/planning-sessions.md`, A plan with
 a `.fact/` change). The same commit then ends with one more step, `fact_pr`: the work branch, left with that change
-alone, opens as a PR under the proposal's `fact_pr`, which a person merges; the change set is `open`. Before anything
-lands, the commit saves what the clones hold and refuses a `.fact/` that is not the one its check passed on. With no
-spec change and no plan it opens the PR alone, as AI edit does. A PR that could not be opened leaves `left`, the
-proposal without what was written: the session takes it as its own, so committing again, from a resumed draft too, only
-opens the PR.
+alone, opens as a PR under the proposal's `fact_pr`, which a person merges; the change set is `open`. No PR opens when
+the landing found the default branch has that change already. Before anything lands, the commit saves what the clones
+hold and refuses a `.fact/` that is not the one its check passed on. With no spec change and no plan it opens the PR
+alone, as AI edit does. A PR that could not be opened leaves `left`, the proposal without what was written: the session
+takes it as its own, so committing again, from a resumed draft too, only opens the PR.
 
 An editing session commits differently (AI edit, `open_pr`): its work branch becomes a PR that a person reviews and
 merges on GitHub. fact checks nothing on it and never merges it; the run ends `succeeded` with its change set `open`.
 It uses the run's `checkpoints` and `pull_requests` too.
 """
 
-from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -67,24 +66,16 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.subject_refusal import subject_refusal
     from fact.core.tasks.github_fields import is_human_task, label_state
-    from fact.core.types import PRRef, RepoCheckout
+    from fact.core.types import PRRef
     from fact.sdk.commit_error import CommitError
     from fact.sdk.component import Component
+    from fact.sdk.plan_fact_change import FACT_PR_STEP, NO_FACT_CHANGE, FactChange, fact_pr_text
     from fact.sdk.plan_land import COMMIT_STEPS, PlanLanding
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 OPEN_PR_STEPS = (("save", "Save the changes"), ("open_pr", "Open the PR"))
-FACT_PR_STEP = ("fact_pr", "Open the .fact/ PR")  # a plan's last step, with a `.fact/` change
-
-
-@dataclass(frozen=True)
-class FactChange:
-    """A chat's `.fact/` change at its commit: the home that holds it, and the one its check passed on ("" none)."""
-
-    home: RepoCheckout
-    checked: str  # `CheckpointResult.fact_tree`
 
 
 class PlanningSteps(Component):
@@ -159,7 +150,7 @@ class PlanningSteps(Component):
 
         `CommitError` when a part does not finish. With only a `.fact/` change it opens the PR (`open_pr`).
         """
-        pr = _fact_text(proposal) if self.fact is not None and self.fact.checked else None
+        pr = fact_pr_text(proposal) if self.fact is not None and self.fact.checked else None
         if pr is not None and not proposal.has_plan and not self.run.checkpoints.work_files:
             return await self.open_pr(pr)
         task_key = self.run.input.plan_task or self.run.input.task.key
@@ -173,11 +164,14 @@ class PlanningSteps(Component):
                 if self.fact is not None:
                     await self._save()
                 await self._refuse_started(proposal, task_key)
-            await PlanLanding(self.run, proposal, self.fact.home.full_name if self.fact is not None else None).land()
+            landing = PlanLanding(self.run, proposal, self.fact.home.full_name if self.fact is not None else None)
+            await landing.land()
             async with actions.step("tasks"):
                 result = await self._write_tasks(proposal, task_key)
                 await actions.done("tasks", _written(result))
-            if pr is not None:
+            if pr is not None and landing.fact_head is None:
+                await actions.skip(FACT_PR_STEP[0], NO_FACT_CHANGE)
+            elif pr is not None:
                 self.left = Proposal(fact_pr=proposal.fact_pr)
                 prs = await self._open(FACT_PR_STEP[0], pr)
                 self.left = None
@@ -264,14 +258,6 @@ class PlanningSteps(Component):
     def _gate(self) -> bool:
         """Whether the session is a gate's chat: its plan is about the gated run's task (`RunInput.plan_task`)."""
         return self.run.input.plan_task is not None
-
-
-def _fact_text(proposal: Proposal) -> PRDescription:
-    """Return the `.fact/` PR's title and description; the session refuses a commit without them."""
-    if proposal.fact_pr is None:
-        msg = "the proposal has no title and description for the `.fact/` PR (fact_pr)"
-        raise CommitError(msg)
-    return PRDescription(title=proposal.fact_pr.title, body=proposal.fact_pr.body)
 
 
 def _written(result: ApplyResult) -> str:

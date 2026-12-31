@@ -99,6 +99,24 @@ async def test_a_plan_with_a_fact_change_lands_writes_the_tasks_then_opens_the_p
     assert change_set[-1].state == ChangeSetState.OPEN
 
 
+async def test_a_fact_change_the_default_branch_already_has_opens_no_pr_once_the_plan_landed() -> None:
+    planner, fakes = FactPlanner([_turn(PLAN)]), FakeActivities()
+    planner.lands = [PUSHED]  # the default branch merged in: nothing of `.fact/` is left in the work branch
+    fakes.checkpoints = [CheckpointResult(recorded=True, work_files=1, fact_tree="t1")]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Chat, real=planner.real()):
+        handle = await _start(env, run_input(), "run-chat-landed")
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.COMMIT)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert planner.order == ["land", "open_pr", "merge", "apply"]
+    assert result.outcome == RunOutcome.SUCCEEDED
+
+
 async def test_a_fact_change_alone_is_checked_once_and_its_commit_only_opens_the_pr() -> None:
     planner = FactPlanner([_turn({"fact_pr": FACT_PR}), {"reply": "Yes.", "plan_complete": True}])
     fakes = FakeActivities()

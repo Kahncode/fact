@@ -100,7 +100,11 @@ class FakeTemporal(FakeRoute):
 
 
 class FakeGitHub:
-    """The App: answers `open_prs` for any PR list, records each branch deleted (404 for a branch in `missing`)."""
+    """
+    The App: answers `open_prs` for any PR list, and `closed`, unmerged, for one PR read by its number.
+
+    Records each branch deleted (404 for a branch in `missing`).
+    """
 
     def __init__(self) -> None:
         self.open_prs: list[dict] = []
@@ -116,7 +120,8 @@ class FakeGitHub:
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
-            return httpx.Response(200, json=self.open_prs)
+            one = request.url.path.rpartition("/")[2].isdecimal()
+            return httpx.Response(200, json={"state": "closed"} if one else self.open_prs)
         repo = request.url.path.removeprefix("/repos/").split("/git/")[0]
         if repo in self.missing:
             return httpx.Response(404, json={"message": "Reference does not exist"})
