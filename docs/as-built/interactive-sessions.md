@@ -194,6 +194,8 @@ The runs and the conversation stay. Why: [History is never unlinked or deleted](
 
 Each message is a row of `task_messages`, by run and key, with its author and source, so a task's conversation reads across its runs (`GET /runs/{id}/conversation`). Workflows record messages through the `record_message` activity.
 
+A reader who has a part of it asks for the rest: `after`, the highest message id it has, with `held`, how many messages it has, and `held_deleted`, how many of them have their files deleted. The answer is the messages with a later id, filtered in SQL. When `held_deleted` differs, the messages whose files are gone are answered again too. When `held` differs from what is recorded up to `after`, everything is answered. Why an id and counts, not a time: a message recorded late has an earlier time, two recorded at once may commit in the other order of their ids, and a deletion changes a message without a new one.
+
 Recording is best effort: the agent's own session stays whole if the API was down. A person's message holds at most 16,000 characters; an agent's reply is kept whole. A new message hints the run's stream, which makes an open page read the conversation again.
 
 A person's name there is their GitHub login, `factory admin` for someone without one, or `you` for a local sign-in, never an email.

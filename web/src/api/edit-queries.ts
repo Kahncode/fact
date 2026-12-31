@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useMutationState, useQueryClient } from "@ta
 
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api } from "@/api/client";
-import { answered } from "@/api/refusal";
+import { answered, retryUnrefused } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
@@ -20,6 +20,7 @@ export function editQuery(project: string, key?: string) {
           params: { path: { project }, query: key === undefined ? {} : { key } },
         }),
       ),
+    retry: retryUnrefused,
   });
 }
 

@@ -10,8 +10,8 @@ import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import { useWhileMounted } from "@/lib/while-mounted";
 
-// The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
-// the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
+// The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state
+// (the conversation is `conversation-queries.ts`), New task and Plan (Continue), and the person's actions in the session (Send, edit the
 // proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so its run's hint on the stream
 // refetches them: a message recorded in the conversation sends one. While a turn, an Apply or a commit runs, or the last
 // turn is saved, the session is polled too: its phase sends no hint.
@@ -30,19 +30,6 @@ export function sessionQuery(runId: string, active: boolean) {
     retry: false,
     refetchInterval: ({ state: { data } }) =>
       active && (data?.state !== "waiting" || data.saving) ? SESSION_POLL_MS : false,
-  });
-}
-
-/** The task's whole conversation, across its runs, oldest first. */
-export function conversationQuery(runId: string) {
-  return queryOptions({
-    queryKey: ["runs", "conversation", runId],
-    queryFn: () =>
-      answered(
-        api.GET("/api/v1/runs/{run_id}/conversation", {
-          params: { path: { run_id: runId } },
-        }),
-      ),
   });
 }
 

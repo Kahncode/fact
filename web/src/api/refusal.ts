@@ -96,6 +96,16 @@ export class Refusal extends Error {
   }
 }
 
+/** Whether the API would not give it: it answered 4xx, which asking again will not change. */
+function isRefused(error: Error): boolean {
+  return error instanceof Refusal && error.status >= 400 && error.status < 500;
+}
+
+/** A read's `retry`: a refusal (an unknown key, no access) shows at once, any other failure after three more tries. */
+export function retryUnrefused(failures: number, error: Error): boolean {
+  return !isRefused(error) && failures < 3;
+}
+
 /** The error to throw for a refused request; `what` says what could not be done ("could not load the run"). */
 export function refusal(
   error: unknown,

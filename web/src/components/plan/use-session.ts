@@ -3,13 +3,8 @@ import { useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { runChoicesQuery } from "@/api/chat-choice-queries";
-import {
-  conversationQuery,
-  sessionQuery,
-  useCancelQueued,
-  usePause,
-  useSendMessage,
-} from "@/api/planning-queries";
+import { useConversation } from "@/api/conversation-queries";
+import { sessionQuery, useCancelQueued, usePause, useSendMessage } from "@/api/planning-queries";
 import { runQuery } from "@/api/run-queries";
 import { Refusal } from "@/api/refusal";
 import { isSaid, type StartedChat } from "@/api/started-chats";
@@ -59,7 +54,7 @@ export function useSession(
   const going = runId !== undefined && (run.data?.status ?? status) !== "finished";
   const session = useQuery(sessionQuery(id, going));
   const live = going ? session.data : undefined;
-  const conversation = useQuery({ ...conversationQuery(id), enabled: runId !== undefined });
+  const conversation = useConversation(runId);
   const send = useSendMessage(id);
   // the model picker's: the chat's choices, and the person's pick, which goes with each message from the next on
   const choices = useQuery({ ...runChoicesQuery(id), enabled: going && withChoices });

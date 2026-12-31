@@ -29,9 +29,9 @@ from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,7 @@ router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 Key = Annotated[str, Path(max_length=100)]
+MAX_ID = 2**31 - 1  # an `Integer` column's: Postgres refuses to compare it with more
 FILE_POLICY = (
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     "img-src data: blob:; font-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
@@ -110,15 +111,42 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
 
 
 @router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def conversation(run_id: str, session: Session) -> list[MessageOut]:
-    """Read the run's task's whole conversation, across all its runs, oldest first."""
+async def conversation(
+    run_id: str,
+    session: Session,
+    after: Annotated[int | None, Query(ge=0, le=MAX_ID, description="The highest message id the reader has")] = None,
+    held: Annotated[int, Query(ge=0, description="With `after`: how many messages the reader has")] = 0,
+    held_deleted: Annotated[
+        int, Query(ge=0, description="With `after`: how many of them it has with `files_deleted`")
+    ] = 0,
+) -> list[MessageOut]:
+    """
+    Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.
+
+    The marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher
+    id. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at
+    once may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's
+    files are deleted long after its messages (`held_deleted` differs, and the messages without files are answered
+    again). The reader joins the answer to what it has by id, the answer's message winning.
+    """
     run = await run_or_404(session, run_id)
+    of_task = (TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
     query = (
         select(TaskMessage, Run.files_deleted_at)
         .join(Run, Run.id == TaskMessage.run_id)
-        .where(TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
+        .where(*of_task)
         .order_by(TaskMessage.at, TaskMessage.id)
     )
+    if after is not None:
+        counts = (
+            select(func.count(TaskMessage.id), func.count(Run.files_deleted_at))
+            .join(Run, Run.id == TaskMessage.run_id)
+            .where(*of_task, TaskMessage.id <= after)
+        )
+        recorded, deleted = (await session.execute(counts)).one()
+        if recorded == held:
+            later = TaskMessage.id > after
+            query = query.where(later if deleted == held_deleted else or_(later, Run.files_deleted_at.is_not(None)))
     return [_out(row, deleted_at) for row, deleted_at in (await session.execute(query)).all()]
 
 

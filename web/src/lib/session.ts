@@ -1,4 +1,5 @@
 import { api } from "@/api/client";
+import { claimSavedChats, forgetSavedChats, leaveSavedChats } from "@/lib/chat-store";
 import { turnOffDevice } from "@/lib/notified-device";
 import { supabase } from "@/lib/supabase";
 
@@ -34,8 +35,11 @@ export async function signedIn(): Promise<boolean> {
     return true;
   }
   try {
-    const { response } = await api.GET("/api/v1/auth/session");
+    const { data, response } = await api.GET("/api/v1/auth/session");
     confirmedAt = response.ok ? Date.now() : undefined;
+    // before any page draws: the chats another person left on this browser go, and only this one's are read
+    if (data) claimSavedChats(String(data.user_id ?? data.author));
+    else leaveSavedChats();
     return response.ok;
   } catch {
     return true;
@@ -95,10 +99,11 @@ export function loginPathFor(pathname: string): typeof LOGIN_PATH | typeof ADMIN
   return isAdminPage(pathname) ? ADMIN_LOGIN_PATH : LOGIN_PATH;
 }
 
-/** Notify this device no more, end both sessions, the API's cookie and Supabase's, then go to the login page. */
+/** Notify this device no more, delete the chats saved on it, end both sessions, the API's cookie and Supabase's, then go to the login page. */
 export async function signOut(): Promise<void> {
   confirmedAt = undefined;
   await turnOffDevice().catch(() => undefined); // signing out never waits on it
+  await forgetSavedChats();
   await api.POST("/api/v1/auth/logout");
   await supabase?.auth.signOut();
   window.location.assign(LOGIN_PATH);
