@@ -327,7 +327,7 @@ Any other image of a reply is a link, never loaded.
 
 ### ReadyCards
 
-`chats/ready-cards` (`fx-readies` in the mockup). While fact is in front, a card for each other chat whose turn it is now ([notifications](../spec/notifications.md#while-fact-is-in-front)). They stack 8 px apart over the page, on the popover's surface and shadow: under the header at the right, 360 px wide, or across the top on a narrow window. A card has the `ai` icon, the chat's title in medium weight with its project in Small muted at the right, its state under it in `ink-muted` with its `StatusDot`, and Close; a long title is cut with an ellipsis. A press opens the chat, a swipe to either side dismisses it, and it leaves after 4 seconds unless it is touched or hovered. They are a polite live region and never take the focus.
+`chats/ready-cards` (`fx-readies` in the mockup). While fact is in front, a card for each other chat whose turn it is now ([notifications](../spec/notifications.md#while-fact-is-in-front)). They stack 8 px apart over the page, on the popover's surface and shadow: under the header at the right, 360 px wide, or across the top on a narrow window. A card has the `ai` icon, the chat's title in medium weight with its project in Small muted at the right, its state under it in `ink-muted` with its `StatusDot`, and Close; a long title is cut with an ellipsis. A press opens the chat, a swipe to either side dismisses it, and it leaves after 4 seconds unless it is touched, hovered or holds the keyboard focus. They are a polite live region and never take the focus by themselves.
 
 It is the one thing that shows over the content on a narrow window: it is gone in seconds, and asks for nothing.
 
