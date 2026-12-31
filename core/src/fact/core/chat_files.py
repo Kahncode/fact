@@ -4,8 +4,11 @@ The files a chat's messages show (`docs/spec/chat-files.md`): their record, thei
 A chat's agent writes a file in `CHAT_FILES_DIR` of its workspace, beside the clones, and places it in its reply as a
 markdown image, `![caption](chat-files/<name>)`. The `store_chat_files` activity stores each one a reply names under
 the message's run (`chat_file_key`), and the message keeps a `ChatFile` for each, one that is not shown included.
+
+A picture and a page are known by their name's suffix, a text by its bytes (`TextCheck`), and any other file is a download.
 """
 
+import codecs
 import re
 from pathlib import PurePosixPath
 from urllib.parse import unquote
@@ -19,6 +22,8 @@ CHAT_FILES_DIR = "chat-files"  # beside the clones in the workspace, outside eve
 CHAT_FILE_MAX_BYTES = 20 * 1024 * 1024
 PAGE_TYPE = "text/html"
 SVG_TYPE = "image/svg+xml"
+TEXT_TYPE = "text/plain"  # a UTF-8 text of any format: code, a config, data, a log
+ANY_TYPE = "application/octet-stream"  # any other file: a download
 MEDIA_TYPES = {  # by suffix
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -29,6 +34,7 @@ MEDIA_TYPES = {  # by suffix
     ".html": PAGE_TYPE,
     ".htm": PAGE_TYPE,
 }
+PICTURE_TYPES = frozenset(MEDIA_TYPES.values()) - {PAGE_TYPE, SVG_TYPE}  # whose bytes are no text
 
 # reads a reply as the conversation draws it (CommonMark with GitHub's tables), so both see the same images
 _MARKDOWN = MarkdownIt("commonmark").enable("table")
@@ -37,6 +43,33 @@ _IMAGE = re.compile(
     rf"(?:<{CHAT_FILES_DIR}/[^<>\n]+>|{CHAT_FILES_DIR}/(?:[^\s()<>]|\([^\s()]*\))+)"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
 )
+
+
+class TextCheck:
+    """Whether a file's bytes, given piece by piece, are a UTF-8 text; one with a NUL is not (UTF-16, a binary)."""
+
+    def __init__(self) -> None:
+        self._decoder = codecs.getincrementaldecoder("utf-8")()
+        self._ok = True
+
+    def feed(self, data: bytes) -> None:
+        """Read the next bytes."""
+        self._read(data)
+
+    def is_text(self) -> bool:
+        """Return whether all the bytes read are a text, once the last are given."""
+        self._read(b"", final=True)
+        return self._ok
+
+    def _read(self, data: bytes, *, final: bool = False) -> None:
+        if not self._ok:
+            return
+        try:
+            self._decoder.decode(data, final)
+        except UnicodeDecodeError:
+            self._ok = False
+        else:
+            self._ok = b"\x00" not in data
 
 
 class ChatFile(BaseModel):
@@ -78,7 +111,7 @@ def file_id(reply_id: UUID, name: str) -> str:
 
 
 def media_type(name: str) -> str | None:
-    """Return the media type a file's name says; None when chats show no such format."""
+    """Return the media type of the picture or page a file's name says it is; None for any other file."""
     return MEDIA_TYPES.get(PurePosixPath(name).suffix.lower())
 
 

@@ -16,5 +16,7 @@ declare module "@tanstack/react-router" {
     listBehind?: boolean;
     /** The project the switcher opened this page in: what it carried over that the project lacks falls back. */
     switchedTo?: string;
+    /** How many dialogs, sheets and full-screen files cover the page at this entry (`lib/covers.ts`). */
+    covers?: number;
   }
 }

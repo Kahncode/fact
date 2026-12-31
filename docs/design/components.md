@@ -205,16 +205,16 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 
 ### Dialog
 
-`ui/dialog`. Modal, with `shadow-modal` and `p-6`, on the modal layer over a backdrop. Its title is a Section heading with the close button at its right. Escape and an outside click close it. It is drawn at the document's end (a portal), so it shows whatever holds the button that opened it, a closed sheet included.
+`ui/dialog`. Modal, with `shadow-modal` and `p-6`, on the modal layer over a backdrop. Its title is a Section heading with the close button at its right. Escape, an outside click and [Back](../as-built/web-app.md#back-closes-what-covers-the-page) close it. It is drawn at the document's end (a portal), so it shows whatever holds the button that opened it, a closed sheet included.
 
-`size="full"` takes the whole window, on a phone too, for a [chat's file](components-product.md#chat-file): its title is a bar on `card` that stays in view, and its content has the rest.
+`size="full"` takes the whole window, on a phone too, for a [chat's file](components-product.md#chat-file): a bar on `card` that stays in view holds the button back to what it covers (`back`), its title and its `actions`, and its content has the rest.
 
 ### Sheet
 
 `ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views, a page's other actions, and an open step's tabs, attempts and downloads.
 
 - It rises from the bottom edge, the full width, at most 85% of the window high: the popover fill, a top border, 6 px radius on its top corners, `shadow-modal`, 8 px padding and the phone's bottom safe area under its last row.
-- Modal, on the modal layer over the dialog's backdrop. Escape, a tap on the backdrop and Back's gesture close it (the router's history blocks that one navigation). The focus goes to its current row, else its first, stays inside while it is open, and goes back to what opened it, unless the row picked moved it on (a form, a dialog).
+- Modal, on the modal layer over the dialog's backdrop. Escape, a tap on the backdrop and [Back](../as-built/web-app.md#back-closes-what-covers-the-page) close it. The focus goes to its current row, else its first, stays inside while it is open, and goes back to what opened it, unless the row picked moved it on (a form, a dialog).
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 

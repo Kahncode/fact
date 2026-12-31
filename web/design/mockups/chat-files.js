@@ -76,7 +76,7 @@
   // a text and a file of another format
   const SCRIPT = "group_counts.py";
   const LINES = ['"""Count the runs of each workflow, newest first."""', "", "from collections import Counter", "", "", "def group_counts(runs):", "    counts = Counter(run.workflow for run in runs)", "    return counts.most_common()"];
-  const textReply = () => M.turn(["This is how I would count each group:", text(SCRIPT, LINES.slice(0, 6), { of: LINES.length, to: ["chat", "Text full screen"] }), "And the runs I counted, if you want to check them:", other("runs-by-workflow.csv", "48 KB")], { age: "just now", work: WORK });
+  const textReply = () => M.turn(["This is how I would count each group:", text(SCRIPT, LINES.slice(0, 6), { of: LINES.length, to: ["chat", "Text full screen"] }), "And the runs I counted, if you want to check them:", other("runs-by-workflow.zip", "48 KB")], { age: "just now", work: WORK });
   const streaming = () => M.live("Thinking", "1m 26s", { work: WORK, reply: `<p>${SHOW_PAGE}</p>${uploading(PAGE)}` });
 
   M.shown = shown;
