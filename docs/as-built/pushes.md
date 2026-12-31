@@ -141,7 +141,7 @@ Those two checkpoints refuse nothing: they undo what the step changed outside it
 
 The start heads are read by an activity, not taken from what the run pushed, so a reset never drops the commits of an earlier step whose checkpoint failed. The limit is checked by the checkpoint and not by the agent activity, because a worker stop skips the activity's end while the checkpoint still pushes.
 
-`Interactive(paths=...)` limits each turn of a session the same way.
+`Interactive(paths=...)` limits each turn of a session the same way, and `Interactive(chat_paths=True)` limits a chat's to the planning paths and the home's `.fact/` ([Planning](planning.md#a-fact-change)).
 
 A long wait's checkpoint during a limited step refuses nothing (`undo_outside` in `fact.worker.path_limit`). Each path outside the globs gets back its content at the step's start, or at the newest commit a long wait pushed since, and is removed if it had none. When the step's own commits touch such a path, they are undone first with `git reset --soft`, their other changes kept in the files. The rest is committed and pushed, so no pushed commit holds a path outside the limit. A read-only step gets back everything it changed, as its refusal does, and the work another step left uncommitted before it is pushed.
 

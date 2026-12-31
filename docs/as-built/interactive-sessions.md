@@ -82,7 +82,7 @@ The open questions are kept twice: in the session's state, which its status serv
 
 The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
 
-An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
+An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, a chat's or an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`), and each person's message followed by the names of its files, said not to be in its workspace.
 
 ### Limits and checks
 
@@ -90,7 +90,7 @@ An agent's message holds its reply without what it asked. A new session whose fi
 
 `Interactive(chat_paths=True)` limits a chat's turns to the project's planning paths and to `.fact/**` of its home, in place of `paths`. Its `check` then runs only on a `.fact/` it has not checked yet, and a commit needs both a complete plan and that check passed ([A `.fact/` change](planning.md#a-fact-change)).
 
-`check=`, a declared `Script`, runs after each turn's checkpoint. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete. `commit_label` names the commit to the person.
+`check=`, a declared `Script`, runs after each turn's checkpoint. A commit is then refused until the last check passed, which replaces the agent's word that its work is complete, except with `chat_paths`. `commit_label` names the commit to the person.
 
 A check that failed is the agent's to fix. Its output goes into the agent's notes, wrapped by `untrusted_block` as data, and no `fact` message says it. The session then starts the agent's own turn on it (`fix_message`), without a message of the person: twice at most per message of theirs (`FIXES`, `Session.fixes`). The second asks the reply to say in plain words what is wrong and what the agent needs, since the session waits for the person after it. A message of the person's sent before the fix started goes first, the failure with it, and its fixes start over. Such a turn shows as any other: the agent's reply alone.
 
@@ -115,7 +115,7 @@ The save is the turn's checkpoint, then what it found (paths outside the limit, 
 
 Why a task of the workflow and not a child workflow or a second step: it shares the run's checkpoints component, its path limit and the session's notes, and Temporal already keeps a workflow's tasks durable.
 
-A turn that changed nothing runs no check, and the last result stands. That needs a paths limit (`paths=`) on a writing step: the turn's planning checkpoint returns each clone's head (`CheckpointResult.heads`), and when every head is the one the limit read at the turn's start and no clone holds uncommitted changes, the check is skipped. The first turn's check always runs. Any other turn may have changed something, so its check runs.
+A turn that changed nothing runs no check, and the last result stands. That needs a paths limit (`paths=`) on a writing step: the turn's planning checkpoint returns each clone's head (`CheckpointResult.heads`), and when every head is the one the limit read at the turn's start and no clone holds uncommitted changes, the check is skipped. The first turn's check always runs. Any other turn may have changed something, so its check runs. With `chat_paths`, what the check last ran on decides instead, the first turn included.
 
 ### A message before the first reply
 
@@ -187,7 +187,7 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's [confirmed](projects.md#a-repository-is-confirmed-once) repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's or a chat's on results its own task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
+3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's or a chat's on results its own task's branch (`fact.core.tasks.draft_branch`). A planning draft's [spec branch](planning.md#a-fact-change), left by a commit that did not finish, goes too, and its open PR refuses the discard as the work branch's does. The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
