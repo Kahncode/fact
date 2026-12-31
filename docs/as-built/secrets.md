@@ -44,7 +44,7 @@ A value under 8 characters is skipped, since replacing it would mangle ordinary 
 
 A scan that cannot run, or whose report does not say it completed, raises an error, and what was about to be written is not.
 
-A runner uses the held layer alone, with no subprocess, on each line a harness writes and on the step's result. For a reply streamed in pieces it keeps back an end that could begin a secret, so one written across two pieces is still caught whole.
+A runner uses the held layer alone, with no subprocess, on each line a harness writes, on each line of a step's log and on the step's result, before it goes to Temporal. It looks for every value held then: the runner's, a [chat's token](auth.md#a-chats-token) included, and those the step's command was given. For a reply streamed in pieces it keeps back an end that could begin a secret, so one written across two pieces is still caught whole.
 
 ## Where it runs
 
@@ -58,7 +58,7 @@ A copy on disk keeps the scan incremental: each byte is scanned once though the 
 
 Every other file a runner uploads, such as CI logs and saved sessions, is scrubbed whole. A chat's files are the exception when they are no text to scan: a picture other than an SVG, and a file that is not UTF-8, go up as they are ([files a reply shows](interactive-sessions.md#files-a-reply-shows)). The store does not scan a runner's upload again: it would not know the run's secrets.
 
-The original on the runner's disk is raw, so a step that reuses one scrubs it the same way first: a CI fix's job logs go into the workspace scrubbed, never as they are on disk ([CI and review](ci-and-review.md)).
+The original on the runner's disk was not scanned by betterleaks, and a file a step downloaded is raw, so a step that reuses one scrubs it the same way first: a CI fix's job logs go into the workspace scrubbed, never as they are on disk ([CI and review](ci-and-review.md)).
 
 ### Files the factory writes
 

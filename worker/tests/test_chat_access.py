@@ -7,23 +7,32 @@ The activities are those a runner registers, on the real API but for the token's
 import asyncio
 import gzip
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import httpx
+import pytest
 from agent_env import (
+    DONE,
     Env,
+    FakeHarness,
     env,  # noqa: F401 - fixture
     handle,  # noqa: F401 - fixture
+    result,
 )
-from fact.core.activity_contract import PLACE_CHAT_ACCESS, STORE_CHAT_FILES
+from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, PLACE_CHAT_ACCESS, STORE_CHAT_FILES
 from fact.core.artifacts import run_prefix
 from fact.core.chat_access import CHAT_ACCESS_DIR, CURL_CONFIG, PlaceChatAccessInput
 from fact.core.chat_file_inputs import StoreChatFilesInput
 from fact.core.chat_files import CHAT_FILES_DIR
 from fact.core.gates import SEND_MESSAGE, SessionAck, SessionAction, SessionActionType
+from fact.core.harness_protocol import ToolDenial
 from fact.core.settings import Settings
+from fact.core.types import StepResult
+from fact.sdk import harness as harness_value
 from fact.sdk.chat_access import NO_ACCESS
 from fact.worker.activity_workers import by_zone
 from fact.worker.version_workers import factory_activities
@@ -36,6 +45,7 @@ from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 from test_interactive_early import StoppableTurns
 
@@ -68,6 +78,12 @@ def _files(folder: Path) -> set[Path]:
     return {path for path in folder.rglob("*") if path.is_file()}
 
 
+def _registered(settings: Settings, http: httpx.AsyncClient, env: Env) -> dict[str, Callable[..., Any]]:
+    """Return the workspace activities a runner registers, by name."""
+    activities = by_zone(factory_activities(settings, http, env.runner, None))["workspace"]
+    return {getattr(each, "__temporal_activity_definition").name: each for each in activities}
+
+
 async def test_each_turn_replaces_the_token_beside_the_clones_and_the_runner_scrubs_it(
     env: Env, client: httpx.AsyncClient, app: FastAPI, settings: Settings
 ) -> None:
@@ -75,8 +91,7 @@ async def test_each_turn_replaces_the_token_beside_the_clones_and_the_runner_scr
     config = root / CHAT_ACCESS_DIR / CURL_CONFIG
     before = _files(root)
     async with httpx.AsyncClient(transport=Api(app), base_url="http://test", headers=client.headers) as http:
-        registered = by_zone(factory_activities(settings, http, env.runner, None))["workspace"]
-        named = {getattr(each, "__temporal_activity_definition").name: each for each in registered}
+        named = _registered(settings, http, env)
 
         async def place(user_id: int | None) -> str:
             spec = PlaceChatAccessInput(run_id=run_id, handle=env.handle, user_id=user_id)
@@ -96,6 +111,43 @@ async def test_each_turn_replaces_the_token_beside_the_clones_and_the_runner_scr
         await ActivityEnvironment().run(named[STORE_CHAT_FILES], store)
     (stored,) = _files(app.state.artifacts.path_for(run_prefix(run_id)) / "chat")
     assert gzip.decompress(stored.read_bytes()).decode() == "it is [scrubbed] and [scrubbed]\n"
+
+
+async def test_an_agent_that_quotes_its_token_returns_and_logs_none_of_it(
+    env: Env, client: httpx.AsyncClient, app: FastAPI, settings: Settings
+) -> None:
+    token = TOKENS[ADA]
+    quoted = f"my header is Bearer {token}"
+    # the log cuts a refused call's input at 500 characters: here in the middle of the token
+    denial = ToolDenial(tool_name="Bash", tool_input={"command": "x" * 475 + token})
+    leaks = {"final_message": quoted, "detail": quoted, "denials": (denial,)}
+    answered = FakeHarness(result(answer={**DONE, "summary": quoted, "notes": [quoted]}, **leaks))
+    interrupted = FakeHarness(result("interrupted", answer=None, **leaks))
+    async with httpx.AsyncClient(transport=Api(app), base_url="http://test", headers=client.headers) as http:
+        named = _registered(settings, http, env)
+        place = PlaceChatAccessInput(run_id=env.handle.run_id, handle=env.handle, user_id=ADA)
+        await ActivityEnvironment().run(named[PLACE_CHAT_ACCESS], place)
+
+        async def turn(fake: FakeHarness, attempt: int) -> StepResult:
+            fake.folder = env.tmp_path / str(attempt)
+            fake.folder.mkdir()
+            spec = env.input(attempt=attempt, harness=harness_value(command=fake.argv(), model="any"))
+            return await ActivityEnvironment().run(named[AGENT_STEP], spec)
+
+        got = await turn(answered, 1)
+        with pytest.raises(ApplicationError) as failed:
+            await turn(interrupted, 2)
+
+    assert token not in got.model_dump_json()
+    clean = "my header is Bearer [scrubbed]"
+    assert (got.final_message, got.summary, got.outputs["notes"]) == (clean, clean, [clean])
+    assert failed.value.type == AGENT_INTERRUPTED
+    assert token not in str(failed.value)
+    steps = settings.data_dir / "step-logs" / env.handle.run_id / "implement"
+    first, second = [(steps / attempt / "output.log").read_text(encoding="utf-8") for attempt in ("1", "2")]
+    assert "permission denied: Bash" in first
+    assert "was interrupted" in second
+    assert token[:8] not in first + second
 
 
 class Placing:

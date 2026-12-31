@@ -75,15 +75,16 @@ class StepContext:
         self.live_output: LiveOutput | None = None  # what `live` runs; a final upload retires its key from it
         self.scrubbed: list[ScrubbedField] = []  # what the GitHub client scrubbed from the step's posts
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
-        # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
+        # the secrets the step's command was given (`fact.worker.secrets`), scrubbed beside the runner's (`held_now`)
         self.held: Held = {}
         self.runtime = StepRuntime()  # what ran behind an agent step's harness, or the model a script called
 
     def scrub(self, text: str) -> str:
-        return scrub_held(text, self.held)
+        """Return `text` without any secret held now, for what leaves the step: its log, transcripts and result."""
+        return scrub_held(text, self.held_now())
 
     def held_now(self) -> Held:
-        """Return every exact secret scrubbed from the step's outputs: the runner's now, and its command's."""
+        """Return every exact secret scrubbed from the step: the runner's now (a chat's token), and its command's."""
         return {**self._reporter.held(), **self.held}
 
     def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
@@ -97,7 +98,7 @@ class StepContext:
         return value
 
     def log(self, line: str) -> None:
-        """Append a line to the step's local `output.log`, scrubbed of the secrets its command was given."""
+        """Append a line to the step's local `output.log`, scrubbed of the secrets held now."""
         self._log_file.write(self.scrub(line.rstrip("\n")) + "\n")
 
     async def attach(self, name: str, path: Path) -> str:
@@ -152,7 +153,7 @@ class StepContext:
         outputs: dict[str, Any] | None = None,
         usage: Usage | None = None,
     ) -> None:
-        """Record the outcome, scrubbed of its command's secrets; without `usage`, with what was reported so far."""
+        """Record the outcome, scrubbed of the secrets held now; without `usage`, with what was reported so far."""
         self.result = StepResult(
             outcome=outcome,
             summary=limit_text(self.scrub(summary), SUMMARY_MAX_BYTES),
@@ -162,6 +163,7 @@ class StepContext:
 
     def warn(self, warning: str) -> None:
         """Log `warning` and add it to the outputs of the result the step finished with (`outputs.warning`)."""
+        warning = self.scrub(warning)
         self.log(warning)
         if self.result is not None:
             earlier = self.result.outputs.get("warning")

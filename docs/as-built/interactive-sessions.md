@@ -77,7 +77,7 @@ A person's PNG, JPEG, GIF or WebP is served as itself, and a text, a page and an
 
 A chat's agent reads its project through fact's API, as the person whose message the turn answers ([what a chat may do in fact](../spec/chat-access.md)). Today it only reads, and only the chat's own project.
 
-Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](auth.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber).
+Before each turn, `ChatAccess.place` (`sdk/src/fact/sdk/chat_access.py`) runs `place_chat_access` where the workspace is. The activity asks the API for that person's [token](auth.md#a-chats-token) and writes `fact-api/curl.conf` at the workspace's root, beside the clones and in none of them: a curl config file with the authorization header, over the one before. The workflow carries the person's id alone (`SessionAction.user_id`, `QueuedMessage.user_id`, `RunInput.started_by_user`), so the token is in no Temporal payload. The runner holds each value it was given and [scrubs it](secrets.md#the-scrubber) from the turn's log, transcripts and result, so a reply that quotes it reaches neither Temporal nor the conversation.
 
 When several people write before the first reply, the turn that answers them all uses the last one's token.
 
