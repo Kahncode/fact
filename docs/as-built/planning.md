@@ -7,6 +7,7 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 | Route | What it does |
 | --- | --- |
 | `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
+| `GET /projects/{project}/chat-about` | The name of one thing a new chat may be about (`subject`, `ref`) |
 | `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it |
 
 Both run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
@@ -24,6 +25,8 @@ An issue labelled `fact:idea` alone is not ready, so the scheduler does not star
 New task has no tracker task to work on, so the session gets one of its own: the internal task `fact:<project>/plan-<n>`. The person's first message is its body, and that message's first line its title. With [files](interactive-sessions.md#files-a-person-attaches), it is also the run's first message, since a body holds none, and files sent without text give the title their names. The number is one past the highest ever used, runs included, and is never reused.
 
 A session task never queues, and only a planning start may run it.
+
+**What it is about.** A chat opened over a page names one thing of the project in `about`: a task, a run, a step, a comparison, an experiment or a benchmark task (`fact.api.chat_about`). One the project does not have is a 404. The session task keeps the reference (`tasks.chat_about`), and each of its runs gets what the thing is and its state then in `RunInput.opening_context` (`fact.api.chat_about_context`), what others wrote as untrusted data. The thing's own task is not held: the scheduler may start it while the chat goes.
 
 | Its run | What happens to the session task |
 | --- | --- |
