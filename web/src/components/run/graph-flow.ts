@@ -40,11 +40,15 @@ const FAILURE_SIZE = { width: 84, height: 16 }; // "Failed 100%"
 const UNTAKEN = "var(--graph-untaken)";
 const TAKEN = "var(--graph-taken)";
 
-function styleOf({ route, count }: GraphEdge, hot: boolean, reached: boolean, ran: boolean) {
+function styleOf({ route, count }: GraphEdge, hot: boolean, ran: boolean) {
   if (route === "next") return { stroke: count ? TAKEN : UNTAKEN, strokeWidth: count ? 2.4 : 2 };
-  if (route === "stem")
-    return { stroke: reached ? TAKEN : UNTAKEN, strokeWidth: reached ? 2 : 1.25 };
   return { stroke: ran ? TAKEN : UNTAKEN, strokeWidth: hot || route === "jump" ? 2.4 : 1.4 };
+}
+
+/** Into a chip: an arrow once taken, a dashed line with no head until then. */
+function stemStyle(taken: boolean, run: boolean) {
+  if (!taken) return { stroke: UNTAKEN, strokeWidth: 1.4, strokeDasharray: "4 4" };
+  return { stroke: run ? TAKEN : UNTAKEN, strokeWidth: 1.4 };
 }
 
 const BETWEEN = {
@@ -72,15 +76,23 @@ const shareOf = ({ stage, under = "" }: GraphNode, options: FlowOptions) =>
 
 export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): Edge[] {
   const label = labels(graph);
-  const reached = new Set(
-    graph.nodes.filter((node) => node.attempts.length > 0).map((node) => node.id),
+  const taken = new Set(
+    graph.nodes
+      .filter((node) => (options.run ? node.attempts.length > 0 : shareOf(node, options)))
+      .map((node) => node.id),
   );
+  const untakenStem = ({ route, target }: GraphEdge) => route === "stem" && !taken.has(target);
   // without a run, a chip's way back shows only when brought out; a failed stage's always does, beside its label
   return graph.edges
     .filter((edge) => options.run || edge.route !== "back" || isHot(edge, options.hot))
+    // chips under one stage share their stem's way down: a taken one is drawn over the dashed ones
+    .sort((a, b) => Number(untakenStem(b)) - Number(untakenStem(a)))
     .map((edge) => {
       const hot = isHot(edge, options.hot);
-      const style = styleOf(edge, hot, reached.has(edge.target), options.run || hot);
+      const style =
+        edge.route === "stem"
+          ? stemStyle(taken.has(edge.target), options.run)
+          : styleOf(edge, hot, options.run || hot);
       const arrow = {
         type: MarkerType.ArrowClosed,
         color: style.stroke,
@@ -98,8 +110,7 @@ export function flowEdges(graph: Graph, placed: Placed, options: FlowOptions): E
         data: { path: placed.paths.get(edge.id) },
         ...(edge.count > 0 && { className: "taken" }),
         style,
-        ...(edge.route !== "stem" && { markerEnd: arrow }),
-        ...(edge.returned && { markerStart: arrow }),
+        ...(!untakenStem(edge) && { markerEnd: arrow }),
         focusable: false,
         ariaLabel: `${label.get(edge.source) ?? edge.source} ${BETWEEN[edge.route]} ${label.get(edge.target) ?? edge.target}`,
       };

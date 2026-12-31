@@ -11,8 +11,8 @@ type Move = Schemas["StageMove"];
 
 /**
  * `next` along the main path, `stem` from a stage to a node hanging under it, `jump` a move ahead over
- * stages of the main path, `loop` a failed stage's way back, `back` any other move to an earlier stage, or to or from one
- * the manifest does not list.
+ * stages of the main path, `loop` a failed stage's way back, `back` any other move to an earlier stage or to the one a
+ * node hangs under, or to or from one the manifest does not list.
  */
 export type EdgeRoute = "next" | "stem" | "jump" | "loop" | "back";
 
@@ -27,8 +27,6 @@ export interface GraphEdge {
   count: number;
   /** A move back: the nodes that ran again because of it. */
   again: string[];
-  /** A stem: the run came back up it, to the stage the node hangs under. */
-  returned?: boolean;
 }
 
 /** The main-path stage each alternative path hangs under. */
@@ -139,15 +137,10 @@ export function edgesOf(
   // a run that asked goes on from the stage that asked
   const asking = new Set(nodes.filter((node) => boxed.has(node.stage)).map((node) => node.id));
   const ran = from.ran.filter((id) => !asking.has(id));
-  const stemOf = new Map(stems.map((stem) => [stem.target, stem]));
+  const hanging = new Set(stems.map((stem) => stem.target));
   const others: GraphEdge[] = [];
   for (const { source, target, count } of countMoves(ran)) {
-    if (stemOf.has(target)) continue; // its stem is the way to it
-    const stem = stemOf.get(source);
-    if (stem?.source === target) {
-      stem.returned = true;
-      continue;
-    }
+    if (hanging.has(target)) continue; // its stem is the way to it
     const id = `${source}->${target}`;
     const [start, end] = [along(source), along(target)];
     const ahead = start !== undefined && end !== undefined && end > start;

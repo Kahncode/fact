@@ -25,7 +25,7 @@ export function ChipNodeView({ data }: NodeProps<ChipNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} id="in" className="opacity-0" />
-      <Handle type="source" position={Position.Left} id="out" className="opacity-0" />
+      <Handle type="source" position={Position.Right} id="out" className="opacity-0" />
       <NodeButton data={data} className={look} also={backTo && `back to ${backTo}`}>
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate", taken && "font-medium text-foreground")}>
