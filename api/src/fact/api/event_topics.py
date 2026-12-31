@@ -24,6 +24,7 @@ class ChangeType(StrEnum):
     NOTIFICATION = "notification"
     PROJECT = "project"
     TASK = "task"  # its row in the task mirror, `id` its key: what a list or its page shows of it changed
+    CHAT = "chat"  # its agent or fact said something in it, `id` its run: a card where the person uses fact
 
 
 class ChangeEvent(BaseModel):
@@ -47,7 +48,7 @@ class Topic(BaseModel, frozen=True):
     - `run:<id>`: that run and its steps (its notifications come with `notifications`).
     - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
       row shows its current stage and cost, which its steps change).
-    - `notifications`: every notification hint and nothing else, for the shell's badge on any page.
+    - `notifications`: every notification hint and chat reply, and nothing else, for what the shell shows on any page.
 
     A person hears only of their own projects whatever the topic (`Scope`, from `listed`).
     """
@@ -72,7 +73,7 @@ class Topic(BaseModel, frozen=True):
             case "run":
                 return change.type in {ChangeType.RUN, ChangeType.STEP} and change.run == self.value
             case "notifications":
-                return change.type == ChangeType.NOTIFICATION
+                return change.type in {ChangeType.NOTIFICATION, ChangeType.CHAT}
             case _:
                 return True
 

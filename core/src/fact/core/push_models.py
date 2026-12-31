@@ -13,8 +13,9 @@ class PushDevice(Base):
     A browser a person turned **Notify this device** on in: its push subscription, and what it was last sent.
 
     `known` holds the keys of what waits (`fact.api.push.waiting.Waiting.key`) this device needs no alert for any more,
-    sent or deliberately not; `shown` those its one notification holds, empty when it holds none. `version` goes up
-    with each change of either, so of two deliveries at once only one sends.
+    sent or deliberately not; `shown` those its notifications hold, one for the chats and one for everything else
+    (`fact.api.push.decision.group_of`), none for a group that has no notification. `version` goes up with each change of
+    either, so of two deliveries at once only one sends.
     """
 
     __tablename__ = "push_devices"
@@ -24,6 +25,9 @@ class PushDevice(Base):
     endpoint: Mapped[str] = mapped_column(Text, unique=True)  # the push service's address for this browser
     p256dh: Mapped[str] = mapped_column(String(200))  # the browser's public key, base64url
     auth_secret: Mapped[str] = mapped_column(String(100))  # what its messages are encrypted with, base64url
+    browser: Mapped[str | None] = mapped_column(
+        String(64)
+    )  # the browser's own id (`LastUse`), None before its next visit
     known: Mapped[list[str]] = mapped_column(JSON, default=list)
     shown: Mapped[list[str]] = mapped_column(JSON, default=list)
     version: Mapped[int] = mapped_column(Integer, default=0)
@@ -56,3 +60,13 @@ class OpenView(Base):
     chat_run_id: Mapped[str | None] = mapped_column(String(64))  # the run of the chat it shows
     in_use: Mapped[bool] = mapped_column(Boolean)  # the person used the tab in the last moments
     seen_at: Mapped[datetime] = _ts(nullable=False)
+
+
+class LastUse(Base):
+    """The browser a person last used fact in, notified or not: a device of theirs there is notified first."""
+
+    __tablename__ = "last_uses"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    browser: Mapped[str] = mapped_column(String(64))  # the browser's own id, which it makes and keeps
+    used_at: Mapped[datetime] = _ts(nullable=False)

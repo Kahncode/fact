@@ -61,6 +61,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `push_devices` | The browsers people are notified on: each one's push subscription, and what it was last sent ([On a device](gates-and-notifications.md#on-a-device)). |
 | `push_checks` | When to look again at what waits on whom. A check done is deleted. |
 | `open_views` | What each open tab shows, by its last word. |
+| `last_uses` | The browser each person last used fact in, whose device is notified first. |
 | `lost_runs` | Runs open here whose workflow is gone from Temporal, the run started instead, if any, and why none was. A lost run is restarted at most once. |
 | `github_dispatches` | The GitHub Actions run fact dispatched for a run. |
 

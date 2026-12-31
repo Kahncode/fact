@@ -1,4 +1,4 @@
-"""The one notification a person's devices hold (`docs/spec/notifications.md`, On a device): what is sent, when, to whom."""
+"""The notifications a person's devices hold (`docs/spec/notifications.md`, On a device): what is sent, when, to whom."""
 
 # ruff: noqa: F811 - fixtures imported from push_env by name
 
@@ -13,8 +13,9 @@ from fact.core.push_models import PushCheck, PushDevice
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from planning_env import FakeTemporal, new_task, planning_app
+from planning_env import FakeTemporal, planning_app
 from push_env import (  # noqa: F401 - fixtures
+    SAID,
     VIEW,
     PushService,
     ada,
@@ -24,10 +25,13 @@ from push_env import (  # noqa: F401 - fixtures
     notify,
     resolve,
     roles_count,
+    say,
     service,
     settings,
     signed_in,
+    start_chat,
     turn_on,
+    use,
 )
 from run_start_env import finish
 from sqlalchemy import func, select
@@ -42,20 +46,7 @@ PAUSES = {"pool_paused:acme:acme/docker:pool_reserve": "warning", "pool_paused:a
 PAUSES |= {"budget_reached:acme": "warning", "project_paused:acme": "info"}
 
 
-async def _say(client: AsyncClient, run_id: str, key: str, author_type: str, author: str) -> None:
-    body = {"author_type": author_type, "author": author, "source": "session", "body": key}
-    said = await client.put(f"/api/v1/runs/{run_id}/messages/{key}", json={**body, "at": "2026-12-01T09:00:00Z"})
-    assert said.status_code == HTTPStatus.OK, said.text
-
-
-async def _chat(client: AsyncClient) -> tuple[str, str]:
-    """Start a chat Ada wrote in; return its run and task key."""
-    started = await new_task(client, "Export runs")
-    await _say(client, started["run"]["run_id"], "m1", "person", "ada")
-    return started["run"]["run_id"], started["key"]
-
-
-async def test_two_things_waiting_are_one_notification_brought_back_to_one_then_closed_without_an_alert(
+async def test_an_item_is_a_notification_of_its_group_lowered_then_closed_without_an_alert(
     app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
 ) -> None:
     await turn_on(service, ada, "laptop")
@@ -63,20 +54,48 @@ async def test_two_things_waiting_are_one_notification_brought_back_to_one_then_
     await deliver(app.state)
     assert service.take() == []  # it has not waited a minute
     await after_a_minute(app)
-    asks = f"{PROJECT}: implement asks: Which name?"
-    alone = {"count": 1, "title": "Pick a name", "body": asks, "url": f"/projects/{PROJECT}/inbox?item={gate}"}
+    page = f"/projects/{PROJECT}/inbox?item={gate}"
+    alone = {"group": "tasks", "count": 1, "title": "Pick a name", "body": PROJECT, "url": page}
     assert service.take() == [("laptop", {**alone, "alert": True})]
 
-    held = await notify(client, "task_held", "Task held")
+    held = await notify(client, "task_held", "Task held", body="error: exit code 1")
     await after_a_minute(app)
-    both = {"count": 2, "title": "fact: 2 need you", "body": "Task held\nPick a name", "url": "/", "alert": True}
-    assert service.take() == [("laptop", both)]
+    both = {"group": "tasks", "count": 2, "title": "2 tasks need you", "body": "Task held\nPick a name"}
+    assert service.take() == [("laptop", {**both, "url": "/inbox", "alert": True})]
 
     await resolve(app, held)
     assert service.take() == [("laptop", {**alone, "alert": False})]
     await resolve(app, gate)
     ((_, closed),) = service.take()
-    assert (closed["count"], closed["alert"]) == (0, False)
+    assert (closed["group"], closed["count"], closed["alert"]) == ("tasks", 0, False)
+
+
+async def test_chats_and_gates_are_two_notifications_each_lowered_and_closed_alone(
+    app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
+) -> None:
+    await turn_on(service, ada, "phone")
+    gates = [await notify(client, "gate_waiting", title, body="Which name?") for title in ("Gate one", "Gate two")]
+    chats = [(await start_chat(client, title))[0] for title in ("Export runs", "Import runs")]
+    for run_id in chats:
+        await say(client, run_id, "m2")
+    await after_a_minute(app)
+    sent = service.take()
+    held = {message["group"]: message for _, message in sent}  # the device's notifications: one per group
+    assert {group: (each["count"], each["title"], each["url"]) for group, each in held.items()} == {
+        "chats": (2, "2 chats need you", "/chats"),
+        "tasks": (2, "2 tasks need you", "/inbox"),
+    }
+    assert held["chats"]["body"] == "Import runs: your turn\nExport runs: your turn"
+    assert not any(SAID in str(message) or "Which name" in str(message) for _, message in sent)
+
+    await say(client, chats[0], "m3", "person", "ada")
+    ((_, lowered),) = service.take()
+    assert (lowered["title"], lowered["count"], lowered["alert"]) == ("Import runs: your turn", 1, False)
+    await say(client, chats[1], "m3", "person", "ada")
+    ((_, closed),) = service.take()
+    assert (closed["group"], closed["count"], closed["alert"]) == ("chats", 0, False)
+    await resolve(app, *gates)
+    assert [(each["group"], each["count"]) for _, each in service.take()] == [("tasks", 0)]
 
 
 async def test_only_what_waits_on_a_person_is_sent(
@@ -134,7 +153,7 @@ async def test_an_item_handled_within_the_minute_or_met_while_the_person_uses_fa
     await after_a_minute(app)
     assert service.take() == []
 
-    await ada.put(VIEW, json={"in_use": True})  # on another device
+    await use(ada, "desk")
     await notify(client, "gate_waiting", "Seen at the desk")
     await after_a_minute(app)
     assert service.take() == []
@@ -146,30 +165,32 @@ async def test_an_item_handled_within_the_minute_or_met_while_the_person_uses_fa
     assert (sent["count"], sent["alert"]) == (2, True)  # what they saw still waits
 
 
-async def test_a_chats_reply_is_sent_at_once_unless_the_chat_is_in_view(
+async def test_a_chats_reply_is_sent_at_once_unless_fact_is_in_use_or_the_chat_in_view(
     app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
 ) -> None:
     await turn_on(service, ada, "phone")
     async with await signed_in(app, "grace", {PROJECT: "member"}) as grace:  # she wrote in no chat
         await turn_on(service, grace, "tablet")
-    run_id, key = await _chat(client)
+    run_id, key = await start_chat(client)
 
-    await ada.put(VIEW, json={"in_use": True, "chat_run_id": "another"})  # she uses fact, on another page
-    await _say(client, run_id, "m2", "agent", "Plan")
+    await say(client, run_id, "m2")
     ((browser, sent),) = service.take()
-    assert (browser, sent["count"], sent["alert"]) == ("phone", 1, True)
+    assert (browser, sent["title"], sent["body"], sent["alert"]) == ("phone", "Export runs: your turn", PROJECT, True)
     assert sent["url"] == f"/projects/{PROJECT}/chats/{key.replace(':', '%3A').replace('/', '%2F').replace('#', '%23')}"
 
-    await _say(client, run_id, "m3", "person", "ada")
+    await say(client, run_id, "m3", "person", "ada")
     ((_, closed),) = service.take()
     assert closed["count"] == 0  # answered: it waits no more
 
-    await ada.put(VIEW, json={"in_use": False, "chat_run_id": run_id})
-    await _say(client, run_id, "m4", "agent", "Plan")
-    assert service.take() == []
-
+    await use(ada, "desk", "another")
+    await say(client, run_id, "m4")
+    await use(ada, "desk", run_id, used_s_ago=600)  # nobody touches it, and the chat is in view
+    await say(client, run_id, "m5")
     await ada.delete(VIEW)
-    await _say(client, run_id, "m5", "agent", "Plan")
+    await after_a_minute(app, 6)
+    assert service.take() == []  # nor later
+
+    await say(client, run_id, "m6")
     assert len(service.take()) == 1
     await finish(client, run_id)
     await deliver(app.state)

@@ -43,6 +43,8 @@ export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
       return third === "one" ? "open" : "list";
     case "notifications":
       return "count";
+    case "ready-chats":
+      return "chat";
     case "projects":
       return WATCHED.has(third) ? "open" : "list";
     case "insights":
@@ -169,5 +171,7 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       return root === "notifications";
     case "project":
       return root === "projects";
+    case "chat":
+      return root === "ready-chats";
   }
 }

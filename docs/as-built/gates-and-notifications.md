@@ -156,11 +156,15 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 ## On a device
 
-A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
+A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds two notifications at most of what waits on them: one for the chats, one for everything else. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
 
-**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `push_checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last. All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `push_checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last (`waiting_chats`). All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
 
 A project's problems are one thing, as on Home: the most severe one's headline, opening the project. The device remembers each of them, so a new one alerts again and one that passes does not.
+
+**What a chat asks** (your turn, ready to commit, ready for PR) only its workflow knows, so a delivery asks it before it decides (`chat_states.reply_state`). A reply is recorded before its turn ends, so a plan its agent called complete already reads ready to commit. An AI edit reads your turn until its check passed, as nothing knows sooner. A chat that goes on by itself after its reply, such as while it commits, waits on no one.
+
+No reply, question or error is read for a notification: a title says which thing waits, and for what.
 
 No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_open`.
 
@@ -171,17 +175,21 @@ No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_ope
 
 Why the foreman: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
 
-**What a device is sent** compares what waits with the device's row (`decision.decide`):
+**What a device is sent** compares what waits with the device's row (`decision.decide`), for each group alone. The group of a thing is told by its key: a chat's starts with `chat:`.
 
-- `known` is what it needs no alert for any more, and `shown` what its notification counts.
-- Something new alerts, with everything that waits. An item counts as new only once it waited a minute.
-- Something new the person has before them (the chat in view, or fact in use for any other item) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
+- `known` is what it needs no alert for any more, and `shown` what its notifications count.
+- Something new alerts, with everything of its group that waits. An item counts as new only once it waited a minute.
+- Something new the person has before them (fact in use, or the chat in view) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
 - What waits already when a browser is turned on is `known` from the start: the person is looking at fact.
-- When something shown is dealt with, the notification is updated without an alert, or closed at zero.
+- When something shown is dealt with, its group's notification is updated without an alert, or closed at zero.
+
+**Which device first.** `last_uses` holds the browser each person last used fact in, by an id the browser makes and keeps, and a device's row holds its browser's. That device is decided as above, and the person's others 5 minutes later (`decision.OTHERS_WAIT`). That moment is a `push_checks` row of the person (`delivery._look_again`), so a restart of the API loses none. When no device of theirs has that browser, all are decided at once.
+
+**The cards** are `GET /account/ready-chats`: the same chats, each with whether it shows a card in the browser that asks. It does while the person uses fact, last in that browser, with the chat in view nowhere: exactly when no device is notified of it. A reply publishes a `chat` hint on `/stream`, which the `notifications` topic carries to every page. The page's side is in [web-app.md](web-app.md#the-cards-of-chats-that-are-ready).
 
 **What is in view** is what each tab last said (`open_views`, `web/src/lib/in-view.ts`). A tab sends one word at a time, only its latest, because two requests at once could be stored in either order and an opened chat be taken as not in view.
 
-**Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts the state back. When the push service was out of reach or busy (429, 5xx), it also asks for a check later, 1 minute after the first failure and up to an hour apart; any other refusal waits for the person's next check. A subscription the push service says is gone (404, 410) is deleted. No failure reaches the request that caused it.
+**Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts its group's state back. When the push service was out of reach or busy (429, 5xx), it also asks for a check later, 1 minute after the first failure and up to an hour apart; any other refusal waits for the person's next check. A subscription the push service says is gone (404, 410) is deleted, and the person's other devices are looked at again at once. No failure reaches the request that caused it.
 
 **Web Push** (`web_push.py`) is the standard one: the message encrypted for the browser (RFC 8291), the request signed with the factory's key pair (VAPID). The pair is derived from the secret that signs sessions, with a label of its own, and is never stored or logged. A factory with no such secret notifies no device. Only the push services of the known browsers are accepted as an endpoint (Google, Mozilla, Apple, Microsoft). Why: the API posts to that address, so a free choice would let a person make it call anything.
 

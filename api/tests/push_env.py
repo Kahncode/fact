@@ -17,19 +17,34 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fact.api.push.delivery import deliver
 from fact.api.push.web_push import b64url, unb64url
+from fact.core.conversation_models import TaskMessage
+from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project
 from fact.core.push_models import PushCheck
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
-from planning_env import FakeTemporal, planner_settings, planning_app
+from planning_env import FakeTemporal, new_task, planner_settings, planning_app
 from sqlalchemy import select, update
 from task_repo import PROJECT
 
 DEVICES = "/api/v1/account/devices"
 VIEW = "/api/v1/account/views/tab-00000001"
 AUTH = b"0123456789abcdef"
+SAID = "What an agent said, which no notification quotes"
+
+
+def browser_id(name: str) -> str:
+    """Return the id the browser `name` made for itself."""
+    return f"browser-{name}"
+
+
+async def use(client: AsyncClient, browser: str, chat_run_id: str | None = None, *, used_s_ago: float = 0) -> None:
+    """Say that the person has fact before them in `browser`, a chat in view maybe, as its one tab does."""
+    word = {"browser": browser_id(browser), "chat_run_id": chat_run_id, "used_s_ago": used_s_ago}
+    said = await client.put(VIEW, json=word)
+    assert said.status_code == HTTPStatus.NO_CONTENT, said.text
 
 
 def _hkdf(secret: bytes, salt: bytes, info: bytes, length: int) -> bytes:
@@ -49,9 +64,10 @@ class Browser:
         return self.key.public_key().public_bytes(serialization.Encoding.X962, point)
 
     @property
-    def body(self) -> dict[str, dict[str, str]]:
+    def body(self) -> dict:
         endpoint = f"https://fcm.googleapis.com/fcm/send/{self.name}"
-        return {"credentials": {"endpoint": endpoint, "p256dh": b64url(self.point), "auth_secret": b64url(AUTH)}}
+        credentials = {"endpoint": endpoint, "p256dh": b64url(self.point), "auth_secret": b64url(AUTH)}
+        return {"credentials": credentials, "browser": browser_id(self.name)}
 
     def read(self, sent: bytes) -> dict:
         """Decrypt a message as the browser does (RFC 8291)."""
@@ -123,15 +139,32 @@ async def notify(client: AsyncClient, notification_type: str, title: str, **more
     return created.json()["id"]
 
 
-async def after_a_minute(app: FastAPI) -> None:
-    """Do what is due once a minute passed since what happened: its moments are moved back instead of waiting."""
+async def after_a_minute(app: FastAPI, minutes: float = 1) -> None:
+    """Do what is due once `minutes` passed since what happened: its moments are moved back instead of waiting."""
+    past = timedelta(minutes=minutes)
     async with app.state.sessions() as session, session.begin():
         for item in await session.scalars(select(Notification)):
-            item.created_at -= timedelta(minutes=1)
-    async with app.state.sessions() as session, session.begin():
+            item.created_at -= past
+        for message in await session.scalars(select(TaskMessage)):
+            message.at -= past
+    async with app.state.sessions() as session, session.begin():  # apart: the first asks for checks of its own
         for check in await session.scalars(select(PushCheck)):
-            check.due_at -= timedelta(minutes=1)
+            check.due_at -= past
     await deliver(app.state)
+
+
+async def say(client: AsyncClient, run_id: str, key: str, author_type: str = "agent", author: str = "Plan") -> None:
+    """Record a message of a chat, said now."""
+    body = {"author_type": author_type, "author": author, "source": "session", "body": SAID, "at": utcnow().isoformat()}
+    said = await client.put(f"/api/v1/runs/{run_id}/messages/{key}", json=body)
+    assert said.status_code == HTTPStatus.OK, said.text
+
+
+async def start_chat(client: AsyncClient, title: str = "Export runs") -> tuple[str, str]:
+    """Start a chat Ada wrote in; return its run and task key."""
+    started = await new_task(client, title)
+    await say(client, started["run"]["run_id"], "m1", "person", "ada")
+    return started["run"]["run_id"], started["key"]
 
 
 async def resolve(app: FastAPI, *ids: int) -> None:

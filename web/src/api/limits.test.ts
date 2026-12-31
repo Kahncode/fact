@@ -91,6 +91,8 @@ const NOT_TYPED = new Set([
   "StepUpdate.harness_version", // the worker's
   "StepUpdate.served_model",
   "VersionRepositories-Input.config_version", // a runner's, with the version it loaded
+  "DeviceIn.browser", // the browser makes it
+  "ViewIn.browser",
   "ViewIn.chat_run_id", // the open chat's run
   "fact__api__run_schemas__OutputIn.state", // the worker's
   "MessageIn.choice", // the model picker's pick, never typed

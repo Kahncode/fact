@@ -15,19 +15,21 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 Only the workflow knows what its session does, so `read_statuses` asks it, for the open runs where the agent or fact spoke
 last alone. A chat going on by itself (`WORKING`) whose run is paused (`fact.api.run_holds.paused_runs`) is `paused`;
 one that waits on the person stays so.
+
+`reply_state` says what a reply asks of the person as it is recorded, for their devices and the cards of fact in front
+(`fact.api.push`), who hear of it before the session waits again.
 """
 
 import asyncio
 from typing import Any
 
-from fact.api.chat_schemas import ChatState
-from fact.api.temporal import run_client
+from fact.api.chat_schemas import ChatState, ReadyState
+from fact.api.temporal import TemporalConnection, run_client
 from fact.core.enums import RunOutcome, RunStatus
-from fact.core.gates import STATUS, SessionState, WorkflowStatus
+from fact.core.gates import STATUS, SessionPhase, SessionState, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.tasks import opens_own_pr
-from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import WorkflowHandle
 
@@ -37,12 +39,14 @@ STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `
 WORKING: frozenset[ChatState] = frozenset({"answering", "committing_plan", "opening_pr", "saving_draft"})
 
 
-async def read_statuses(request: Request, session: AsyncSession, runs: list[Run]) -> dict[str, WorkflowStatus]:
+async def read_statuses(
+    temporal: TemporalConnection, session: AsyncSession, runs: list[Run]
+) -> dict[str, WorkflowStatus]:
     """Return the workflow status of each of `runs`, by run id, asked at once; one that cannot be read is left out."""
     handles = []
     for run in runs:
         try:
-            client = await run_client(request.app.state.temporal, session, run)
+            client = await run_client(temporal, session, run)
         except Exception as exc:  # noqa: BLE001 - Temporal out of reach: the chat reads `your_turn`
             log.debug("chat_status_unreachable", run_id=run.id, error=str(exc))
             continue
@@ -85,3 +89,36 @@ def chat_state(run: Run, status: WorkflowStatus | None, *, agent_spoke: bool) ->
     if run.status == RunStatus.FINISHED:
         return "in_review" if own_pr and run.outcome == RunOutcome.SUCCEEDED else "draft"
     return _session_state(status, own_pr=own_pr) if agent_spoke else "answering"
+
+
+def reply_state(task_key: str, status: WorkflowStatus | None) -> ReadyState | None:
+    """
+    Return the state the last reply of an open chat leaves it in, None while the chat goes on by itself.
+
+    A reply is recorded before its turn ends and is saved after it, so a plan its agent called complete is ready to
+    commit from then on. `status`: its workflow's, None when it cannot be read.
+    """
+    if status is None:
+        return "your_turn"
+    live = status.session
+    if live is None or _goes_on(live):
+        return None
+    if live.commit_error is not None:
+        return "your_turn"
+    if opens_own_pr(task_key):
+        return "ready_for_pr" if live.can_commit else "your_turn"
+    unsaved = live.state == SessionState.THINKING or live.saving
+    completes = live.plan_complete and not live.questions and unsaved
+    return "ready_to_commit" if live.can_commit or completes else "your_turn"
+
+
+def _goes_on(live: SessionStatus) -> bool:
+    """Whether the session goes on without the person after its last reply: a queued message, its own turn, its end."""
+    match live.state:
+        case SessionState.STOPPING:
+            return True
+        case SessionState.COMMITTING:
+            return live.commit_error is None
+        case SessionState.THINKING if live.phase != SessionPhase.ANSWERING:
+            return True
+    return live.queued is not None
