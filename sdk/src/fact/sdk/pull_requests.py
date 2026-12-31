@@ -46,7 +46,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.review_inputs import AwaitedApproval
     from fact.core.run_output_keys import change_set_output
     from fact.core.step_inputs import StepOutcomeInput
-    from fact.core.types import SUMMARY_MAX_BYTES, MergeMethod, PRRef, StepResult
+    from fact.core.types import SUMMARY_MAX_BYTES, MergeMethod, PRRef, RepoCheckout, StepResult
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,
@@ -119,13 +119,16 @@ class PullRequestSteps(Component):
                 run.pr_summary = text_output(result, "summary") or run.pr_summary
             run.pr_fallback = run.pr_fallback or result.summary.strip() or None
 
-    async def push(self, description: PRDescription) -> list[PRRef]:
+    async def push(
+        self, description: PRDescription, repo: RepoCheckout | None = None, *, closes: bool = True
+    ) -> list[PRRef]:
         """
         Push the branch and open or update its PR with `description`, as the next attempts of `push` and `open_pr`.
 
         `push_branch` pushes from the workspace; `open_change_set` then reads the branch from GitHub and opens the PR,
         or updates it with the new title and body (`## Review`, once classified, is kept). Sets `prs`, `pushed_heads`,
-        `pushed_at` and `change_set`, and records the change set as the run's output, `open`.
+        `pushed_at` and `change_set`, and records the change set as the run's output, `open`. `repo`: where, else the
+        run's first repository; `closes`: whether merging it does the task (a chat's `.fact/` change does not).
         """
         run = self.run
         previous = run.change_set
@@ -135,6 +138,8 @@ class PullRequestSteps(Component):
             description,
             classification=previous.classification if previous is not None else None,
             attempt=run.next_attempt(OPEN_PR_STAGE),
+            repo=repo,
+            closes=closes,
         )
         pushed = push_input(run.input, run.change_set, run.next_attempt(PUSH_STAGE))
         try:

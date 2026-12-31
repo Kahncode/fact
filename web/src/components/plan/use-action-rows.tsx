@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ActionRow } from "@/components/plan/action-row";
 import type { TimedRow } from "@/components/plan/conversation";
 import type { SessionModel } from "@/components/plan/use-session";
+import { onlyOpensPr, wordsOf, type ActionWords } from "@/lib/chat-commit";
 import { actionError, actionOutcome, lastAction } from "@/lib/session-action";
 
 // The session's action in its conversation (docs/spec/ui-chats.md, Actions in the conversation): its row at the time
@@ -10,8 +11,8 @@ import { actionError, actionOutcome, lastAction } from "@/lib/session-action";
 // API refused the click, or the commit stopped before its first step) as a failed row at the end. Try again shows while
 // the session holds the failure, and retries the same commit.
 
-/** What the session's action row offers and shows, by variant. */
-export interface ActionOptions {
+/** What the session's action row offers and shows. */
+interface ActionOptions {
   /** Try again: the same commit, while the session holds its failure (`commit_error`). */
   onRetry?: () => void;
   retrying?: boolean;
@@ -19,11 +20,11 @@ export interface ActionOptions {
   refused?: string | undefined;
   /** What a passed step made, under it, by its id (Commit plan's `tasks`). */
   detail?: Partial<Record<string, ReactNode>>;
-  /** Whether a done action keeps its row: an AI edit's becomes the PR's card instead. */
-  keepDone?: boolean;
+  /** The words of the commit, for a click refused before its action started. */
+  words: ActionWords | undefined;
 }
 
-/** The action's rows: its own at its start, and a failure no step records (a refusal) at the end. */
+/** The action's rows: its own at its start (once done, a PR alone becomes the PR's card instead), and a failure no step records (a refusal) at the end. */
 export function useActionRows(model: SessionModel, options: ActionOptions) {
   const { live, run } = model;
   const action = lastAction(live, run);
@@ -32,7 +33,7 @@ export function useActionRows(model: SessionModel, options: ActionOptions) {
   const retry =
     failure !== undefined || options.refused !== undefined ? options.onRetry : undefined;
   const rows: TimedRow[] =
-    action && outcome && (outcome !== "done" || options.keepDone !== false)
+    action && outcome && (outcome !== "done" || !onlyOpensPr(action))
       ? [
           {
             at: action.started_at,
@@ -40,6 +41,7 @@ export function useActionRows(model: SessionModel, options: ActionOptions) {
             node: (
               <ActionRow
                 outcome={outcome}
+                words={wordsOf(action)}
                 steps={action.steps ?? []}
                 error={actionError(action, failure)}
                 onRetry={outcome === "failed" ? retry : undefined}
@@ -51,9 +53,10 @@ export function useActionRows(model: SessionModel, options: ActionOptions) {
         ]
       : [];
   const unsaid = options.refused ?? (outcome === "failed" ? undefined : failure);
-  const refused = unsaid !== undefined && live?.state !== "committing" && (
+  const refused = unsaid !== undefined && options.words && live?.state !== "committing" && (
     <ActionRow
       outcome="failed"
+      words={options.words}
       steps={[]}
       error={unsaid}
       onRetry={retry}

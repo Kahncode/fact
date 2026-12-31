@@ -1,11 +1,11 @@
-"""Chats: every unsettled planning session and AI edit, newest message first, with its state and its reader's mark."""
+"""Chats: every unsettled chat, newest message first, with its state and its reader's mark."""
 
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from chats_env import T0, add_edit, run_of, say, start_chat
+from chats_env import FACT_CHANGE, T0, add_fact_chat, run_of, say, start_chat
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.conversation_models import ChatRead
@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from planning_env import FakeTemporal, planner_settings, planning_app
 from run_start_env import finish
-from sqlalchemy import select
+from sqlalchemy import select, update
 from task_repo import PROJECT
 
 CHATS = f"/api/v1/projects/{PROJECT}/chats"
@@ -75,13 +75,13 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
             RunOutputRow(run_id=discarded["run"]["run_id"], key="proposal", output_type="proposal", state="discarded")
         )
         await session.commit()
-    edit = await add_edit(app, 1, outcome=None)
-    in_review = await add_edit(app, 2, outcome="succeeded")  # its PR opened, its task open until the PR ends
-    merged = await add_edit(app, 3, outcome="succeeded")
-    ready_for_pr = await add_edit(app, 4, outcome=None)
+    fact_chat = await add_fact_chat(app, 1, outcome=None)
+    in_review = await add_fact_chat(app, 2, outcome="succeeded")  # its PR open
+    merged = await add_fact_chat(app, 3, outcome="succeeded")
+    ready_for_pr = await add_fact_chat(app, 4, outcome=None)
     await say(app, await run_of(app, ready_for_pr), "agent", "Open the PR when you like.", 45)
-    temporal.statuses["edit-4"] = WorkflowStatus(
-        session=SessionStatus(stage_id="edit", state=SessionState.WAITING, can_commit=True)
+    temporal.statuses["fact-chat-4"] = WorkflowStatus(
+        session=SessionStatus(stage_id="chat", state=SessionState.WAITING, can_commit=True, output=FACT_CHANGE)
     )
     failed = await start_chat(app, client, 35, said="The plan is complete.")  # its commit failed: Your turn
     temporal.statuses[failed["run"]["workflow_id"]] = WorkflowStatus(
@@ -90,6 +90,10 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
     async with app.state.sessions() as session, session.begin():
         for key, state in ((in_review, "open"), (merged, "closed")):
             session.add(MirroredTask(key=key, project=PROJECT, title=key, state=state))
+        its_pr = RunOutputRow.run_id == await session.scalar(select(Run.id).where(Run.task_key == merged))
+        await session.execute(
+            update(RunOutputRow).where(its_pr, RunOutputRow.key == "change_set").values(state="merged")
+        )
 
     listed = await client.get(CHATS)
 
@@ -100,7 +104,7 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         your_turn["key"]: "your_turn",
         ready["key"]: "ready_to_commit",
         draft["key"]: "draft",
-        edit: "answering",
+        fact_chat: "answering",
         in_review: "in_review",
         ready_for_pr: "ready_for_pr",
         failed["key"]: "your_turn",
@@ -114,7 +118,7 @@ async def test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_s
         your_turn["key"],
         draft["key"],
     ]
-    assert (chats[edit]["workflow"], chats[edit]["project"]) == ("edit", PROJECT)
+    assert (chats[fact_chat]["workflow"], chats[fact_chat]["project"]) == ("edit", PROJECT)
     assert (chats[your_turn["key"]]["workflow"], chats[your_turn["key"]]["last_message"]) == (
         "plan",
         "Here is the plan.",
@@ -139,7 +143,7 @@ async def test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them(
         await session.flush()
         acme_id = acme.id
         for run_id, project_id, key in (("gate", acme.id, gate), ("theirs", other.id, "gh:acme/other#1")):
-            fields = {"workflow_type": "chat", "trigger": "plan", "status": "running", "started_at": T0}
+            fields = {"workflow_type": "gate_chat", "trigger": "plan", "status": "running", "started_at": T0}
             session.add(Run(id=run_id, workflow_id=run_id, project_id=project_id, task_key=key, **fields))
     await say(app, "gate", "agent", "Shall I?", 7)
     await say(app, "theirs", "agent", "Here is theirs.", 8)
@@ -166,9 +170,9 @@ async def test_the_count_is_the_lists_your_turn_chats_for_whoever_may_read_them(
 
 
 async def test_a_chat_whose_task_closed_leaves_the_list_once_its_run_ended(app: FastAPI, client: AsyncClient) -> None:
-    ended = await add_edit(app, 1, outcome="stopped")  # its PR merged
-    running = await add_edit(app, 2, outcome=None)
-    draft = await add_edit(app, 3, outcome="stopped")
+    ended = await add_fact_chat(app, 1, outcome="stopped")  # its PR merged
+    running = await add_fact_chat(app, 2, outcome=None)
+    draft = await add_fact_chat(app, 3, outcome="stopped")
     async with app.state.sessions() as session, session.begin():
         for key, state in ((ended, "closed"), (running, "closed"), (draft, "open")):
             session.add(MirroredTask(key=key, project=PROJECT, title=key, state=state))

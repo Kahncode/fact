@@ -2,8 +2,8 @@
 
 import ast
 
-from fact.api.insight_versions import shape
 from fact.core.enums import StepExecutor
+from fact.core.stage_manifest_models import shape
 from standard_env import WORKFLOWS_DIR, load_standard
 
 AGENT, SHELL, GATE, GITHUB = StepExecutor.AGENT, StepExecutor.SHELL, StepExecutor.GATE, StepExecutor.GITHUB

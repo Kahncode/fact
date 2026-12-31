@@ -67,11 +67,14 @@ export interface Proposal {
   subject?: SubjectFate | null;
   /** The answer for the task: alone, the person sends it; with a plan, it goes with `goes_on` or `waits`. */
   answer?: TaskAnswer | null;
-  /** The subject of the commit that lands the spec, the planner's, and its body: what was decided, one line each. */
+  /** The subject of the commit that lands the spec, the agent's, and its body: what was decided, one line each. */
   commit_title?: string | null;
   decisions?: string[];
   /** A gate's chat's: the answer to its gate, alone or with a plan that `goes_on`. */
   gate_answer?: GateAnswer | null;
+  /** The title and description of the PR its `.fact/` change opens as, and the ending of a chat on results it proposes: kept as they are. */
+  fact_pr?: unknown;
+  ending?: unknown;
 }
 
 /** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
@@ -106,7 +109,16 @@ export function asProposal(output: unknown): Proposal | undefined {
     ...(title && { commit_title: title }),
     ...(decisions.length > 0 && { decisions }),
     ...(gateAnswer && { gate_answer: gateAnswer }),
+    ...(isRecord(output.fact_pr) && { fact_pr: output.fact_pr }),
+    ...(isRecord(output.ending) && { ending: output.ending }),
   };
+}
+
+/** The title of the PR a chat's `.fact/` change opens as: its proposal's `fact_pr`, or a results chat's whole output. */
+export function prTitleOf(output: unknown): string | undefined {
+  if (!isRecord(output)) return undefined;
+  const { title } = isRecord(output.fact_pr) ? output.fact_pr : output;
+  return typeof title === "string" ? title : undefined;
 }
 
 function asAnswer(value: unknown): TaskAnswer | undefined {
@@ -126,27 +138,23 @@ export function hasPlan(proposal: Proposal | undefined, specFiles: number): bool
   return specFiles > 0 || taskCount(proposal) > 0;
 }
 
-/**
- * The answer the person sends on its own (docs/spec/planning-sessions.md, An answer): the proposal's, when it has no
- * plan to commit, no task to write and no spec change; with a plan, the commit gives it.
- */
-export function answerAlone(
-  proposal: Proposal | undefined,
-  specFiles: number,
-): TaskAnswer | undefined {
-  if (!proposal?.answer) return undefined;
-  return hasPlan(proposal, specFiles) ? undefined : proposal.answer;
-}
-
-/** Whether the plan only updates the chat's own task: Commit plan then reads Update task. */
-export function onlyUpdates(
-  proposal: Proposal | undefined,
-  taskKey: string,
-  specFiles: number,
-): boolean {
+/** Whether the plan only updates the chat's own task. */
+function onlyUpdates(proposal: Proposal | undefined, taskKey: string, specFiles: number): boolean {
   if (!proposal || specFiles > 0 || proposal.edit.length === 0) return false;
   if (proposal.create.length > 0 || proposal.close.length > 0) return false;
   return proposal.subject === "updated" && proposal.edit.every((edit) => edit.key === taskKey);
+}
+
+/** What the commit button says it writes (docs/spec/ui-chats.md, What the commit button says); `taskKey`: the chat's. */
+export function commitLabel(
+  proposal: Proposal | undefined,
+  taskKey: string,
+  specFiles: number,
+): string {
+  if (onlyUpdates(proposal, taskKey, specFiles)) return "Update task";
+  const tasks = taskCount(proposal);
+  if (tasks > 0) return `Commit ${String(tasks)} ${tasks === 1 ? "task" : "tasks"}`;
+  return specFiles > 0 ? "Commit spec" : "Commit plan";
 }
 
 export function asApplied(value: unknown): Applied | undefined {

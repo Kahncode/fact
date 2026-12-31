@@ -53,7 +53,7 @@ async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, ap
     released, closed, held, live = "gh:o/r#1", "gh:o/r#2", "gh:o/r#3", "gh:o/r#4"
     for key in (released, closed, held):
         run_id = await _run(client, key)
-        for notification_type in ("task_held", "run_failed"):
+        for notification_type in ("task_held", "run_failed", "gate_waiting"):
             await _notify(client, run_id, notification_type)
     merged = await _run(client, "gh:o/r#9", outcome="succeeded")
     output = {"output_type": "change_set", "state": "merged", "data": {"prs": []}}
@@ -80,6 +80,7 @@ async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, ap
         (released, "run_failed"),  # the task is open and not held: the failure still asks
         (held, "task_held"),
         (held, "run_failed"),
+        (held, "gate_waiting"),  # its run failed while it asked: the question still waits
         (live, "gate_waiting"),
     }
 

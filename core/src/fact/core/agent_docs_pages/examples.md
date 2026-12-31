@@ -22,7 +22,7 @@ task_source:
   type: github
   repo: acme/storefront
 workflows:
-  plan: plan
+  chat: chat
 pools:
   - name: default
 default_sandbox: web
@@ -86,7 +86,7 @@ def route(task: TaskInfo) -> type[Workflow]:
 ````yaml
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: ">=0.40"
+fact: ">=0.41"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -96,7 +96,7 @@ task_source:
   type: github
   repo: acme/billing
 workflows:
-  plan: plan
+  chat: chat
 pools:
   - name: default
 classify: {}
@@ -200,7 +200,7 @@ task_source:
   type: github
   repo: acme/inventory
 workflows:
-  plan: plan
+  chat: chat
 planning:
   direct_paths: ["docs/**", "*.md"]
 pools:

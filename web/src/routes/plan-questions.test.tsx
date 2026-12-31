@@ -60,7 +60,7 @@ test("a click or a number answers a question and shows the next, and the last an
   expect(card.getByText("1 of 3")).toBeInTheDocument();
   expect(card.getByRole("button", { name: /^No ?recommended/ })).toBeInTheDocument();
   expect(field()).toHaveAttribute("placeholder", "Or answer in your own words…");
-  const commit = screen.getByRole("button", { name: /Commit plan/ });
+  const commit = screen.getByRole("button", { name: /^Commit / });
   expect(commit).toBeDisabled();
   expect(await tooltipOf(commit)).toMatch(/answer it first/);
 
@@ -111,6 +111,79 @@ test("own words answer a question with options, and a skipped one goes as not an
   });
 });
 
+test("the arrows look at each question, and looking answers nothing and changes no answer", async () => {
+  const { answered, sent } = serve(asking(TWO));
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const card = within(await cardOf());
+  const previous = () => card.getByRole("button", { name: "Previous question" });
+  const forward = () => card.getByRole("button", { name: "Next question" });
+  expect(previous()).toBeDisabled();
+  fireEvent.click(forward());
+  expect(card.getByText("Which columns?")).toBeInTheDocument();
+  expect(forward()).toBeDisabled();
+  fireEvent.click(previous());
+  fireEvent.click(card.getByRole("button", { name: /^Yes/ }));
+  expect(card.getByText("Which columns?")).toBeInTheDocument();
+  fireEvent.click(previous());
+  expect(card.getByRole("button", { name: /^Yes/ })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(forward());
+  fireEvent.click(previous());
+  expect(card.getByRole("button", { name: /^Yes/ })).toHaveAttribute("aria-pressed", "true");
+  expect([answered, sent]).toEqual([[], []]);
+});
+
+test("the card folds to the question and how many are answered, and unfolds from it", async () => {
+  serve(asking(TWO));
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const card = within(await cardOf());
+  fireEvent.click(card.getByRole("button", { name: /^No ?recommended/ }));
+  fireEvent.click(card.getByRole("button", { name: "Fold the question" }));
+  const folded = within(await cardOf());
+  expect(folded.getByText("Which columns?")).toBeInTheDocument();
+  expect(folded.getByText("1 of 2 answered")).toBeInTheDocument();
+  expect(folded.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(folded.getByText("Which columns?")); // a press anywhere on the line
+  expect(within(await cardOf()).getByRole("checkbox", { name: /^Size/ })).toBeInTheDocument();
+});
+
+test("Send with an empty field shows the one open question, unfolded, and never a skipped one", async () => {
+  const { answered, sent } = serve(asking());
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  const card = within(await cardOf());
+  const send = () => {
+    fireEvent.keyDown(field(), { key: "Enter" });
+  };
+  fireEvent.click(card.getByRole("button", { name: "Skip" })); // the first is skipped
+  fireEvent.click(card.getByRole("button", { name: "Next question" }));
+  fireEvent.change(field(), { target: { value: "Support" } });
+  send(); // the third is answered, so the second is left
+  expect(card.getByText("Which columns?")).toBeInTheDocument();
+  fireEvent.click(card.getByRole("button", { name: "Previous question" }));
+  fireEvent.click(card.getByRole("button", { name: "Fold the question" }));
+  send();
+  const unfolded = within(await cardOf());
+  expect(unfolded.getByText("Which columns?")).toBeInTheDocument();
+  expect(unfolded.getByRole("checkbox", { name: /^Size/ })).toBeInTheDocument();
+  send(); // the only open one is shown already: nothing moves, nothing goes
+  expect(unfolded.getByText("Which columns?")).toBeInTheDocument();
+  expect([answered, sent]).toEqual([[], []]);
+
+  fireEvent.change(field(), { target: { value: "Name alone" } });
+  send();
+  await waitFor(() => {
+    expect(answered).toEqual([
+      [
+        { question: "Export archived items too?", chosen: [], words: "" },
+        { question: "Which columns?", chosen: [], words: "Name alone" },
+        { question: "Who reads the file?", chosen: [], words: "Support" },
+      ],
+    ]);
+  });
+});
+
 test("Take every recommendation answers all at once, and is absent when a question has none", async () => {
   const { answered } = serve(asking(TWO));
   const { unmount } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
@@ -153,7 +226,7 @@ test.each(["live", "draft"])(
     expect(await screen.findByText("1 of 2")).toBeInTheDocument();
     expect(field()).toHaveValue("But not the drafts");
 
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next question" }));
     expect(screen.getByText("2 of 2")).toBeInTheDocument();
     fireEvent.change(field(), { target: { value: "Name, and the owner's team" } });
     fireEvent.keyDown(field(), { key: "Enter" });

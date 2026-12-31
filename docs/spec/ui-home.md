@@ -68,23 +68,24 @@ A project's home is about that project. From top to bottom:
 3. Its **last 7 days**, with cost and human actions per day as on its [Insights](ui-insights.md) overview.
 4. **Recently finished**.
 
-**Queue** is one card with up to four parts, each shown only when it has something in it. With none, the section says "The queue is empty":
+**Queue** is one card of 5 rows, shared by up to three parts in this order. What runs comes first, so a later part shows only where the ones before it leave room. With nothing in any, the section says "The queue is empty":
 
 - **Running**: one row per task with what its run does, those waiting on you included.
 - **Paused**: one row per task whose run is [paused](runs.md#a-paused-run), with its cause and its end. Not counted in Running.
 - **Next up**: numbered in the scheduler's start order. A task that waits only on tasks running or next up joins after them, each of those a link.
-- **Held**: a chip per reason with its count, each linking to the Tasks page.
+
+Each part's heading counts all it has, and one line under them says how many more tasks the queue holds. Held tasks are not here: an empty queue then shows as one, and the Tasks page lists them by reason.
+
+Why: with 5 rows for each part, the Queue grew to three times the Inbox beside it and left the Inbox's card mostly empty.
 
 Runner pools, caps and slots are not shown. A run asking for its slot back is running unless it is paused, and a task waiting for a slot is simply next.
 
-Each list shows its first 5 rows and says how many more there are. Its heading, with its count, opens the page that lists them all:
+The Inbox and Recently finished show their first 5 rows too. A section's heading, with its count, opens the page that lists them all:
 
 | Section | Opens |
 | --- | --- |
 | Inbox | The Inbox tab |
 | Queue | The Tasks page's Queue |
-| Running | The Runs page |
-| Paused | The Runs page, on paused runs |
 | Recently finished | The Tasks page's Finished view |
 | Last 7 days | The Insights tab over the same 7 days |
 

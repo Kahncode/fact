@@ -149,10 +149,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_push_devices.test_a_device_is_its_persons_alone_until_turned_off"
     ],
     ("/api/v1/account/views/{view_id}", "PUT"): [
-        "test_push.test_a_chats_reply_is_sent_at_once_unless_the_chat_is_in_view"
+        "test_push.test_a_chats_reply_is_sent_at_once_unless_fact_is_in_use_or_the_chat_in_view"
     ],
     ("/api/v1/account/views/{view_id}", "DELETE"): [
-        "test_push.test_a_chats_reply_is_sent_at_once_unless_the_chat_is_in_view"
+        "test_push.test_a_chats_reply_is_sent_at_once_unless_fact_is_in_use_or_the_chat_in_view"
+    ],
+    ("/api/v1/account/ready-chats", "GET"): [
+        "test_ready_chats.test_a_reply_is_a_card_in_the_browser_in_use_alone_and_no_push"
     ],
     ("/api/v1/push/deliveries", "POST"): ["test_push.test_the_foreman_has_the_api_do_the_checks_due"],
     ("/api/v1/pools", "GET"): [

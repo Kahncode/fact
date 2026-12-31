@@ -1,7 +1,7 @@
 """
 A chat's sandbox (`planning-sessions.md`, Light sessions share a sandbox per pool, and nothing waits on disk): names the worker and `fact cleanup` share.
 
-A chat (a planning or AI edit run, `WorkspaceSpec.chat`) is a session folder. On a `docker` pool it is
+A chat (a planning session's run, `WorkspaceSpec.chat`) is a session folder. On a `docker` pool it is
 `/workspace/<run_id>` in the pool's shared light container, `fact-light-<project>.<pool>-<hash>` (the hash covers its
 image, its repository cache volume, the factory SHA whose `fact-harness` it mounts and the workflow's `docker run`
 arguments, so sessions that would need another container get one), labeled `fact.light=<pool key>`, with a volume of the

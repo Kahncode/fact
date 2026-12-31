@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "plan_complete": {
+      "type": "boolean",
+      "description": "True only when what the proposal commits is complete, a plan, a change of .fact/ or both: no open question changes it, every decision is in the spec, a change of .fact/ is whole with its fact_pr, and the proposal is whole (a plan's on a tracker task with its subject; every step only a person can take filed as a task with human true). The person can then commit it; false otherwise."
+    }
+  },
+  "required": ["plan_complete"]
+}

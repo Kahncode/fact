@@ -27,15 +27,21 @@ the routes the task's card uses; with a plan, it goes with `goes_on` (or carries
 `gate_answer` (`ProposedAnswer`) is a gate's chat's instead: the answer to the gate its task's run waits at
 (`docs/spec/asking-a-person.md`, Talking it through). Alone, the person sends it to the gate; with a plan, it goes with
 `goes_on`, and the commit gives it.
+
+`fact_pr` (`FactPR`) words the PR of the chat's `.fact/` change, which the commit opens last, for a person to merge.
+`ending` is a results chat's: the ending it proposes (`fact.core.results_endings`). What a chat does not propose is
+absent (None), never empty text.
 """
 
 import graphlib
 from datetime import datetime
 from typing import Annotated
 
+from fact.core.fact_pr import FactPR
 from fact.core.gates import ProposedAnswer
 from fact.core.plan_closes import TaskClose, closes_problem
 from fact.core.plan_subjects import SubjectFate, TaskAnswer
+from fact.core.results_endings import ProposedEnding
 from fact.core.tasks.base import parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -165,6 +171,13 @@ class Proposal(BaseModel):
             "task, one also edited, nor, dropped, one a task created or edited has as parent or blocker."
         ),
     )
+    fact_pr: FactPR | None = Field(
+        default=None,
+        description="Once the session changed `.fact/`: the PR its commit opens with that change. Left out otherwise.",
+    )
+    ending: ProposedEnding | None = Field(
+        default=None, description="A chat on results only: the ending you propose. Left out otherwise."
+    )
 
     @field_validator("decisions", "close", mode="before")
     @classmethod
@@ -192,6 +205,12 @@ class Proposal(BaseModel):
             raise ValueError(problem)
         self.ordered()  # raises on a cycle
         return self
+
+    @property
+    def has_plan(self) -> bool:
+        """Whether it writes or answers a task; one that only leaves its own as it is (`stays`) does not."""
+        fate = self.subject not in {None, SubjectFate.STAYS}
+        return bool(self.create or self.edit or self.close or fate or self.answer or self.gate_answer)
 
     def ordered(self) -> list[ProposedTask]:
         """Return the tasks to create, each after its parent and dependencies of the proposal, else in list order."""
@@ -266,6 +285,7 @@ class ApplyResult(BaseModel):
     dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
     replaced: str | None = None  # the session's task, closed as not planned in favour of the tasks created
     closed: list[str] = Field(default_factory=list)  # the proposal's `close`, one already closed too
+    opened: list[str] | None = None  # the PR of the chat's `.fact/` change its commit opened, None without one
 
     def dropped_text(self) -> str | None:
         """Say which labels were not written and why, for a person and the agent; None when none was dropped."""

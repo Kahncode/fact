@@ -83,6 +83,7 @@ __all__ = [
     "WORKSPACE_CHANGED",
     "WORKTREE_STATES",
     "WRITE_CI_LOGS",
+    "WRITE_FACT_DOCS",
     "WRITE_HANDOFF",
     "WRITE_RESULTS",
     "github_runner_queue",
@@ -150,6 +151,7 @@ WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between
 WRITE_CI_LOGS = "write_ci_logs"
 # the runs a results chat is about and their transcripts, into its workspace (`fact.core.results_files`)
 WRITE_RESULTS = "write_results"
+WRITE_FACT_DOCS = "write_fact_docs"  # fact's docs for agents, into a workspace (`fact.core.fact_docs`)
 PLACE_ATTACHED = "place_attached"  # the files a person attached, in the workspace (`fact.core.attached_files`)
 STORE_CHAT_FILES = "store_chat_files"  # the files a chat's reply shows, before it is recorded (`fact.core.chat_files`)
 # the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)

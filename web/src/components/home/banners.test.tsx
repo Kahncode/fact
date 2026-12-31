@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
-import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
+import { chatOver } from "@/test/chat-over";
+import { serveSessionStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -77,39 +78,21 @@ function serve(problems: Schemas["ProjectProblem"][]) {
   return resumed;
 }
 
-test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
+test("a refused config with no version running is an error banner, whose Fix with AI is one's own agent's", async () => {
   serve([REFUSED, PAUSED]);
-  const sent = serveEditStart();
-  const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
   // the most severe alone: the paused project is in the Inbox, not here
   expect(banner).toHaveTextContent("The worker refused .fact/ of acme: no version of it runs");
   expect(banner).not.toHaveTextContent("paused");
   expect(banner).toHaveAttribute("data-tone", "error");
-  const fix = await within(banner).findByRole("button", { name: "Fix with AI" });
-  await waitFor(() => {
-    expect(fix).toBeEnabled();
-  });
-  fireEvent.click(fix);
-  await waitFor(() => {
-    expect(router.state.location.pathname).toBe(
-      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
-    );
-  });
-  expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
+  expect(
+    await within(banner).findByRole("button", { name: "Fix with AI with your agent" }),
+  ).toBeEnabled();
 });
 
-test("a member sees the same banner with no action", async () => {
-  serve([REFUSED]);
-  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
-
-  const banner = await screen.findByRole("status");
-  expect(banner).toHaveTextContent("The worker refused .fact/ of acme");
-  expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
-});
-
-test("a refusal while an older version runs is a warning", async () => {
+test("a refusal while an older version runs is a warning, whose Fix with AI starts a member's chat", async () => {
   serve([
     projectProblem({
       ...REFUSED,
@@ -118,9 +101,20 @@ test("a refusal while an older version runs is a warning", async () => {
       headline: "The worker refused the newest `.fact/` of acme.",
     }),
   ]);
-  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+  const sent = serveSessionStart("fact:acme/plan-7");
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
-  expect(await screen.findByRole("status")).toHaveAttribute("data-tone", "attention");
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveAttribute("data-tone", "attention");
+  const fix = await within(banner).findByRole("button", { name: "Fix with AI" });
+  await waitFor(() => {
+    expect(fix).toBeEnabled();
+  });
+  fireEvent.click(fix);
+  await waitFor(() => {
+    expect(chatOver()).toBe(`/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`);
+  });
+  expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });
 
 test("the paused banner is case 9: info, and an admin's Resume resumes the project", async () => {

@@ -4,7 +4,7 @@ The task sync's notification sweep, once per pass, over its project: what an eve
 `resolve_stale` resolves (`fact.api.notification_resolve`):
 
 - the `task_held` of a task whose mirror row is closed or no longer carries `fact:needs-human` (a finished run's, or
-  run-less); a running run's is left to its end;
+  run-less), and the question of its run that failed (`fact.api.failed_questions`); a running run's is left to its end;
 - the `run_failed` of a finished run whose task's mirror row is closed;
 - the `prs_ready` and `deployment_approval` of a run whose change set output is recorded `merged` or `closed`, and a `prs_ready` created before a
   `wait_for_review` step of its run finished on a review that answered it (`answers_review`: not a Comment review's
@@ -13,7 +13,7 @@ The task sync's notification sweep, once per pass, over its project: what an eve
   (`fact.api.filed_notifications.resolve_triaged`);
 - the `chat_open` of a chat settled, or whose task is no longer ready (`fact.api.chat_open_notifications.resolve_settled`).
 
-It never touches a `gate_waiting`: its gate step or its run's end resolves it. A task the mirror has no row for is
+It never touches the `gate_waiting` of a run going: its gate step or its run's end resolves it. A task the mirror has no row for is
 left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other half:
 the `task_held` of every held task without one, with `notify_open_chats` (`fact.api.chat_open_notifications`), the
 `chat_open` of each forgotten chat.
@@ -22,6 +22,7 @@ the `task_held` of every held task without one, with `notify_open_chats` (`fact.
 from datetime import datetime
 
 from fact.api.chat_open_notifications import resolve_settled
+from fact.api.failed_questions import of_failed_run
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, OPEN_PRS_TYPES, answers_review, resolve
@@ -96,7 +97,11 @@ async def _released_holds(session: AsyncSession, about: ColumnElement[bool]) -> 
     query = (
         select(Notification.id, func.coalesce(Notification.task_key, Run.task_key), Run.status)
         .outerjoin(Run, Run.id == Notification.run_id)
-        .where(Notification.notification_type == NotificationType.TASK_HELD, Notification.resolved_at.is_(None), about)
+        .where(
+            or_(Notification.notification_type == NotificationType.TASK_HELD, of_failed_run()),
+            Notification.resolved_at.is_(None),
+            about,
+        )
     )
     held = [(id_, key.lower(), status) for id_, key, status in (await session.execute(query)).all() if key]
     if not held:

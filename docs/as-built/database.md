@@ -60,7 +60,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `notifications` | What a person should look at. |
 | `push_devices` | The browsers people are notified on: each one's push subscription, and what it was last sent ([On a device](gates-and-notifications.md#on-a-device)). |
 | `push_checks` | When to look again at what waits on whom. A check done is deleted. |
-| `open_views` | What each open tab shows, by its last word. |
+| `open_views` | What each open tab shows, in which browser and when it was last used, by its last word. |
+| `last_uses` | The browser each person last used fact in, whose device is notified first. |
 | `lost_runs` | Runs open here whose workflow is gone from Temporal, the run started instead, if any, and why none was. A lost run is restarted at most once. |
 | `github_dispatches` | The GitHub Actions run fact dispatched for a run. |
 
@@ -132,12 +133,12 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results). Never scored, in an experiment or benchmarked.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (an analysis, a gate's chat, a chat on results). Never scored, in an experiment or benchmarked.
 - `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
-- `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
+- `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can group a workflow's runs by version and pick one version's ([insights](insights.md#versions)). Null without a manifest, and for a run recorded before the column existed: such a run counts in no version, nor do its moves.
 - `end`: which stage ended the run and why: the stage, the attempt, the limit and the cause. The framework sets it when one of its loops, a folded step that did not pass or an error of the workflow's code ended the run ([how a run ends](run-lifecycle.md)).
 - `pool`: the pool of the slot it holds, or held last; NULL until the first grant of a run that started without a slot: a restart, or a person's start [no pool has the harnesses for](scheduler.md#which-harnesses-a-run-needs) or [kept to a pool](scheduler.md#a-run-kept-to-a-pool) that takes none.
 - `kept_pool`: the one pool it may run on, for its whole life; null for any of its project's ([a run kept to a pool](scheduler.md#a-run-kept-to-a-pool)).

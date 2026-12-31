@@ -3,7 +3,13 @@ import { expect, test } from "vitest";
 import { chatState, type ChatReads } from "@/lib/chat-state";
 
 const PAUSE = { cause: "no_runner" as const };
-const EDIT = "fact:acme/edit-1";
+const PR = {
+  repo: "acme/app",
+  number: 7,
+  url: "https://github.com/acme/app/pull/7",
+  state: "open" as const,
+  merge_review: null,
+};
 const RESULTS = "fact:acme/results-experiment.always.1";
 
 type Run = NonNullable<ChatReads["run"]>;
@@ -22,7 +28,14 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["planned", { status: "finished", outcome: "succeeded" }, undefined, undefined, "draft"],
   [
     "opened its PR",
-    { status: "finished", outcome: "succeeded", task_key: EDIT },
+    { status: "finished", outcome: "succeeded", task_key: RESULTS },
+    undefined,
+    undefined,
+    "in_review",
+  ],
+  [
+    "opened its .fact/ PR beside a plan",
+    { status: "finished", outcome: "succeeded", prs: [PR] },
     undefined,
     undefined,
     "in_review",
@@ -32,12 +45,25 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["thinks by itself", {}, doing("thinking"), says("agent"), "answering"],
   ["applies", {}, doing("applying"), says("agent"), "answering"],
   ["commits", {}, doing("committing"), says("agent"), "committing_plan"],
-  ["opens an edit's PR", { task_key: EDIT }, doing("committing"), says("agent"), "opening_pr"],
   ["opens a results chat's PR", { task_key: RESULTS }, "none", says("agent"), "opening_pr"],
   ["left its session", {}, "none", says("agent"), "committing_plan"],
   ["stops", {}, doing("stopping"), says("agent"), "saving_draft"],
   ["may commit", {}, doing("waiting"), says("fact"), "ready_to_commit"],
-  ["may open its PR", { task_key: EDIT }, doing("waiting"), says("agent"), "ready_for_pr"],
+  ["may open its PR", { task_key: RESULTS }, doing("waiting"), says("agent"), "ready_for_pr"],
+  [
+    "may open its .fact/ PR and writes nothing else",
+    {},
+    { ...doing("waiting"), output: { fact_pr: { title: "chore: a check" }, create: [] } },
+    says("agent"),
+    "ready_for_pr",
+  ],
+  [
+    "commits a plan with its .fact/ PR",
+    {},
+    { ...doing("committing"), output: { fact_pr: {}, create: [{}] } },
+    says("agent"),
+    "committing_plan",
+  ],
   [
     "failed its commit",
     {},

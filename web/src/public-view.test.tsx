@@ -107,14 +107,11 @@ test.each([
   await expect.poll(() => asked).toBe(times);
 });
 
-test.each([
-  ["viewer", "settings"],
-  ["member", "chats/edit"],
-] as const)(
-  "a signed-in %s's %s, an admin's page, opens the project's Home",
-  async (role, page) => {
+test.each(["viewer", "member"] as const)(
+  "a signed-in %s's settings, an admin's page, opens the project's Home",
+  async (role) => {
     serve(role);
-    const router = renderAt(`/projects/demo/${page}`);
+    const router = renderAt("/projects/demo/settings");
     await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
   },
 );

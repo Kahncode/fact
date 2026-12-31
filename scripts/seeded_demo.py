@@ -98,7 +98,7 @@ task_source:
   type: github
   repo: example/{PROJECT}
 workflows:
-  plan: plan
+  chat: chat
 experiments:
   verify_tool:
     description: Give implement a verify tool that runs lint and tests in its session, to cut checks fixes.

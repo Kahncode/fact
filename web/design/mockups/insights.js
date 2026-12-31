@@ -52,8 +52,8 @@
 
   const ranges = (current) => `<div class="end">${Object.keys(RANGE).map((r) => filter(r, undefined, r === current)).join("")}</div>`;
   const rangeBar = (current) => `<div class="fx-rangebar" role="region" aria-label="Time range">${ranges(current)}</div>`;
-  const STATES = ["30 days", "7 days", "90 days", "A bar segment focused", "Some costs unknown", "Too little data", "No runs in this range", "Loading", "Error", "Public visitor", "Picking a dashboard"];
-  const rangeOf = (state) => (RANGE[state] ? state : "30 days");
+  const STATES = ["7 days", "30 days", "90 days", "A bar segment focused", "Some costs unknown", "Too little data", "No runs in this range", "Loading", "Error", "Public visitor", "Picking a dashboard"];
+  const rangeOf = (state) => (RANGE[state] ? state : "7 days");
 
   /** The dashboard under the bar, in a state: its charts, or what takes their place. */
   function body(state, phone) {
@@ -62,9 +62,9 @@
     if (state === "No runs in this range") return empty("boat", "No runs in this range", "A quiet stretch.", phone ? "section" : "page");
     const sparse = state === "Too little data";
     const w = world(RANGE[rangeOf(state)], sparse);
-    const unknown = state === "Some costs unknown" ? [8, 19] : [];
+    const unknown = state === "Some costs unknown" ? [1, 4] : [];
     const n = w.labels.length;
-    const focus = state === "A bar segment focused" ? { index: n - 9, bucket: "Failed" } : sparse ? { index: n - 1, bucket: "Auto merged", title: `${w.labels[n - 1]}, so far` } : undefined;
+    const focus = state === "A bar segment focused" ? { index: w.failed.findLastIndex((v) => v > 0), bucket: "Failed" } : sparse ? { index: n - 1, bucket: "Auto merged", title: `${w.labels[n - 1]}, so far` } : undefined;
     const draw = () => [C.dayBars(mergedChart(w)), C.dayBars(runsChart(w), { focus }), C.costChart(w.labels, w.costs, { unknown }), C.actionsChart(w.labels, w.opened, w.resolved)];
     const [merged, runs, cost, actions] = C.narrow(draw, phone ? 360 : 440);
     const tileRow = `<div class="${phone ? "fx-stats2" : "fx-stats6"}">${tiles(w, { unknown: unknown.length > 0, sparse }).join("")}</div>`;

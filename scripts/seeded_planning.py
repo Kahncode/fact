@@ -1,19 +1,19 @@
 """
 The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Discard).
 
-There is no worker: a planning start (`workflows.plan: plan` in the demo project) is recorded running at its `plan`
+There is no worker: a planning start (`workflows.chat: chat` in the demo project) is recorded running at its `chat`
 step, with the planner's opening reply and its two questions in the task's conversation, and its interactive step is kept here, in memory, as
-the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
+the `chat` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
 plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
 (`outputs.changes`); an edit replaces the proposal; Pause ends the run `stopped`, keeping its draft; Commit plan says
 what it created (made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends
-the run `succeeded`. Discard cancels an open run (`cancel`), which ends it `stopped`; a message to a draft starts a new
+the run `succeeded`. A chat whose first message names `.fact/` changes `.fact/project.yaml` instead (`seeded_scripts`): its
+commit, Open PR, records the change set `open` with a made-up PR. Discard cancels an open run (`cancel`), which ends it `stopped`; a message to a draft starts a new
 run that takes the stored proposal, the message recorded before its reply. The status query answers the step's `SessionStatus`.
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any, Protocol
@@ -24,60 +24,14 @@ from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
 from fastapi import HTTPException
+from seeded_scripts import Script, script_of
 
-WORKFLOW = "plan"
-STAGE = "plan"
-MANIFEST = [{"id": STAGE, "label": "Plan", "executor": "agent"}]
-OPENING = "I read the task against the code. The spec says nothing of archived items."
-QUESTIONS = [
-    ChatQuestion.model_validate(
-        {
-            "text": "Should the export cover archived items too?",
-            "options": [
-                {"label": "No", "meaning": "They are rarely needed.", "recommended": True},
-                {"label": "Yes", "meaning": "The file then holds everything."},
-            ],
-        }
-    ),
-    ChatQuestion.model_validate(
-        {
-            "text": "Which priority?",
-            "options": [
-                {"label": "Medium", "meaning": "In its turn.", "recommended": True},
-                {"label": "High", "meaning": "Before the others."},
-            ],
-        }
-    ),
-]
-REPLY = "Here is a first breakdown: a parent holding the plan and one sub-issue that builds the export."
-PROPOSAL: dict[str, Any] = {
-    "commit_title": "docs(spec): items export as CSV, archived ones left out",
-    "create": [
-        {
-            "ref": "parent",
-            "title": "feat: export items as CSV",
-            "body": "## Goal\n\nExport items as CSV.",
-            "labels": ["type:epic"],
-            "ready": False,
-        },
-        {
-            "ref": "export",
-            "title": "feat(api): the CSV export route",
-            "body": "## Goal\n\nThe route.\n\n## Do\n\nAdd `GET /export.csv`.",
-            "acceptance_criteria": ["`GET /export.csv` answers the items as CSV"],
-            "labels": ["type:feature", "complexity:standard"],
-            "parent": "parent",
-            "ready": True,
-        },
-    ],
-    "edit": [],
-}
-SPEC = "spec/export.md"
-SPEC_DIFF = (
-    f"diff --git a/{SPEC} b/{SPEC}\nnew file mode 100644\n--- /dev/null\n+++ b/{SPEC}\n"
-    "@@ -0,0 +1,3 @@\n+# Export\n+\n+Items export as CSV, archived ones left out.\n"
-)
+WORKFLOW = "chat"
+STAGE = "chat"
+MANIFEST = [{"id": STAGE, "label": "Chat", "executor": "agent"}]
+REPO = "example/demo"
 FIRST_ISSUE = 100  # the made-up issues a commit "creates"
+PR_NUMBER = 50  # the made-up PR Open PR "opens"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
 
 
@@ -88,16 +42,20 @@ class Conversing(Protocol):
     messages: int
 
 
-@dataclass
 class _Session:
-    run_id: str
-    turns: int = 1
-    reply: str = OPENING
-    output: dict[str, Any] | None = None
-    plan_complete: bool = False
-    messages: int = 0
-    questions: list[ChatQuestion] = field(default_factory=lambda: list(QUESTIONS))  # until a message
-    issues: dict[str, str] = field(default_factory=dict)
+    """A chat waiting for the person after the agent's opening reply; a continued one takes its stored proposal."""
+
+    def __init__(self, start: RunInput) -> None:
+        self.run_id = start.run_id
+        self.script: Script = script_of(start.task.body)
+        self.turns = 1
+        self.reply = self.script.opening
+        self.output: dict[str, Any] | None = start.proposal
+        self.questions: Sequence[ChatQuestion] = self.script.questions  # until a message
+        self.plan_complete = False
+        self.check_passed: bool | None = None
+        self.messages = 0
+        self.issues: dict[str, str] = {}
 
     def status(self) -> SessionStatus:
         return SessionStatus(
@@ -109,7 +67,8 @@ class _Session:
             session_id="seeded-session",
             plan_complete=self.plan_complete,
             can_commit=self.plan_complete and self.output is not None,
-            questions=self.questions,
+            questions=list(self.questions),
+            check_passed=self.check_passed,
         )
 
 
@@ -127,7 +86,7 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
     """For a planning start, record its run at its `plan` step with the opening reply, once the run is stored."""
     if workflow != WORKFLOW:
         return
-    session = _Session(run_id=start.run_id, output=start.proposal)  # a continued session takes its stored proposal
+    session = _Session(start)
     SESSIONS[workflow_id] = session
     message = start.resume_message  # a message to a draft: the person's, then the planner's answer to it
 
@@ -136,7 +95,7 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
             await say(
                 api, session, "person", message.author, message.text, answers=message.answers, files=message.files
             )
-        await say(api, session, "agent", "Plan", OPENING, questions=QUESTIONS)
+        await say(api, session, "agent", "Plan", session.reply, questions=session.questions)
 
     keep(started(client, session.run_id, opening, MANIFEST))
 
@@ -203,7 +162,7 @@ def status(workflow_id: str) -> SessionStatus | None:
 
 
 async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -> None:
-    """Take a person's action as the `plan` workflow's interactive step would, its turn answered at once."""
+    """Take a person's action as the `chat` workflow's interactive step would, its turn answered at once."""
     session = SESSIONS.get(workflow_id)
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")
@@ -211,12 +170,14 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
         await say(
             api, session, "person", action.author or "you", action.text, answers=action.answers, files=action.files
         )
-        session.questions = []
-        session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
-        session.plan_complete = True
+        session.questions = ()
+        script = session.script
+        session.turns, session.reply = session.turns + 1, script.reply
+        session.output = session.output or script.proposal
+        session.plan_complete, session.check_passed = True, script.check_passed
         await _store_proposal(api, session)
         await _checkpoint(api, session)
-        await say(api, session, "agent", "Plan", REPLY)
+        await say(api, session, "agent", "Plan", script.reply)
     elif action.action == SessionActionType.EDIT:
         session.output = action.output
         await _store_proposal(api, session)
@@ -244,11 +205,11 @@ async def _store_proposal(api: httpx.AsyncClient, session: _Session) -> None:
 
 
 async def _checkpoint(api: httpx.AsyncClient, session: _Session) -> None:
-    """Record a planning checkpoint whose work branch changes one spec file, for the Spec tab."""
+    """Record a planning checkpoint whose work branch changes one file, for the panel."""
     now = datetime.now(UTC).isoformat()
     step = {"stage_id": "checkpoint", "executor": "shell", "started_at": now, "attempt": session.turns}
     step_id = ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
-    changes = [{"repo": "example/demo", "path": SPEC, "status": "A", "diff": SPEC_DIFF}]
+    changes = [{"repo": REPO, **session.script.change}]
     update = {"status": "finished", "outcome": "passed", "outputs": {"pushed": {}, "changes": changes}}
     ok(await api.patch(f"/api/v1/steps/{step_id}", json=update))
 
@@ -256,16 +217,31 @@ async def _checkpoint(api: httpx.AsyncClient, session: _Session) -> None:
 async def _commit(api: httpx.AsyncClient, workflow_id: str, session: _Session) -> None:
     if session.output is None or not session.plan_complete:
         raise HTTPException(HTTPStatus.CONFLICT, "the planner has not said its plan is complete")
-    for task in session.output.get("create", []):
+    if session.output.get("fact_pr"):
+        await _open_pr(api, session)
+    else:
+        await _write_tasks(api, session, session.output)
+    SESSIONS.pop(workflow_id)
+    ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+
+
+async def _write_tasks(api: httpx.AsyncClient, session: _Session, proposal: dict[str, Any]) -> None:
+    for task in proposal.get("create", []):
         number = FIRST_ISSUE + len(session.issues)
-        session.issues.setdefault(task["ref"], f"gh:example/demo#{number}")
-    created = {task["ref"]: session.issues[task["ref"]] for task in session.output.get("create", [])}
-    edited = [edit["key"] for edit in session.output.get("edit", [])]
+        session.issues.setdefault(task["ref"], f"gh:{REPO}#{number}")
+    created = {task["ref"]: session.issues[task["ref"]] for task in proposal.get("create", [])}
+    edited = [edit["key"] for edit in proposal.get("edit", [])]
     await say(api, session, "fact", "fact", "Created " + ", ".join(created.values()))
     tasks = {"output_type": "tasks", "data": {"created": created, "edited": edited}}
     ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/tasks", json=tasks))
-    SESSIONS.pop(workflow_id)
-    ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+
+
+async def _open_pr(api: httpx.AsyncClient, session: _Session) -> None:
+    url = f"https://github.com/{REPO}/pull/{PR_NUMBER}"
+    prs = [{"repo": REPO, "number": PR_NUMBER, "url": url}]
+    change_set = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
+    ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/change_set", json=change_set))
+    await say(api, session, "fact", "fact", f"Opened {url}")
 
 
 async def stop() -> None:

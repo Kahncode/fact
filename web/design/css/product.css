@@ -49,6 +49,7 @@
 .fx-sheet .mono { padding: 8px 12px; font: 12px var(--font-mono); color: var(--ink-muted); }
 .fx-nbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px; background: var(--paper-raised); border-bottom: 1px solid var(--border); flex: none; }
 .fx-nbar .ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: var(--ink); }
+.fx-nbar .ib.chats { position: relative; } .fx-nbar .ib.chats .fx-badge { position: absolute; top: 0; right: -2px; }
 .fx-nbar .where { flex: 1; min-width: 0; padding: 0 6px; display: flex; flex-direction: column; }
 .fx-nbar .where b { font: 600 18px/1.2 var(--font-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-nbar .where span { font-size: 12px; color: var(--ink-muted); }
 .fx-nbar .logo { width: 32px; height: 32px; border-radius: var(--radius); background: var(--sage-soft); }

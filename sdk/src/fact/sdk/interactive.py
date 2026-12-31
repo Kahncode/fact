@@ -2,11 +2,11 @@
 The `Interactive` step type: a person and an agent converse, turn by turn, in the run's workspace.
 
 ```python
-class Plan(Workflow):
-    plan = Interactive("Plan", prompt="plan", output=Proposal)
+class Chat(Workflow):
+    chat = Interactive("Chat", prompt="chat", output=Proposal)
 
     async def steps(self) -> None:
-        await self.plan(commit=self.commit_plan)  # a planning session: ends at its commit
+        await self.chat(commit=self.commit_plan)  # a planning session: ends at its commit
 ```
 
 The call runs the opening turn (the prompt, with the call's `context` as `$context`), then waits for the person, who
@@ -69,7 +69,6 @@ notice, leaving the output and `plan_complete` as they were (`fact.sdk.interacti
 
 from pydantic import BaseModel
 from temporalio import workflow
-from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.attached_files import with_attached
@@ -77,18 +76,18 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.sdk import interactive_turns as turns
     from fact.sdk.chat_files import with_rule
-    from fact.sdk.commit_error import CommitError
-    from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
+    from fact.sdk.interactive_commits import InteractiveCommitSteps
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_early import EarlyMessages
+    from fact.sdk.interactive_fact import resumed_prompt
     from fact.sdk.interactive_harness import takes_instructions
     from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
 
 
-class InteractiveSteps(InteractiveActionSteps):
+class InteractiveSteps(InteractiveCommitSteps):
     async def converse[O: BaseModel](
         self, step: Interactive[O], context: str, apply: Apply[O] | None, commit: Commit[O] | None = None
     ) -> O | None:
@@ -182,7 +181,8 @@ class InteractiveSteps(InteractiveActionSteps):
         takes = takes_instructions(run, session)
         session.context, session.instructions = context, context if takes else None
         session.opening = opening_prompt(run.input, context, takes=False, restored=False)
-        return opening_prompt(run.input, context, takes=takes, restored=restored)
+        prompt = opening_prompt(run.input, context, takes=takes, restored=restored)
+        return resumed_prompt(session, prompt) if restored else prompt
 
     def status(self) -> SessionStatus | None:
         if self._session is None:
@@ -249,46 +249,3 @@ class InteractiveSteps(InteractiveActionSteps):
             turns.edited_note(session.output),
         ]
         await self._store_proposal(session)
-
-    async def _commit(self, session: Session) -> bool:
-        """Run the commit on the current output; whether it finished. A failure is said and leaves the session open."""
-        if session.commit is None or session.output is None:  # refused by `_refusal`
-            return False
-        session.state = SessionState.COMMITTING
-        label = session.step.commit_label
-        try:
-            result = await session.commit(session.output)
-        except (CommitError, ActivityError) as exc:
-            self.run.raise_if_stopped()
-            cause = exc.cause if isinstance(exc, ActivityError) and exc.cause is not None else exc
-            session.commit_error = f"{label} failed: {cause}"
-            session.notes.append(session.commit_error)
-            await self._message(session, AuthorType.FACT, "fact", session.commit_error)
-            if isinstance(exc, CommitError) and exc.conflict:  # the agent resolves it now, as a checkpoint's
-                await self._turn(session, "\n\n".join(session.notes))
-            return False
-        text = result if isinstance(result, str) else f"Committed the plan.\n\n{turns.applied_text(result)}"
-        await self._message(session, AuthorType.FACT, "fact", text)
-        if (problem := turns.applied_problem(result)) is not None:
-            await self._message(session, AuthorType.FACT, "fact", problem)
-        return True
-
-    async def _apply(self, session: Session) -> None:
-        """Run the apply callable on the current output; say what it did, to the person and to the agent."""
-        if session.apply is None or session.output is None:  # refused by `_refusal`
-            return
-        session.state = SessionState.APPLYING
-        problem = None
-        try:
-            result = await session.apply(session.output)
-            text, problem = turns.applied_text(result), turns.applied_problem(result)
-            if isinstance(result, BaseModel):
-                session.applied = result.model_dump(mode="json")
-        except ActivityError as exc:
-            self.run.raise_if_stopped()
-            text = f"Apply failed: {exc.cause or exc}"
-        session.notes.append(f"## The person applied your output\n\n{text}")
-        await self._message(session, AuthorType.FACT, "fact", text)
-        if problem is not None:  # such as labels fact does not define: said as a checkpoint that pushed nothing is
-            session.notes.append(problem)
-            await self._message(session, AuthorType.FACT, "fact", problem)

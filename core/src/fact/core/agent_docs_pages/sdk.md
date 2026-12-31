@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.40.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.41.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -51,7 +51,7 @@ Members:
 ## `ApplyResult`
 
 ```python
-class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>) -> None
+class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>, opened: list[str] | None = None) -> None
 ```
 
 What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
@@ -240,7 +240,7 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
@@ -250,9 +250,12 @@ Each turn resumes the same session, so its harness (`harness`, else the workflow
 
 `paths` limits what its turns may change, as `Agent(paths=...)` does: a turn that changed another path has its
 clones restored to their heads at the turn's start and pushes nothing, and the person and the agent are told.
+`chat_paths` limits them to what a chat may change instead: the project's planning paths, and `.fact/**` of its home,
+which its commit opens as a PR of its own (`fact.sdk.interactive_fact`).
 `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
 passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
-its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
+its plan is complete). With `chat_paths` it runs after a turn that changed `.fact/` alone, and a commit needs both.
+`commit_label` names the commit to the person (`Commit plan`, an editing session's `Open PR`).
 
 `discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
 pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
@@ -312,13 +315,14 @@ A PR's title and body, as the `describe` slot wrote them; the framework adds its
 ## `Proposal`
 
 ```python
-class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>) -> None
+class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None) -> None
 ```
 
 The tasks to create, edit and close; every ref it names is one of its tasks, with no cycle.
 
 Members:
 
+- `has_plan`: `property -> bool`
 - `ordered`: `def (self) -> list[ProposedTask]`. Return the tasks to create, each after its parent and dependencies of the proposal, else in list order.
 
 ## `ProposedAnswer`
@@ -444,9 +448,10 @@ Members:
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `checkout`: `async def (self, target: ScoreTarget) -> CheckedOut`. Put the workspace at `target`'s result, set up once for the batch; return each repository's head and base.
-- `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult`. Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
+- `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult | str`. Commit a planning session's plan: `await self.chat(commit=self.commit_plan)` (`fact.sdk.planning`).
 - `commit_pr`: `async def (self, description: PRDescription) -> str`. Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
 - `experiment`: `async def (self, name: str) -> Assignment | None`. Return the run's variant of experiment `name` (its name and payload), or None for the default.
+- `fact_docs`: `attribute: ClassVar[bool]`
 - `fact_run`: `attribute: cached_property`
 - `fact_steps`: `async def (self) -> RunResult | None`. Read the targets, run `steps()` and write the scores it returned (the framework's, never overridden).
 - `gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer`. Open a gate at `stage`, a choice for a person, and wait for their answer (`fact.sdk.human`).
@@ -597,9 +602,10 @@ Members:
 - `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
-- `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult`. Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
+- `commit_plan`: `async def (self, proposal: Proposal) -> ApplyResult | str`. Commit a planning session's plan: `await self.chat(commit=self.commit_plan)` (`fact.sdk.planning`).
 - `commit_pr`: `async def (self, description: PRDescription) -> str`. Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
 - `experiment`: `async def (self, name: str) -> Assignment | None`. Return the run's variant of experiment `name` (its name and payload), or None for the default.
+- `fact_docs`: `attribute: ClassVar[bool]`
 - `fact_run`: `attribute: cached_property`
 - `fact_steps`: `async def (self) -> RunResult | None`. Run what the lifecycle runs: `steps()` (a scorer's also writes the scores it returns, `fact.sdk.scorers`).
 - `gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None, *, approve: str | None = None, decline: str | None = None) -> GateAnswer`. Open a gate at `stage`, a choice for a person, and wait for their answer (`fact.sdk.human`).

@@ -22,7 +22,7 @@ refuses for a file over its size limit (`too_large`) ends it `failed`, but for a
 Path limits are `PathLimitSteps`' (`fact.sdk.path_limits`), which `CheckpointSteps` extends.
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/planning-sessions.md`, The planner; set by its
-workflow), with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`), a read-only
+workflow), with a paths limit when its session has one (`Interactive(paths=...)`, `.fact/**`), a read-only
 one only while its session discusses first: it commits what the clones hold and pushes the session's work branch (`fact/plan/<...>`, `fact.core.tasks.planning_branch`) as any run's
 task branch, never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose
 commit's merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next
@@ -211,7 +211,7 @@ class CheckpointSteps(PathLimitSteps):
         self, handle: WorkspaceHandle, wip: str, changes: StepChangesInput | None, attempt: int, *, before_wait: bool
     ) -> CheckpointInput:
         run = self.run
-        # a planning checkpoint takes a paths limit (`Interactive(paths=...)`, AI edit's), and a read-only one only when
+        # a planning checkpoint takes a paths limit (`Interactive(paths=...)`), and a read-only one only when
         # it was set for it (a chat that discusses first)
         limit = self.limit
         if limit is not None and self.planning and limit.read_only and not limit.planning:
@@ -224,6 +224,8 @@ class CheckpointSteps(PathLimitSteps):
             attempt=attempt,
             planning=self.planning,
             allowed_paths=list(limit.paths) if limit is not None else [],
+            fact_home=self.fact_home,
+            chat_paths=limit is not None and limit.chat,
             read_only=limit is not None and limit.read_only,
             since=dict(limit.since) if limit is not None else {},
             since_trees=dict(limit.trees) if limit is not None else {},
@@ -277,6 +279,7 @@ class CheckpointSteps(PathLimitSteps):
         self.problem = result.warning or result.refused or result.conflict or result.too_large
         self.heads_after = dict(result.heads)
         self.work_files = result.work_files if result.work_files is not None else self.work_files
+        self.fact_tree = result.fact_tree if result.fact_tree is not None else self.fact_tree
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
             workflow.logger.warning(
                 "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside

@@ -41,16 +41,17 @@ from fact.api.auth.scope import caller_run, require_run_project, require_run_tas
 from fact.api.authors import LOCAL_AUTHOR
 from fact.api.chat_answers import settle_chat
 from fact.api.deps import get_session
-from fact.api.edit_prs import close_prs, open_prs
 from fact.api.filed_notifications import task_triaged
 from fact.api.gate_chats import find_gate
 from fact.api.human_touches import touch
 from fact.api.lookups import project_or_404
+from fact.api.routers.failed_gates import answer_failed_gate
 from fact.api.routers.human import run_handle, send_answer
 from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
 from fact.api.routers.tasks import RUN_WRITE
+from fact.api.task_prs import close_prs, open_prs
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
@@ -122,16 +123,25 @@ async def _planned_task(session: AsyncSession, run: Run) -> str:
     return gated.task_key if gated is not None and gated.project_id == run.project_id else run.task_key
 
 
-async def _answer_gate(request: Request, session: AsyncSession, run_id: str, gate_id: str, body: PlanEnding) -> None:
-    """Answer the gate `gate_id` of run `run_id` as the person agreed in its chat; nothing when it is closed already."""
-    answer = body.gate_answer
-    if answer is None:
+async def _answer_gate(
+    request: Request, session: AsyncSession, background: BackgroundTasks, body: PlanEnding, chat: Run
+) -> None:
+    """Answer the gate `chat` is about as the person agreed in it; nothing when it is closed already."""
+    asked = gate_of_chat(chat.task_key)
+    if asked is None or body.gate_answer is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "the plan gives the gate no answer")
-    if not (await find_gate(session, run_id, gate_id)).is_open:
+    run_id, gate_id = asked
+    gate = await find_gate(session, run_id, gate_id)
+    if not gate.is_open:
         return
-    run, handle = await run_handle(request, session, run_id)
+    answer = GateAnswer(gate_id=gate_id, decision=body.gate_answer.decision, note=body.gate_answer.instructions)
+    run = gate.run
     try:
-        await send_answer(run, handle, GateAnswer(gate_id=gate_id, decision=answer.decision, note=answer.instructions))
+        if run.status == RunStatus.FINISHED:  # it failed: the answer is its task's next run's
+            await answer_failed_gate(request, session, background, gate, answer, await _author(session, chat.id))
+        else:
+            run, handle = await run_handle(request, session, run_id)
+            await send_answer(run, handle, answer)
     except HTTPException as exc:
         if exc.status_code != status.HTTP_409_CONFLICT:
             raise
@@ -220,8 +230,8 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
         await session.commit()
         log.info("plan_task_closed", task_key=key, run_id=run.id)
         return PlanEnded()
-    if (gate := gate_of_chat(run.task_key)) is not None and body.subject == SubjectFate.GOES_ON:
-        await _answer_gate(request, session, *gate, body)
+    if gate_of_chat(run.task_key) is not None and body.subject == SubjectFate.GOES_ON:
+        await _answer_gate(request, session, background, body, run)
         return PlanEnded()
     if is_internal(key):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is an internal task: no plan ends it")

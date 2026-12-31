@@ -115,15 +115,16 @@ A run tells its task what it does through `TaskStatusSteps.report` (`sdk/src/fac
 | `run_started` | once the start is recorded | a comment linking the run; status In progress |
 | `gate_opened` | when a gate opens | `fact:needs-human`, and a comment with what the gate needs |
 | `gate_answered` | when the gate is answered, in fact or on the issue | `fact:needs-human` removed |
+| `failed_asking` | when a run fails with a gate open | `fact:needs-human` again, in case the gate's own report failed, and a comment: the run failed, and the question is answered in fact, with the link |
 | `prs_opened` | after a change set's first push | one comment listing the PRs; status In review |
 | `merged` | a succeeded run whose change set merged | closed, `fact:needs-human` removed |
 | `completed` | a succeeded run with no change set but the tasks it filed | a comment naming them, closed, `fact:needs-human` removed |
 | `nothing_to_do` | a run that found nothing to do | a comment with its reason, closed, `fact:needs-human` removed |
 | `stopped`, `needs_human`, `pr_opened`, `closed` | the other ends | held ([holds](task-holds.md)) |
 
-A `failed` end sends nothing: the scheduler retries it, up to the failure cap.
+Any other `failed` end sends nothing: the scheduler retries it, up to the failure cap.
 
-A planning run's end closes nothing: its task is the one it plans. An AI edit that ends `succeeded` with its PR open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. Waiting for a review sends no gate event, because nobody answers it as a gate.
+A planning run's end closes nothing: its task is the one it plans. A chat that ends with its [`.fact/` PR](planning.md#a-fact-change) open sends no `pr_opened`, so nothing holds its task: its person reviews the PR, whose merge or close closes the task. Waiting for a review sends no gate event, because nobody answers it as a gate.
 
 An end that holds or closes the task is reported before the run's row is finished ([run lifecycle](run-lifecycle.md#what-the-end-says-to-the-task)).
 

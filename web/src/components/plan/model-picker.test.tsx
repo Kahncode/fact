@@ -91,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("on a narrow window the model is named in the bar and changed from the `⋯` sheet, reasons included", async () => {
+test("on a narrow window the bar holds no model name and it is changed from the `⋯` sheet, reasons included", async () => {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === NARROW_QUERY,
     addEventListener: () => undefined,
@@ -100,15 +100,16 @@ test("on a narrow window the model is named in the bar and changed from the `⋯
   const { sent } = serveChoices(STARTED);
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const composer = await screen.findByRole("form", { name: "Message the planner" });
-  expect(await within(composer).findByText("Opus")).toBeInTheDocument();
-  fireEvent.click(within(composer).getByRole("button", { name: "More actions" }));
+  const composer = await screen.findByRole("form", { name: "Message the agent" });
+  fireEvent.click(await within(composer).findByRole("button", { name: "More actions" }));
+  const change = await screen.findByRole("button", { name: /Change model.*Opus/ });
+  // the model is named in `⋯` alone, never in the bar
+  expect(screen.getAllByText("Opus").every((name) => change.contains(name))).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: /Change model/ }));
   const models = screen.getByRole("dialog", { name: "Model" });
   expect(screen.queryByRole("dialog", { name: "More actions" })).not.toBeInTheDocument();
   expect(within(models).getByRole("menuitemradio", { name: /GPT.*New chat only/ })).toBeDisabled();
   fireEvent.click(within(models).getByRole("menuitemradio", { name: "Sonnet" }));
-  expect(within(composer).getByText("Sonnet")).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Go" } });
   fireEvent.click(within(composer).getByRole("button", { name: "Send" }));

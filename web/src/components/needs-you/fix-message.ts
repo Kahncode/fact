@@ -15,7 +15,7 @@ export interface Fix {
 
 const CHECK = "python -m fact.sdk.check .fact";
 
-/** The first message of the AI edit that fixes `error` in the `.fact/` of `home`, on fact `factVersion`. */
+/** The first message of the chat that fixes `error` in the `.fact/` of `home`, on fact `factVersion`. */
 export function fixMessage({
   refusal,
   error,

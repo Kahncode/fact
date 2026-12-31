@@ -61,13 +61,16 @@ class FactWorkflow(WorkflowNotices):
     # `default_sandbox`, else the stock image
     sandbox: ClassVar[str | None] = None
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
-    # a light workspace (planning, AI edit): the repositories checked out as clones of the runner's repository
+    # a light workspace (a chat): the repositories checked out as clones of the runner's repository
     # cache, no `setup` run, nothing of them executed; a person waits on it, so it starts and resumes past the pool's
     # cap; on a `docker` pool its sandbox is fact's stock image unless `sandbox` names one
     light_workspace: ClassVar[bool] = False
     # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
     # default branch, through a PR under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
+    # fact's docs for agents (the SDK, the config's schemas, the authoring rules) as files in the workspace's
+    # `fact-docs/`, outside the clones, for an agent that changes the project's `.fact/`
+    fact_docs: ClassVar[bool] = False
     # whether the run's end notifies and is reported to its task (`fact.sdk.lifecycle`); False: a gate's chat, which
     # ends with its gate (the person answered it, or its run ended) and leaves the gated run's task alone
     notify_end: ClassVar[bool] = True
@@ -153,14 +156,15 @@ class FactWorkflow(WorkflowNotices):
         """
         return await self.fact_run.plan_commit.write(proposal)
 
-    async def commit_plan(self, proposal: Proposal) -> ApplyResult:
+    async def commit_plan(self, proposal: Proposal) -> ApplyResult | str:
         """
-        Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
+        Commit a planning session's plan: `await self.chat(commit=self.commit_plan)` (`fact.sdk.planning`).
 
         Lands the session's spec work through a PR (its files under the planning paths, as GitHub lists them,
         squash-merged as soon as GitHub's rules allow it), then writes the tasks, the
         session's own tracker task edited or superseded and others closed as the proposal says; what it wrote is the run's `tasks`
-        output. A failure raises `fact.sdk.planning.CommitError`, which the interactive step says and survives:
+        output. A chat that changed its home's `.fact/` (`Interactive(chat_paths=True)`) then opens that change as a PR a
+        person merges, with the proposal's `fact_pr`; alone, it is all the commit does. A failure raises `fact.sdk.planning.CommitError`, which the interactive step says and survives:
         committing again retries, landing nothing and creating nothing twice.
         """
         return await self.fact_run.plan_commit.commit(proposal)
@@ -169,7 +173,7 @@ class FactWorkflow(WorkflowNotices):
         """
         Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
 
-        AI edit's Open PR (`fact.sdk.planning`, `open_pr`): it checkpoints, pushes the work branch and opens its PR
+        Its Open PR (`fact.sdk.planning`, `open_pr`): it checkpoints, pushes the work branch and opens its PR
         with `description` (the session's output: the agent's title and summary), records the change set `open` and
         ends the session, so the run ends `succeeded`. fact never merges it, and sends no `prs_ready`: the person who
         asked reviews and merges it on GitHub. A failure raises `fact.sdk.planning.CommitError`, which the session says

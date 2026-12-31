@@ -57,7 +57,7 @@ async def chat_history(
                 key=row.key,
                 title=row.title,
                 project=row.project,
-                workflow=chat_workflow(row.key),
+                workflow=chat_workflow(row.key, fact_pr_alone=outcome in PR_OUTCOMES.values()),
                 run_id=row.id,
                 outcome=outcome,
                 count=count,
@@ -106,7 +106,7 @@ async def _ends(session: AsyncSession, runs: list[str]) -> dict[str, list[EndOut
     """
     Return, by chat, the outputs of its task's session runs that say how it ended, the newest first.
 
-    Every session run's, as the PR of an AI edit is an earlier run's when a message was sent on it. A proposal's data is
+    Every session run's, as the PR of a chat on results is an earlier run's when a message was sent on it. A proposal's data is
     not read: only its state counts.
     """
     if not runs:
@@ -132,6 +132,17 @@ async def _ends(session: AsyncSession, runs: list[str]) -> dict[str, list[EndOut
     return found
 
 
+def _committed(mine: dict[str, EndOutput]) -> tuple[ChatOutcome, int | None]:
+    """Return how a committed chat ended, by its run's outputs: what its plan wrote, else its `.fact/` PR alone."""
+    if CHANGE_SET_KEY in mine and TASKS_KEY not in mine:
+        return PR_OUTCOMES.get(mine[CHANGE_SET_KEY].state or "", "closed"), None
+    tasks = mine[TASKS_KEY].data if TASKS_KEY in mine else {}
+    if created := len(set(tasks.get("created", {}).values())):
+        return "planned", created
+    edited = len(set(tasks.get("edited", [])))
+    return ("updated", edited) if edited else ("committed", None)
+
+
 def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, int | None]:
     """Return how the chat ended and how many tasks its plan wrote (`docs/spec/chat-history.md`, The list)."""
     if opens_own_pr(row.key):
@@ -141,11 +152,7 @@ def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, in
         return PR_OUTCOMES.get(change_set or "", "closed"), None
     mine = {output.key: output for output in outputs if output.run_id == row.id}
     if row.outcome == RunOutcome.SUCCEEDED:
-        tasks = mine[TASKS_KEY].data if TASKS_KEY in mine else {}
-        if created := len(set(tasks.get("created", {}).values())):
-            return "planned", created
-        edited = len(set(tasks.get("edited", [])))
-        return ("updated", edited) if edited else ("committed", None)
+        return _committed(mine)
     if PROPOSAL_KEY in mine and mine[PROPOSAL_KEY].state == ANSWERED:
         return "answered", None
     return "closed", None

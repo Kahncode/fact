@@ -65,9 +65,9 @@ async def test_new_task_creates_a_session_task_and_starts_its_planning_run_past_
     new = await new_task(client)
 
     assert new["key"] == f"fact:{PROJECT}/plan-1"
-    assert new["run"]["workflow_type"] == "plan"
+    assert new["run"]["workflow_type"] == "chat"
     wf_type, spec = temporal.started[-1]
-    assert (wf_type, spec.task.key, spec.task.body) == ("plan", new["key"], MESSAGE)
+    assert (wf_type, spec.task.key, spec.task.body) == ("chat", new["key"], MESSAGE)
     assert [t.key for t in temporal.routed] == [ISSUE]  # Run now routed; planning never does
     async with app.state.sessions() as session:
         row = await store.find(session, new["key"])
@@ -82,13 +82,13 @@ async def test_new_task_creates_a_session_task_and_starts_its_planning_run_past_
     assert refused.status_code == HTTPStatus.CONFLICT
 
 
-async def test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run(
+async def test_plan_starts_the_projects_chat_workflow_and_is_refused_while_the_task_has_a_run(
     client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     first = await plan(client, ISSUE)
 
     assert first.status_code == HTTPStatus.CREATED, first.text
-    assert temporal.started[-1][0] == "plan"
+    assert temporal.started[-1][0] == "chat"
     again = await plan(client, ISSUE)
     assert again.status_code == HTTPStatus.CONFLICT
     assert "already has an active run" in again.json()["detail"]

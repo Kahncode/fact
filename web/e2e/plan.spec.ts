@@ -3,7 +3,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { chatSwitch, PHONE, sheet } from "./phone";
 
-// The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
+// The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `chat` as its chat workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply that asks two questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
 // it created, Pause ends the run keeping its draft, the answers to a draft's questions start it again and Discard
@@ -15,7 +15,7 @@ async function startSession(page: Page, message: string) {
   await page.goto("/projects/demo/tasks");
   await page.getByRole("button", { name: "New task" }).click();
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/new$/);
-  await expect(page.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Commit / })).toBeDisabled();
   await page.getByRole("textbox", { name: "Message" }).fill(message);
   await page.getByRole("button", { name: "Send" }).click();
 
@@ -32,7 +32,7 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   page,
 }) => {
   await startSession(page, "Export items as CSV");
-  await expect(page.getByText("No proposal yet")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Plan" })).toHaveCount(0); // it holds nothing yet
 
   const card = page.getByRole("group", { name: "The agent asks" });
   await card.getByRole("button", { name: /^No/ }).click();
@@ -52,16 +52,14 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await expect(
     page.getByRole("heading", { level: 2, name: /^docs\(spec\): items export as CSV/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Commit plan/ }).click();
+  await page.getByRole("button", { name: /^Commit / }).click();
 
   await expect(page.getByRole("status").getByText("Committed")).toBeVisible();
   await page.getByRole("button", { name: "Tasks 2" }).click();
   await expect(route.getByRole("link", { name: "gh:example/demo#101", exact: true })).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
   await expect(
-    page
-      .getByRole("form", { name: "Message the planner" })
-      .getByRole("button", { name: "New chat" }),
+    page.getByRole("form", { name: "Message the agent" }).getByRole("button", { name: "New chat" }),
   ).toBeVisible();
 });
 
@@ -109,15 +107,15 @@ test.describe("on a phone", () => {
     await expect(page.getByText(/Should the export cover archived items/)).toBeVisible();
     await page.getByRole("button", { name: "Take every recommendation" }).click();
 
-    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeEnabled();
-    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeInViewport({ ratio: 1 });
-    await chatSwitch(page, "Plan 3").click(); // two tasks and a spec file, one under the other
+    await expect(page.getByRole("button", { name: /^Commit / })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Commit / })).toBeInViewport({ ratio: 1 });
+    await chatSwitch(page, "Plan 2").click(); // its two tasks; the spec file is under them, uncounted
     const plan = page.getByRole("region", { name: "Plan" });
     await expect(plan.getByRole("heading", { name: "Tasks 2" })).toBeVisible();
     await expect(plan.getByRole("heading", { name: "Spec 1" })).toBeVisible();
     const route = plan.getByRole("listitem", { name: "feat(api): the CSV export route" });
     await route.getByRole("button", { name: "Details" }).click();
-    await route.getByRole("button", { name: "Ask the planner about this" }).click();
+    await route.getByRole("button", { name: "Ask the agent about this" }).click();
     await expect(field).toBeFocused();
     await expect(field).toHaveValue(/the CSV export route/);
 

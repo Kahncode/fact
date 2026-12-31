@@ -1,7 +1,8 @@
 """
 The files a chat's messages show, through the API (`docs/spec/chat-files.md`): who opens them, and how shut in they are.
 
-Whoever reads the conversation opens its files; a page and an SVG are served with no origin and no network.
+Whoever reads the conversation opens its files; a page and an SVG are served with no origin and no network, a text as
+plain text, and any other file as a download.
 """
 
 from http import HTTPStatus
@@ -19,6 +20,8 @@ FILES = [
     {"id": "a2", "name": "shot \u00e9.png", "media_type": "image/png", "size": len(PAGE)},
     {"id": "a3", "name": "flow.svg", "media_type": "image/svg+xml", "size": len(PAGE)},
     {"id": "a4", "name": "gone.png", "problem": "the file is missing"},
+    {"id": "a5", "name": "page.py", "media_type": "text/plain", "size": len(PAGE)},
+    {"id": "a6", "name": "runs.zip", "media_type": "application/octet-stream", "size": len(PAGE)},
 ]
 
 
@@ -63,6 +66,15 @@ async def test_a_page_is_served_with_no_origin_and_no_network_and_a_picture_as_i
     assert picture.headers["content-type"] == "image/png"
     assert picture.headers["content-disposition"].startswith("inline")
     assert picture.headers["x-content-type-options"] == "nosniff"
+    for file, media, disposition in (
+        ("a5", "text/plain; charset=utf-8", "inline"),
+        ("a6", "application/octet-stream", "attachment"),
+    ):
+        served = await client.get(f"{files}/{file}")
+        assert (served.content, served.headers["content-type"]) == (PAGE, media)
+        assert served.headers["content-disposition"].startswith(disposition)
+        assert served.headers["x-content-type-options"] == "nosniff"
+        assert served.headers["content-security-policy"] == page.headers["content-security-policy"]
     for unknown in ("a4", "nope"):  # one that is not shown, one its message does not have
         assert (await client.get(f"{files}/{unknown}")).status_code == HTTPStatus.NOT_FOUND
 

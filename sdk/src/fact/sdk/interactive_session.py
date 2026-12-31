@@ -24,7 +24,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.attached_files import AttachedFiles
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
     from fact.sdk.interactive_early import EarlyMessages
-    from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
+    from fact.sdk.interactive_fact import chat_refusal, missing_texts
+    from fact.sdk.interactive_turns import commit_refusal, edit_refusal
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
 
@@ -45,9 +46,12 @@ class Interactive[O: BaseModel](Step):
 
     `paths` limits what its turns may change, as `Agent(paths=...)` does: a turn that changed another path has its
     clones restored to their heads at the turn's start and pushes nothing, and the person and the agent are told.
+    `chat_paths` limits them to what a chat may change instead: the project's planning paths, and `.fact/**` of its home,
+    which its commit opens as a PR of its own (`fact.sdk.interactive_fact`).
     `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
     passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
-    its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
+    its plan is complete). With `chat_paths` it runs after a turn that changed `.fact/` alone, and a commit needs both.
+    `commit_label` names the commit to the person (`Commit plan`, an editing session's `Open PR`).
 
     `discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
     pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
@@ -69,6 +73,7 @@ class Interactive[O: BaseModel](Step):
         writes: bool = True,
         harness: Harness | HarnessChooser | None = None,
         paths: Sequence[str] | None = None,
+        chat_paths: bool = False,
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
         choices: Mapping[str, Harness] | None = None,
@@ -91,6 +96,9 @@ class Interactive[O: BaseModel](Step):
         if paths and not writes:
             msg = f"Interactive {label!r}: `paths` limits what a step writes; a `writes=False` step checkpoints nothing"
             raise TypeError(msg)
+        if chat_paths and (paths or not writes):
+            msg = f"Interactive {label!r}: `chat_paths` is a writing step's whole limit, given without `paths`"
+            raise TypeError(msg)
         if check is not None and not isinstance(check, Script):
             msg = f"Interactive {label!r}: `check` is a `Script` the workflow declares, such as fact-check"
             raise TypeError(msg)
@@ -100,6 +108,7 @@ class Interactive[O: BaseModel](Step):
         # its turns' harness (`fact.sdk.harness`), the default choice with `choices`; None: the workflow's
         self.harness = next(iter(self.choices.values())) if self.choices else harness
         self.paths = tuple(paths or ())  # the only paths its turns may change; empty: any
+        self.chat_paths = chat_paths  # they may change the planning paths and the home's `.fact/`
         self.check = check  # run after each turn; a commit waits for it to pass
         self.commit_label = commit_label
         self.discusses_first = discusses_first  # no turn changes a file before the person's `change`
@@ -153,6 +162,9 @@ class Session[O: BaseModel]:
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
     spec_changed: bool = False
     title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
+    # a chat's `.fact/` change (`fact.sdk.interactive_fact`): the one it holds ("" none), and the one last checked
+    fact_tree: str = ""
+    checked_tree: str = ""
     saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
     fixes: int = 0  # the agent's own turns on a failed check since the person's last message
     discussing: bool = False  # its turns may change nothing yet (`Interactive.discusses_first`), until a `change`
@@ -160,9 +172,8 @@ class Session[O: BaseModel]:
 
     @property
     def title_due(self) -> bool:
-        """Whether the planner is asked for its commit subject next, without the person (once per message)."""
-        missing = missing_commit_title(self.output, spec_changed=self.spec_changed)
-        return self.plan_complete and not self.questions and not self.title_asked and missing
+        """Whether the planner is asked next, without the person, for a text its plan lacks (once per message)."""
+        return self.plan_complete and not self.questions and not self.title_asked and bool(missing_texts(self))
 
     @property
     def harness(self) -> Harness | HarnessChooser | None:
@@ -183,6 +194,8 @@ class Session[O: BaseModel]:
             return "the agent asked a question: answer it first"
         if self.discussing:
             return "nothing is changed yet: this chat is still a discussion"
+        if self.step.chat_paths:
+            return chat_refusal(self, run)
         check = self.step.check
         return commit_refusal(
             self.output,
@@ -247,7 +260,7 @@ _AFTER_SAVE = {SessionActionType.COMMIT, SessionActionType.PAUSE, SessionActionT
 def _saving_refusal(session: Session, action: SessionActionType) -> str:
     """Say that `action` waits for the last turn's checkpoint (and check) to end."""
     what = session.step.commit_label if action == SessionActionType.COMMIT else str(action).capitalize()
-    checked = " and checked" if session.step.check is not None else ""
+    checked = " and checked" if session.step.check is not None and not session.step.chat_paths else ""
     return f"the last turn's changes are being saved{checked}: {what} waits until then"
 
 

@@ -192,3 +192,4 @@ def test_planning_paths_match_whole_paths() -> None:
     assert [
         p for p in [*allowed, "core/README.md", "src/notes.md", "core/x.py"] if planning_path_allowed(p, globs)
     ] == (allowed)
+    assert not planning_path_allowed(".fact/project.yaml", ["**"])  # fact never merges a change of what it runs

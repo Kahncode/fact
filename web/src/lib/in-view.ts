@@ -1,23 +1,25 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import type { Schemas } from "@/api/client";
-import { sayInView } from "@/api/device-queries";
+import { browserId, newId, sayInView } from "@/api/device-queries";
 
-// What this tab has in view, told to the API (docs/spec/notifications.md, On a device): a chat's reply notifies no one
-// who has the chat before them, and nothing else notifies a person who is using fact. Said while the page is visible,
+// What this tab has in view, told to the API (docs/spec/notifications.md, On a device): nothing notifies the devices of a
+// person who is using fact, nor a chat's reply those of one who has the chat before them, and the device they last used
+// is notified first. Said while the page is visible,
 // again before the API stops believing it (`fact.api.push.delivery.SEEN_FOR`), and taken back as it is hidden.
 
 export const SAY_EVERY_MS = 30_000;
-export const IN_USE_MS = 120_000; // how long after a key, a click or a scroll the person still uses fact
+/** How long after a key, a click or a scroll the person still uses fact: the API's `IN_USE_FOR` (`fact.api.routers.push`). */
+export const IN_USE_MS = 120_000;
 const USES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
 
 type View = Schemas["ViewIn"] | null; // null: nothing
 
-const tab = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-  byte.toString(16).padStart(2, "0"),
-).join("");
+const tab = newId();
 
-let chatRunId: string | undefined;
+let views: readonly { runId: string }[] = [];
+let chatRunId: string | undefined; // the last of `views`
+const followers = new Set<() => void>(); // of `chatRunId`
 let usedAt = 0;
 let said = false; // whether the API holds something in view for this tab
 let say: (() => void) | undefined; // while `useSayInView` is on
@@ -41,37 +43,61 @@ async function send(view: View) {
   sending = false;
 }
 
-/** The chat this page shows, by its run, for as long as the calling component is mounted. */
+/** The chat this page, or the popup over it, shows, by its run, for as long as the calling component is shown. */
 export function useChatInView(runId: string | undefined) {
   useEffect(() => {
-    chatRunId = runId;
-    say?.();
+    if (runId === undefined) return undefined;
+    // the popup's chat and a Chats page's take turns, and the one going may leave after the other came
+    const view = { runId };
+    views = [...views, view];
+    showLast();
     return () => {
-      chatRunId = undefined;
-      say?.();
+      views = views.filter((each) => each !== view);
+      showLast();
     };
   }, [runId]);
 }
 
+function showLast() {
+  chatRunId = views.at(-1)?.runId;
+  for (const each of followers) each();
+  say?.();
+}
+
+function follow(onChange: () => void): () => void {
+  followers.add(onChange);
+  return () => followers.delete(onChange);
+}
+
+/** The run of the chat this tab shows, if any. */
+export function useShownChat(): string | undefined {
+  return useSyncExternalStore(follow, () => chatRunId);
+}
+
 function tell() {
-  const inUse = Date.now() - usedAt < IN_USE_MS;
+  const unused = Date.now() - usedAt;
   const visible = document.visibilityState === "visible";
-  if (visible && (inUse || chatRunId !== undefined)) {
+  if (visible && (unused < IN_USE_MS || chatRunId !== undefined)) {
     said = true;
-    void send({ chat_run_id: chatRunId ?? null, in_use: inUse });
+    void send({
+      chat_run_id: chatRunId ?? null,
+      browser: browserId(),
+      used_s_ago: unused / 1000,
+    });
   } else if (said) {
     said = false;
     void send(null);
   }
 }
 
-/** Tell the API what this tab has in view; off where no device is notified. */
+/** Tell the API what this tab has in view; off for whoever is no person of fact's. */
 export function useSayInView(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     usedAt = Date.now(); // the person just opened the page
     const onUse = () => {
-      const idle = Date.now() - usedAt >= IN_USE_MS;
+      // said at once after a pause: they may come from another device, which was the one they last used
+      const idle = Date.now() - usedAt >= SAY_EVERY_MS;
       usedAt = Date.now();
       if (idle) tell();
     };

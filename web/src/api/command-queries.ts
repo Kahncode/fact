@@ -4,10 +4,9 @@ import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 import type { ChatCommand } from "@/lib/chat-commands";
 import { COMMANDS_STALE_MS } from "@/lib/refresh-times";
-import { useSessionVariant } from "@/lib/session-variant";
 
 // The commands the composer's menu offers (docs/spec/ui-chats.md, The composer: Commands): the last list a session of
-// the project's home repository reported, before a chat exists too. A planning chat's alone: AI edit and a gate's chat
+// the project's home repository reported, before a chat exists too. The project's own chat's alone: a gate's chat and one on results
 // run outside the repository's clone, where its skills are not loaded.
 
 export function commandsQuery(project: string) {
@@ -25,12 +24,11 @@ export function commandsQuery(project: string) {
   });
 }
 
-/** The commands of a planning chat of `project`; none on another session page, or until the list is read. */
+/** The commands a chat of `project` offers; none without one, or until the list is read. */
 export function useChatCommands(project: string | undefined): ChatCommand[] {
-  const planning = useSessionVariant() === "planning";
   const query = useQuery({
     ...commandsQuery(project ?? ""),
-    enabled: planning && project !== undefined,
+    enabled: project !== undefined,
   });
-  return planning ? (query.data ?? []) : [];
+  return project === undefined ? [] : (query.data ?? []);
 }

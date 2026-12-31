@@ -1,8 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 
-import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
-import { useDiscardResultsChat } from "@/api/results-chat-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { ActionError } from "@/components/ui/action-error";
@@ -10,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
+import type { ChatCommit } from "@/lib/chat-commit";
 import { SheetRowsContext, useNarrow } from "@/lib/narrow";
-import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
 
-// The session page's actions beside Send (docs/spec/planning-sessions.md, Drafts; docs/spec/ui-chats.md, AI edit):
-// Discard, which asks to confirm, Pause, and the commit (planning's Commit plan, AI edit's Open PR), disabled with a
+// A chat's actions beside Send (docs/spec/planning-sessions.md, Drafts; docs/spec/ui-chats.md, The composer): Discard,
+// which asks to confirm, Pause, and the commit, in the words of what it writes (`lib/chat-commit`), disabled with a
 // tooltip saying why until the session may commit. Each has its icon.
 
 /**
@@ -41,39 +39,35 @@ export function WhyOff({ why, children }: { why: string | undefined; children: R
 }
 
 /** What Discard deletes and what stays, the same wherever it is offered. */
-export const DISCARD_DELETES =
-  "The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.";
+const DISCARD_DELETES =
+  "The session's work branch and its proposal are deleted, and its run ends if it is open. This cannot be undone.";
+const DISCARD_STAYS = "The conversation and the runs stay, as history.";
+
+/** The request that discards a chat's draft, whichever chat it is; `onDone` once it is discarded. */
+export interface DiscardAction {
+  go: (onDone: () => void) => void;
+  isPending: boolean;
+  error: Error | null;
+}
 
 /**
- * Discard (Discard draft once the run ended): it asks to confirm (`ConfirmDialog`), then deletes the task's draft (on
- * AI edit's page, the project's edit draft). The only action that confirms (docs/design/patterns.md, Destructive
+ * Discard (Discard draft once the run ended): it asks to confirm (`ConfirmDialog`), then deletes the chat's
+ * draft. The only action that confirms (docs/design/patterns.md, Destructive
  * actions).
  */
 export function DiscardButton({
-  project,
-  taskKey,
+  discard,
   label = "Discard",
   size,
   disabled = false,
   why,
-  onDiscarded,
 }: {
-  project: string;
-  taskKey: string;
+  discard: DiscardAction;
   label?: string;
   size?: "sm";
   disabled?: boolean;
   why?: string | undefined;
-  onDiscarded?: () => void;
 }) {
-  const copy = useSessionCopy();
-  const variant = useSessionVariant();
-  const edit = variant === "edit";
-  const results = variant === "results" || variant === "results_change";
-  const draft = useDiscardDraft(project);
-  const editDraft = useDiscardEdit(project);
-  const resultsDraft = useDiscardResultsChat(project);
-  const discard = edit ? editDraft : results ? resultsDraft : draft;
   const [confirming, setConfirming] = useState(false);
   const inSheet = useContext(SheetRowsContext); // there the destructive row stands apart, in its colour
   return (
@@ -98,22 +92,16 @@ export function DiscardButton({
         <ConfirmDialog
           question="Discard this draft?"
           deletes={DISCARD_DELETES}
-          stays={copy.discardStays}
+          stays={DISCARD_STAYS}
           action="Discard draft"
           pending={discard.isPending}
           onCancel={() => {
             setConfirming(false);
           }}
           onConfirm={() => {
-            const done = {
-              onSuccess: () => {
-                setConfirming(false);
-                onDiscarded?.();
-              },
-            };
-            if (edit) editDraft.mutate(undefined, done);
-            else if (results) resultsDraft.mutate(taskKey, done);
-            else draft.mutate(taskKey, done);
+            discard.go(() => {
+              setConfirming(false);
+            });
           }}
         />
       )}
@@ -121,6 +109,32 @@ export function DiscardButton({
         <ActionError error={discard.error} what="discard" className="basis-full" />
       </OutsideSheet>
     </>
+  );
+}
+
+/** Discard of the draft of a task's chat, outside the chat's page: the task's page, its Needs you card. */
+export function DiscardDraftButton({
+  project,
+  taskKey,
+  ...button
+}: {
+  project: string;
+  taskKey: string;
+  label: string;
+  size?: "sm";
+}) {
+  const draft = useDiscardDraft(project);
+  return (
+    <DiscardButton
+      {...button}
+      discard={{
+        go: (onDone) => {
+          draft.mutate(taskKey, { onSuccess: onDone });
+        },
+        isPending: draft.isPending,
+        error: draft.error,
+      }}
+    />
   );
 }
 
@@ -152,24 +166,17 @@ export function PauseButton({
   );
 }
 
-/** The session's commit: Commit plan or Open PR, by the page's variant (or `label`: Update task), at once. */
+/** The chat's commit, named after what it writes, at once; on a phone a label that says + PR has no icon. */
 export function CommitButton({
-  why,
-  count,
-  label,
+  commit: { label, icon, withPr, why },
   pending = false,
   onCommit,
 }: {
-  /** Its words when the variant's do not fit: Update task, for a plan that only updates the chat's own task. */
-  label?: string | undefined;
-  /** Why it is off; undefined when the session may commit and waits. */
-  why: string | undefined;
-  /** `1 + 3`: the spec files and the tasks it writes. */
-  count: string | undefined;
+  commit: ChatCommit;
   pending?: boolean;
   onCommit: () => void;
 }) {
-  const copy = useSessionCopy();
+  const narrow = useNarrow();
   return (
     <WhyOff why={why}>
       <Button
@@ -180,11 +187,8 @@ export function CommitButton({
         pending={pending}
         onClick={onCommit}
       >
-        <Icon name={copy.commitIcon} />
-        {label ?? copy.commit}
-        {/* a flex container drops the space from the layout; it keeps the accessible name apart */}
-        {!why && count && " "}
-        {!why && count && <span className="font-mono">{count}</span>}
+        {!(narrow && withPr) && <Icon name={icon} />}
+        {label}
       </Button>
     </WhyOff>
   );

@@ -2,49 +2,32 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/api/client";
-import { useCommitPlan } from "@/api/planning-queries";
+import { LIMITS } from "@/api/limits";
+import { useDiscardDraft, usePlanTask } from "@/api/planning-queries";
 import { isSaid, useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
-import { TaskCrumbs } from "@/components/plan/plan-header";
-import type { PlanTab } from "@/components/plan/plan-panel";
-import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
-import { Plan } from "@/components/plan/planning-panel";
-import { CommitButton } from "@/components/plan/session-actions";
-import {
-  AnswerButton,
-  AnswerRow,
-  AnswerSection,
-  TaskAnswerPanel,
-} from "@/components/plan/task-answer";
-import { useAnswer } from "@/components/plan/use-answer";
+import { taskMessage } from "@/components/agent-prompt/default-messages";
+import { AboutRow } from "@/components/chats/about-row";
+import { ChatPage } from "@/components/plan/chat-page";
+import type { Rest } from "@/components/plan/chat-source";
 import { HeldRow } from "@/components/plan/held-row";
-import { SessionView } from "@/components/plan/session-view";
-import { TaskFirstMessage } from "@/components/plan/task-first-message";
-import { useSession } from "@/components/plan/use-session";
-import { ErrorState, Loading } from "@/components/states";
-import { ANSWER_FIRST } from "@/lib/chat-questions";
-import { commitWhy } from "@/lib/commit-why";
-import { useNarrow } from "@/lib/narrow";
+import { TaskCrumbs } from "@/components/plan/plan-header";
+import { Empty, ErrorState, Loading } from "@/components/states";
+import { useChatFrame } from "@/lib/chat-frame";
+import { prOf } from "@/lib/open-chat";
 import { PAGE_CLASSES } from "@/lib/page";
-import { latestChanges } from "@/lib/plan-changes";
-import { isDiscarded, isSettled } from "@/lib/planning-draft";
-import { asApplied, asProposal, onlyUpdates, taskCount } from "@/lib/proposal";
-import { outputData } from "@/lib/session-outputs";
-import { SessionVariantContext } from "@/lib/session-variant";
+import { holdsDraft, isDiscarded, lastRun } from "@/lib/planning-draft";
 import { startedTask } from "@/lib/started-task";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// The planning chat (docs/spec/ui-chats.md, Planning view), the session page's planning variant
-// (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
-// commit Commit plan, which commits at once and shows as a row of the conversation with its steps.
-// `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
-// ended, a draft keeps its composer, Send resuming it (`PlanEnded`). A task with no planning run, or a tracker task
-// whose draft was discarded, opens its chat not started (`TaskFirstMessage`): Send starts its run. One just started
-// shows its run and message at once (`useStartedChat`), before the task, which names its runs, is read.
+// A task's chat, or a session task's (docs/spec/ui-chats.md, Chats), opened beside the Chats list:
+// `/projects/<project>/chats/<key>` is the task's latest planning run, on the page of every chat (`ChatPage`). A task
+// with no planning run, or a tracker task whose draft was discarded, opens its chat not started: the default message
+// Plan and Chat send is in the field, and Send starts its run. One just started shows its run and message at once
+// (`useStartedChat`), before the task, which names its runs, is read.
 
 type Task = Schemas["TaskDetail"];
-type Session = Schemas["SessionStatus"];
 
 /** The task's latest planning run (trigger `plan`). */
 function planningRun(task: Task) {
@@ -53,14 +36,33 @@ function planningRun(task: Task) {
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 }
 
-/** Whether the task's chat has not started: no planning run, or a tracker task's draft discarded since. */
-function opensEmpty(task: Task): boolean {
-  const latest = planningRun(task);
-  if (latest === undefined) return true;
-  return !isSessionTaskKey(task.key) && latest.status === "finished" && isDiscarded(latest);
+/** Where the task's chat stands once `run` ended. */
+function restOf(task: Task, run: Schemas["RunDetail"]): Rest {
+  if (run.outcome === "succeeded") return prOf(run)?.state === "open" ? "in_review" : "committed";
+  const last = lastRun(task.runs);
+  // the run read by itself says it ended before the task's copy does: its questions are asked at once
+  return holdsDraft(last?.id === run.id ? run : last) ? "draft" : "afresh";
 }
 
-function Planning({
+/** Send on a task's chat with no run going: the run it starts, on this task or, after a commit, on a new session's. */
+function useTaskRestart(project: string, task: Task) {
+  const { goTo } = useChatFrame(project);
+  // shown at once: the task, which names its runs, is slower to read again
+  const [startedId, setStartedId] = useState<string>();
+  const plan = usePlanTask(project, (started) => {
+    if (started.key !== task.key) {
+      goTo(started.key);
+      return;
+    }
+    // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
+    flushSync(() => {
+      setStartedId(started.run.run_id);
+    });
+  });
+  return { plan, startedId };
+}
+
+function TaskChat({
   project,
   task,
   first,
@@ -70,179 +72,84 @@ function Planning({
   /** The first message that just started its run. */
   first: StartedChat | undefined;
 }) {
+  const { plan, startedId } = useTaskRestart(project, task);
+  const discard = useDiscardDraft(project);
   const latest = planningRun(task);
-  // the run a message to the draft started, shown at once: the task, which names its runs, is slower to read again
-  const [started, setStarted] = useState(first?.runId);
-  // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
-  const show = (runId: string) => {
-    flushSync(() => {
-      setStarted(runId);
-    });
-  };
-  const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
-  const model = useSession(
-    project,
-    ahead ? started : latest?.id,
-    ahead ? "queued" : latest?.status,
-    true,
-    first,
+  // the run a message just started, until the task names it
+  const ahead = [startedId, first?.runId].find(
+    (id) => id !== undefined && !task.runs.some((run) => run.id === id),
   );
-  const { run, live, waiting, stale } = model;
-  const commit = useCommitPlan(model.runId);
-  const [tab, setTab] = useState<PlanTab>("tasks");
-
-  // the live session's proposal, else the one stored on the run (an ended session reopens where it stopped)
-  const proposal = asProposal(live?.output) ?? asProposal(outputData(run, "proposal"));
-  const changes = latestChanges(run);
-  const failed = live?.commit_error != null; // Try again commits the same plan; Commit plan waits for a new one
-  const ready = waiting && live?.can_commit === true && !stale && !failed;
-  const tasksWritten = taskCount(proposal);
-  const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
-  const answer = useAnswer(
-    project,
-    task.key,
-    model.runId,
-    proposal,
-    changes.length,
-    waiting && !stale,
-  );
-  const narrow = useNarrow();
-  const answerWhy =
-    model.going && (!waiting || stale)
-      ? "The planner is working: wait for its answer"
-      : model.asked.length > 0
-        ? ANSWER_FIRST
-        : undefined;
-  const answerButton = (size?: "sm") =>
-    answer.alone && (
-      <AnswerButton
-        answer={answer.alone}
-        instructions={answer.instructions}
-        why={answerWhy}
-        request={answer.request}
-        size={size}
-      />
-    );
-  // an answered or discarded chat's answer is history; a draft's may still be edited and sent
-  const answerEditable =
-    (model.going ? waiting && !stale : !isSettled(run)) && !answer.request.isSuccess;
-  // a held task's chat shows its panel and Commit plan once it has a plan or an answer to propose
-  const bare =
-    task.state === "needs_human" &&
-    !proposal?.answer &&
-    changes.length === 0 &&
-    tasksWritten === 0 &&
-    written === undefined;
+  const own = isSessionTaskKey(task.key);
+  // a tracker task's discarded chat is one not started
+  const over = !own && latest?.status === "finished" && isDiscarded(latest);
   return (
-    <SessionView
-      project={project}
-      title={task.title}
-      crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
-      model={model}
-      lead={<HeldRow task={task} />}
-      opening={
-        isSessionTaskKey(task.key) && task.body
-          ? { body: task.body, author: task.body_author ?? undefined }
-          : undefined
-      }
-      placeholder={placeholder(live, ready || failed)}
-      sendPrimary={
-        bare ||
-        ((!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined))
-      }
-      discardKey={task.key}
-      onPaused={() => {
-        setTab("tasks");
-      }}
-      actions={{
-        onRetry: () => {
-          if (answer.commitWhy === undefined) commit.mutate();
+    <ChatPage
+      source={{
+        project,
+        about: own ? { subject: "nothing" } : { subject: "task", taskKey: task.key },
+        taskKey: task.key,
+        title: task.title,
+        crumbs: <TaskCrumbs project={project} taskKey={task.key} />,
+        aboutRow: task.chat_about && <AboutRow project={project} about={task.chat_about} />,
+        lead: <HeldRow task={task} />,
+        opening:
+          own && task.body
+            ? {
+                body: task.body,
+                author: task.body_author ?? undefined,
+                recorded: task.chat_about != null,
+              }
+            : undefined,
+        empty: (
+          <Empty title="What would you like to know?" sketch="cups" size="section">
+            Ask anything about this task.
+          </Empty>
+        ),
+        runId: ahead ?? (over ? undefined : latest?.id),
+        runStatus: ahead ? "queued" : latest?.status,
+        started: first,
+        offers: true,
+        // a held task's chat may end in its answer alone
+        ends: () => (task.state === "needs_human" ? "answer" : "plan"),
+        discard: {
+          go: (onDone) => {
+            discard.mutate(task.key, { onSuccess: onDone });
+          },
+          isPending: discard.isPending,
+          error: discard.error,
         },
-        retrying: commit.isPending || answer.storing,
-        refused: commit.error?.message,
-        detail: {
-          tasks: <CreatedTasks project={project} proposal={proposal} written={written} />,
+        rest: (run) => restOf(task, run),
+        restart: {
+          send: ({ text, answers, choice, files }, onRefused) => {
+            plan.mutate(
+              { key: task.key, message: text, answers, choice, files },
+              { onError: onRefused },
+            );
+          },
+          isPending: plan.isPending,
+          error: plan.error,
+          max: LIMITS.PlanIn.message,
+          // a draft's message resumes it; a committed chat's starts a new one, and one in review is on its PR's branch
+          prepares: (rest) =>
+            rest === "in_review"
+              ? undefined
+              : { chat: "plan", taskKey: rest === "committed" ? undefined : task.key },
+          first: own ? "" : (taskMessage(task) ?? ""),
         },
       }}
-      tail={<AnswerRow request={answer.request} onRetry={answer.send} />}
-      commit={
-        answer.alone ? (
-          answerButton()
-        ) : bare ? undefined : (
-          <CommitButton
-            why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
-            count={`${String(changes.length)} + ${String(tasksWritten)}`}
-            label={onlyUpdates(proposal, task.key, changes.length) ? "Update task" : undefined}
-            pending={commit.isPending}
-            onCommit={() => {
-              commit.mutate();
-            }}
-          />
-        )
-      }
-      ended={
-        <PlanEnded
-          project={project}
-          task={task}
-          run={run}
-          asked={model.asked}
-          reading={model.reading}
-          onStarted={show}
-          answer={answerButton()}
-        />
-      }
-      panelName={answer.alone && "Answer"}
-      panelCount={answer.alone ? undefined : changes.length + tasksWritten}
-      panel={
-        bare ? undefined : answer.alone ? (
-          <TaskAnswerPanel
-            answer={answer.alone}
-            stored={answer}
-            editable={answerEditable}
-            live={model.going ? live?.state === "thinking" : undefined}
-            foot={narrow ? answerButton("sm") : undefined}
-          />
-        ) : (
-          <Plan
-            project={project}
-            runId={model.runId}
-            sessionKey={task.key}
-            tab={tab}
-            onTabChange={setTab}
-            changes={changes}
-            proposal={proposal}
-            written={written}
-            editable={waiting && !stale}
-            live={model.going ? live?.state === "thinking" : undefined}
-            onAsk={model.append}
-            answer={
-              proposal?.answer && (
-                <AnswerSection answer={proposal.answer} stored={answer} editable={answerEditable} />
-              )
-            }
-          />
-        )
-      }
     />
   );
 }
 
-/** What the field says, by where the session stands (the composer's text, docs/spec/ui-chats.md). */
-function placeholder(live: Session | undefined, complete: boolean): string {
-  if (live?.state === "committing") return "Ask for a follow-up…";
-  return complete ? "Ask for a change to the plan…" : "Message the planner…";
-}
-
-/** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or its empty chat. */
+/** A task's chat (`/projects/<project>/chats/<key>`): its latest planning session, or its empty chat. */
 export function PlanningChat({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   const first = useStartedChat(taskKey);
   // one just started here shows at once, the same page taking the task once read
   const shown = task.data ?? (isSaid(first) ? startedTask(taskKey, first) : undefined);
-  const unread = first !== undefined && shown?.runs.some((run) => run.id === first.runId) === false;
   return (
-    <SessionVariantContext value="planning">
-      {!shown && task.isPending && <Loading label="Loading the planning session…" size="page" />}
+    <>
+      {!shown && task.isPending && <Loading label="Loading the chat…" size="page" />}
       {task.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
           <ErrorState
@@ -252,12 +159,7 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
           />
         </div>
       )}
-      {shown &&
-        (opensEmpty(shown) && !unread ? (
-          <TaskFirstMessage project={project} task={shown} />
-        ) : (
-          <Planning project={project} task={shown} first={first} />
-        ))}
-    </SessionVariantContext>
+      {shown && <TaskChat project={project} task={shown} first={first} />}
+    </>
   );
 }

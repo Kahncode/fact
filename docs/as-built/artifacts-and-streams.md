@@ -22,7 +22,7 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 | `.../prompt.md` | The prompt an agent step was given, rendered. |
 | `.../input.json` | A Script step's input, only when it is over 64 KiB; a smaller one is in the step's row. |
 | `.../changes.json` | What a writing step's commits changed, each file with its diff. |
-| `runs/<run>/chat/<file id>/<name>` | A picture or a page a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
+| `runs/<run>/chat/<file id>/<name>` | A file a chat's reply shows ([Files a reply shows](interactive-sessions.md#files-a-reply-shows)), or a file a person attached to a message. The name in an attached file's key is its ASCII form, which every store takes. |
 | `chat-uploads/<file id>/<name>` | A file attached to a message not sent yet ([Files a person attaches](interactive-sessions.md#files-a-person-attaches)). |
 | `runs/<run>/sessions/<session>.jsonl` | An agent session's file, saved while its run waits without a workspace. |
 
@@ -79,7 +79,7 @@ Artifacts are untrusted agent output: logs and transcripts are served as plain t
 
 ### Files of a chat
 
-One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: an agent's file as the media type recorded there, a person's as a picture or a download ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
+One route alone serves a run's files for the browser to draw: a message's file (`message_file` in `api/src/fact/api/routers/conversation.py`), never sniffed. It serves only what the message's record names: a picture as its recorded media type, a text as `text/plain`, and any other file as a download (`application/octet-stream`). A page and an SVG are served as themselves only when an agent made them ([files a person attaches](interactive-sessions.md#files-a-person-attaches)).
 
 Every response carries `FILE_POLICY`: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, inline scripts and styles, and `data:` and `blob:` images and fonts. A page's scripts run, but it has no origin, no session and no network, in the conversation's frame or opened by its address.
 
@@ -142,7 +142,7 @@ A visitor of a public project gets the same stored bytes as a member: nothing is
 
 ## Change hints
 
-`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification, project or task, with its project and run, and carries no data: the page reads it again through the route it already uses.
+`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification, project or task, or a chat where the agent or fact replied (`chat`), with its project and run, and carries no data: the page reads it again through the route it already uses.
 
 Hints rather than payloads keep one source of truth, and a lost hint costs one refetch. There are no event ids and no replay: a client that reconnects reads again what it shows.
 
@@ -151,7 +151,7 @@ Hints rather than payloads keep one source of truth, and a lost hint costs one r
 | `project:<name>` | Everything of that project. |
 | `run:<id>` | That run and its steps. |
 | `home` | Every hint, for the pages showing several projects. |
-| `notifications` | Notifications only, for the badge every page has. |
+| `notifications` | Notifications and chat replies only, for the badge and the cards every page has. |
 
 No topic, or an unknown one, is refused (400). A project's page, a run's included, subscribes to its project plus `notifications`, so it does not receive every project's hints. How a page turns hints into reads is in [the web app](web-app.md#live-updates).
 

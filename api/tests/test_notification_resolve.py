@@ -109,6 +109,15 @@ async def test_a_failed_run_keeps_its_failure_in_the_inbox_until_read(client: As
     assert await _inbox(client) == {"run_failed"}  # the gate no longer waits; the failure is not read yet
 
 
+async def test_a_failed_runs_question_outlives_it(client: AsyncClient) -> None:
+    run_id = await _run(client)
+    await _notify(client, run_id, "gate_waiting", "gate:g-1")
+
+    await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "failed"})
+
+    assert await _inbox(client) == {"gate:g-1"}
+
+
 async def test_a_run_or_gate_recorded_finished_again_leaves_a_reopened_one_alone(
     app: FastAPI, client: AsyncClient
 ) -> None:

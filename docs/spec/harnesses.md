@@ -79,9 +79,9 @@ The secret names `has_secret` tests are the project's choice, harnesses' or any 
 An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
 
 ```python
-plan = Interactive(
-    "Plan",
-    prompt="plan",
+chat = Interactive(
+    "Chat",
+    prompt="chat",
     output=Proposal,
     choices={
         "Opus": opus,
@@ -92,7 +92,7 @@ plan = Interactive(
 )
 ```
 
-The default, which a new chat starts on, is the first one that a pool of the project has. So planning starts on Opus, or on Astra in a project with Codex alone. A chat goes to a pool that has its pick's harness, whatever the default. A step without `choices` runs on its harness, and its chat shows no picker.
+The default, which a new chat starts on, is the first one that a pool of the project has. So a chat starts on Opus, or on Astra in a project with Codex alone. A chat goes to a pool that has its pick's harness, whatever the default. A step without `choices` runs on its harness, and its chat shows no picker.
 
 Why the code lists them, and not the harness: each choice carries its own endpoint, credentials and tools, so any provider works, and code stays the one place a harness or a model is named. The person only picks among what it offers.
 

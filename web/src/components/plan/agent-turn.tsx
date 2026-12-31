@@ -7,7 +7,6 @@ import { StepLink, type TurnStep } from "@/components/plan/step-link";
 import { TurnWorkView } from "@/components/plan/turn-work";
 import { RelativeTime } from "@/components/relative-time";
 import { ReplyContext } from "@/lib/chat-files";
-import { useSessionCopy } from "@/lib/session-variant";
 import { endedTurn } from "@/lib/ended-turn";
 import { useTurn } from "@/lib/use-turn";
 import { useSeen } from "@/lib/use-seen";
@@ -75,7 +74,6 @@ export function AgentTurn({
   run: Run | undefined;
   project: string;
 }) {
-  const copy = useSessionCopy();
   const { ref, seen } = useSeen<HTMLLIElement>();
   const current = run?.id === message.run_id;
   const earlier = useQuery({ ...runQuery(message.run_id), enabled: seen && !current });
@@ -84,7 +82,7 @@ export function AgentTurn({
   return (
     <li ref={ref} className="flex max-w-[72ch] flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm">
-        <b className="font-medium">{copy.agent}</b>
+        <b className="font-medium">Agent</b>
         <span className="text-xs text-muted-foreground">
           <RelativeTime value={message.at} />
         </span>

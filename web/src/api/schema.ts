@@ -91,6 +91,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/ready-chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready Chats
+         * @description List the chats that wait on the person who wrote in them, for the cards of fact in front (`fact.api.push`).
+         *
+         *     `card` is false in every browser but the one they use fact in: elsewhere, and while they use none, their devices
+         *     are notified instead.
+         */
+        get: operations["ready_chats_api_v1_account_ready_chats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/views/{view_id}": {
         parameters: {
             query?: never;
@@ -867,6 +890,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/chat-about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Chat Is About
+         * @description Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing.
+         */
+        get: operations["what_chat_is_about_api_v1_projects__project__chat_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chat-choices": {
         parameters: {
             query?: never;
@@ -876,7 +919,7 @@ export interface paths {
         };
         /**
          * New Chat Choices
-         * @description Return a new chat's choices: its planning workflow's step, the default picked; none without one.
+         * @description Return a new chat's choices: its project's chat workflow's step, the default picked; none without one.
          */
         get: operations["new_chat_choices_api_v1_projects__project__chat_choices_get"];
         put?: never;
@@ -916,7 +959,7 @@ export interface paths {
         };
         /**
          * Project Chat History
-         * @description List the project's chats that ended (its AI edits included), newest ended first.
+         * @description List the project's chats that ended, newest ended first.
          */
         get: operations["project_chat_history_api_v1_projects__project__chat_history_get"];
         put?: never;
@@ -996,7 +1039,7 @@ export interface paths {
         };
         /**
          * Project Chats
-         * @description List the project's unsettled chats (its AI edits included), newest message first.
+         * @description List the project's unsettled chats, newest message first.
          */
         get: operations["project_chats_api_v1_projects__project__chats_get"];
         put?: never;
@@ -1145,76 +1188,6 @@ export interface paths {
          * @description Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay.
          */
         post: operations["stop_comparison_api_v1_projects__project__comparisons__comparison_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Edit
-         * @description Read the project's current AI edit: none, a draft, an open PR, or running.
-         *
-         *     With `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or
-         *     closed; 404 when the project has no edit of that task.
-         */
-        get: operations["read_edit_api_v1_projects__project__edit_get"];
-        put?: never;
-        /**
-         * Start Edit
-         * @description Start or continue the project's AI edit (module docstring); 409 while it runs.
-         */
-        post: operations["start_edit_api_v1_projects__project__edit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard Edit
-         * @description Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).
-         *
-         *     Its run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409
-         *     with no draft or with its PR open.
-         */
-        post: operations["discard_edit_api_v1_projects__project__edit_discard_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/edit/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Prepare Edit
-         * @description Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR).
-         */
-        post: operations["prepare_edit_api_v1_projects__project__edit_prepare_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1994,9 +1967,10 @@ export interface paths {
         put?: never;
         /**
          * Plan Task
-         * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
+         * @description Plan: start the project's chat workflow on the task; 409 while it has a run going.
          *
-         *     A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+         *     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
+         *     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
          *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
          *     conversation and the keys it created as its first context.
          */
@@ -2922,7 +2896,13 @@ export interface paths {
         };
         /**
          * Conversation
-         * @description Read the run's task's whole conversation, across all its runs, oldest first.
+         * @description Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have.
+         *
+         *     The marker is the highest id the reader has, not a time: a message recorded late has an earlier `at` but a higher
+         *     id. An id alone still misses two changes, so the reader also says what it counts up to it: two messages recorded at
+         *     once may commit in the other order of their ids (`held` is then one short, and everything is answered), and a run's
+         *     files are deleted long after its messages (`held_deleted` differs, and the messages without files are answered
+         *     again). The reader joins the answer to what it has by id, the answer's message winning.
          */
         get: operations["conversation_api_v1_runs__run_id__conversation_get"];
         put?: never;
@@ -3004,7 +2984,7 @@ export interface paths {
         put?: never;
         /**
          * Answer Gate
-         * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         * @description Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -3129,9 +3109,9 @@ export interface paths {
         };
         /**
          * Message File
-         * @description Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML.
+         * @description Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline.
          *
-         *     Anything else a person attached, a page and an SVG included, is a download.
+         *     A text is plain text, a person's HTML and SVG included, and an agent's page is HTML. Anything else is a download.
          *
          *     404 for a file its message does not show, and once its run's files are deleted.
          */
@@ -3708,8 +3688,8 @@ export interface paths {
          * @description Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
          *
          *     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
-         *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
-         *     for the shell's badge on any page); no topic, or an unknown one, is refused (400).
+         *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification
+         *     and chat reply, for what the shell shows on any page); no topic, or an unknown one, is refused (400).
          *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
          *     the client refetches what it shows.
          *
@@ -3960,6 +3940,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AboutSubject
+         * @description What a chat opened over a page is about; the value of its `ref` in each case.
+         * @enum {string}
+         */
+        AboutSubject: "task" | "run" | "step" | "comparison" | "experiment" | "benchmark";
         /** @enum {string} */
         Access: "read" | "write" | "control" | "merge" | "rerun";
         /**
@@ -4498,7 +4484,23 @@ export interface components {
          * ChangeType
          * @enum {string}
          */
-        ChangeType: "run" | "step" | "notification" | "project" | "task";
+        ChangeType: "run" | "step" | "notification" | "project" | "task" | "chat";
+        /** ChatAbout */
+        ChatAbout: {
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /** Run Id */
+            run_id?: string | null;
+            subject: components["schemas"]["AboutSubject"];
+        };
+        /** ChatAboutIn */
+        ChatAboutIn: {
+            /** Ref */
+            ref: string;
+            subject: components["schemas"]["AboutSubject"];
+        };
         /**
          * ChatChoices
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
@@ -5073,22 +5075,6 @@ export interface components {
             status: components["schemas"]["RunStatus"];
         };
         /**
-         * CurrentEdit
-         * @description A project's current AI edit: its state, its session task, its last run and the PR it opened.
-         */
-        CurrentEdit: {
-            /** Key */
-            key?: string | null;
-            pr?: components["schemas"]["EditPR"] | null;
-            /** Run Id */
-            run_id?: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "none" | "draft" | "open_pr" | "running" | "ended";
-        };
-        /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
          */
@@ -5252,6 +5238,8 @@ export interface components {
         };
         /** DeviceIn */
         DeviceIn: {
+            /** Browser */
+            browser: string;
             credentials: components["schemas"]["PushCredentials"];
         };
         /** DeviceOut */
@@ -5295,37 +5283,6 @@ export interface components {
             source: string;
             /** Target */
             target: string;
-        };
-        /** EditIn */
-        EditIn: {
-            /** Answers */
-            answers?: components["schemas"]["QuestionAnswer"][];
-            /** Files */
-            files?: string[];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
-        /** EditPR */
-        EditPR: {
-            /** Number */
-            number: number;
-            /** Repo */
-            repo: string;
-            /** @default open */
-            state: components["schemas"]["ChangeSetState"];
-            /** Url */
-            url: string;
-        };
-        /** EditStarted */
-        EditStarted: {
-            /** Key */
-            key: string;
-            /** Resumed */
-            resumed: boolean;
-            run: components["schemas"]["RunStarted"];
         };
         /**
          * EndedChatOut
@@ -7598,6 +7555,31 @@ export interface components {
             project?: string | null;
         };
         /**
+         * ReadyChatOut
+         * @description A chat the person wrote in that waits on them, and whether its last reply shows as a card where they asked from.
+         */
+        ReadyChatOut: {
+            /** Card */
+            card: boolean;
+            /** Key */
+            key: string;
+            /** Message Id */
+            message_id: number;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /** Said S Ago */
+            said_s_ago: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "your_turn" | "ready_to_commit" | "ready_for_pr";
+            /** Title */
+            title: string;
+        };
+        /**
          * ReadyTask
          * @description A ready task of the task mirror with no run in progress and none that ended otherwise.
          */
@@ -8993,6 +8975,7 @@ export interface components {
         ServingState: "loading" | "failed" | "stopped";
         /** SessionIn */
         SessionIn: {
+            about?: components["schemas"]["ChatAboutIn"] | null;
             /** Choice */
             choice?: string | null;
             /** Files */
@@ -9766,6 +9749,7 @@ export interface components {
              * @default false
              */
             can_benchmark: boolean;
+            chat_about?: components["schemas"]["ChatAbout"] | null;
             /** Close Reason */
             close_reason?: string | null;
             /** Closed At */
@@ -10413,10 +10397,12 @@ export interface components {
         };
         /** ViewIn */
         ViewIn: {
+            /** Browser */
+            browser: string;
             /** Chat Run Id */
             chat_run_id?: string | null;
-            /** In Use */
-            in_use: boolean;
+            /** Used S Ago */
+            used_s_ago: number;
         };
         /** VisibilityChange */
         VisibilityChange: {
@@ -10800,6 +10786,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushKeyOut"];
+                };
+            };
+        };
+    };
+    ready_chats_api_v1_account_ready_chats_get: {
+        parameters: {
+            query: {
+                browser: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyChatOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -12259,6 +12276,40 @@ export interface operations {
             };
         };
     };
+    what_chat_is_about_api_v1_projects__project__chat_about_get: {
+        parameters: {
+            query: {
+                subject: components["schemas"]["AboutSubject"];
+                ref: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAbout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_chat_choices_api_v1_projects__project__chat_choices_get: {
         parameters: {
             query?: never;
@@ -12765,136 +12816,6 @@ export interface operations {
             };
         };
     };
-    read_edit_api_v1_projects__project__edit_get: {
-        parameters: {
-            query?: {
-                key?: string | null;
-            };
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CurrentEdit"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_edit_api_v1_projects__project__edit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EditIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_edit_api_v1_projects__project__edit_discard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftDiscarded"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_edit_api_v1_projects__project__edit_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Prepared"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_experiments_api_v1_projects__project__experiments_get: {
         parameters: {
             query?: never;
@@ -13091,7 +13012,7 @@ export interface operations {
     get_project_insights_api_v1_projects__project__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;
@@ -14505,7 +14426,7 @@ export interface operations {
     get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
+                /** @description Runs created at or after; default `to` - 7 days */
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;
@@ -15683,7 +15604,14 @@ export interface operations {
     };
     conversation_api_v1_runs__run_id__conversation_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The highest message id the reader has */
+                after?: number | null;
+                /** @description With `after`: how many messages the reader has */
+                held?: number;
+                /** @description With `after`: how many of them it has with `files_deleted` */
+                held_deleted?: number;
+            };
             header?: never;
             path: {
                 run_id: string;

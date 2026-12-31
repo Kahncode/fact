@@ -103,7 +103,8 @@ for (const theme of THEMES) {
       .first()
       .focus();
     await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
-    await page.goto("/projects/demo/insights?workflow=standard");
+    // the seed's finished runs, whose medians the charts draw, are 8 to 20 days old
+    await page.goto("/projects/demo/insights?range=30d&workflow=standard");
     await expect(page.locator("main svg").first()).toBeVisible();
     await expect(page.getByRole("img", { name: /^What a run costs:/ })).toBeVisible();
     await screenshot("insights", theme, await page.screenshot({ fullPage: true }));

@@ -47,9 +47,33 @@ The page takes the whole window. The list is its left sidebar, and the open chat
 
 The tab opens on a chat by itself: the last one opened there while it is still listed (remembered in the browser, per project and for Home), else the newest that is Your turn, else the newest. With no chat to open, an empty state invites to start one.
 
+### A chat over any page
+
+From 1024 px, the header's chats icon opens a chat as a popup over the page, under the header at the right. A person talks to an agent about what they are looking at, with it in view.
+
+- **It opens the chat they had there last.** With none, or once that one is settled, it opens a [new chat](#new-chat) about the page. The icon also closes it, as Close and Escape do. Closing only hides it: the chat goes on, and what was typed stays.
+- **It follows the person.** They go from page to page and it stays as it is, with its chat. A page never opens it, closes it or changes its chat. A reload brings it back as it was. Each browser tab has its own.
+- **On the Chats pages it hides**, as they show chats whole, and there the icon opens Home's Chats. It comes back on the next page.
+- **Its header** has the chat's title, with its project, state and cost under it, then **New chat**, **Open the chat's page** and **Close**. The title opens the recent chats, to go to another in place, and **All chats**.
+- **It holds the chat of a [narrow window](#on-a-narrow-window)**, whole: its Chat | Plan switch, questions, files, Dictate and the commit. Its size is fixed.
+- **Every button that opens a chat opens it there**: a task's, a gate's and a result's Chat, Plan, AI edit, and a chat's [card](notifications.md#while-fact-is-in-front). New chat on the Chats pages and New task open the page.
+- A link in it opens in the page behind.
+
+Below 1024 px nothing floats. The narrow header has the chats icon too, except on the Chats pages: it opens the same chat full screen, and Back returns to the page as it was.
+
+**What it is about.** A new chat opened from a page about one thing (a task, a run or a step, a comparison, an experiment, a benchmark task) is about that thing: its name shows over the conversation, and × removes it before the first message. The agent is given what the thing is and its state, as data. From any other page a new chat is about nothing in particular.
+
+- It is set by the first message and never changes, wherever the person goes next. It stays in view as a link.
+- New chat takes the page the person is on now. On a phone, that is the page they came from.
+- It is context alone. Such a chat is not the task's own, so it never holds the task back from the scheduler. A task's **Chat** and a gate's open their own chat, as [below](#a-chat-on-a-task-or-a-gate).
+
+On Home, a new chat about nothing asks which project first, as [New chat](#new-chat) does.
+
+Why it follows the person and is not tied to a page: a person looks things up while they talk, and a chat that changed or went with each page would leave them at that moment. Why a popup: a panel squeezes wide pages such as the run graph, and a bubble always covers something, the composer of a chat included. Why the narrow layout inside: it is about as wide, so there is no third layout to keep.
+
 ### On a narrow window
 
-Below 1024 px the tab opens on the list, which takes the whole page. A chat opens in its place, with Back to the list.
+Below 1024 px the tab opens on the list, which takes the whole page. A chat opens in its place, with Back to where the person came from: the list, or [the page it was opened over](#a-chat-over-any-page). Its header has New chat in the chats icon's place.
 
 - The open chat fills the window: its conversation scrolls and the composer stays at the bottom.
 - The bottom bar is hidden, so the composer has the bottom edge to itself. Back shows it again.
@@ -63,7 +87,7 @@ Why: stacked, the conversation starts a screen down and the plan is below all of
 
 ### A chat on a task or a gate
 
-**Plan** and **Chat** open the chat's page and send their [default message](planning-sessions.md#starting) with the same click. While the agent gets ready, the composer is focused and its field says "Add anything it should know…": what the person sends before the first reply goes into the agent's first turn.
+**Plan** and **Chat** open the chat, [over the page](#a-chat-over-any-page) from 1024 px, and send their [default message](planning-sessions.md#starting) with the same click. While the agent gets ready, the composer is focused and its field says "Add anything it should know…": what the person sends before the first reply goes into the agent's first turn.
 
 What the chat is about shows once, as the first row of the conversation: why the task is held, or what the run asks, formatted. The title is the task's.
 
@@ -147,9 +171,9 @@ A message is headed **You** for the person reading, from the moment it is sent, 
 **The panel** has two tabs, and a third once the chat changed `.fact/`:
 
 - **Spec**: the commit's subject, then the files the session changed against the default branch, each with its diff.
-- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the planner about this and Remove.
+- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the agent about this and Remove.
 
-  A task the plan [closes](planning-sessions.md#closing-tasks) is a card too, after the others: marked **drop** or **done**, with its title and the reason, and no planned or ready toggle. Its Details row opens the task's text, with Ask the planner about this and Remove, which keeps the task open.
+  A task the plan [closes](planning-sessions.md#closing-tasks) is a card too, after the others: marked **drop** or **done**, with its title and the reason, and no planned or ready toggle. Its Details row opens the task's text, with Ask the agent about this and Remove, which keeps the task open.
 
 - **.fact/**: the files of `.fact/` it changed, each with its diff.
 
@@ -198,7 +222,7 @@ What the agent [asks](planning-sessions.md#what-the-agent-asks) shows on top of 
 - The card folds to one line, the question and how many are answered, and unfolds again from it. It starts open.
 - Its options are numbered rows, the recommended one marked. A click, or its number while the message field is not focused, chooses it and shows the next question without an answer. Once every question has one, or was skipped, they are all sent: no button sends them. A question that takes several options has **Next**, or **Send** on the last.
 - **Skip** leaves a question open, and the agent is told so. It shows when there are several.
-- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown with what the field holds. With an empty field, it shows the next question that is neither answered nor skipped, unfolding the card, and sends nothing.
+- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown with what the field holds. With an empty field, it shows the next question that is neither answered nor skipped, unfolding the card, and sends nothing; but with [files attached](chat-files.md#what-a-person-attaches) and no other question left open, it answers the question shown with them.
 - **Take every recommendation** answers them all in one click, when there are several and each has one.
 
 The main button stays apart: a question is answered to the agent and the chat goes on, while Commit plan, Open PR or an answer act outside the chat. While a question is open, the main button is off, or absent when there is no answer to send.

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { useMarkReady } from "@/api/task-queries";
+import { ChatLink } from "@/components/chats/chat-link";
 import { Icon } from "@/components/icons";
 import { OutsideSheet } from "@/components/header-actions";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
@@ -81,10 +82,10 @@ export function GoingRun({
   return (
     <>
       <Button asChild>
-        <Link to="/projects/$project/chats/$key" params={{ project, key: task.key }}>
+        <ChatLink project={project} chatKey={task.key}>
           <Icon name="ai" />
           Open chat
-        </Link>
+        </ChatLink>
       </Button>
       <Button variant="secondary" asChild>
         {openRun}

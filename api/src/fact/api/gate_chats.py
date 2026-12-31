@@ -2,7 +2,7 @@
 A gate's chat (`docs/spec/asking-a-person.md`, Talking it through): a person talks a gate through with an agent.
 
 A gate has one chat, its *chat task*: an internal task of the gated run's project,
-`fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
+`fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `gate_chat`.
 Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
 repositories on the chat's own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
 The person's first message, the one Chat sends with the click or their own, starts a new run on the gate's context
@@ -14,6 +14,7 @@ It is a planning session, whose proposal is the gate's answer or a plan (`fact.c
 
 from dataclasses import dataclass
 
+from fact.api.failed_questions import still_asks
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
@@ -38,14 +39,11 @@ class Gate:
     run: Run
     step: Step
     gate_id: str
+    is_open: bool  # it waits for its answer, from its run or, once that failed, for the task's next one
 
     @property
     def details(self) -> GateDetails:
         return gate_details(self.step.outputs)
-
-    @property
-    def is_open(self) -> bool:
-        return self.step.status != StepStatus.FINISHED and self.run.status != RunStatus.FINISHED
 
     @property
     def question(self) -> str:
@@ -64,7 +62,8 @@ async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
     )
     if run is None or step is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no gate {gate_id}")
-    return Gate(run, step, gate_id)
+    waits = run.status != RunStatus.FINISHED or await still_asks(session, run_id, gate_id)
+    return Gate(run, step, gate_id, is_open=waits and step.status != StepStatus.FINISHED)
 
 
 def chat_key(project: str, run_id: str, gate_id: str) -> str:

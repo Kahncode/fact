@@ -150,6 +150,7 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     log: Callable[[str], None],
     held: Held = MappingProxyType({}),
     found: Callable[[Sequence[PushFinding]], None] | None = None,
+    built: bool = False,
 ) -> str:
     """
     Push `branch` to `url`, the LFS objects its commits add first, without pre-push hooks; return the commit pushed.
@@ -161,7 +162,7 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     for a file over its size limit raises `PushTooLargeError`; any other failure `PushError`. Output lines go to
     `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
     `held` (by name to value; the write `token` is added) raises `PushSecretError`, betterleaks' findings alone go to
-    `found` and the push goes on.
+    `found` and the push goes on. `built`: a branch fact made in the clone itself, so not the one checked out.
     """
     if branch == default_branch:
         msg = f"refusing to push {branch!r}: it is the repository's default branch"
@@ -169,7 +170,7 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     if not branch.strip() or branch.startswith("-"):
         msg = f"refusing to push invalid branch name {branch!r}"
         raise PushRefusedError(msg)
-    checked_out = await current_branch(git)
+    checked_out = branch if built else await current_branch(git)
     if checked_out != branch:
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)

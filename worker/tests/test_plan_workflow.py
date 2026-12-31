@@ -1,5 +1,5 @@
 """
-fact's stock `plan` workflow (`.fact/workflows/plan.py`): a light workspace, work-branch checkpoints, one Commit plan.
+A plan alone on fact's stock `chat` workflow (`.fact/workflows/chat.py`): a light workspace, work-branch checkpoints, one Commit plan.
 
 The proposal is stored after every turn and edit; nothing lands or reaches the tracker before the commit, which lands
 the spec first, through a PR from the work branch checked from GitHub's list of its files, waited on and squash-merged,
@@ -16,7 +16,7 @@ from fact.core.gates import SessionActionType
 from fact.core.plan_inputs import LandPlanResult, OpenPlanPRResult
 from fact.core.started_tasks import STARTED_TASK_ERROR, StartedRun, StartedTasks
 from gate_harness import until_status
-from plan_env import PR, PROPOSAL, PUSHED, Plan, Planner, _act, _proposals, _start, _waiting
+from plan_env import PR, PROPOSAL, PUSHED, Chat, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import BRANCH, REPO, issue_run_input, run_input
@@ -55,7 +55,7 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
     )
     real = planner.real()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=real):
+    async with workers(env.client, fakes, Chat, real=real):
         handle = await _start(env, run_input(), "run-plan")
         try:
             await _waiting(handle, 1)
@@ -113,7 +113,7 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
     turns = [{"reply": "Proposed.", "output": {**PROPOSAL, "commit_title": title}, "plan_complete": True}]
     planner, fakes = Planner(turns, []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-pr")
         try:
             await _waiting(handle, 1)
@@ -144,7 +144,7 @@ async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
     planner, fakes = Planner(turns, [conflict]), FakeActivities()
     real = planner.real()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=real):
+    async with workers(env.client, fakes, Chat, real=real):
         handle = await _start(env, run_input(), "run-plan-conflict")
         try:
             await _waiting(handle, 1)
@@ -165,7 +165,7 @@ async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -
     planner, fakes = Planner(turns, []), FakeActivities()
     real = planner.real()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=real):
+    async with workers(env.client, fakes, Chat, real=real):
         handle = await _start(env, issue_run_input(), "run-plan-idea")
         try:
             opened = await _waiting(handle, 1)
@@ -197,7 +197,7 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
     planner.started = [StartedTasks(runs=[run])]  # the first commit's check; then no task is started, until Apply's
     planner.apply_errors = [ApplicationError(f"{STARTED} has started", 1, type=STARTED_TASK_ERROR, non_retryable=True)]
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, issue_run_input(), "run-plan-started")
         try:
             await _waiting(handle, 1)
@@ -233,7 +233,7 @@ async def test_committing_again_after_a_write_failed_halfway_ignores_a_run_its_o
         StartedTasks(runs=[StartedRun(task_key=SUBJECT, run_id="impl-1", open=True, created_at=since)]),
     ]
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, issue_run_input(), "run-plan-own-start")
         try:
             await _waiting(handle, 1)
@@ -258,7 +258,7 @@ async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
     )
     real = planner.real()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=real):
+    async with workers(env.client, fakes, Chat, real=real):
         handle = await _start(env, run_input().model_copy(update={"proposal": PROPOSAL}), "run-plan-continued")
         try:
             opened = await _waiting(handle, 1)
@@ -277,7 +277,7 @@ async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
 async def test_a_session_on_a_worked_task_is_told_the_branch_it_reads() -> None:
     planner, fakes = Planner([{"reply": "Read the run's code.", "plan_complete": False}], []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input().model_copy(update={"task_branch": "fact/gh-12"}), "run-plan-worked")
         try:
             await _waiting(handle, 1)

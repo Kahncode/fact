@@ -1,8 +1,8 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
-import { answered, done } from "@/api/refusal";
+import { done } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { DANGER_OUTLINE, ROW } from "@/components/settings/danger-row";
 import { usePause } from "@/components/settings/use-pause";
@@ -10,41 +10,6 @@ import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatCost } from "@/lib/insights";
-
-/** What a delete removes, counted: every run (with its cost) and every task of the mirror, open or closed. */
-function deletionSummaryQuery(project: string) {
-  return queryOptions({
-    queryKey: ["projects", project, "deletion-summary"],
-    queryFn: async () => {
-      const path = { project };
-      const what = `could not count what ${project} holds`;
-      const [insights, tasks] = await Promise.all([
-        answered(
-          api.GET("/api/v1/projects/{project}/insights", {
-            params: { path, query: { from: new Date(0).toISOString() } },
-          }),
-          what,
-        ),
-        answered(
-          api.GET("/api/v1/projects/{project}/tasks", {
-            params: { path, query: { scope: "all", limit: 1 } },
-          }),
-          what,
-        ),
-      ]);
-      return {
-        runs: insights.runs,
-        cost: formatCost(insights.cost_usd, insights.cost_unknown_steps),
-        tasks: tasks.total,
-      };
-    },
-  });
-}
-
-function count(n: number, one: string, many: string): string {
-  return `${String(n)} ${n === 1 ? one : many}`;
-}
 
 function useDelete(project: string, onDeleted: (project: string) => void) {
   const client = useQueryClient();
@@ -84,17 +49,14 @@ function DeleteDialog({
   onDeleted: (project: string) => void;
 }) {
   const [typed, setTyped] = useState("");
-  const summary = useQuery(deletionSummaryQuery(project));
   const remove = useDelete(project, onDeleted);
   const input = useRef<HTMLInputElement>(null);
 
-  const goes = summary.data
-    ? `its ${count(summary.data.runs, "run", "runs")} (with their steps, logs and outputs) and ${count(summary.data.tasks, "task", "tasks")}, its costs (${summary.data.cost}) and its notifications`
-    : "its runs (with their steps, logs and outputs) and tasks, its costs and its notifications";
   return (
     <Dialog title={`Delete ${project}`} onClose={onClose} initialFocus={input}>
       <p className="text-sm">
-        This deletes {project} from fact at once, with {goes}. It cannot be undone.
+        This deletes {project} from fact at once, with its runs (with their steps, logs and outputs)
+        and tasks, its costs and its notifications. It cannot be undone.
       </p>
       <p className="text-sm text-muted-foreground">
         Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation

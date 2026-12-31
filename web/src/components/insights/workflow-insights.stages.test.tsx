@@ -69,7 +69,7 @@ test("a segment of the attempts bar and a day of each sparkline say what they sh
 });
 
 test.each([
-  [undefined, "Checks", "No run reached this stage in the previous 30 days"],
+  [undefined, "Checks", "No run reached this stage in the previous 7 days"],
   [2, "Checks", "No run of v1 reached this stage"],
   [1, "Checks", "No version before v1"],
 ])(

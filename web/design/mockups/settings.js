@@ -4,7 +4,7 @@
 (() => {
   const P = SETTINGS_PARTS;
 
-  const WORKFLOWS = [["standard", "Your own · a person merges", "standard.yaml"], ["plan", "fact's stock workflow", "plan.yaml"]];
+  const WORKFLOWS = [["standard", "Your own · a person merges", "standard.yaml"], ["chat", "fact's stock workflow", "chat.yaml"]];
   function workflows(state) {
     const SHOWN = {
       "Workflows loading": () => loading("Loading the workflows…"),
@@ -51,7 +51,7 @@
       return P.wrap(callout("neutral", "info", words, `<a class="fx-set-link" href="#"${go("project-home")}>Open Home →</a>`), n);
     }
     const actions = P.headActions(ACTIONS[state]);
-    const failed = state === "AI edit error" ? actionError("Could not start the AI edit: the API did not answer.") : "";
+    const failed = state === "AI edit error" ? actionError("Could not start the chat: the API did not answer.") : "";
     return P.wrap(P.head(actions, n) + failed + (NOTE[state] ?? "") + sections(state, n), n);
   }
 

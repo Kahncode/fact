@@ -15,9 +15,10 @@
 //   desktop  state => the HTML under the header, from 1024 px: usually one page(...)
 //   phone    state => the HTML of the narrow layout, between its header and its bottom bar (390 px wide)
 //   narrow   optional state => { title, line, back, bottomBar }: the narrow header shows Back and `title` over `line`
-//            (a detail page) when `back` is set; `bottomBar: false` hides the bottom bar (a chat, a step)
+//            (a detail page) when `back` is set; `bottomBar: false` hides the bottom bar (a chat, a step); `newChat`
+//            puts New chat where the chats icon is (an open chat)
 //   frameFor optional state => { tabs: false } to draw a state without its tab row and bottom bar (Home before a
-//            first project)
+//            first project), or { tab } to draw it under another tab
 //   ready    optional (root, state) => runs after each draw, `root` the stage, for a screen's own behaviour
 //
 // A state whose name starts with "Public visitor" is drawn in the public view's frame: the project's name without the
@@ -47,7 +48,7 @@ function sprite() {
 }
 
 /** How a state's frame differs: a public visitor's, or without its tabs. */
-const frameOf = (s, state) => ({ visitor: /^Public visitor/.test(state), tabs: true, ...(s.frameFor ? s.frameFor(state) : {}) });
+const frameOf = (s, state) => ({ visitor: /^Public visitor/.test(state), tabs: true, tab: s.tab, ...(s.frameFor ? s.frameFor(state) : {}) });
 const hasTabs = (s, f) => (s.frame === "project" || s.frame === "home") && f.tabs;
 const signIn = (narrow) => btn(narrow ? "" : "Sign in", { size: narrow ? "icon-sm" : "sm", variant: "ghost", icon: "user", to: ["login"], aria: narrow ? "Sign in" : undefined });
 
@@ -55,7 +56,7 @@ function tabRow(s, f) {
   if (!hasTabs(s, f)) return "";
   const tabs = (s.frame === "home" ? HOME_TABS : PROJECT_TABS).filter(([label]) => !(f.visitor && label === "Settings"));
   const item = ([label, name, id]) => {
-    const on = label === s.tab;
+    const on = label === f.tab;
     const count = tabCount(s, f, label) ? badge(tabCount(s, f, label)) : "";
     const apart = label === "Settings" ? ' class="apart"' : "";
     return `<li${apart}><a href="#"${go(id)}${on ? ' aria-current="page"' : ""}>${icon(name)}${label}${count}${on ? LOOP : ""}</a></li>`;
@@ -69,7 +70,7 @@ function wideHeader(s, f) {
   const search = `<span class="fx-search"><input class="fx-field sm" placeholder="Search or run a command"><kbd class="fx-kbd">/</kbd></span>`;
   /** The header's icons: what waits on you in every project, from every page. */
   const counter = (label, name, to) => `<span class="mk-bell"><button class="fx-btn ghost icon-sm" aria-label="${label}"${go(to)}>${icon(name, "lg")}</button>${COUNTS.everyProject[label] ? `<span class="mk-bell-n">${badge(COUNTS.everyProject[label])}</span>` : ""}</span>`;
-  const inbox = counter("Inbox", "inbox", "home-inbox") + counter("Chats", "ai", "home-chats");
+  const inbox = counter("Inbox", "inbox", "home-inbox") + counter("Chats", "ai", f.tab === "Chats" ? "home-chats" : "chat-popup");
   const you = f.visitor ? signIn(false) : inbox + avatar(DATA.me.initials);
   const top = `<div class="toprow">${switcher}<span style="margin-left:auto"></span>${search}<button class="fx-btn ghost icon-sm" style="font-family:var(--font-mono)">?</button>${you}</div>`;
   return `<header class="fx-header"><div class="logo"${go("home")}>${pencil("logomark")}</div><div class="main">${top}${tabRow(s, f)}</div></header>`;
@@ -85,18 +86,20 @@ function narrowHeader(s, n, f) {
   const left = n.back ? `<span class="ib" aria-label="Back to ${n.title}">${icon("back", "lg")}</span>` : `<span class="ib"${go("home")}>${pencil("logomark", 32)}</span>`;
   const where = n.back
     ? `<span class="where"><b>${n.title}</b><span>${n.line ?? s.project ?? DATA.project}</span></span>`
-    : `<span class="where"><b>${s.frame === "project" || s.frame === "setup" ? s.project ?? DATA.project : "Home"}${f.visitor ? "" : " ▾"}</b><span>${n.title ?? s.tab ?? s.name}</span></span>`;
+    : `<span class="where"><b>${s.frame === "project" || s.frame === "setup" ? s.project ?? DATA.project : "Home"}${f.visitor ? "" : " ▾"}</b><span>${n.title ?? f.tab ?? s.name}</span></span>`;
   const you = f.visitor ? signIn(true) : avatar(DATA.me.initials);
-  return `<header class="fx-nbar">${left}${where}<span class="ib">${icon("search")}</span><span class="ib">${you}</span></header>`;
+  const newChat = `<span class="ib" role="button" aria-label="New chat"${go("chat", "New chat")}>${icon("add")}</span>`;
+  const chats = f.visitor || f.tab === "Chats" ? "" : `<span class="ib chats" role="button" aria-label="Chats"${go("chat-popup", "Your turn")}>${icon("ai")}${badge(COUNTS.everyProject.Chats)}</span>`;
+  return `<header class="fx-nbar">${left}${where}<span class="ib">${icon("search")}</span>${n.newChat ? newChat : chats}<span class="ib">${you}</span></header>`;
 }
 
 function bottomBar(s, f) {
   if (!hasTabs(s, f)) return "";
   const tabs = s.frame === "home" ? HOME_TABS : PROJECT_TABS.filter(([label]) => BAR_TABS.includes(label));
-  const inMore = s.frame === "project" && !BAR_TABS.includes(s.tab);
+  const inMore = s.frame === "project" && !BAR_TABS.includes(f.tab);
   const item = ([label, name, id]) => {
     const count = tabCount(s, f, label) ? badge(tabCount(s, f, label)) : "";
-    return `<a href="#"${go(id)}${label === s.tab ? ' aria-current="page"' : ""}><span class="ic">${icon(name)}${count}</span>${label}</a>`;
+    return `<a href="#"${go(id)}${label === f.tab ? ' aria-current="page"' : ""}><span class="ic">${icon(name)}${count}</span>${label}</a>`;
   };
   const more = s.frame === "project" ? `<a href="#"${inMore ? ' aria-current="page"' : ""}><span class="ic">${icon("menu")}</span>More</a>` : "";
   return `<nav class="fx-bbar">${tabs.map(item).join("")}${more}</nav>`;

@@ -2,10 +2,10 @@ import { useState } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { useDropTask, useReleaseTask } from "@/api/task-queries";
-import { useStoredAnswer } from "@/components/plan/use-stored-answer";
-import { answerAlone, type AnswerAction, type Proposal, type TaskAnswer } from "@/lib/proposal";
+import { useStoredAnswer, type KeptAnswer } from "@/components/plan/use-stored-answer";
+import type { AnswerAction, Proposal, TaskAnswer } from "@/lib/proposal";
 
-// The planning chat's answer for its task (docs/spec/planning-sessions.md, An answer): its instructions as the person
+// A chat's answer for its task (docs/spec/planning-sessions.md, An answer): its instructions as the person
 // edits them (`useStoredAnswer`), and the answer sent on its own when the proposal has no plan (`alone`).
 
 export function useAnswer(
@@ -13,19 +13,21 @@ export function useAnswer(
   taskKey: string,
   runId: string,
   proposal: Proposal | undefined,
-  specFiles: number,
+  answersAlone: boolean,
   editable: boolean,
+  keep: KeptAnswer,
 ) {
   const request = useTaskAnswer(project, taskKey);
-  const alone = answerAlone(proposal, specFiles);
+  const alone = answersAlone ? (proposal?.answer ?? undefined) : undefined;
   const stored = useStoredAnswer<TaskAnswer>({
     runId,
     proposal,
     answer: proposal?.answer ?? undefined,
-    alone: alone !== undefined,
+    alone: answersAlone,
     editable,
     max: LIMITS.ReleaseIn.instructions,
     withAnswer: (whole, answer) => ({ ...whole, answer }),
+    keep,
   });
   return {
     ...stored,

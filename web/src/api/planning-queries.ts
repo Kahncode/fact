@@ -1,17 +1,19 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { chatAboutQuery } from "@/api/chat-queries";
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
 import { useRefetchTasks } from "@/api/task-queries";
+import type { AboutRef } from "@/lib/page-about";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import { useWhileMounted } from "@/lib/while-mounted";
 
-// The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
-// the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
+// The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state
+// (the conversation is `conversation-queries.ts`), New task and Plan (Continue), and the person's actions in the session (Send, edit the
 // proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so its run's hint on the stream
 // refetches them: a message recorded in the conversation sends one. While a turn, an Apply or a commit runs, or the last
 // turn is saved, the session is polled too: its phase sends no hint.
@@ -33,35 +35,23 @@ export function sessionQuery(runId: string, active: boolean) {
   });
 }
 
-/** The task's whole conversation, across its runs, oldest first. */
-export function conversationQuery(runId: string) {
-  return queryOptions({
-    queryKey: ["runs", "conversation", runId],
-    queryFn: () =>
-      answered(
-        api.GET("/api/v1/runs/{run_id}/conversation", {
-          params: { path: { run_id: runId } },
-        }),
-      ),
-  });
-}
-
 function useRefetchRuns() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** `choice`: the model picker's pick, else the step's default. */
+/** `choice`: the model picker's pick, else the step's default. `about`: what the chat was opened on. */
 export function postSession(
   project: string,
   message: string,
   choice?: string,
   files?: readonly SentFile[],
+  about?: AboutRef,
 ) {
   return answered(
     api.POST("/api/v1/projects/{project}/planning-sessions", {
       params: { path: { project } },
-      body: { message, choice: choice ?? null, files: fileIds(files) },
+      body: { message, choice: choice ?? null, files: fileIds(files), about: about ?? null },
     }),
   );
 }
@@ -92,6 +82,7 @@ export interface NewChatMessage {
   message: string;
   files?: readonly SentFile[] | undefined;
   choice?: string | undefined;
+  about?: AboutRef | undefined;
 }
 
 /**
@@ -106,10 +97,11 @@ export function useNewTask(
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: ({ message, choice, files }: NewChatMessage) =>
-      postSession(project, message, choice, files),
-    onSuccess: (started, { message, files }) => {
-      keepStart(client, started.key, started.run.run_id, message, files, true);
+    mutationFn: ({ message, choice, files, about }: NewChatMessage) =>
+      postSession(project, message, choice, files, about),
+    onSuccess: (started, { message, files, about }) => {
+      const named = about && client.getQueryData(chatAboutQuery(project, about).queryKey);
+      keepStart(client, started.key, started.run.run_id, message, files, true, named);
       show(started);
       return refetch();
     },
@@ -117,7 +109,7 @@ export function useNewTask(
 }
 
 /**
- * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
+ * Plan: start the project's chat workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
  * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
  * again, unless the person has left the page.
@@ -158,7 +150,7 @@ export function postMessage(runId: string, { text, answers = [], choice, files }
 }
 
 /**
- * Send the planner a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
+ * Send the agent a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
  * replacing one queued before (`replaced`).
  */
 export function useSendMessage(runId: string) {
@@ -184,7 +176,7 @@ export function useCancelQueued(runId: string) {
   });
 }
 
-/** Replace the proposal with the person's edit: it is stored, the commit writes it, the planner hears of it next turn. */
+/** Replace the proposal with the person's edit: it is stored, the commit writes it, the agent hears of it next turn. */
 export function useEditProposal(runId: string) {
   const client = useQueryClient();
   return useMutation({

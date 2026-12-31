@@ -54,9 +54,17 @@ test("a page is used full screen, and reaches neither the app nor the network", 
     api: "TypeError",
   });
 
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Back to chat" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(preview).toBeFocused();
+
+  const chat = page.url();
+  await page.getByRole("button", { name: "Full screen: The runs grouped by workflow" }).click();
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  expect(page.url()).toBe(chat);
+  await expect(preview).toBeVisible();
 });
 
 test.describe("on a phone", () => {

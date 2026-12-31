@@ -3,12 +3,12 @@
 // the versions and the tokens; a stage picked opens its panel beside the page.
 (() => {
   const C = INSIGHT_CHARTS;
-  const N = 30;
+  const N = 7;
   const LABELS = C.days(N);
   const VERSIONS = [
-    { n: 3, first: "Dec 9", days: "Dec 9 – Dec 23", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "21m", tries: "1.18", index: 15 },
-    { n: 2, first: "Nov 30", days: "Nov 30 – Dec 8", changed: "Added Checks", runs: 32, ok: "81%", time: "24m", tries: "1.24", index: 6 },
-    { n: 1, first: "Nov 12", days: "Nov 12 – Nov 29", changed: "", runs: 10, ok: "70%", time: "27m", tries: "1.31", index: -1 },
+    { n: 3, first: "Dec 19", days: "Dec 19 – Dec 23", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "21m", tries: "1.18", index: 2 },
+    { n: 2, first: "Dec 18", days: "Dec 18", changed: "Added Checks", runs: 32, ok: "81%", time: "24m", tries: "1.24", index: 1 },
+    { n: 1, first: "Nov 12", days: "Nov 12 – Dec 17", changed: "", runs: 10, ok: "70%", time: "27m", tries: "1.31", index: -1 },
   ];
   // stage, runs, share, attempts, [once, twice, three, four+], time, its line, change, cost, its line, change, failed
   const STAGES = [
@@ -66,13 +66,13 @@
   /** The version bar: Every version, or one picked with its days, runs and what changed. */
   function versionBar(picked) {
     const v = VERSIONS.find((x) => x.n === picked);
-    const ranges = `<div class="end">${["7 days", "30 days", "90 days"].map((r) => filter(r, undefined, r === "30 days")).join("")}</div>`;
+    const ranges = `<div class="end">${["7 days", "30 days", "90 days"].map((r) => filter(r, undefined, r === "7 days")).join("")}</div>`;
     const about = v ? `<p><span>${v.days}</span><span>${mono(`<b>${v.runs}</b>`)} runs</span>${muted(v.changed)}</p>${btn("", { variant: "ghost", size: "icon-xs", icon: "close", aria: "Show every version" })}` : "";
     return `<div class="fx-rangebar${v ? " picked" : ""}" role="region" aria-label="Workflow version"><label>Version ${select(v ? `v${v.n} (current)` : "Every version")}</label>${about}${ranges}</div>`;
   }
 
   function headline(picked, phone, cols3) {
-    const against = picked ? "vs v2" : "vs previous 30 days";
+    const against = picked ? "vs v2" : "vs previous 7 days";
     const t = (k, v, d) => stat(k, v, `<b>${d}</b> ${against}`);
     const runs = t("Runs", picked ? 54 : 96, picked ? "+22" : "+10").replace('class="fx-stat ', 'class="fx-stat linked ').replace("<div ", `<div${go("runs")} `);
     const tiles = [runs, t("Succeeded", picked ? "86%" : "84%", picked ? "+5 pts" : "+3 pts"), t("Median machine time", picked ? "21m" : "23m", "−6%"), t("Median total time", picked ? "38m" : "41m", "−9%"), t("Average cost per run", picked ? "$2.41" : "$2.58", "−7%"), t("Attempts per stage", picked ? "1.18" : "1.21", "−0.06")];
@@ -85,16 +85,16 @@
     const base = C.series(N, cost ? 3 : 1, cost ? 2.4 : 40, cost ? 0.5 : 8);
     const cols = base.map((m, i) => ((i + 2) % 7 >= 5 ? null : { median: m * scale, low: m * scale * 0.7, high: m * scale * 1.45 }));
     const marks = VERSIONS.filter((v) => v.index >= 0).map((v) => ({ index: v.index, label: `v${v.n}`, version: v.n }));
-    const fade = picked ? (i) => i < 15 : undefined;
+    const fade = picked ? (i) => i < 2 : undefined;
     const fmt = cost ? (t) => `$${t}` : (t) => `${t}m`;
-    const svg = C.spread(cols, { labels: LABELS, marks, fade, rings: cost ? [4, 18] : [], fmt, picked });
+    const svg = C.spread(cols, { labels: LABELS, marks, fade, rings: cost ? [1, 5] : [], fmt, picked });
     const lg = C.legend([{ label: "Median", color: "var(--sage-ink)", mark: "ln", link: true }, { label: "Half of the runs (25th to 75th percentile)", color: "var(--sage)", mark: "ar" }, ...(cost ? [{ label: "No cost reported", color: "var(--status-waiting)", mark: "rg" }] : [])]);
     const controls = cost ? "" : seg(["Machine time", "Total time", "Waiting for you"], view);
     return `<section class="fx-chart">${C.head(title, controls)}${lg}${svg}</section>`;
   }
 
   function dayCharts(picked) {
-    const fade = picked ? (i) => i < 15 : undefined;
+    const fade = picked ? (i) => i < 2 : undefined;
     const a = C.series(N, 1, 3, 1.5), h = C.series(N, 3, 1, 1), o = C.series(N, 5, 0, 1), f = C.series(N, 2, 1, 0.8);
     const merged = { title: "Change sets merged per day", unit: "change sets", one: "change set", labels: LABELS, buckets: [{ label: "No human action", color: "var(--chart-auto-merged)", values: a }, { label: "Human action", color: "var(--chart-human-review)", values: h }] };
     const runs = { title: "Runs per day", unit: "runs", one: "run", labels: LABELS, buckets: [{ label: "Auto merged", color: "var(--chart-auto-merged)", values: a }, { label: "Human review", color: "var(--chart-human-review)", values: h }, { label: "Other", color: "var(--chart-other)", values: o }, { label: "Failed", color: "var(--chart-failed)", values: f }] };
@@ -126,7 +126,7 @@
     const buckets = ["Once", "Twice", "Three times", "Four or more"].map((b, i) => `<li class="row" style="justify-content:space-between"><a href="#"${go("runs")} class="fx-link-mono" style="font-family:var(--font-sans)">${muted(b)}</a>${mono(`${s[4][i]} runs`)}</li>`).join("");
     const totals = `<div class="fx-stats2">${stat("Cost", "$136.32", "$1.42 per run", "", true)}${stat("Machine time", "22h 56m", "14m 20s per run", "", true)}${stat("Attempts", "117", "21 repeats", "", true)}${stat("Share of the workflow", "55%", "of cost · 41% of machine time", "", true)}</div>`;
     const tokensKv = keyValue([["Tokens", [["Uncached input", "820K"], ["Cache read", "24.1M"], ["Cache write", "1.9M"], ["Output", "760K"]]]]);
-    const failed = list([["#224", "Fix the flaky login test", "2 h ago", "$2.08"], ["#219", "Paginate the run list", "3 days ago", "$1.94"], ["#207", "Drop the old webhook table", "8 days ago", "$2.71"]].map(([k, t, a, c]) => ({ title: t, facts: [dot("failed"), "Failed", mono(k), a, mono(c)], to: ["run", "Failed"] })));
+    const failed = list([["#224", "Fix the flaky login test", "2 h ago", "$2.08"], ["#219", "Paginate the run list", "3 days ago", "$1.94"], ["#207", "Drop the old webhook table", "5 days ago", "$2.71"]].map(([k, t, a, c]) => ({ title: t, facts: [dot("failed"), "Failed", mono(k), a, mono(c)], to: ["run", "Failed"] })));
     const close = phone ? "" : btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close the stage panel" });
     return `<div class="hd"><div class="stack" style="gap:2px"><h4 style="font-size:18px;line-height:28px">${s[0]}</h4>${RUN_GRAPH.about(s[0])}${muted(`${s[1]} runs reached it`)}</div>${close}</div>${chart}<section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Runs by attempts</h5><ul style="margin:0;padding:0;list-style:none" class="stack">${buckets}</ul></section><section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Totals</h5>${totals}</section>${tokensKv}<section class="stack" style="gap:8px">${sectionHead("Failed runs", 3, ["View all 3 in Runs", "runs"])}${failed}</section>`;
   }

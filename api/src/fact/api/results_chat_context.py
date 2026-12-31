@@ -7,16 +7,16 @@ one. Text an agent or an outsider wrote goes in as untrusted data (`untrusted_bl
 the run writes them in its workspace itself.
 """
 
-from fact.api.ai_edit import continuation, conversation
 from fact.api.analyses import reports
 from fact.api.benchmark_points import PointOut, PointSpread, task_points
 from fact.api.benchmark_tasks import benchmark_task, benchmark_tasks
+from fact.api.chat_continuation import continuation, conversation
 from fact.api.comparison_analysis import comparison_data
 from fact.api.comparison_reports import latest_report
-from fact.api.edit_prs import OpenPR
 from fact.api.experiments import declared, experiment_data
 from fact.api.projects import ref_of
 from fact.api.results_chats import comparison_of
+from fact.api.task_prs import OpenPR
 from fact.core.benchmarks import MAX_REPETITIONS
 from fact.core.comparison_context import comparison_context
 from fact.core.experiment_context import analysis_context
@@ -49,18 +49,29 @@ NEEDS = {
 async def results_context(settings: Settings, session: AsyncSession, project: Project, chat: ResultsChatKey) -> str:
     """Return what the agent reads about the chat's subject, as markdown."""
     experiments = await declared(settings, ref_of(project))
-    if chat.subject == ResultsSubject.COMPARISON:
-        about = await _comparison(settings, session, project, chat.name)
-    elif chat.subject == ResultsSubject.EXPERIMENT:
-        about = await _experiment(session, project, chat.name, (experiments or {}).get(chat.name))
-    else:
-        about = await _benchmark(session, project, chat.name)
+    about = await subject_context(settings, session, project, chat.subject, chat.name, experiments)
     allowed = ENDINGS_OF[chat.subject]
     if chat.subject == ResultsSubject.COMPARISON and not (await comparison_of(session, project, chat.name)).experiment:
         allowed = (EndingName.RUN_MORE,)  # it compares runner pools: no variant to act on
     endings = [f"- `{name}`: {NEEDS[name]}." for name in allowed]
     names = await _names(session, project, experiments)
     return "\n".join([*about, "", "## The endings this chat may have", "", *endings, "", *names])
+
+
+async def subject_context(  # noqa: PLR0913, PLR0917 - the subject, and the experiments its project declares
+    settings: Settings,
+    session: AsyncSession,
+    project: Project,
+    subject: ResultsSubject,
+    name: str,
+    experiments: dict[str, ExperimentConfig] | None,
+) -> list[str]:
+    """Return the subject's results and its latest report."""
+    if subject == ResultsSubject.COMPARISON:
+        return await _comparison(settings, session, project, name)
+    if subject == ResultsSubject.EXPERIMENT:
+        return await _experiment(session, project, name, (experiments or {}).get(name))
+    return await _benchmark(session, project, name)
 
 
 async def chat_context(  # noqa: PLR0913, PLR0917 - the subject, and the chat a run goes on with

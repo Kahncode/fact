@@ -147,7 +147,7 @@ for (const theme of CHECKED) {
 
   test(`AI edit's chat holds (${theme})`, async ({ page }) => {
     await withSystemTheme(page, theme);
-    const started = await page.request.post("/api/v1/projects/demo/edit", {
+    const started = await page.request.post("/api/v1/projects/demo/planning-sessions", {
       data: { message: "What is out of date in `.fact/`?" },
       headers: { Origin: WEB_URL },
     });

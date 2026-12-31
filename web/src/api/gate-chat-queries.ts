@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@ta
 
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
-import { answered } from "@/api/refusal";
+import { answered, retryUnrefused } from "@/api/refusal";
 import { keepStart } from "@/api/started-chats";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
@@ -20,6 +20,7 @@ export function gateChatQuery(runId: string, gateId: string) {
           params: { path: { run_id: runId, gate_id: gateId } },
         }),
       ),
+    retry: retryUnrefused,
   });
 }
 

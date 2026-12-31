@@ -25,9 +25,6 @@ test("with no open run, typing the project's name enables Delete, which deletes 
 
   fireEvent.click(await screen.findByRole("button", { name: "Delete project" }));
   const dialog = screen.getByRole("dialog", { name: "Delete acme" });
-  expect(
-    await within(dialog).findByText(/12 runs .* and 2 tasks, its costs \(\$42\.50\)/),
-  ).toBeInTheDocument();
   expect(within(dialog).getByText(/Nothing on GitHub changes/)).toBeInTheDocument();
   const confirm = within(dialog).getByRole("button", { name: "Delete project" });
   const name = within(dialog).getByRole("textbox", { name: "Type acme to confirm" });

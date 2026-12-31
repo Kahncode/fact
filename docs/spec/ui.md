@@ -93,7 +93,7 @@ On a window from 1024 px, the header is as tall on every page, its tab row empty
 **The tabs count one project; the header's icons count every project.** From every page:
 
 - **the inbox icon** opens Home's Inbox (`/inbox`), with how many tasks need you in every project. A project's own inbox is its Inbox tab.
-- **the chats icon** (`ai`) opens Home's Chats (`/chats`), with every project's Your turn count. A project's own chats are its Chats tab.
+- **the chats icon** (`ai`) opens [a chat over the page](ui-chats.md#a-chat-over-any-page), with every project's Your turn count. On the Chats pages it opens Home's Chats (`/chats`). A project's own chats are its Chats tab. The narrow header has this icon too.
 
 Each count is a `CountBadge`, gone at 0. A public visitor sees neither icon.
 
@@ -104,7 +104,7 @@ Why two icons: a chat waits on you as an Inbox item does, and can hold a ready t
 Why no count there: the Inbox, in view beside it as a tab or in the bottom bar, already shows that number.
 
 - It opens a menu of Home, then one row per project, with a search field. Home's row has no count. A project's row shows the project's name, that it is paused when it is, how many of its tasks need you, its runs and its merges of the last 7 days. It has neither state nor cost: it is for going to a project, not for comparing them.
-- Picking a project keeps the tab you are on.
+- Picking a project [keeps the page you are on](#switching-project).
 - Its foot has All projects (`/projects`). New project is on that page, not in the switcher.
 
 On a narrow window the tabs are in a bottom bar ([patterns](../design/patterns.md#the-narrow-layout)).
@@ -112,6 +112,30 @@ On a narrow window the tabs are in a bottom bar ([patterns](../design/patterns.m
 **The avatar** is the GitHub picture, else initials, or a generic icon in a local `fact dev` session. It opens the user menu: who is signed in and how; **API tokens** ([settings](ui-settings.md#api-tokens)); **Admin**, in a group of its own, for factory admins and a local `fact dev`; the theme; **Install fact**, where the browser can, and **Notify this device** ([notifications](notifications.md#channels)); Keyboard shortcuts; and, apart, Sign out. A user's own settings join it later.
 
 **The theme** is Light, Dark or System, kept in the browser. Light is the default whatever the system's setting. Every page works in both themes.
+
+### Switching project
+
+Picking a project in the switcher opens the page you are on in that project. A page that cannot exist there opens its closest parent, and Home is the last resort.
+
+| On | Opens |
+| --- | --- |
+| A tab, or a view of Tasks or Improve | The same one |
+| A task, a run, an inbox item, a chat | Tasks, Runs, Inbox, Chats |
+| A new chat | A new chat in that project |
+| A workflow's insights | The same workflow, with the range and the open stage; Insights' overview when the project has no such workflow |
+| A scorer | The scorer of that name, else Scorers |
+| A benchmark task, a comparison, a new comparison, an experiment | Its list |
+| Settings | Settings, else the project's Home for who is not its admin |
+| Home's Inbox or Chats | The project's Inbox or Chats |
+| Home's Overview, or any other page outside a project | The project's Home |
+
+Picking Home follows the same rule: a project's Inbox or Chats opens Home's, and any other page Home's Overview. A project being set up opens its setup.
+
+**Filters stay when they mean the same in every project**: a view, a range, dates, a status, a type, a priority, an order. A workflow, and what Insights filters the runs of it by, stays when the project has that workflow. What names something of the project left behind is dropped: the text searched, a label, a workflow version, the page number.
+
+**The page opens at once.** When it then finds that the project lacks what was carried over, the parent takes its place, with no entry of its own in the browser's history. A stage the workflow does not have leaves the dashboard with no panel open.
+
+Why: a person switches to see the same thing elsewhere, such as one step's cost in two projects, and Home made them find their way back each time. A version is dropped because its number counts one project's own changes. Filters that would leave an empty list are dropped because the list would read as the project having nothing.
 
 ### Sub-navigation
 
@@ -207,5 +231,4 @@ Why: a hint carries no data, so each one costs a read of the database for every 
 
 ## Still open
 
-- **A chat from any page.** A person should be able to start a chat about the page they are on, and keep the page in view. How it shows is not decided: a panel beside the page, a popup from the header or a bubble at the bottom right, and on a phone full screen or a sheet. Decided already: every button that opens a chat today stays, and a chat opened this way only knows which page it came from, so it never holds a task back from the scheduler.
-- The narrow layout shows what waits across projects only on Home: its header has no inbox or chats icon, and a project's bottom bar counts that project alone. Whether the narrow header gets the two icons, in its tight space, is not decided.
+- The narrow layout shows what waits in the Inbox across projects only on Home: its header has no inbox icon, and a project's bottom bar counts that project alone. Whether the narrow header gets it, in its tight space, is not decided.

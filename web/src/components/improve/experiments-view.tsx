@@ -18,7 +18,7 @@ import type { Column } from "@/lib/table";
 // Improve's Experiments view (docs/spec/experiments.md, Experiments): the project's experiments,
 // active (declared in `.fact/project.yaml`) then ended (only in their runs), each with its arms, its exposed runs per
 // arm, how each variant's median cost and machine time compare with the default's, and its latest report. New
-// experiment opens AI edit with the experiment's prompt. A row opens the experiment.
+// experiment starts a chat with the experiment's prompt. A row opens the experiment.
 
 type Experiment = Schemas["ExperimentOut"];
 

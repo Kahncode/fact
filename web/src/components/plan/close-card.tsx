@@ -9,7 +9,7 @@ import type { TaskClose } from "@/lib/proposal";
 
 // A card of the Tasks tab for a task the plan closes (docs/spec/planning-sessions.md, Closing tasks): dropped or done,
 // its title, the reason fact comments on it, and its details, the task's text as its tracker has it now, with Ask the
-// planner about this and Remove, which keeps it open. It has no planned/ready toggle and nothing to edit.
+// agent about this and Remove, which keeps it open. It has no planned/ready toggle and nothing to edit.
 
 export function CloseCard({
   project,

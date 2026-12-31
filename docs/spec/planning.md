@@ -6,7 +6,7 @@ One planning agent does all of it, with every repository of the project checked 
 
 Planning is a run of the project: the workflow named in `workflows.chat` of `.fact/project.yaml`, which runs [every chat](project-config.md#what-projectyaml-sets). The stock workflow is `chat`, which a project gets by extending the stock. Its cost and its prompt are the project's.
 
-The stock prompt, `.fact/prompts/plan.md`, is the method below. Each project tunes it.
+The stock prompt, `.fact/prompts/chat.md`, holds the method below. Each project tunes it.
 
 Execution starts only from a task that holds a plan. Execution workflows have no plan gate: the labels are the approval.
 

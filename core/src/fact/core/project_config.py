@@ -43,14 +43,14 @@ class TaskSourceConfig(_Model):
 
 class WorkflowsConfig(_Model):
     """
-    The project's named workflows: its planning workflow.
+    The project's named workflows: its chat's.
 
     Which workflow a task's run takes is the project's `route` hook (`.fact/hooks/route.py`, `fact.core.hooks`).
-    `plan` is the workflow Plan and New task start (`docs/spec/planning-sessions.md`, The planner), named explicitly as
-    a scheduled task names its own; None: the project has no planner.
+    `chat` is the workflow New chat, New task and Plan start (`docs/spec/ui-chats.md`, Chats), named explicitly as a
+    scheduled task names its own; None: the project has no chat of its own.
     """
 
-    plan: str | None = None
+    chat: str | None = None
 
 
 class PlanningConfig(_Model):
@@ -70,8 +70,17 @@ def path_allowed(path: str, globs: list[str]) -> bool:
 
 
 def planning_path_allowed(path: str, globs: list[str]) -> bool:
-    """Whether a planning run may push a commit touching `path` (repository-relative, `/`-separated)."""
-    return path_allowed(path, globs)
+    """
+    Whether a plan may land `path` (repository-relative, `/`-separated) through the PR fact merges by itself.
+
+    Never a file of `.fact/`, whatever the globs: it decides what fact runs, so a person merges each change of it.
+    """
+    return not in_fact_dir(path) and path_allowed(path, globs)
+
+
+def in_fact_dir(path: str) -> bool:
+    """Whether `path` (repository-relative, `/`-separated) is a file of the repository's `.fact/`."""
+    return PurePosixPath(path).parts[:1] == (".fact",)
 
 
 class ProjectConfig(_Model):

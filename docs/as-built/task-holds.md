@@ -48,16 +48,16 @@ Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds t
 - A [routing failure](#routing-holds) of a scheduled start.
 - Text that is [not trusted](#only-trusted-text-runs).
 - A parent or dependency in a repository no project syncs, or a [hidden link](task-mirror.md#hidden-links).
-- An open gate, until it is answered.
+- An open gate, until it is answered, also once its run [failed](gates-and-notifications.md#a-run-that-fails-with-a-gate-open).
 - A person, or a planning session, that puts the label on.
 
-A run that ends `nothing_to_do`, or whose work was the tasks it filed, holds nothing: it [closes its task](task-sources.md#what-a-run-reports). The warning it leaves lets a person who disagrees reopen the issue. A planning run's stop holds nothing either, and neither does an AI edit that ends `succeeded` with its PR open: the person who asked for the PR reviews it already, and its merge or close closes the task ([built-in workflows](builtin-workflows.md#ai-edit)). The sweep adds no `task_held` for it, since the task carries no label.
+A run that ends `nothing_to_do`, or whose work was the tasks it filed, holds nothing: it [closes its task](task-sources.md#what-a-run-reports). The warning it leaves lets a person who disagrees reopen the issue. A planning run's stop holds nothing either, and neither does a chat that ends with its [`.fact/` PR](planning.md#a-fact-change) open: the person who asked for the PR reviews it already, and its merge or close closes the task. The sweep adds no `task_held` for it, since the task carries no label.
 
 ### One notification per hold
 
 A hold by a run's end sends one `task_held`, keyed by the run. A `stopped` run sends none: a person ended it and knows.
 
-A task held without a run gets one run-less `task_held` when the mirror first sees it held, and each sync pass adds a missing one. A task with an open `task_held`, a run in progress, or a latest run that a person stopped gets none.
+A task held without a run gets one run-less `task_held` when the mirror first sees it held, and each sync pass adds a missing one. A task with an open `task_held`, the open question of a run that failed, a run in progress, or a latest run that a person stopped gets none.
 
 It is resolved when the label goes, the issue closes or a new run starts, but a planning run: a chat never releases a hold. A chat's open planning run counts as no run in progress, and a stopped one as no stop. See [gates and notifications](gates-and-notifications.md).
 
@@ -107,7 +107,7 @@ A task whose runs fail is started again, until `concurrency.max_failed_runs` (3)
 
 The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset, on a task that is not [held](#run-now); a [restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never reached Temporal does not count, and a run a [workflow code error](run-lifecycle.md#workflow-code-errors) ended is passed over: its failure says nothing of the task.
 
-The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held` on that run. The notification is the record that the streak was held, so nothing else needs to be stored.
+The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held` on that run. The notification is the record that the streak was held, so nothing else needs to be stored. A last run that failed with a gate open counts as held by its question, and the cap writes nothing: answering it, or removing the label, releases the streak (`fact.api.failure_cap.held_runs`).
 
 A person who removes the label releases the streak, and the scheduler tries the task again until its next failure, which holds it again.
 
@@ -155,9 +155,9 @@ A person can release it too: the task is routed again at once. A person's own st
 
 ## Instructions for the next run
 
-A person can say something to the task's next run when they release it or start it with Run now (`api/src/fact/api/run_instructions.py`).
+A person can say something to the task's next run when they release it, start it with Run now or answer [the question of a run that failed](gates-and-notifications.md#a-run-that-fails-with-a-gate-open) (`api/src/fact/api/run_instructions.py`).
 
-The text is stored pending, with its author and time, in the release's transaction or in the one that inserts the run's row, so a start refused because the task already has a run stores nothing. Blank text stores nothing. Text over the limit of a gate's note is refused (422), never cut.
+The text is stored pending, with its author and time, in the release's transaction or in the one that inserts the run's row, so a start refused because the task already has a run stores nothing. Blank text stores nothing. What the person writes is refused (422) over the limit of a gate's note, never cut; a failed run's question, stored whole with its answer, does not count toward it.
 
 The author is the person's GitHub login, `factory admin` for an email sign-in without one, or `you` locally: never an email address, which a public project would show.
 

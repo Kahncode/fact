@@ -84,13 +84,14 @@ project.
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
 | `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
-| `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its planning workflow's step, the default picked; none without one. |
+| `GET /api/v1/projects/{project}/chat-about` | read | Name what a new chat opened over a page is about, before its first message; 404 when the project has no such thing. |
+| `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its project's chat workflow's step, the default picked; none without one. |
 | `GET /api/v1/projects/{project}/chat-count` | read | Count the project's chats that are the person's turn: those its list gives as `your_turn`. |
-| `GET /api/v1/projects/{project}/chat-history` | read | List the project's chats that ended (its AI edits included), newest ended first. |
+| `GET /api/v1/projects/{project}/chat-history` | read | List the project's chats that ended, newest ended first. |
 | `POST /api/v1/projects/{project}/chat/files` | write | Keep a file for a message its sender has not sent yet: at most 20 MB (413), deleted after a day unsent. |
 | `DELETE /api/v1/projects/{project}/chat/files/{file_id}` | write | Drop a file its person takes back before sending it; 404 for any other's, and one already sent. |
 | `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
-| `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |
+| `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats, newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
 | `GET /api/v1/projects/{project}/comparison-preview` | read | Say how many runs the comparison would make, how many are done already, how many are left and what they cost. |
 | `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`. |
@@ -99,10 +100,6 @@ project.
 | `POST /api/v1/projects/{project}/comparisons/{comparison_id}/analyze` | write | Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}/runs` | read | Return the comparison's runs, newest first: a page of at most `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons/{comparison_id}/stop` | write | Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay. |
-| `GET /api/v1/projects/{project}/edit` | read | Read the project's current AI edit: none, a draft, an open PR, or running. |
-| `POST /api/v1/projects/{project}/edit` | admin | Start or continue the project's AI edit (module docstring); 409 while it runs. |
-| `POST /api/v1/projects/{project}/edit/discard` | admin | Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`). |
-| `POST /api/v1/projects/{project}/edit/prepare` | admin | Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR). |
 | `GET /api/v1/projects/{project}/experiments` | read | List the project's experiments, declared ones first in config order, then ended ones by name. |
 | `GET /api/v1/projects/{project}/experiments/{name}` | read | Read one experiment, with its exposed runs, its forced runs and every report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going. |
@@ -144,15 +141,15 @@ project.
 | `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links. |
 | `GET /api/v1/runs/{run_id}/chat/choices` | read | Return an open or paused chat's choices, with the pick it runs on; another harness's are off once started. |
 | `POST /api/v1/runs/{run_id}/chat/read` | write | Mark the chat of the run's task read by this person; the service, which is no person, marks nothing. |
-| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's whole conversation, across all its runs, oldest first. |
-| `POST /api/v1/runs/{run_id}/ending/change` | admin | Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring). |
+| `GET /api/v1/runs/{run_id}/conversation` | read | Read the run's task's conversation, across all its runs, oldest first: whole, or what the reader does not have. |
+| `POST /api/v1/runs/{run_id}/ending/change` | write | Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring). |
 | `POST /api/v1/runs/{run_id}/ending/start` | write | Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring). |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate; 409 with the workflow's message when that gate is not open. |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}` | write | Answer an open gate, of a run going or one that failed; 409, saying why, when that gate is not open. |
 | `GET /api/v1/runs/{run_id}/gates/{gate_id}/chat` | read | Read the gate's chat: its task, project and last run (none before Chat opened it), and its gate. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
-| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture inline, an agent's page as HTML. |
+| `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |
 | `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none. |

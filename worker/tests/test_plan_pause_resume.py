@@ -1,4 +1,4 @@
-"""The `plan` workflow's session ending idle or paused, keeping its draft, and a message resuming it."""
+"""The stock `chat` workflow's session ending idle or paused, keeping its draft, and a message resuming it."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -19,7 +19,7 @@ from fact.core.conversation import RunInstruction
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
 from fact.core.saved_sessions import SavedSession
-from plan_env import PROPOSAL, Plan, Planner, _act, _start, _waiting
+from plan_env import PROPOSAL, Chat, Planner, _act, _start, _waiting
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import run_input
@@ -33,7 +33,7 @@ def _session_outputs(fakes: FakeActivities) -> list[dict]:
 async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one() -> None:
     planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-idle")
         try:
             await _waiting(handle, 1)
@@ -49,7 +49,7 @@ async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one(
     assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # the turn's, then before saving the session
     assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
     ran_on = {"choice": "Opus", "harness": "claude-code"}
-    saved = {"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1", **ran_on, "files": []}
+    saved = {"run_id": run_input().run_id, "stage_id": "chat", "session_id": "s-1", **ran_on, "files": []}
     assert _session_outputs(fakes) == [saved]
     assert fakes.of(NOTIFY) == []  # the draft waits in Chats: nothing is sent
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]  # no hold, no comment on the task
@@ -60,7 +60,7 @@ async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one(
 async def test_pause_stops_the_run_at_once_and_tells_no_one() -> None:
     planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run_input(), "run-plan-pause")
         try:
             await _waiting(handle, 1)
@@ -81,12 +81,12 @@ async def test_a_message_resumes_the_draft_restoring_the_last_runs_agent_session
     key = session_key("run-plan-old", "s-0")
     if saved:
         fakes.sessions[key] = "s-0"
-    resumed = SavedSession(run_id="run-plan-old", stage_id="plan", session_id="s-0")
+    resumed = SavedSession(run_id="run-plan-old", stage_id="chat", session_id="s-0")
     said = RunInstruction(author="bea", at=datetime(2026, 12, 9, tzinfo=UTC), text="Also split the second task")
     update = {"proposal": PROPOSAL, "resumed_session": resumed, "resume_message": said}
     run = run_input().model_copy(update=update)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Plan, real=planner.real()):
+    async with workers(env.client, fakes, Chat, real=planner.real()):
         handle = await _start(env, run, "run-plan-resumed")
         try:
             opened = await _waiting(handle, 1)

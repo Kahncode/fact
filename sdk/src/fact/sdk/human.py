@@ -5,6 +5,7 @@ A gate waits on workflow state only, with no timer and no activity, so it costs 
 and survives worker restarts. Its step (executor `gate`) is recorded through control activities, best effort: an API
 outage must not lose a person's answer. Opening a gate also creates a `gate_waiting` notification, once per gate, and
 reports `gate_opened` to the task's source (`fact:needs-human`); answering the last open one reports `gate_answered`.
+A gate still open when the run fails is answered in fact, for the task's next run (`asking`, `fact.sdk.lifecycle`).
 
 `FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `instruct`
 signal), which call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`,
@@ -53,6 +54,8 @@ class HumanSteps(NotificationSteps):
         super().__init__(run)
         self._open_gates: dict[str, OpenGate] = {}
         self._answers: dict[str, GateAnswer] = {}  # gates answered, by id; a closed gate never opens again
+        self._asked: set[str] = set()  # gates opened whose answer is not recorded yet
+        self._over = False  # the steps ended: no one reads an answer any more
         self._stage: str | None = None
         self._stage_attempt: int | None = None
         self._outcomes: list[StageOutcome] = []
@@ -97,6 +100,7 @@ class HumanSteps(NotificationSteps):
             opened_at=workflow.now(),
         )
         self._open_gates[gate.gate_id] = gate
+        self._asked.add(gate.gate_id)
         workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
         step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate), str)
         await self._notify_gate(gate)
@@ -105,6 +109,15 @@ class HumanSteps(NotificationSteps):
 
     def gate_answered(self, gate_id: str) -> bool:
         return gate_id in self._answers
+
+    @property
+    def asking(self) -> bool:
+        """Whether a gate still waits for its answer, one answered as the run failed included: nothing recorded it."""
+        return bool(self._asked)
+
+    def end(self) -> None:
+        """Refuse every answer from now on: the run's steps are over, so it would be taken and lost."""
+        self._over = True
 
     def answer_own_gate(self, answer: GateAnswer) -> None:
         """Answer an open gate from the workflow itself (a person answered elsewhere, such as on the issue)."""
@@ -118,6 +131,7 @@ class HumanSteps(NotificationSteps):
         self.note_outcome(gate.stage_id, gate.attempt, outcome)
         answered = self.answered_input(gate, answer, step_id, outcome)
         await self.record_gate(RECORD_GATE_ANSWERED, answered, type(None))
+        self._asked.discard(gate.gate_id)
         if not self._open_gates:
             await self.run.tasks.report("gate_answered")
         return answer
@@ -135,6 +149,9 @@ class HumanSteps(NotificationSteps):
         self._answers[answer.gate_id] = answer
 
     def validate_answer(self, answer: GateAnswer) -> None:
+        if self._over:
+            msg = "the run is ending: answer once it has ended"
+            raise ValueError(msg)
         if answer.gate_id not in self._open_gates:
             raise ValueError(self._not_open(answer.gate_id))
 

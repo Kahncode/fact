@@ -16,6 +16,12 @@ export interface AnswerDraft {
   agent?: string | undefined;
 }
 
+/** Where a chat's page keeps a draft: above its session, which a new run replaces. */
+export interface KeptAnswer {
+  draft: AnswerDraft;
+  onChange: (draft: AnswerDraft) => void;
+}
+
 interface Stored<A> {
   runId: string;
   proposal: Proposal | undefined;
@@ -29,8 +35,7 @@ interface Stored<A> {
   max: number;
   /** The proposal with another answer. */
   withAnswer: (proposal: Proposal, answer: A) => Proposal;
-  /** Kept above a part that a new run mounts afresh, such as a gate's chat: the edit outlives it. */
-  keep?: { draft: AnswerDraft; onChange: (draft: AnswerDraft) => void } | undefined;
+  keep: KeptAnswer;
 }
 
 export function useStoredAnswer<A extends { instructions: string }>({
@@ -44,10 +49,10 @@ export function useStoredAnswer<A extends { instructions: string }>({
   keep,
 }: Stored<A>) {
   const edit = useEditProposal(runId);
-  const [edited, setEdited] = useState(keep?.draft.edited);
+  const [edited, setEdited] = useState(keep.draft.edited);
   const [sent, setSent] = useState<string>(); // the edited instructions on their way to the proposal
   const [seen, setSeen] = useState<A>();
-  const [agent, setAgent] = useState(keep?.draft.agent); // the agent's latest version
+  const [agent, setAgent] = useState(keep.draft.agent); // the agent's latest version
   const [replaced, setReplaced] = useState(false); // its answer replaced the person's stored edit
   if (answer && JSON.stringify(answer) !== JSON.stringify(seen)) {
     setSeen(answer);
@@ -84,7 +89,7 @@ export function useStoredAnswer<A extends { instructions: string }>({
       ? JSON.stringify(answer)
       : undefined;
   const keepDraft = useEffectEvent(() => {
-    keep?.onChange({ edited, agent });
+    keep.onChange({ edited, agent });
   });
   useEffect(() => {
     keepDraft();

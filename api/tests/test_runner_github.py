@@ -138,7 +138,7 @@ async def test_a_repository_no_admin_has_confirmed_gets_no_token(
 @pytest.mark.parametrize(
     ("built_in", "error", "repository", "status"),
     [
-        (True, HomeConfigError, "o/broken", HTTPStatus.OK),  # AI edit fixes the file that is wrong
+        (True, HomeConfigError, "o/broken", HTTPStatus.OK),  # it may fix the file that is wrong
         (True, HomeConfigError, "o/listed", HTTPStatus.FORBIDDEN),  # nothing but the home
         (True, HomeAccessError, "o/broken", HTTPStatus.SERVICE_UNAVAILABLE),  # GitHub failed: retried
         (False, HomeConfigError, "o/broken", HTTPStatus.SERVICE_UNAVAILABLE),  # its other runs need its config
@@ -167,7 +167,7 @@ async def test_without_a_readable_config_only_a_built_in_run_gets_a_token_for_th
         raise error(msg)
 
     monkeypatch.setattr(runner_github, "project_config", config)
-    key, workflow = ("fact:broken/edit-1", "edit") if built_in else ("M1-05", "task")
+    key, workflow = ("fact:broken/results-experiment.tone.1", "results") if built_in else ("M1-05", "task")
     body = {"workflow_id": "wf-4", "project": "broken", "task_key": key, "workflow_type": workflow}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     async with app.state.sessions() as session:

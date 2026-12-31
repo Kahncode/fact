@@ -1,9 +1,9 @@
-"""Shared by the Chats list's tests: start a chat, say something in it, add an AI edit's run."""
+"""Shared by the Chats list's tests: start a chat, say something in it, add one that changes `.fact/` alone."""
 
 from datetime import UTC, datetime, timedelta
 
 from fact.core.conversation_models import TaskMessage
-from fact.core.models import Project, Run
+from fact.core.models import Project, Run, RunOutputRow
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import new_task
@@ -11,6 +11,8 @@ from sqlalchemy import select
 from task_repo import PROJECT
 
 T0 = datetime(2026, 12, 1, 9, tzinfo=UTC)
+FACT_CHANGE = {"fact_pr": {"title": "chore: a check", "body": "It checks."}, "create": [], "commit_title": ""}
+OPENED = {"prs": [{"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12"}]}
 
 
 async def say(app: FastAPI, run_id: str, author_type: str, body: str, minutes: int) -> None:
@@ -42,19 +44,20 @@ async def start_chat(app: FastAPI, client: AsyncClient, minutes: int, said: str 
     return started
 
 
-async def add_edit(app: FastAPI, number: int, *, outcome: str | None) -> str:
-    """Add an AI edit's run of `acme`, open (`outcome` None) or ended with `outcome`; return its task key."""
-    key = f"fact:{PROJECT}/edit-{number}"
+async def add_fact_chat(app: FastAPI, number: int, *, outcome: str | None) -> str:
+    """Add a chat's run whose proposal is a `.fact/` PR alone, open (`outcome` None) or ended with `outcome` (its PR open); return its task key."""
+    key = f"fact:{PROJECT}/plan-{number}00"  # past those the API numbers
     async with app.state.sessions() as session:
         acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))
         assert acme is not None
+        run_id = f"fact-chat-{number}"
         session.add(
             Run(
-                workflow_id=f"edit-{number}",
+                id=run_id,
+                workflow_id=run_id,
                 project_id=acme,
-                built_in=True,
                 task_key=key,
-                workflow_type="edit",
+                workflow_type="chat",
                 trigger="plan",
                 status="finished" if outcome else "running",
                 outcome=outcome,
@@ -62,6 +65,12 @@ async def add_edit(app: FastAPI, number: int, *, outcome: str | None) -> str:
                 created_at=T0 + timedelta(minutes=number),
             )
         )
+        await session.flush()
+        session.add(RunOutputRow(run_id=run_id, key="proposal", output_type="proposal", data=FACT_CHANGE))
+        if outcome == "succeeded":
+            session.add(
+                RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", state="open", data=OPENED)
+            )
         await session.commit()
     return key
 

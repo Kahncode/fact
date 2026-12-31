@@ -2,7 +2,7 @@
 Server push over SSE: open pages learn about changes without polling (`docs/spec/ui.md`, Frontend tech).
 
 - `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification, project or task a
-  write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
+  write changed, and each reply in a chat (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
   `run:<id>`, `home`, `notifications`), never every project's, and a person's only of their own projects
   (`fact.api.stream_access`, `docs/spec/access.md`, Auth). Clients refetch what
   they show; there are no event ids or replay, so a client that reconnects refetches everything.
@@ -86,8 +86,8 @@ async def change_stream(
     Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
 
     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
-    project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
-    for the shell's badge on any page); no topic, or an unknown one, is refused (400).
+    project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification
+    and chat reply, for what the shell shows on any page); no topic, or an unknown one, is refused (400).
     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
     the client refetches what it shows.
 

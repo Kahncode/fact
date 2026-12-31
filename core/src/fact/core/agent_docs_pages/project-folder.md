@@ -35,7 +35,8 @@ and `sandboxes/` are always the project's own. The stock workflows are:
 
 - `standard`, which every task runs: implement, lint and test with fixes, a review, then a pull request through CI
   and review to its merge;
-- `plan`, the planning session that turns an idea into specs and tasks, named by `workflows.plan`;
+- `chat`, the project's chats, which may end in an answer, a plan (specs and tasks), a PR of `.fact/`, or a plan and
+  that PR, named by `workflows.chat`;
 - `report`, for a scheduled task that reads the repositories and files what it finds as planned tasks.
 
 ## The commands

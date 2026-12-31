@@ -5,7 +5,7 @@ Such a run (`fact.api.stopped_run.record_stopped`) has an `ended_at` and no `sta
 Temporal has neither, and counts for nobody.
 """
 
-from fact.core.enums import OPEN_RUN_STATUSES
+from fact.core.enums import OPEN_RUN_STATUSES, RunTrigger
 from fact.core.models import Run
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,9 +30,13 @@ def open_or_started(run: type[Run] = Run) -> ColumnElement[bool]:
     return or_(run.status.in_(OPEN_RUN_STATUSES), run.started_at.is_not(None))
 
 
-async def last_open_or_started(session: AsyncSession, key: str, *, project_id: int | None = None) -> Run | None:
-    """Return the newest `open_or_started` run of task `key`, among those of the project `project_id` when given."""
+async def last_open_or_started(
+    session: AsyncSession, key: str, *, project_id: int | None = None, trigger: RunTrigger | None = None
+) -> Run | None:
+    """Return the newest `open_or_started` run of task `key`, of the project `project_id` and with `trigger` when given."""
     query = select(Run).where(func.lower(Run.task_key) == key.lower(), open_or_started())
     if project_id is not None:
         query = query.where(Run.project_id == project_id)
+    if trigger is not None:
+        query = query.where(Run.trigger == trigger)
     return await session.scalar(query.order_by(Run.created_at.desc(), Run.id.desc()).limit(1))

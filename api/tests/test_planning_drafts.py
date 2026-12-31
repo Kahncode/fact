@@ -29,6 +29,7 @@ from task_repo import NEXT, PROJECT
 
 REFS = "/repos/acme/home/git/refs/heads/"
 BRANCH = f"{REFS}fact/plan/fact-{PROJECT}-plan-1"  # the session's own work branch
+SPEC_BRANCH = BRANCH.replace("fact/plan/", "fact/plan-spec/")  # what a commit that did not finish may have left
 
 
 @pytest.fixture
@@ -66,7 +67,7 @@ async def test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_sta
     assert discarded.status_code == HTTPStatus.OK, discarded.text
     assert discarded.json()["cancelled"] is True
     assert temporal.cancelled == [(draft["run"]["workflow_id"], "discarded")]
-    assert github.deleted == [BRANCH]
+    assert github.deleted == [BRANCH, SPEC_BRANCH]
     assert (await task_row(app, draft["key"]))[:2] == ("closed", "dropped")
     await finish(client, run_id, "stopped")  # the cancelled run records its end
     again = await discard(client, draft["key"])
@@ -112,7 +113,7 @@ async def test_discard_deletes_the_work_branch_only_once_the_cancelled_run_has_e
     temporal.ending.set()
     discarded = await discarding
     assert discarded.status_code == HTTPStatus.OK, discarded.text
-    assert github.deleted == [BRANCH]
+    assert github.deleted == [BRANCH, SPEC_BRANCH]
 
 
 async def test_discard_deletes_nothing_while_the_cancelled_run_has_not_ended(
@@ -148,4 +149,7 @@ async def test_a_planning_run_on_a_worked_task_reads_its_branch_and_note_and_dis
     github = fake_github(monkeypatch)  # the App's answers to Discard alone: the starts read the issue as usual
     discarded = await discard(client, ISSUE)
     assert discarded.status_code == HTTPStatus.OK, discarded.text
-    assert github.deleted == [f"{REFS}fact/plan/gh-{NEXT}"]  # the task's branch stays
+    assert github.deleted == [
+        f"{REFS}fact/plan/gh-{NEXT}",
+        f"{REFS}fact/plan-spec/gh-{NEXT}",
+    ]  # the task's branch stays

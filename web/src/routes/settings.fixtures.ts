@@ -1,7 +1,6 @@
 import { HttpResponse } from "msw";
 
 import type { Schemas } from "@/api/client";
-import { task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
@@ -18,8 +17,6 @@ export interface State {
   visibility?: Schemas["ProjectDetail"]["visibility"];
   /** The repositories the API finds not public when asked to make the project public. */
   privateRepos?: string[];
-  /** The project's current AI edit. */
-  edit?: Schemas["CurrentEdit"];
   /** What the project spent today of its daily budget; without it the API gives none. */
   spend?: Pick<Spend, "budget_usd" | "spent_usd" | "held">;
   calls: string[];
@@ -68,32 +65,12 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       ],
     },
     {
-      name: "plan",
-      path: ".fact/workflows/plan.yaml",
+      name: "chat",
+      path: ".fact/workflows/chat.yaml",
       base: { name: "stock", repo: "acme/fact", ref: "c79323c" },
       change_sets: [],
     },
   ],
-};
-
-const INSIGHTS: Schemas["ProjectInsights"] = {
-  from: "1970-01-01T00:00:00Z",
-  to: "2026-12-01T12:00:00Z",
-  project: "acme",
-  runs: 12,
-  days: [],
-  merged_days: [],
-  cost_days: [],
-  action_days: [],
-  tasks_done: 4,
-  cost_usd: "42.50",
-  cost_unknown_steps: 0,
-  cost_per_task_usd: null,
-  needed_person_share: null,
-  auto_merged_share: null,
-  stages: [],
-  tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
-  models: [],
 };
 
 export function serve(state: State) {
@@ -135,21 +112,11 @@ export function serve(state: State) {
       state.visibility = visibility;
       return response(200).json(current());
     }),
-    http.get("/api/v1/projects/{project}/edit", ({ response }) =>
-      response(200).json(state.edit ?? { state: "none" }),
-    ),
-    http.post("/api/v1/projects/{project}/edit", async ({ request, response }) => {
-      const { message } = await request.json();
-      state.calls.push(`edit "${message}"`);
-      const run = {
-        run_id: "r-edit",
-        workflow_id: "w",
-        workflow_type: "edit",
-        project: "acme",
-      };
-      return response(201).json({ key: "fact:acme/edit-1", run, resumed: false });
+    http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
+      state.calls.push(`chat "${(await request.json()).message}"`);
+      const run = { run_id: "r-chat", workflow_id: "w", workflow_type: "chat", project: "acme" };
+      return response(201).json({ key: "fact:acme/plan-7", run });
     }),
-    http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),
     ),
@@ -169,11 +136,6 @@ export function serve(state: State) {
     ),
     http.get("/api/v1/projects/{project}/repository-confirmations", ({ response }) =>
       response(200).json({ waiting: [] }),
-    ),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(
-        taskPage([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
-      ),
     ),
     http.delete("/api/v1/projects/{project}", async ({ request, response }) => {
       const body = await request.json();

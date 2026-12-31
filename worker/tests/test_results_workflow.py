@@ -151,3 +151,23 @@ async def test_a_resumed_chat_that_already_changes_files_goes_on_changing_them()
     assert not status.can_commit  # the agent wrote no PR title yet
     assert [c.allowed_paths for c in fakes.of(CHECKPOINT) if c.planning][:1] == [[".fact/**"]]
     assert session.checks
+
+
+async def test_a_turn_that_changed_nothing_runs_no_check_and_keeps_open_pr_as_it_was() -> None:
+    session, fakes = Session(PR_TEXT, None), FakeActivities()
+    # the second turn's checkpoint leaves the clone at its head of the turn's start (`branch_heads`), nothing dirty
+    fakes.checkpoints = [CheckpointResult(heads={REPO: "moved"}), CheckpointResult(heads={REPO: "start"})]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Results, real=session.real):
+        handle = await env.client.start_workflow(
+            Results.run, _input(changes_files=True), id="run-results-unchanged", task_queue=WORKFLOW_QUEUE
+        )
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.SEND, "What does the variant change?")
+            answered = await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    assert len(session.checks) == 1  # the opening turn's alone
+    assert (answered.check_passed, answered.can_commit) == (True, True)

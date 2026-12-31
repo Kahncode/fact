@@ -17,7 +17,7 @@ export function StatusChip({
 }: {
   status: Status;
   size?: "default" | "sm";
-  /** It is going on now (the planner thinking): its dot pulses. */
+  /** It is going on now (the agent thinking): its dot pulses. */
   pulse?: boolean;
   className?: string;
   children: ReactNode;

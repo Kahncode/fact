@@ -1,5 +1,5 @@
 """
-A chat's workspace on `DockerRunner` (`WorkspaceSpec.chat`: planning, AI edit): a session folder in a shared container.
+A chat's workspace on `DockerRunner` (`WorkspaceSpec.chat`: planning, a gate's, on results): a session folder in a shared container.
 
 `docs/spec/planning-sessions.md`, Light sessions share a sandbox per pool, and nothing waits on disk. Instead of a
 container of its own, a chat's run gets the folder `/workspace/<run_id>` in its pool's shared light container

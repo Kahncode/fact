@@ -1,6 +1,6 @@
 // Chats: what the agent shows in a reply beside its text (docs/spec/chat-files.md): a picture or a page in the
 // conversation with its caption, the page full screen, and a file still uploading, deleted or not shown. Drawn in the
-// draft chat "Group runs by workflow" (#246), whose planner shows the two views it asks about.
+// draft chat "Group runs by workflow" (#246), whose agent shows the two views it asks about.
 (() => {
   const M = MK_CHATS;
   const PICTURE = "The two views, side by side";
@@ -76,7 +76,7 @@
   // a text and a file of another format
   const SCRIPT = "group_counts.py";
   const LINES = ['"""Count the runs of each workflow, newest first."""', "", "from collections import Counter", "", "", "def group_counts(runs):", "    counts = Counter(run.workflow for run in runs)", "    return counts.most_common()"];
-  const textReply = () => M.turn(["This is how I would count each group:", text(SCRIPT, LINES.slice(0, 6), { of: LINES.length, to: ["chat", "Text full screen"] }), "And the runs I counted, if you want to check them:", other("runs-by-workflow.csv", "48 KB")], { age: "just now", work: WORK });
+  const textReply = () => M.turn(["This is how I would count each group:", text(SCRIPT, LINES.slice(0, 6), { of: LINES.length, to: ["chat", "Text full screen"] }), "And the runs I counted, if you want to check them:", other("runs-by-workflow.zip", "48 KB")], { age: "just now", work: WORK });
   const streaming = () => M.live("Thinking", "1m 26s", { work: WORK, reply: `<p>${SHOW_PAGE}</p>${uploading(PAGE)}` });
 
   M.shown = shown;

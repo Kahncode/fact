@@ -1,7 +1,7 @@
 """
 Pick a start's workflow with the project's `route` hook (`fact.api.routing`), and answer each way it can fail.
 
-A task naming its workflow (a scheduled task, planning, AI edit, an onboarding restart) never routes: `route_start`
+A task naming its workflow (a scheduled task, planning, an onboarding restart) never routes: `route_start`
 returns None for it. Any other start calls `route` with the task's `TaskInfo` and its trigger. When routing fails:
 
 - nothing took the call (`RoutingError.unserved`) is no error of the project's: 409 holding nothing, saying that no

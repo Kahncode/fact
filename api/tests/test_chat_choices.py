@@ -22,8 +22,8 @@ from sqlalchemy import select
 from task_repo import PROJECT
 
 CHOICES = StepChoices(
-    workflow="plan",
-    step="plan",
+    workflow="chat",
+    step="chat",
     choices=(
         choice_spec("Opus", claude_code(model="opus")),
         choice_spec("Sonnet", claude_code(model="sonnet")),
@@ -55,7 +55,7 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
 
 
 CLAUDE, CODEX = HarnessOption(name="claude-code", label="Claude Code"), HarnessOption(name="codex", label="Codex")
-NEEDS = WorkflowNeeds(workflow="plan", choices={"Opus": CLAUDE, "Sonnet": CLAUDE, "GPT": CODEX})
+NEEDS = WorkflowNeeds(workflow="chat", choices={"Opus": CLAUDE, "Sonnet": CLAUDE, "GPT": CODEX})
 
 
 async def _report(app: FastAPI, *machines: str) -> None:
@@ -159,7 +159,7 @@ async def test_a_draft_keeps_its_pick_and_refuses_another_harness_s(app: FastAPI
     draft = await new_task(client)
     run_id = draft["run"]["run_id"]
     await add_output(
-        app, run_id, "session", {"run_id": run_id, "stage_id": "plan", "session_id": "s-1", "choice": "Sonnet"}
+        app, run_id, "session", {"run_id": run_id, "stage_id": "chat", "session_id": "s-1", "choice": "Sonnet"}
     )
     await finish(client, run_id, "stopped")
 

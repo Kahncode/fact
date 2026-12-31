@@ -1,17 +1,21 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
+import { useCover } from "@/lib/covers";
 import { SheetRowsContext } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 // The one dialog (docs/design/components.md, Components: Dialog): modal, on the modal layer (z 50) over a backdrop,
 // the popover surface with `shadow-modal` and the dialog padding (`p-6`). Its title is a section heading with the close
-// button at its right; Escape, the close button or a click beside it closes it. It focuses `initialFocus` (else the
+// button at its right; Escape, the close button, a click beside it or Back (`useCover`) closes it. It focuses `initialFocus` (else the
 // close button) on opening and gives the focus back to what had it on closing. It is drawn at the document's end
 // (a portal), so it shows over the page whatever holds the button that opened it (a closed `Sheet`, kept mounted).
-// `size="full"` takes the whole window (a file of a chat): its title is a bar that stays, its content has the rest.
+// `size="full"` takes the whole window (a file of a chat): a bar that stays holds the button back to what it covers
+// (`back`), its title and its `actions`; its content has the rest.
 // Its buttons are a dialog's even then, never the sheet's rows (`SheetRowsContext` passes through the portal).
 
 export function Dialog({
@@ -19,6 +23,8 @@ export function Dialog({
   onClose,
   initialFocus,
   size = "default",
+  back = "Back",
+  actions,
   className,
   children,
 }: {
@@ -28,6 +34,10 @@ export function Dialog({
   initialFocus?: RefObject<HTMLElement | null>;
   /** `full`: the whole window, on a phone too. */
   size?: "default" | "full";
+  /** The label of a full dialog's closing button: "Back to chat". */
+  back?: string;
+  /** The buttons at the right of a full dialog's bar. */
+  actions?: ReactNode;
   /** The surface's own classes (its width, a scroll cap). */
   className?: string;
   children: ReactNode;
@@ -38,6 +48,7 @@ export function Dialog({
   useEffect(() => {
     close.current = onClose;
   });
+  useCover(true, onClose);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     (initialFocus?.current ?? closeButton.current)?.focus();
@@ -78,23 +89,36 @@ export function Dialog({
             className,
           )}
         >
-          <div
-            className={cn(
-              "flex items-center justify-between gap-2",
-              size === "full" && "shrink-0 border-b bg-card px-4 py-2",
-            )}
-          >
-            <Heading
-              level="section"
-              id={titleId}
-              className={cn(
-                size === "full" && "min-w-0 font-sans text-sm font-medium wrap-anywhere",
-              )}
-            >
-              {title}
-            </Heading>
-            <CloseButton ref={closeButton} label="Close" onClick={onClose} className="-mr-2" />
-          </div>
+          {size === "full" ? (
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-card px-4 py-2">
+              <Button
+                ref={closeButton}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="max-lg:h-11"
+                onClick={onClose}
+              >
+                <Icon name="back" />
+                {back}
+              </Button>
+              <Heading
+                level="section"
+                id={titleId}
+                className="min-w-0 flex-1 truncate text-center font-sans text-sm font-medium"
+              >
+                {title}
+              </Heading>
+              <div className="flex gap-1">{actions}</div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <Heading level="section" id={titleId}>
+                {title}
+              </Heading>
+              <CloseButton ref={closeButton} label="Close" onClick={onClose} className="-mr-2" />
+            </div>
+          )}
           {children}
         </div>
       </div>

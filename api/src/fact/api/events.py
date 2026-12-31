@@ -144,8 +144,8 @@ def changed(
     """
     Record rows a bulk statement changed, to publish once the session commits (a no-op outside the API).
 
-    Runs and notifications only: a step's hint needs its run, which the ORM's tracking reads. `run_id` is a
-    notification's run; a run's is its own id.
+    Runs, notifications and chat replies only: a step's hint needs its run, which the ORM's tracking reads. `run_id` is a
+    notification's run or a chat's; a run's is its own id.
     """
     pending: Pending = session.info.setdefault(PENDING, {})
     for row_id in ids:

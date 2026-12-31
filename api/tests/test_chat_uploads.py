@@ -1,7 +1,8 @@
 """
 The files a person attaches to a chat's message, through the API (`docs/spec/chat-files.md`, What a person attaches).
 
-Uploaded before the message, sent once by the one who attached them, served as downloads, and deleted when nothing
+Uploaded before the message, sent once by the one who attached them, served as pictures, plain texts
+or downloads, and deleted when nothing
 sends them.
 """
 
@@ -188,12 +189,22 @@ async def test_a_new_chat_and_a_resumed_draft_start_with_their_files_under_the_n
     assert [(f.id, f.run_id, f.deleted) for f in spec.resumed_session.files] == [(first, run_id, False)]
 
 
-async def test_an_attached_page_or_drawing_is_a_download_and_only_a_picture_is_shown(
+async def test_an_attached_picture_is_shown_a_text_is_plain_text_and_the_rest_downloads(
     client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     run_id = (await new_task(client))["run"]["run_id"]
-    named = {"page.html": "text/html", "flow.svg": "image/svg+xml", "shot.png": "image/png", "lie.html": "image/png"}
-    ids = {name: await _upload(client, name, media) for name, media in named.items()}
+    html = "<script>alert('é')</script>".encode()
+    plain, download = ("inline", "text/plain; charset=utf-8"), ("attachment", "application/octet-stream")
+    named = {
+        "page.html": ("text/html", html, plain),
+        "flow.svg": ("image/svg+xml", html, plain),
+        "count.py": ("", html, plain),
+        "shot.png": ("image/png", BYTES, ("inline", "image/png")),
+        "lie.html": ("image/png", BYTES, download),
+        "lie.txt": ("text/plain", BYTES, download),
+        "cut.txt": ("text/plain", "é".encode()[:1], download),
+    }
+    ids = {name: await _upload(client, name, media, content) for name, (media, content, _) in named.items()}
     sent = await client.post(f"/api/v1/runs/{run_id}/session/messages", json={"files": list(ids.values())})
     assert sent.status_code == HTTPStatus.OK, sent.text
     action = temporal.updates[-1][1]
@@ -205,9 +216,10 @@ async def test_an_attached_page_or_drawing_is_a_download_and_only_a_picture_is_s
 
     for name, each in ids.items():
         served = await client.get(f"{url}/files/{each}")
-        assert (served.status_code, served.content) == (HTTPStatus.OK, BYTES)
+        _, content, expected = named[name]
+        assert (served.status_code, served.content) == (HTTPStatus.OK, content)
         shown = served.headers["content-disposition"].split(";")[0], served.headers["content-type"]
-        assert shown == (("inline", "image/png") if name == "shot.png" else ("attachment", "application/octet-stream"))
+        assert shown == expected
         assert served.headers["x-content-type-options"] == "nosniff"
 
 

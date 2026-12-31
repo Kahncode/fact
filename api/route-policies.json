@@ -42,6 +42,12 @@
     "policy": "account"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/account/ready-chats",
+    "class": "user",
+    "policy": "account"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/account/views/{view_id}",
     "class": "user",
@@ -343,6 +349,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/chat-about",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/chat-choices",
     "class": "user",
     "policy": "project(read, by_project(project))"
@@ -430,30 +442,6 @@
     "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/stop",
     "class": "user",
     "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/projects/{project}/edit",
-    "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/edit",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/edit/discard",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/edit/prepare",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -975,7 +963,7 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/ending/change",
     "class": "user",
-    "policy": "project(admin, by_run(run_id))"
+    "policy": "project(write, by_run(run_id))"
   },
   {
     "method": "POST",

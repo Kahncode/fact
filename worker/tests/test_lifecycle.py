@@ -13,7 +13,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import NotificationType, RunOutcome
 from fact.core.types import RunInput, RunResult
-from lifecycle_workflows import ChatFails, Idle, LeavesPrOpen, OpensThenFails, TwoGates
+from lifecycle_workflows import AsksThenFails, ChatFails, Idle, LeavesPrOpen, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import finished, workers
@@ -53,6 +53,21 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
     assert names.index(WRITE_HANDOFF) < names.index(RECORD_RUN_FINISHED)
 
 
+async def test_a_run_that_fails_with_a_gate_open_keeps_its_question_and_says_where_to_answer() -> None:
+    broke = ApplicationError("the harness broke", non_retryable=True)
+    fakes = FakeActivities(implement_script=[broke], gate_decisions=None)
+
+    with pytest.raises(WorkflowFailureError):
+        await _run(fakes, AsksThenFails, "run-asks-then-fails")
+
+    assert finished(fakes) == RunOutcome.FAILED
+    assert [n.notification_type for n in fakes.of(NOTIFY)] == [NotificationType.GATE_WAITING]  # no `run_failed`
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "gate_opened", "failed_asking"]
+    names = [n for n, _ in fakes.calls]
+    last_report = len(names) - 1 - names[::-1].index(REPORT_STATUS)
+    assert last_report < names.index(RECORD_RUN_FINISHED)  # the task is held before the end frees it
+
+
 async def test_a_failed_chat_tears_its_session_folder_down() -> None:
     fakes = FakeActivities(implement_script=[ApplicationError("the harness broke", non_retryable=True)])
 
@@ -80,7 +95,7 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_and_tells_no_one()
 
 
 async def test_a_run_that_ends_with_its_pr_open_holds_its_task() -> None:
-    """An editing session's open PR holds nothing (`test_edit_workflow`); any other does."""
+    """An editing session's open PR holds nothing (`test_results_workflow`); any other does."""
     fakes = FakeActivities()
 
     result = await _run(fakes, LeavesPrOpen, "run-leaves-pr-open")

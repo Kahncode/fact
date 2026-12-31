@@ -112,7 +112,7 @@ It reads up to 100 issues of one repository in one GraphQL query, with no transa
 
 `python -m fact.api.foreman` is the service that stays up (`api/src/fact/api/foreman/service.py`). It gives each project a pass of its own (`fact.api.foreman.project_pass`), which reads that project's rows alone, with the few its tasks name.
 
-A pass runs the task sync (`fact.api.sync`), the reading, then closes and restarts runs and starts the next ones. The foreman uses the sync, never the other way: a start by hand runs the sync too, to [catch a quiet project up](#quiet-projects), so the sync imports nothing that starts a run. An import-linter contract in `pyproject.toml` holds it.
+A pass runs the task sync (`fact.api.sync`), the reading, then closes and restarts runs, ends the [gate chats](builtin-workflows.md#how-it-ends) whose gate waits no more, and starts the next runs. The foreman uses the sync, never the other way: a start by hand runs the sync too, to [catch a quiet project up](#quiet-projects), so the sync imports nothing that starts a run. An import-linter contract in `pyproject.toml` holds it.
 
 A project keeps on its row when it is due (`projects.sync_due_at`, indexed; none means at once). Taking a project sets its next pass an hour after this one's start (`foreman.interval_seconds`), give or take up to 8% of it at random (`foreman.interval_jitter`), so projects due together drift apart.
 

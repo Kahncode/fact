@@ -28,12 +28,15 @@ from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
 from fact.core.github.run_access import PERMISSIONS
+from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.core.project_extends import STOCK, Extends, ExtendsConfig
 from fact.core.settings import REPO_ROOT, Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig
 from pydantic import BaseModel
+
+log = get_logger(__name__)
 
 WORKFLOWS_FOLDER = f"{FACT_DIR}/{WORKFLOWS_DIR}"
 
@@ -174,8 +177,8 @@ async def workflow_files(settings: Settings, ref: ProjectRef, config: ProjectCon
     )
 
 
-def parse_workflows(files: WorkflowFiles) -> dict[str, WorkflowConfig]:
-    """Parse each workflow's settings file, by workflow name; `HomeError` names an invalid one."""
+def parse_workflows(files: WorkflowFiles, *, skip_invalid: bool = False) -> dict[str, WorkflowConfig]:
+    """Parse each workflow's settings file, by workflow name; `HomeError` names an invalid one, unless skipped."""
     found: dict[str, WorkflowConfig] = {}
     for name, text in files.configs.items():
         file = f"{name}{WORKFLOW_SUFFIX}"
@@ -184,10 +187,14 @@ def parse_workflows(files: WorkflowFiles) -> dict[str, WorkflowConfig]:
         try:
             found[name] = parse_config(text, f"{where}:{files.path_of(file)}", WorkflowConfig)
         except ConfigError as exc:
-            raise HomeError(str(exc)) from exc
+            if not skip_invalid:
+                raise HomeError(str(exc)) from exc
+            log.info("workflow_file_skipped", workflow=name, error=str(exc))
     return found
 
 
-async def project_workflows(settings: Settings, ref: ProjectRef, config: ProjectConfig) -> dict[str, WorkflowConfig]:
+async def project_workflows(
+    settings: Settings, ref: ProjectRef, config: ProjectConfig, *, skip_invalid: bool = False
+) -> dict[str, WorkflowConfig]:
     """Read each workflow's settings, by workflow name, its base's included (`workflow_files`)."""
-    return parse_workflows(await workflow_files(settings, ref, config))
+    return parse_workflows(await workflow_files(settings, ref, config), skip_invalid=skip_invalid)

@@ -8,6 +8,7 @@ import {
 import { api } from "@/api/client";
 import { answered, done } from "@/api/refusal";
 import { isGoingOn } from "@/lib/chat-state";
+import type { AboutRef } from "@/lib/page-about";
 import { RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
 
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
@@ -28,6 +29,20 @@ export function chatsQuery(project: string | undefined) {
     // no hint tells that a runner went away or came back, which pauses a chat going on, and nothing else pauses one
     refetchInterval: ({ state }) =>
       state.data?.some((chat) => isGoingOn(chat.state)) ? RUNNER_POLL_MS : SAFETY_NET_MS,
+  });
+}
+
+/** What a new chat about `about`, over a page, says it is about: its name, before its first message. */
+export function chatAboutQuery(project: string, about: AboutRef) {
+  return queryOptions({
+    queryKey: ["chat-about", project, about.subject, about.ref],
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/chat-about", {
+          params: { path: { project }, query: about },
+        }),
+      ),
+    retry: false,
   });
 }
 

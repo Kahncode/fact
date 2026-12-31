@@ -21,6 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk import interactive_turns as turns
     from fact.sdk.chat_files import store_files
     from fact.sdk.interactive_early import STARTED_OVER, StartOver
+    from fact.sdk.interactive_fact import limit_turn, missing_texts
     from fact.sdk.interactive_harness import anew, turn_harness
     from fact.sdk.interactive_prompts import early_heading, turn_message
     from fact.sdk.interactive_saves import FIXES, InteractiveSaveSteps
@@ -48,12 +49,7 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         limited = False  # the last turn's save ended: its caller waited for it (`_settle`), its notes in `message`
         self._clock = clock
         try:
-            if session.discussing:
-                await self.run.checkpoints.limit_to((), read_only=True, planning=True)
-                limited = True
-            elif session.step.paths:
-                await self.run.checkpoints.limit_to(session.step.paths)
-                limited = True
+            limited = await limit_turn(self.run, session)
             result = await self._answer(session, message, clock, rules or session.instructions)
         except BaseException:
             self._clock = None
@@ -124,15 +120,17 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         """
         Start the agent's own turn: the fix of a failed check first, else the commit subject its plan lacks.
 
-        A planning turn that called its plan complete with spec changes and no commit subject is followed by one that
-        asks the planner for it, without the person, once per message (`interactive_turns.missing_commit_title`).
+        A planning turn that called its plan complete with spec changes and no commit subject, or a `.fact/` change and
+        no text for its PR, is followed by one that asks the planner for it, without the person, once per message
+        (`interactive_fact.missing_texts`).
         """
         if session.fix_due:
             await self._fix(session)
             return
         session.title_asked = True
+        asked = "\n\n".join(ask for _, ask in missing_texts(session))
         session.state = SessionState.THINKING
-        prompt, rules = turn_message(session.notes, turns.ASK_COMMIT_TITLE, session.instructions)
+        prompt, rules = turn_message(session.notes, asked, session.instructions)
         await self._turn(session, prompt, None, rules)
 
     async def _fix(self, session: Session) -> None:

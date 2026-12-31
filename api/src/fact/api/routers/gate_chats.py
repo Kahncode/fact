@@ -5,10 +5,10 @@ The person speaks first (`docs/spec/planning-sessions.md`, Starting): Chat sends
 which starts the run. `GET` serves the chat before it has a run too (its task, its project, its last run if any, and its
 gate), for its page opened by link.
 `POST /runs/{run_id}/gates/{gate_id}/chat` (those who may answer the gate) is that message, `{message, choice}`: its
-task is created the first time, in the gated run's project, and a new run of fact's built-in `chat` workflow starts on
+task is created the first time, in the gated run's project, and a new run of fact's built-in `gate_chat` workflow starts on
 the gate's context (`fact.api.gate_chat_context`), the message its first turn's prompt (`RunInput.resume_message`), a
 person's start (`start_task` with `plan`, trigger `plan`): a run of that project, on its pool, at its cost. It takes
-the session prepared while the person typed (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
+the session prepared while the person typed (`fact.api.prepared_sessions`, `gate_chat`), when there is one. 409 once the gate is
 closed (answered, or its run ended), and while the chat's run is open: a message to it goes to its session.
 
 The gate is answered as any gate is (`POST /runs/{run_id}/gates/{gate_id}`), which ends the chat and discards the plan
@@ -136,7 +136,7 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         await reopen_session_task(session, task)
         await session.commit()
     viewer = request.state.viewer.user_id
-    prepared = await prepared_sessions.take(session, task.project or "", viewer, "chat", task.key)
+    prepared = await prepared_sessions.take(session, task.project or "", viewer, "gate_chat", task.key)
     context = await gate_context(session, gate, task.key)
     key = task.key  # read now: a refusal's rollback expires the row
     start = RunStart(task_key=key, project=task.project, override_deps=True, handoff=False)

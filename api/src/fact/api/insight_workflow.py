@@ -41,7 +41,8 @@ class Slice:
 
 
 def _of_version(seen: Seen, history: History, number: int) -> Slice:
-    runs = [r for r in seen.runs if history.of_run.get(r.id) == number]
+    shape = history.versions[number - 1].shape
+    runs = [r for r in seen.runs if r.manifest_shape == shape]
     ids = {r.id for r in runs}
     return Slice(runs, [s for s in seen.steps if s.run_id in ids], seen.facts)
 

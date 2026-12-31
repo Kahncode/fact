@@ -65,7 +65,7 @@ async def test_typing_prepares_one_session_with_no_task_or_run_and_the_first_mes
     assert await _prepare(client)  # another keystroke, or another tab: the same session
 
     (spec,) = _prepares(temporal)
-    assert spec.workflow == "plan"
+    assert spec.workflow == "chat"
     assert {repo.branch for repo in spec.run.repos} == {PREPARED_BRANCH}  # until the message names its task
     assert await _runs(app) == 0
     listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
@@ -137,4 +137,4 @@ async def test_with_no_free_runner_nothing_is_prepared_and_the_message_works_as_
     assert not await _prepare(client)
 
     assert _prepares(temporal) == []
-    assert (await new_task(client))["run"]["workflow_type"] == "plan"
+    assert (await new_task(client))["run"]["workflow_type"] == "chat"
