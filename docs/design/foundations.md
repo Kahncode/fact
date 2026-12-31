@@ -75,7 +75,7 @@ A status dot is never the only carrier: pair it with its word or a tooltip.
 | `chart-resolved` | `oklch(0.528 0.104 251)` | `oklch(0.72 0.1 251)` | Human actions resolved. |
 | `graph-dot` | `#c8bea9` | `#3a382f` | The run graph canvas's dots; the canvas is `paper-raised`. |
 | `graph-taken` | `sage-ink` | `sage-ink` | Edges a run took. |
-| `graph-untaken` | `#a49d8e` | `#6e695d` | Edges a run did not take, dashed. |
+| `graph-untaken` | `#a49d8e` | `#6e695d` | Edges a run did not take, dashed; the scrollbars' thumb. |
 
 Logs and transcripts use 16 ANSI colours, `--ansi-0` to `--ansi-15` (`color.ansi` in `tokens.json`: 0 to 7 normal, 8 to 15 bright), each with a light and a dark value.
 
@@ -225,6 +225,10 @@ With no chat opened, the pane is the `cups` empty state at the page size, hidden
 
 From `lg` to 1280 px the plan sits under the conversation. Below `lg` the list, the conversation and the plan each take the whole window, one at a time.
 
+## Scrollbars
+
+One scrollbar everywhere, from the base layer of `web/src/styles/index.css`: no track, a rounded 4 px thumb in `graph-untaken`, 6 px and `sage` under the pointer, in 10 px of room. Firefox, which shapes its own, draws its thin one in the same colour. A touch screen keeps its own.
+
 ## Dark theme
 
 The dark theme is the light theme's tokens re-derived: lightness inverted, hue and low chroma kept. These rules are more than swapping variables.
@@ -235,7 +239,7 @@ The user menu offers Light, Dark or System (`web/src/lib/theme.ts`). The choice 
 
 **Where tokens are declared.** Semantic tokens are declared inside each theme's block: a `var()` declared on `:root` alone would resolve once, in light.
 
-`color-scheme` is set per theme, so form controls and scrollbars follow. React Flow inherits it, and its `--xy-*` variables are set from the tokens in `index.css`.
+`color-scheme` is set per theme, so form controls follow. React Flow inherits it, and its `--xy-*` variables are set from the tokens in `index.css`.
 
 **Lift with paper, not shadow.** A raised surface is `paper-raised`, lighter than the page. Shadows stay for floating things only, and are deeper.
 

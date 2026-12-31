@@ -51,16 +51,18 @@ The tab opens on a chat by itself: the last one opened there while it is still l
 
 From 1024 px, the header's chats icon opens a chat as a popup over the page, under the header at the right. A person talks to an agent about what they are looking at, with it in view.
 
-- **It opens the chat they had there last.** With none, or once that one is settled, it opens a [new chat](#new-chat) about the page. The icon also closes it, as Close and Escape do. Closing only hides it: the chat goes on, and what was typed stays.
-- **It follows the person.** They go from page to page and it stays as it is, with its chat. A page never opens it, closes it or changes its chat. A reload brings it back as it was. Each browser tab has its own.
+- **It opens the last chat of the page's project**, at once. With none, or once that one is settled, it opens a [new chat](#new-chat) about the page. The icon also closes it, as Close and Escape do. Closing only hides it: the chat goes on.
+- **What was typed and not sent stays**, for each chat: another chat in its place, the chat's page and a reload lose none of it. It lasts as long as the browser tab, until it is sent or the person signs out. Each project has one unsent new chat.
+- **It follows the person.** They go from page to page and it stays as it is, with its chat, into another project too. A page never opens it, closes it or changes its chat. A reload brings it back as it was. Each browser tab has its own.
+- **Outside a project** (Home, the Inbox) the icon goes to Home's Chats, the chats of every project, once the chat that followed the person there is closed.
 - **On the Chats pages it hides**, as they show chats whole, and there the icon opens Home's Chats. It comes back on the next page.
-- **Its header** has the chat's title, with its project, state and cost under it, then **New chat**, **Open the chat's page** and **Close**. The title opens the recent chats, to go to another in place, and **All chats**.
+- **Its header** has the chat's title, with its project, state and cost under it, then **New chat**, **Open the chat's page** and **Close**. The title opens the recent chats, to go to another in place, and **All chats**: those of the page's project first, then others, each with its project. Over a page of another project than the chat's, the chat's project stands out and New chat says where it goes: "New chat in atlas".
 - **It holds the chat of a [narrow window](#on-a-narrow-window)**, whole: its Chat | Plan switch, questions, files, Dictate and the commit.
 - **It is moved and resized by hand**: dragged by its header, resized from any edge or corner. It always stays whole inside the window. Its place and size are remembered in the browser, one for every chat and tab.
 - **Every button that opens a chat opens it there**: a task's, a gate's and a result's Chat, Plan, AI edit, and a chat's [card](notifications.md#while-fact-is-in-front). New chat on the Chats pages and New task open the page.
 - A link in it opens in the page behind.
 
-Below 1024 px nothing floats. The narrow header has the chats icon too, except on the Chats pages: it opens the same chat full screen, and Back returns to the page as it was.
+Below 1024 px nothing floats. The narrow header has the chats icon too, except on the Chats pages: by the same rules it opens the chat full screen, and Back returns to the page as it was.
 
 **What it is about.** A new chat opened from a page about one thing (a task, a run or a step, a comparison, an experiment, a benchmark task) is about that thing: its name shows over the conversation, and × removes it before the first message. The agent is given what the thing is and its state, as data. From any other page a new chat is about nothing in particular.
 
@@ -70,7 +72,7 @@ Below 1024 px nothing floats. The narrow header has the chats icon too, except o
 
 On Home, a new chat about nothing asks which project first, as [New chat](#new-chat) does.
 
-Why it follows the person and is not tied to a page: a person looks things up while they talk, and a chat that changed or went with each page would leave them at that moment. Why a popup: a panel squeezes wide pages such as the run graph, and a bubble always covers something, the composer of a chat included. Why the narrow layout inside, at any size: it opens about as wide and never grows past what that layout is made for, so there is no third layout to keep.
+Why it follows the person and is not tied to a page: a person looks things up while they talk, and a chat that changed or went with each page would leave them at that moment. Why the icon opens the project's own chat all the same: a chat the person left open is one they want with them, one they closed elsewhere is not. Why a popup: a panel squeezes wide pages such as the run graph, and a bubble always covers something, the composer of a chat included. Why the narrow layout inside, at any size: it opens about as wide and never grows past what that layout is made for, so there is no third layout to keep.
 
 ### On a narrow window
 

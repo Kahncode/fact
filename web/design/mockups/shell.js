@@ -64,13 +64,16 @@ function tabRow(s, f) {
   return `<ul class="fx-tabs mk-tabs">${tabs.map(item).join("")}</ul>`;
 }
 
+/** Whether the screen is a project's: elsewhere the chats icon goes to Home's Chats. */
+const inProject = (s) => s.frame !== "home" && s.frame !== "plain";
+
 function wideHeader(s, f) {
   const where = s.frame === "project" || s.frame === "setup" ? s.project ?? DATA.project : "Home";
   const switcher = f.visitor ? `<span class="mk-switcher"><b>${where}</b></span>` : `<button class="fx-btn ghost mk-switcher"${go("projects")}><b>${where}</b>${icon("navGroup")}</button>`;
   const search = `<span class="fx-search"><input class="fx-field sm" placeholder="Search or run a command"><kbd class="fx-kbd">/</kbd></span>`;
   /** The header's icons: what waits on you in every project, from every page. */
   const counter = (label, name, to) => `<span class="mk-bell"><button class="fx-btn ghost icon-sm" aria-label="${label}"${go(to)}>${icon(name, "lg")}</button>${COUNTS.everyProject[label] ? `<span class="mk-bell-n">${badge(COUNTS.everyProject[label])}</span>` : ""}</span>`;
-  const inbox = counter("Inbox", "inbox", "home-inbox") + counter("Chats", "ai", f.tab === "Chats" ? "home-chats" : "chat-popup");
+  const inbox = counter("Inbox", "inbox", "home-inbox") + counter("Chats", "ai", f.tab === "Chats" || !inProject(s) ? "home-chats" : "chat-popup");
   const you = f.visitor ? signIn(false) : inbox + avatar(DATA.me.initials);
   const top = `<div class="toprow">${switcher}<span style="margin-left:auto"></span>${search}<button class="fx-btn ghost icon-sm" style="font-family:var(--font-mono)">?</button>${you}</div>`;
   return `<header class="fx-header"><div class="logo"${go("home")}>${pencil("logomark")}</div><div class="main">${top}${tabRow(s, f)}</div></header>`;
@@ -89,7 +92,7 @@ function narrowHeader(s, n, f) {
     : `<span class="where"><b>${s.frame === "project" || s.frame === "setup" ? s.project ?? DATA.project : "Home"}${f.visitor ? "" : " ▾"}</b><span>${n.title ?? f.tab ?? s.name}</span></span>`;
   const you = f.visitor ? signIn(true) : avatar(DATA.me.initials);
   const newChat = `<span class="ib" role="button" aria-label="New chat"${go("chat", "New chat")}>${icon("add")}</span>`;
-  const chats = f.visitor || f.tab === "Chats" ? "" : `<span class="ib chats" role="button" aria-label="Chats"${go("chat-popup", "Your turn")}>${icon("ai")}${badge(COUNTS.everyProject.Chats)}</span>`;
+  const chats = f.visitor || f.tab === "Chats" ? "" : `<span class="ib chats" role="button" aria-label="Chats"${inProject(s) ? go("chat-popup", "Your turn") : go("home-chats")}>${icon("ai")}${badge(COUNTS.everyProject.Chats)}</span>`;
   return `<header class="fx-nbar">${left}${where}<span class="ib">${icon("search")}</span>${n.newChat ? newChat : chats}<span class="ib">${you}</span></header>`;
 }
 
