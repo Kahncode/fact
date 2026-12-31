@@ -7,14 +7,14 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 | Route | What it does |
 | --- | --- |
 | `POST /projects/{project}/planning-sessions` | New task: creates a session task from the person's first message and starts its run |
-| `GET /projects/{project}/chat-about` | The name of one thing a new chat may be about (`subject`, `ref`) |
 | `POST /projects/{project}/tasks/{key}/plan` | A chat's first message on a task: starts a planning run on any task, the message its first turn's prompt; on a draft, it resumes it |
+| `GET /projects/{project}/chat-about` | The name of one thing a new chat may be about (`subject`, `ref`) |
 
-Both run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
+Both `POST` routes run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
 
 They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
 
-Plan and Chat in the UI call the second with the button's default message, or what the person typed in the card ([web pages](web-pages.md#starting-a-chat)). The planner's prompt (`.fact/prompts/chat.md`) answers the first message, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan, as "Plan this task.", Plan's default, does.
+Plan and Chat in the UI call `.../plan` with the button's default message, or what the person typed in the card ([web pages](web-pages.md#starting-a-chat)). The planner's prompt (`.fact/prompts/chat.md`) answers the first message, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan, as "Plan this task.", Plan's default, does.
 
 A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 
@@ -26,7 +26,7 @@ New task has no tracker task to work on, so the session gets one of its own: the
 
 A session task never queues, and only a planning start may run it.
 
-**What it is about.** A chat opened over a page names one thing of the project in `about`: a task, a run, a step, a comparison, an experiment or a benchmark task (`fact.api.chat_about`). One the project does not have is a 404. The session task keeps the reference (`tasks.chat_about`), and each of its runs gets what the thing is and its state then in `RunInput.opening_context` (`fact.api.chat_about_context`), what others wrote as untrusted data. The thing's own task is not held: the scheduler may start it while the chat goes.
+**What it is about.** A chat opened over a page names one thing of the project in `about`: a task, a run, a step, a comparison, an experiment or a benchmark task (`fact.api.chat_about`). One the project does not have is a 404. The session task keeps the reference (`tasks.chat_about`), and each of its runs gets what the thing is and its state then in `RunInput.opening_context` (`fact.api.chat_about_context`), what others wrote as untrusted data. The person's message is then also the run's first message, as with files. A session that continues a committed one is about the same thing. The thing's own task is not held: the scheduler may start it while the chat goes.
 
 | Its run | What happens to the session task |
 | --- | --- |
