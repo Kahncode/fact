@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { NarrowSession, type PanelTab } from "@/components/plan/narrow-session";
 import { PanelHandle } from "@/components/ui/panel-handle";
-import { Segmented } from "@/components/ui/segmented";
 import { StatusDot } from "@/components/ui/status-dot";
 import { ToEndContext, useFollowEnd } from "@/lib/follow-end";
 import { useNarrow } from "@/lib/narrow";
@@ -10,37 +9,9 @@ import { PAGE_CLASSES } from "@/lib/page";
 import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { cn } from "@/lib/utils";
 
-// The session page's side panel (docs/spec/ui-chats.md, Planning view; AI edit): what the session
-// changes, under its head (planning's two tabs, Spec and Tasks, each with its count; AI edit's `.fact/` changes and
-// their count), and whether it is changing now (the agent works: the dot pulses) or up to date. Its body scrolls on
+// The session page's side panel (docs/spec/ui-chats.md, Planning view): what the chat changes or
+// proposes (`ChatPanel`), under its head (a plan's tabs, each with its count, or what it is), and whether it is changing now (the agent works: the dot pulses) or up to date. Its body scrolls on
 // its own.
-
-export type PlanTab = "spec" | "tasks";
-
-/** Planning's head: its Spec and Tasks tabs. */
-export function PlanTabs({
-  tab,
-  onTabChange,
-  specCount,
-  taskCount,
-}: {
-  tab: PlanTab;
-  onTabChange: (tab: PlanTab) => void;
-  specCount: number;
-  taskCount: number;
-}) {
-  return (
-    <Segmented
-      label="Plan"
-      segments={[
-        { id: "spec", label: "Spec", count: specCount },
-        { id: "tasks", label: "Tasks", count: taskCount },
-      ]}
-      value={tab}
-      onChange={onTabChange}
-    />
-  );
-}
 
 export function PlanPanel({
   label,
@@ -96,7 +67,7 @@ const PLAN_PANEL: PanelType = {
  * The session page's layout (DESIGN.md, Layout): the header, the conversation and its docked composer centered in their
  * room, as wide as a page at most, and from 1280 px the side panel at the window's right edge, resizable with its drag
  * handle, each as tall as the page (`FillMain`) and scrolling on its own. From 1024 to 1280 px the panel sits
- * under them, and the composer stays clear of the version line in the window's corner. Below, the conversation and the
+ * under them. With no panel in the window's corner, the composer stays clear of the version line there. Below 1024 px, the conversation and the
  * panel show one at a time (`NarrowSession`). What scrolls the conversation follows its end at every width.
  */
 export function PlanLayout({
@@ -128,7 +99,13 @@ export function PlanLayout({
   return (
     <div className="flex min-w-0 flex-col xl:flex-row">
       <div className="min-w-0 shrink-0 lg:h-(--fill) xl:flex-1">
-        <div className={cn("flex h-full flex-col pt-6 pb-10 xl:pb-4", PAGE_CLASSES.wide)}>
+        <div
+          className={cn(
+            "flex h-full flex-col pt-6 pb-10",
+            panel != null && "xl:pb-4",
+            PAGE_CLASSES.wide,
+          )}
+        >
           <div className="pb-4">{header}</div>
           <div ref={scrollRef} data-scroll="conversation" className="min-h-0 flex-1 overflow-auto">
             {conversation}

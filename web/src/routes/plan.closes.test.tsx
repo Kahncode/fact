@@ -28,7 +28,7 @@ test("a task to close shows its reason and its text, counts in Tasks, and Remove
   fireEvent.click(within(dropped).getByRole("button", { name: "Details" }));
   expect(within(dropped).getByText("The text of Export items twice.")).toBeInTheDocument();
   expect(within(dropped).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-  fireEvent.click(within(dropped).getByRole("button", { name: "Ask the planner about this" }));
+  fireEvent.click(within(dropped).getByRole("button", { name: "Ask the agent about this" }));
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }).value).toContain(
     drop.key,
   );

@@ -67,7 +67,7 @@ export interface Proposal {
   subject?: SubjectFate | null;
   /** The answer for the task: alone, the person sends it; with a plan, it goes with `goes_on` or `waits`. */
   answer?: TaskAnswer | null;
-  /** The subject of the commit that lands the spec, the planner's, and its body: what was decided, one line each. */
+  /** The subject of the commit that lands the spec, the agent's, and its body: what was decided, one line each. */
   commit_title?: string | null;
   decisions?: string[];
   /** A gate's chat's: the answer to its gate, alone or with a plan that `goes_on`. */
@@ -114,6 +114,13 @@ export function asProposal(output: unknown): Proposal | undefined {
   };
 }
 
+/** The title of the PR a chat's `.fact/` change opens as: its proposal's `fact_pr`, or an AI edit's whole output. */
+export function prTitleOf(output: unknown): string | undefined {
+  if (!isRecord(output)) return undefined;
+  const { title } = isRecord(output.fact_pr) ? output.fact_pr : output;
+  return typeof title === "string" ? title : undefined;
+}
+
 function asAnswer(value: unknown): TaskAnswer | undefined {
   if (!isRecord(value)) return undefined;
   const { action, instructions } = value;
@@ -129,18 +136,6 @@ export function taskCount(proposal: Proposal | undefined): number {
 /** Whether there is a plan to commit: a task to write, or a spec change. */
 export function hasPlan(proposal: Proposal | undefined, specFiles: number): boolean {
   return specFiles > 0 || taskCount(proposal) > 0;
-}
-
-/**
- * The answer the person sends on its own (docs/spec/planning-sessions.md, An answer): the proposal's, when it has no
- * plan to commit, no task to write and no spec change; with a plan, the commit gives it.
- */
-export function answerAlone(
-  proposal: Proposal | undefined,
-  specFiles: number,
-): TaskAnswer | undefined {
-  if (!proposal?.answer) return undefined;
-  return hasPlan(proposal, specFiles) ? undefined : proposal.answer;
 }
 
 /** Whether the plan only updates the chat's own task. */

@@ -4,6 +4,7 @@ import { Icon } from "@/components/icons";
 import { ActionRow } from "@/components/plan/action-row";
 import { WhyOff } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
+import { ANSWER_WORDS } from "@/lib/chat-commit";
 import { GATE_NOTE_MAX } from "@/lib/gate-note";
 import { overLimit } from "@/lib/limits";
 import type { ActionStep } from "@/lib/session-action";
@@ -77,6 +78,7 @@ export function GateRow({ request }: { request: GateSend }) {
   return (
     <ActionRow
       outcome={outcome}
+      words={ANSWER_WORDS}
       steps={[step]}
       onRetry={() => {
         request.send(sent.button, sent.text);

@@ -19,10 +19,10 @@ import {
 } from "@/lib/chat-questions";
 import { chatState } from "@/lib/chat-state";
 
-// What a session page holds of its run, whatever its variant (planning, AI edit): the run, its interactive step's live
-// state, the conversation, the composer's text and model pick, and Send (a message shown at once, pending, until the conversation or
-// the session's queue holds it; a refused one is taken back into the composer, its reason shown), Cancel of a queued
-// message and Pause. The variant adds its panel and its commit.
+// What a chat's page holds of its run: the run, its interactive step's live state, the conversation, the composer's text
+// and model pick, and Send (a message shown at once, pending, until the conversation or the session's queue holds it; a
+// refused one is taken back into the composer, its reason shown), Cancel of a queued message and Pause. What the chat
+// holds is `useOpenChat`'s.
 
 type Message = Schemas["MessageOut"];
 

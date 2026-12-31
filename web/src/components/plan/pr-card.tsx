@@ -1,16 +1,19 @@
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import type { ChatPr } from "@/lib/open-chat";
 import { cn } from "@/lib/utils";
 
-// An AI edit's PR as the end of its conversation (docs/spec/ui-chats.md, Once the PR is open; DESIGN.md, Components:
+// The PR of a chat's `.fact/` change as the end of its conversation (docs/spec/ui-chats.md, Once the PR is open; DESIGN.md, Components:
 // PR card): its title, its repository and number, its state in its colour, and Review PR, the page's main action, which
 // opens it on GitHub in a new tab; View PR, secondary, once it merged or closed.
 
-export interface CardPr {
-  repo: string;
-  number: number;
-  url: string;
-  state: "open" | "merged" | "closed";
+/** A link to the chat's PR on GitHub. */
+export function PrLink({ pr }: { pr: Pick<ChatPr, "url" | "number"> }) {
+  return (
+    <a href={pr.url} target="_blank" rel="noreferrer" className="text-sage-ink hover:underline">
+      PR #{pr.number}
+    </a>
+  );
 }
 
 const STATES = {
@@ -19,7 +22,7 @@ const STATES = {
   closed: { word: "Closed", tone: "text-pr-closed" },
 } as const;
 
-export function PrCard({ pr, title }: { pr: CardPr; title: string }) {
+export function PrCard({ pr, title }: { pr: ChatPr; title: string }) {
   const state = STATES[pr.state];
   const open = pr.state === "open";
   return (

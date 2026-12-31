@@ -21,7 +21,6 @@ import type { QuestionAnswer } from "@/lib/chat-questions";
 import { overLimit } from "@/lib/limits";
 import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
-import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
 // the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
@@ -52,7 +51,7 @@ export function Composer({
   placeholder,
   error,
   fieldRef,
-  project,
+  commandsOf,
   asking,
   disabled = false,
   ...actions
@@ -73,14 +72,13 @@ export function Composer({
   /** Why the last message was not sent, or what the composer says of it (it replaced the one queued). */
   error?: ReactNode;
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
-  /** The chat's project: its home repository's commands make the menu (a planning chat's alone). */
-  project?: string;
+  /** The project whose home repository's commands make the menu; none in a chat that offers none. */
+  commandsOf?: string | undefined;
   /** What the agent asks, until it is answered. */
   asking?: Asking | undefined;
   /** An action runs: the field and Send are off until it ends. */
   disabled?: boolean;
 }) {
-  const copy = useSessionCopy();
   const readOnlyPage = useReadOnly();
   const narrow = useNarrow();
   const [dragged, setHeight] = useState<number>(); // its text's own until it is dragged
@@ -94,7 +92,7 @@ export function Composer({
     },
   };
   const questions = useQuestions(answering, value, onChange);
-  const commands = useChatCommands(project);
+  const commands = useChatCommands(commandsOf);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
   const dictation = useDictation({ value, onText: onChange, off: readOnlyPage || disabled });
   const unread = asking?.reading === true && asking.questions.length === 0;
@@ -115,7 +113,7 @@ export function Composer({
   };
   return (
     <form
-      aria-label={copy.composer}
+      aria-label="Message the agent"
       className="flex flex-col gap-2 border-t pt-3 max-lg:border-t-0 max-lg:pt-0"
       onSubmit={(event) => {
         event.preventDefault();

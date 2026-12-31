@@ -30,10 +30,12 @@ export function isGoingOn(state: ChatState): boolean {
 
 export interface ChatReads {
   /** Its last run; none while it is being read. */
-  run: Pick<Schemas["RunDetail"], "id" | "task_key" | "status" | "outcome" | "paused"> | undefined;
+  run:
+    | Pick<Schemas["RunDetail"], "id" | "task_key" | "status" | "outcome" | "paused" | "prs">
+    | undefined;
   /** The run's session: its status, `none` once the run is in no session, `unknown` when that cannot be read, and undefined while it is being read. */
   session:
-    | Pick<Schemas["SessionStatus"], "state" | "can_commit" | "commit_error">
+    | Pick<Schemas["SessionStatus"], "state" | "can_commit" | "commit_error" | "output">
     | "none"
     | "unknown"
     | undefined;
@@ -43,11 +45,19 @@ export interface ChatReads {
   sent: boolean;
 }
 
+/** Whether the session's commit opens its `.fact/` PR and writes nothing else: its proposal holds the PR alone. */
+function opensPrAlone({ output }: Pick<Schemas["SessionStatus"], "output">): boolean {
+  const lists = [output?.create, output?.edit, output?.close];
+  const writes = lists.some((list) => Array.isArray(list) && list.length > 0);
+  return output?.fact_pr != null && !writes && !output.commit_title;
+}
+
 function sessionState(
   session: Exclude<ChatReads["session"], undefined>,
-  ownPr: boolean,
+  itsKey: boolean,
 ): ChatState {
   if (session === "unknown") return "your_turn";
+  const ownPr = itsKey || (session !== "none" && opensPrAlone(session));
   if (session === "none" || session.state === "committing")
     return ownPr ? "opening_pr" : "committing_plan";
   if (session.state === "thinking" || session.state === "applying") return "answering";
@@ -61,8 +71,10 @@ function unpaused({ run, session, messages, sent }: ChatReads): ChatState | unde
   if (run?.status !== "finished" && sent) return "answering";
   if (!run) return undefined;
   const ownPr = isEditKey(run.task_key) || resultsOfChatKey(run.task_key) !== undefined;
-  if (run.status === "finished")
-    return ownPr && run.outcome === "succeeded" ? "in_review" : "draft";
+  if (run.status === "finished") {
+    const inReview = ownPr || run.prs?.some((pr) => pr.state === "open");
+    return inReview && run.outcome === "succeeded" ? "in_review" : "draft";
+  }
   if (!messages) return undefined;
   const last = messages.at(-1);
   if (last?.run_id !== run.id || last.author_type === "person") return "answering";

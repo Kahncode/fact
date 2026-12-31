@@ -38,7 +38,7 @@ function Field({ onSend }: { onSend: (text: string) => void }) {
       canSend
       sending={false}
       sendPrimary
-      placeholder="Message the planner…"
+      placeholder="Message the agent…"
     />
   );
 }

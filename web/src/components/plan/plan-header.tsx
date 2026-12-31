@@ -10,10 +10,8 @@ import type { ChatState, ChatWord } from "@/lib/chat-state";
 import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
 import { useNarrow } from "@/lib/narrow";
-import { isAnswered, isDiscarded } from "@/lib/planning-draft";
-import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
 
-// The session page's header (docs/spec/ui-chats.md, Planning view; AI edit): where it is (a task's planning, a
+// The session page's header (docs/spec/ui-chats.md, What goes where): where it is (a task's planning, a
 // project's AI edit), the title, the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
 // and no action: every action is docked beside Send. It says its head to the Chats view (`useChatHead`), whose list
 // follows it at every width. On a narrow window the shell's header says the title, state and cost, and the rest is one
@@ -23,16 +21,6 @@ type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
 
 const NOT_STARTED: ChatWord = { status: "queued", word: "Not started" };
-
-/** How the chat of an ended run was settled, when the run alone says it; none for a draft. */
-function settledWord(run: Run | undefined, copy: SessionCopy): ChatWord | undefined {
-  if (run?.status !== "finished") return undefined;
-  if (run.outcome === "succeeded")
-    return copy.done === undefined ? undefined : { status: "passed", word: copy.done };
-  if (isDiscarded(run)) return { status: "queued", word: "Discarded" };
-  if (isAnswered(run)) return { status: "passed", word: "Answered" };
-  return undefined;
-}
 
 /** A task's planning: Tasks / its key (New task before its first message). */
 export function TaskCrumbs({ project, taskKey }: { project: string; taskKey: string | undefined }) {
@@ -69,7 +57,7 @@ export function PlanHeader({
   session,
   started = false,
   state,
-  ended,
+  ended: settled,
 }: {
   project: string;
   title: string;
@@ -81,12 +69,10 @@ export function PlanHeader({
   started?: boolean;
   /** The chat's state; none before it starts, and until it is read. */
   state?: ChatState | undefined;
-  /** How the chat ended, when the run alone does not say: an AI edit's PR merged or closed. */
+  /** How the chat was settled (`endedWord`); none while it goes on, waits as a draft or has its PR in review. */
   ended?: ChatWord | undefined;
 }) {
-  const copy = useSessionCopy();
   const showProject = use(ShowProjectContext);
-  const settled = ended ?? settledWord(run, copy);
   const said = settled ?? (state ? CHAT_STATES[state] : started ? undefined : NOT_STARTED);
   const narrow = useNarrow();
   const turns = session && `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}`;

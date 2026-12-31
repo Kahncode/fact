@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { DiffBlock } from "@/components/plan/spec-changes";
+import { DiffBlock } from "@/components/plan/file-changes";
 import { Tag } from "@/components/ui/chip";
 import { CARD } from "@/components/ui/surface";
 import type { FileEdit } from "@/lib/files-edited";

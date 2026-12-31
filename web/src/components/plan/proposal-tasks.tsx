@@ -16,12 +16,11 @@ import {
   type Applied,
   type Proposal,
 } from "@/lib/proposal";
-import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's Tasks tab (docs/spec/ui-chats.md, Planning view): the proposed tasks as cards
 // (DESIGN.md, Components: `ProposalCard`), indented under their parent, each new or edited, with its planned/ready
 // toggle, chips, and its body with Edit, Ask the agent about this and Remove, then a card per task to close. Every change stores the whole proposal
-// through the `edit` action; the planner hears of it on its next turn. Once committed, the cards link the tasks created.
+// through the `edit` action; the agent hears of it on its next turn. Once committed, the cards link the tasks created.
 
 /** A committed session's Tasks tab with no proposal at hand: the tasks its commit created, edited and closed. */
 function CommittedTasks({ project, written }: { project: string; written: Applied }) {
@@ -63,7 +62,7 @@ function SubjectLine({
   const said = {
     stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
     goes_on: proposal.gate_answer ? (
-      <>The commit also sends your answer to the gate {task} waits at.</>
+      <>Committing also sends your answer, and the run of {task} goes on.</>
     ) : (
       answer && (
         <>
@@ -115,7 +114,6 @@ export function ProposalTasks({
   onAsk: (about: string) => void;
 }) {
   const edit = useEditProposal(runId);
-  const agent = useSessionCopy().agent.toLowerCase();
   if (!proposal || taskCount(proposal) === 0) {
     if (written) return <CommittedTasks project={project} written={written} />;
     return (
@@ -131,7 +129,7 @@ export function ProposalTasks({
     <div className="flex flex-col gap-3">
       {editable && (
         <p className="text-xs text-muted-foreground">
-          Your edits reach the {agent} with your next message.
+          Your edits reach the agent with your next message.
         </p>
       )}
       <ActionError error={edit.error} what="store the edit" />

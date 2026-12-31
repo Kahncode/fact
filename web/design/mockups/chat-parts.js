@@ -23,18 +23,18 @@
   }
 
   /** A turn the agent ended: who, when, its folded work, then its reply: paragraphs, and the files it shows (chat-files.js). */
-  const turn = (paras, { who = "Planner", age = "2 h ago", work = "" } = {}) =>
+  const turn = (paras, { who = "Agent", age = "2 h ago", work = "" } = {}) =>
     `<li class="fx-turn"><span class="who"><b>${who}</b><span>${age}</span></span>${work}<div class="reply fx-prose">${paras.map((p) => (p.startsWith("<figure") ? p : `<p>${p}</p>`)).join("")}</div></li>`;
 
   /** A turn that ended without a reply: a red row saying how, with Open the step. */
-  const failedTurn = (how, { who = "Planner", age = "4 min ago" } = {}) =>
+  const failedTurn = (how, { who = "Agent", age = "4 min ago" } = {}) =>
     `<li class="fx-turn"><span class="who"><b>${who}</b><span>${age}</span></span><div class="fx-notice error" role="alert"><span>✕ Turn ${how}</span><a href="#" class="fx-link-mono"${go("run")} style="margin-left:auto">Open the step</a></div></li>`;
 
   /** The live turn: who, the pulsing dot, where it is ("Thinking", a real wait) and its seconds; then what it does. */
-  const live = (doing, seconds, { who = "Planner", work = "", reply = "" } = {}) =>
+  const live = (doing, seconds, { who = "Agent", work = "", reply = "" } = {}) =>
     `<li class="fx-live" aria-live="polite"><b>${who}</b><span class="now">${small("running", true)}${doing}…<span class="t">${seconds}</span></span>${work}${reply ? `<div class="fx-prose">${reply}</div>` : ""}</li>`;
   /** A paused chat's live turn: what paused it, nothing counting. */
-  const pausedTurn = (why, { who = "Planner" } = {}) => `<li class="fx-live" aria-live="polite"><b>${who}</b><span class="now">${small("paused")}Paused<span class="why">${why}</span></span></li>`;
+  const pausedTurn = (why, { who = "Agent" } = {}) => `<li class="fx-live" aria-live="polite"><b>${who}</b><span class="now">${small("paused")}Paused<span class="why">${why}</span></span></li>`;
   /** The call a live turn waits on, under its folded line. */
   const waitOn = (call) => `<p class="fx-waiton">${call}</p>`;
 

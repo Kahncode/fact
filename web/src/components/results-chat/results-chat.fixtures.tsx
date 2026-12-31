@@ -90,7 +90,12 @@ export function serve(
   messages: Schemas["MessageOut"][] = [],
 ) {
   const calls: unknown[] = [];
-  const run = { ...RUN, status: chat.state === "ended" ? "finished" : "running" } as const;
+  const run = {
+    ...RUN,
+    status: chat.state === "ended" ? "finished" : "running",
+    // while it discusses, the agent may change nothing
+    steps: (session.discussing ?? SESSION.discussing) ? [] : RUN.steps,
+  } as const;
   server.use(
     http.get("/api/v1/projects/{project}/results-chat", ({ response }) =>
       response(200).json({ ...CHAT, ...chat }),

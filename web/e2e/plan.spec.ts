@@ -32,7 +32,7 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   page,
 }) => {
   await startSession(page, "Export items as CSV");
-  await expect(page.getByText("No proposal yet")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Plan" })).toHaveCount(0); // it holds nothing yet
 
   const card = page.getByRole("group", { name: "The agent asks" });
   await card.getByRole("button", { name: /^No/ }).click();
@@ -59,9 +59,7 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await expect(route.getByRole("link", { name: "gh:example/demo#101", exact: true })).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
   await expect(
-    page
-      .getByRole("form", { name: "Message the planner" })
-      .getByRole("button", { name: "New chat" }),
+    page.getByRole("form", { name: "Message the agent" }).getByRole("button", { name: "New chat" }),
   ).toBeVisible();
 });
 
@@ -117,7 +115,7 @@ test.describe("on a phone", () => {
     await expect(plan.getByRole("heading", { name: "Spec 1" })).toBeVisible();
     const route = plan.getByRole("listitem", { name: "feat(api): the CSV export route" });
     await route.getByRole("button", { name: "Details" }).click();
-    await route.getByRole("button", { name: "Ask the planner about this" }).click();
+    await route.getByRole("button", { name: "Ask the agent about this" }).click();
     await expect(field).toBeFocused();
     await expect(field).toHaveValue(/the CSV export route/);
 

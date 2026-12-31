@@ -1,4 +1,4 @@
-// Chats: one chat in full (web/src/components/chats/open-chat.tsx, plan/session-view.tsx; docs/spec/ui-chats.md,
+// Chats: one chat in full (web/src/components/chats/open-chat.tsx, plan/chat-page.tsx; docs/spec/ui-chats.md,
 // Planning view, AI edit; docs/spec/planning-sessions.md): a planning session with its plan, an AI edit ending with its
 // PR's card, a gate's chat, a chat on a task or on results. Its states are in chat-states.js,
 // chat-live.js, chat-states-more.js, chat-files.js, chat-attach.js, chat-gate.js and chat-results.js, by name.

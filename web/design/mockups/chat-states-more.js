@@ -1,14 +1,13 @@
-// Chats: the other variants of the session page: an AI edit of `.fact/` (web/src/routes/edit.tsx, plan/edit-parts.tsx),
+// Chats: chats about something else than a new task: an AI edit of `.fact/` (web/src/routes/edit.tsx),
 // a chat on a task before its first reply and one on a held task. A gate's: chat-gate.js.
 (() => {
   const M = MK_CHATS;
 
   // AI edit: its button's default message and the agent's reply, then the person asks and the agent edits `.fact/`
   const E0 = M.user("What is out of date in .fact/?");
-  const E1 = M.turn([`${DATA.project}'s .fact/ is up to date with fact 0.28. Nothing to update. What would you like to change?`], { who: "Agent", age: "3 d ago" });
+  const E1 = M.turn([`${DATA.project}'s .fact/ is up to date with fact 0.28. Nothing to update. What would you like to change?`], { age: "3 d ago" });
   const E2 = M.user("Add a deploy step after merge, to staging.");
   const E3 = M.turn(["I added a deploy step after each merge, to staging, in <code>.fact/workflows/standard.py</code>. Its checks pass.", "Open the PR when it reads right to you."], {
-    who: "Agent",
     age: "3 d ago",
     work: M.fold("Worked 52s · ran 4 commands · edited 1 file"),
   });
@@ -22,7 +21,7 @@
   const editAnswering = () => ({
     opened: "c-9",
     head: { ...editHead(M.SAYS.answering), facts: "1 turn · $0.10" },
-    rows: [E0, E1, E2, M.live("Thinking", "24s", { who: "Agent" })],
+    rows: [E0, E1, E2, M.live("Thinking", "24s")],
     composer: M.composer({ placeholder: "Message the agent…", pauseOff: true, model: "closed", sendPrimary: true, after: OPEN_PR(false) }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ placeholder: "Message the agent…", commit: btn("Open PR", { size: "sm", icon: "pr", disabled: true }) }) },
@@ -38,7 +37,7 @@
   const editAsking = () => ({
     ...editAnswering(),
     head: { ...editHead(M.SAYS.yourTurn), facts: "1 turn · $0.10" },
-    rows: [E0, E1, E2, M.turn(["The deploy step goes after the merge, in <code>.fact/workflows/standard.py</code>."], { who: "Agent", age: "just now", work: M.fold("Worked 14s · read 3 files") })],
+    rows: [E0, E1, E2, M.turn(["The deploy step goes after the merge, in <code>.fact/workflows/standard.py</code>."], { age: "just now", work: M.fold("Worked 14s · read 3 files") })],
     composer: M.composer({ ask: EDIT_ASK, model: "closed", sendPrimary: true, sendOff: true, after: OPEN_PR(false) }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({ ask: EDIT_ASK, commit: btn("Open PR", { size: "sm", icon: "pr", disabled: true }) }) },
@@ -99,7 +98,7 @@
     panel: M.taskAnswer({}),
     phone: { tabs: ANSWER_TABS, composer: M.phoneComposer({ sendPrimary: false, commit: btn("Reschedule", { size: "sm", variant: "default", icon: "retry" }) }) },
   });
-  // the planner proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
+  // the agent proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
   const heldDrop = () => ({
     head: heldHead(M.SAYS.yourTurn),
     rows: [HELD, WHY, M.turn(["<code>test_login</code> covers the old login page, which is gone from <code>main</code>. There is nothing left to fix.", "I propose to drop the task."], { age: "just now", work: M.fold("Worked 28s · ran 2 commands · read 3 files") })],

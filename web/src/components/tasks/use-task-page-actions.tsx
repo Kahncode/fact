@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { canDrop, canMarkReady } from "@/api/task-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
-import { DiscardButton } from "@/components/plan/session-actions";
+import { DiscardDraftButton } from "@/components/plan/session-actions";
 import { DropButton } from "@/components/tasks/drop-task";
 import {
   GoingRun,
@@ -71,7 +71,7 @@ export function useTaskPageActions({
       <>
         {last}
         {task.can_benchmark && <AddToBenchmarks project={project} taskKey={task.key} />}
-        {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
+        {draft && <DiscardDraftButton project={project} taskKey={task.key} label="Discard draft" />}
         {canDrop(task) && <DropButton onClick={onDrop} />}
       </>
     ) : null;

@@ -7,7 +7,7 @@ import { EditChat } from "@/routes/edit";
 import { PlanningChat } from "@/routes/plan";
 import { NewPlanningChat } from "@/routes/plan-new";
 
-// The chat opened beside the Chats list, or in its place on a narrow window (docs/spec/ui-chats.md, Chats): the session page of its variant,
+// The chat opened beside the Chats list, or in its place on a narrow window (docs/spec/ui-chats.md, Chats): the one page of every chat (`ChatPage`),
 // its conversation, composer and panel. A new chat (`new`) is planning's empty page, an AI edit the project's edit,
 // a gate's chat its gate's, a chat on results its comparison's, experiment's or benchmark task's, any other a task's planning. On Home its header names its project.
 // One opened before shows as the device saved it, at once (`SavedChat`).

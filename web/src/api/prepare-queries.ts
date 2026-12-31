@@ -30,20 +30,23 @@ async function prepare(project: string, target: PrepareTarget): Promise<void> {
     });
 }
 
-function usePrepare(project: string, target: PrepareTarget) {
+function usePrepare(project: string, target: PrepareTarget | undefined) {
   const asked = useRef(false);
-  const ask = useMutation({ mutationFn: () => prepare(project, target), retry: false });
+  const ask = useMutation({
+    mutationFn: (what: PrepareTarget) => prepare(project, what),
+    retry: false,
+  });
   return () => {
-    if (asked.current) return;
+    if (asked.current || !target) return;
     asked.current = true;
-    ask.mutate();
+    ask.mutate(target);
   };
 }
 
-/** The composer's `onChange`, wrapped: its first non-empty text asks to prepare the session, once. */
+/** The composer's `onChange`, wrapped: its first non-empty text asks to prepare the session, once; with no target, nothing. */
 export function usePrepareOnType(
   project: string,
-  target: PrepareTarget,
+  target: PrepareTarget | undefined,
   onChange: (text: string) => void,
 ): (text: string) => void {
   const ask = usePrepare(project, target);
