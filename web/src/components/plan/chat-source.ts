@@ -65,10 +65,8 @@ export interface ChatSource {
   onSent?: () => void;
   /** What its workflow's step offers in the composer: a choice of model, the repository's commands. */
   offers: boolean;
-  /** What it is to end in while it holds nothing (`ChatEnds`), by its session while its run goes. */
-  ends: (live: Schemas["SessionStatus"] | undefined) => ChatEnds;
-  /** Why this person may not commit it. */
-  refused?: string | undefined;
+  /** What it is to end in while it holds nothing. */
+  ends: ChatEnds;
   /** Its PR, when another run than its last may have opened it. */
   pr?: ChatPr | undefined;
   /** Deletes what the session keeps; `needsPlan`: only once it holds a plan is there anything to delete. */

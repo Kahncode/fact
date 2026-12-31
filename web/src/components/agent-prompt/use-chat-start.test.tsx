@@ -6,8 +6,8 @@ import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { ExperimentsView } from "@/components/improve/experiments-view";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
-import { RUN, TASK } from "@/routes/plan.fixtures";
-import { EDIT_KEY, serveEditStart, servePlanStart } from "@/test/chat-start";
+import { RUN, STARTED, TASK } from "@/routes/plan.fixtures";
+import { servePlanStart, serveSessionStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -41,7 +41,6 @@ function serveTask(fields: Partial<Schemas["TaskDetail"]>) {
 }
 
 function serveGate(chat: Partial<Schemas["GateChat"]>, outputs: Schemas["OutputOut"][] = []) {
-  const sent: string[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ response }) =>
       response(200).json({ ...GATE_CHAT, ...chat }),
@@ -49,12 +48,8 @@ function serveGate(chat: Partial<Schemas["GateChat"]>, outputs: Schemas["OutputO
     http.get("/api/v1/runs/{run_id}", ({ response }) =>
       response(200).json({ ...RUN, id: "c1", status: "finished", outcome: "stopped", outputs }),
     ),
-    http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat", async ({ request, response }) => {
-      sent.push((await request.json()).message);
-      return response(201).json({ ...GATE_CHAT, run_id: "c2", running: true });
-    }),
   );
-  return sent;
+  return servePlanStart();
 }
 
 const chatPath = (key: string) => `/projects/acme/chats/${encodeURIComponent(key)}`;
@@ -120,6 +115,26 @@ test.each([
   expect(sent).toEqual([]);
 });
 
+test("Chat on a gate with no chat sends the first message to the gate's chat task", async () => {
+  serveGate({});
+  const to: string[] = [];
+  server.use(
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/plan",
+      async ({ params, request, response }) => {
+        to.push(decodeURIComponent(params.key), (await request.json())?.message ?? "");
+        return response(201).json({ key: GATE_KEY, run: STARTED });
+      },
+    ),
+  );
+  const { router } = renderWithRouter(gateButton());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
+
+  await expect.poll(() => router.state.location.pathname).toBe(chatPath(GATE_KEY));
+  expect(to).toEqual([GATE_KEY, "Help me answer this."]);
+});
+
 test("Chat on a gate whose chat was discarded starts it again, with what the card's field holds", async () => {
   const discarded = { key: "proposal", output_type: "proposal", state: "discarded", data: {} };
   const sent = serveGate({ run_id: "c1" }, [discarded as Schemas["OutputOut"]]);
@@ -134,7 +149,7 @@ test("a start the API refuses says why on the card, and the button works again",
   serveGate({});
   server.use(
     http.untyped.post(
-      "/api/v1/runs/:runId/gates/:gateId/chat",
+      "/api/v1/projects/:project/tasks/:key/plan",
       () => new Response(JSON.stringify({ detail: "The gate is closed" }), { status: 409 }),
     ),
   );
@@ -151,26 +166,13 @@ const IMPROVE = [
   ["New scorer", <ScorersView project="acme" />, "Help me write a scorer."],
 ] as const;
 
-test.each(IMPROVE)(
-  "%s starts an AI edit with its default message",
-  async (label, view, message) => {
-    const sent = serveEditStart();
-    const { router } = renderWithRouter(asSignedIn("admin", view));
+test.each(IMPROVE)("a member's %s starts a new chat", async (label, view, message) => {
+  const key = "fact:acme/plan-7";
+  const sent = serveSessionStart(key);
+  const { router } = renderWithRouter(asSignedIn("write", view));
 
-    fireEvent.click(await screen.findByRole("button", { name: label }));
+  fireEvent.click(await screen.findByRole("button", { name: label }));
 
-    await expect.poll(() => router.state.location.pathname).toBe(chatPath(EDIT_KEY));
-    expect(sent).toEqual([message]);
-  },
-);
-
-test("a button of an AI edit already going opens it, its message in the field and not sent", async () => {
-  const sent = serveEditStart({ state: "draft", key: EDIT_KEY, run_id: "e0" });
-  const { router } = renderWithRouter(asSignedIn("admin", <ScorersView project="acme" />));
-
-  fireEvent.click(await screen.findByRole("button", { name: "New scorer" }));
-
-  await expect.poll(() => router.state.location.pathname).toBe(chatPath(EDIT_KEY));
-  expect(router.state.location.state.message).toBe("Help me write a scorer.");
-  expect(sent).toEqual([]);
+  await expect.poll(() => router.state.location.pathname).toBe(chatPath(key));
+  expect(sent).toEqual([message]);
 });

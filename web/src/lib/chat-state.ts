@@ -1,6 +1,5 @@
 import type { Schemas } from "@/api/client";
 import { isEditKey } from "@/lib/chats";
-import { resultsOfChatKey } from "@/lib/results-chat";
 import type { Status } from "@/lib/status";
 
 // The open chat's state (docs/spec/ui-chats.md, The list), from what its page reads: the rule its row's state follows in
@@ -70,7 +69,7 @@ function sessionState(
 function unpaused({ run, session, messages, sent }: ChatReads): ChatState | undefined {
   if (run?.status !== "finished" && sent) return "answering";
   if (!run) return undefined;
-  const ownPr = isEditKey(run.task_key) || resultsOfChatKey(run.task_key) !== undefined;
+  const ownPr = isEditKey(run.task_key);
   if (run.status === "finished") {
     const inReview = ownPr || run.prs?.some((pr) => pr.state === "open");
     return inReview && run.outcome === "succeeded" ? "in_review" : "draft";

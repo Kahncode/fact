@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { projectProblemsQuery, projectQuery } from "@/api/queries";
-import type { ChatSubject } from "@/components/agent-prompt/chat-prompts";
 import { useAllowed } from "@/lib/access";
 
 // Whether fact can run a project's chat now (docs/spec/ui-chats.md, In fact or with your agent): a runner of its pool is
@@ -17,11 +16,10 @@ export function noRunner(problems: Schemas["ProjectProblem"][] | undefined): str
     : undefined;
 }
 
-/** Why fact cannot run this chat now; undefined while it can. */
-export function useChatOff(project: string, chat: ChatSubject["chat"]): string | undefined {
+/** Why fact cannot run a chat of the project now, or its AI edit (`edits`); undefined while it can. */
+export function useChatOff(project: string, edits: boolean): string | undefined {
   const { write } = useAllowed();
   const problems = useQuery({ ...projectProblemsQuery(project), enabled: write }).data;
-  const edits = chat === "edit";
   const detail = useQuery({ ...projectQuery(project), enabled: edits }).data;
   if (edits && detail?.settings_error) return "fact cannot read .fact/project.yaml.";
   return noRunner(problems);

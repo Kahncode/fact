@@ -1,10 +1,13 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { fileIds, type SentFile } from "@/api/chat-uploads";
 import { api, type Schemas } from "@/api/client";
+import { gateChatQuery } from "@/api/gate-chat-queries";
 import { answered } from "@/api/refusal";
+import { resultsChatQuery, type ResultsAbout } from "@/api/results-chat-queries";
 import { keepStart } from "@/api/started-chats";
 import { useRefetchTasks } from "@/api/task-queries";
+import { gateOfChatKey } from "@/lib/chats";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
@@ -38,17 +41,25 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** `choice`: the model picker's pick, else the step's default. */
-export function postSession(
-  project: string,
-  message: string,
-  choice?: string,
-  files?: readonly SentFile[],
-) {
+export interface NewChatMessage {
+  message: string;
+  files?: readonly SentFile[] | undefined;
+  /** The model picker's pick, else the step's default. */
+  choice?: string | undefined;
+  /** The results it is about; none for a chat about nothing yet. */
+  about?: ResultsAbout | undefined;
+}
+
+export function postSession(project: string, { message, choice, files, about }: NewChatMessage) {
   return answered(
     api.POST("/api/v1/projects/{project}/planning-sessions", {
       params: { path: { project } },
-      body: { message, choice: choice ?? null, files: fileIds(files) },
+      body: {
+        message,
+        choice: choice ?? null,
+        files: fileIds(files),
+        about: about ? { subject: about.subject, name: about.name } : null,
+      },
     }),
   );
 }
@@ -75,10 +86,28 @@ export function postPlan(
   );
 }
 
-export interface NewChatMessage {
-  message: string;
-  files?: readonly SentFile[] | undefined;
-  choice?: string | undefined;
+/**
+ * Keep what a message to the task's chat started: the message, and the run in what the page of a gate's chat or of one
+ * on results reads, so it shows at once.
+ */
+export function keepPlan(
+  client: QueryClient,
+  project: string,
+  { key, run }: Schemas["PlanningStarted"],
+  { message, files }: Pick<PlanMessage, "message" | "files">,
+) {
+  const runId = run.run_id;
+  keepStart(client, key, runId, message, files);
+  const gate = gateOfChatKey(key);
+  if (gate)
+    client.setQueryData(
+      gateChatQuery(gate.runId, gate.gateId).queryKey,
+      (chat) => chat && { ...chat, run_id: runId, running: true },
+    );
+  client.setQueryData(
+    resultsChatQuery(project, key).queryKey,
+    (chat) => chat && { ...chat, run_id: runId, state: "running" as const },
+  );
 }
 
 /**
@@ -93,8 +122,7 @@ export function useNewTask(
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: ({ message, choice, files }: NewChatMessage) =>
-      postSession(project, message, choice, files),
+    mutationFn: (sent: NewChatMessage) => postSession(project, sent),
     onSuccess: (started, { message, files }) => {
       keepStart(client, started.key, started.run.run_id, message, files, true);
       show(started);
@@ -106,7 +134,8 @@ export function useNewTask(
 /**
  * Plan: start the project's chat workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
- * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
+ * one starts a new session task, and a message to an ended chat on results its subject's next chat; the answer's `key`
+ * names it. `onStarted` hears of the run at once, before the task is read
  * again, unless the person has left the page.
  */
 export function usePlanTask(
@@ -118,8 +147,8 @@ export function usePlanTask(
   const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: (sent: PlanMessage) => postPlan(project, sent),
-    onSuccess: (started, { message, files }) => {
-      keepStart(client, started.key, started.run.run_id, message, files);
+    onSuccess: (started, sent) => {
+      keepPlan(client, project, started, sent);
       show(started);
       return refetch();
     },

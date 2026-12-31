@@ -9,7 +9,7 @@ import { NEW_EXPERIMENT } from "@/components/agent-prompt/default-messages";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
-import { EditButton } from "@/components/settings/edit-button";
+import { SetUpButton } from "@/components/improve/set-up-button";
 import { Empty, LiveQuery } from "@/components/states";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { NEW_EXPERIMENT_PROMPT } from "@/lib/improve";
@@ -18,7 +18,7 @@ import type { Column } from "@/lib/table";
 // Improve's Experiments view (docs/spec/experiments.md, Experiments): the project's experiments,
 // active (declared in `.fact/project.yaml`) then ended (only in their runs), each with its arms, its exposed runs per
 // arm, how each variant's median cost and machine time compare with the default's, and its latest report. New
-// experiment opens AI edit with the experiment's prompt. A row opens the experiment.
+// experiment starts a chat that sets one up. A row opens the experiment.
 
 type Experiment = Schemas["ExperimentOut"];
 
@@ -126,12 +126,11 @@ export function ExperimentsView({ project }: { project: string }) {
       subtitle="Changes tried on a share of live runs, beside the runs that kept the default."
       sidebar={<ImproveNav project={project} view="experiments" />}
       actions={
-        <EditButton
+        <SetUpButton
           project={project}
           label="New experiment"
           message={NEW_EXPERIMENT}
-          about={{ message: NEW_EXPERIMENT_PROMPT }}
-          variant="default"
+          prompt={NEW_EXPERIMENT_PROMPT}
         />
       }
     >

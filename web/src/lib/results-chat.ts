@@ -1,4 +1,4 @@
-import type { EndingName, ResultsAbout } from "@/api/results-chat-queries";
+import type { EndingName, ResultsAbout, ResultsChat } from "@/api/results-chat-queries";
 import type { IconName } from "@/lib/icons";
 
 // What the pieces of a chat on results share (docs/spec/experiments.md, A chat on the results): its key, and its
@@ -24,6 +24,7 @@ export const ENDINGS: Record<EndingName, { label: string; icon: IconName; change
   run: { label: "Run", icon: "start", changes: false },
 };
 
-/** Why an ending that changes `.fact/`, and the PR it ends in, are off for whoever is not an admin of the project. */
-export const ENDING_ADMINS =
-  "This is for the project's admins: it changes .fact/, which runs on the factory.";
+/** Whether the ending taken started runs, which ended the chat. */
+export function endedInRuns({ state, taken }: Pick<ResultsChat, "state" | "taken">): boolean {
+  return state === "ended" && taken != null && !ENDINGS[taken.name].changes;
+}

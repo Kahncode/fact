@@ -138,10 +138,10 @@ function useTaskPart(source: ChatSource, { chat, session, alone, editable, why, 
   return { stored, part };
 }
 
-/** The ending a chat on results proposes. */
-function useEnding({ about, ends }: OpenChat, runId: string, why: string | undefined) {
-  const take = useTakeEnding(runId);
-  const results = about.subject === "results" && ends === "answer" ? about.results : undefined;
+/** The ending a chat on results proposes; none beside a plan or a `.fact/` change, which is committed first. */
+function useEnding({ chat: { about }, session, alone, why }: Answering) {
+  const take = useTakeEnding(session.runId);
+  const results = about.subject === "results" && alone ? about.results : undefined;
   const offer = results?.offer;
   const part: Part | undefined =
     results && offer
@@ -175,7 +175,7 @@ export function useAnswerPart(
   const answering = { chat, session, alone, editable, why, keep };
   const gate = useGateAnswer(answering);
   const task = useTaskPart(source, answering);
-  const ending = useEnding(chat, session.runId, why);
+  const ending = useEnding(answering);
   // a gate's chat answers its task only with a plan that makes it wait
   const part =
     gate.part ?? ending.part ?? (alone && chat.about.subject === "gate" ? undefined : task.part);

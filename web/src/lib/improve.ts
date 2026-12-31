@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { sentence } from "@/lib/format";
 
 // What the Improve tab's views compute from the API's numbers (docs/spec/experiments.md): a change
-// between two medians, a score's name in words, an experiment's arms, and what its AI edits ask. A
+// between two medians, a score's name in words, an experiment's arms, and what its buttons ask of the person's own agent. A
 // benchmark task's history is in `benchmark-history.ts`, what tells two arms apart in `arm-change.ts`.
 
 type Experiment = Schemas["ExperimentOut"];

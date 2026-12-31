@@ -9,8 +9,7 @@ import type { IconName } from "@/lib/icons";
 import { useNarrow } from "@/lib/narrow";
 
 // The Improve tab's calls to action (docs/spec/experiments.md, The Improve tab): each a `Button`
-// with `writes`, so a `read` viewer sees it disabled with its tooltip. What opens AI edit (New experiment, New scorer,
-// Ship, Drop) changes `.fact/` and is an admin's (`AdminOnly`): a member sees it disabled, saying so.
+// with `writes`, so a `read` viewer sees it disabled with its tooltip.
 
 export interface MenuChoice {
   id: string;

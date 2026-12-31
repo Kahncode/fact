@@ -4,6 +4,7 @@ import type { ChatWord } from "@/lib/chat-state";
 import type { FileChange } from "@/lib/plan-changes";
 import { isAnswered, isDiscarded } from "@/lib/planning-draft";
 import { hasPlan, taskCount, type Applied, type Proposal } from "@/lib/proposal";
+import { endedInRuns } from "@/lib/results-chat";
 
 // The one model of an open chat (docs/spec/ui-chats.md, Chats, What goes where): what it is about and what it holds.
 // Everything its page shows follows from it, never from the button that opened it: the panel and its tabs (`panelOf`),
@@ -137,9 +138,7 @@ export function endedWord(
   if (isDiscarded(run)) return { status: "queued", word: "Discarded" };
   if (isAnswered(run)) return { status: "passed", word: "Answered" };
   const { results } = about.subject === "results" ? about : {};
-  // an ending that started runs ended the chat
-  if (results?.state === "ended" && results.taken && !pr)
-    return { status: "passed", word: "Answered" };
+  if (results && endedInRuns(results)) return { status: "passed", word: "Answered" };
   if (pr?.state === "open") return undefined;
   // before the outcome: a run after the one that opened the PR may have ended as a draft
   if (pr && !written)

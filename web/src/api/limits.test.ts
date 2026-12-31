@@ -16,23 +16,17 @@ const TYPED: Record<string, string[]> = {
   "EditIn.message": ["/src/routes/edit.tsx"],
   "ExperimentRunIn.task_key": ["/src/components/improve/run-on-task.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
-  "GateChatIn.message": ["/src/components/gate-chat/gate-chat.tsx"],
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
   "InvitationIn.email": ["/src/components/admin/admin-invite.tsx"],
   "KillSwitchIn.reason": ["/src/components/admin/admin-danger-zone.tsx"],
   "MessageIn.text": ["/src/components/plan/chat-page.tsx"],
-  "PlanIn.message": ["/src/routes/plan.tsx"],
+  "PlanIn.message": ["/src/components/plan/use-task-chat.ts"],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
   "PoolTokenRename.name": ["/src/components/runners/runner-command.tsx"],
   "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],
   "ReleaseIn.instructions": ["/src/components/needs-you/held.tsx"],
   // Run now, and a message continuing an open PR of .fact/ (its run's instructions)
-  "RunStart.instructions": [
-    "/src/components/tasks/run-now-form.tsx",
-    "/src/routes/edit.tsx",
-    "/src/components/results-chat/results-chat.tsx",
-  ],
-  "ResultsChatIn.message": ["/src/components/results-chat/results-chat.tsx"],
+  "RunStart.instructions": ["/src/components/tasks/run-now-form.tsx", "/src/routes/edit.tsx"],
   "SessionIn.message": ["/src/routes/plan-new.tsx"],
   "StopIn.reason": ["/src/components/run/run-actions.tsx"],
 };
@@ -95,9 +89,6 @@ const NOT_TYPED = new Set([
   "fact__api__run_schemas__OutputIn.state", // the worker's
   "MessageIn.choice", // the model picker's pick, never typed
   "PlanIn.choice",
-  "GateChatIn.choice",
-  "ResultsChatIn.choice",
-  "ResultsChatIn.name", // the page's own comparison, experiment or benchmark
   "SessionIn.choice",
 ]);
 

@@ -34,7 +34,7 @@ export function NewPlanningChat({ project }: { project: string }) {
         runId: undefined,
         runStatus: undefined,
         offers: true,
-        ends: () => "plan",
+        ends: "plan",
         discard: { go: () => undefined, isPending: false, error: null },
         rest: () => undefined,
         restart: {

@@ -7,6 +7,7 @@ import { renderWithRouter } from "@/test/render";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
 import type { ChoiceLabels } from "@/lib/answer-words";
 import type { Decision } from "@/components/needs-you/gate-fields";
+import { servePlanStart } from "@/test/chat-start";
 import { http, server } from "@/test/server";
 
 // A gate's answer longer than the API takes (`GateAnswerIn.note`) is refused with a 422 the person cannot read: the
@@ -126,28 +127,8 @@ test.each([
 ] as const)(
   "Chat on %s's card starts the gate's chat with its default message",
   async (_gate, need, details) => {
-    const started: string[] = [];
+    const started = servePlanStart();
     server.use(
-      http.post(
-        "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
-        async ({ params, request, response }) => {
-          started.push((await request.json()).message);
-          return response(201).json({
-            key: CHAT_KEY,
-            project: "acme",
-            run_id: "c1",
-            running: true,
-            gate_run_id: params.run_id,
-            gate_project: "acme",
-            gate_id: params.gate_id,
-            gate_open: true,
-            task_key: "gh:acme/app#7",
-            holds_plan: false,
-            question: "Ship it?",
-            human_need: need,
-          });
-        },
-      ),
       http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ params, response }) => {
         return response(200).json({
           key: CHAT_KEY,

@@ -8,7 +8,7 @@ import { NEW_SCORER } from "@/components/agent-prompt/default-messages";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { ScorePastRuns } from "@/components/improve/score-past-runs";
 import { Page } from "@/components/page";
-import { EditButton } from "@/components/settings/edit-button";
+import { SetUpButton } from "@/components/improve/set-up-button";
 import { Empty, LiveQuery } from "@/components/states";
 import { StatusChip, Tag } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
@@ -18,7 +18,7 @@ import type { Column } from "@/lib/table";
 // Improve's Scorers view (docs/spec/experiments.md, Scorers): the project's scorers (`.fact/scorers/`,
 // its own or its base's), each with the scores it writes, what its scoring runs run as, what asks for it (experiments,
 // the benchmarks), its sample rate, the runs it scored and its cost over 30 days; Score past runs asks it to score the
-// runs of a recent range, and a scorer whose task is held says it needs you. A row opens the scorer. New scorer opens AI edit with the scorer's prompt.
+// runs of a recent range, and a scorer whose task is held says it needs you. A row opens the scorer. New scorer starts a chat that writes one.
 
 type Scorer = Schemas["ScorerOut"];
 
@@ -165,12 +165,11 @@ export function ScorersView({ project }: { project: string }) {
       subtitle="Project code in .fact/scorers/ that scores finished runs. Built-in measures need none."
       sidebar={<ImproveNav project={project} view="scorers" />}
       actions={
-        <EditButton
+        <SetUpButton
           project={project}
           label="New scorer"
           message={NEW_SCORER}
-          about={{ message: NEW_SCORER_PROMPT }}
-          variant="default"
+          prompt={NEW_SCORER_PROMPT}
         />
       }
     >

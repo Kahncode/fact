@@ -95,7 +95,7 @@ function Editing({
         handed: message,
         onSent,
         offers: false,
-        ends: () => "fact_pr",
+        ends: "fact_pr",
         pr: edit.pr ?? undefined,
         discard: {
           go: (onDone) => {

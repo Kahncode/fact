@@ -2,8 +2,7 @@ import type { EndingOffer, useTakeEnding } from "@/api/results-chat-queries";
 import { Icon } from "@/components/icons";
 import { WhyOff } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
-import { useAllowed } from "@/lib/access";
-import { ENDING_ADMINS, ENDINGS } from "@/lib/results-chat";
+import { ENDINGS } from "@/lib/results-chat";
 
 // The ending a chat on results proposes (docs/spec/experiments.md, A chat on the results): the panel says what it does,
 // and the composer's main button, named after it and its runs, takes it. Nothing else does.
@@ -20,8 +19,7 @@ export function EndingButton({
   take: ReturnType<typeof useTakeEnding>;
   size?: "sm" | undefined;
 }) {
-  const { admin } = useAllowed();
-  const off = (offer.changes && !admin ? ENDING_ADMINS : undefined) ?? offer.refused ?? why;
+  const off = offer.refused ?? why;
   return (
     <WhyOff why={off}>
       <Button
