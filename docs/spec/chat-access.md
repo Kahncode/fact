@@ -4,7 +4,9 @@ A chat's agent uses fact's own API as the person who writes to it: it looks up r
 
 Why: an agent that could only read what fact gave it at the start asked the person to fetch a log it needed, and could only describe what it might have done.
 
-A run's other agents (implementing, fixing, reviewing) have no such access. Nobody is there to answer for them, so what they need is written in their workspace.
+Every chat has it, with no exception: a new chat, one on a task, on a run's gate or on results. What a chat was opened on only changes the context it starts with.
+
+The agents that work inside a run (implementing, fixing, reviewing) are not chats and have no such access. Nobody is there to answer for them, so what they need is written in their workspace.
 
 ## It acts as the person
 
