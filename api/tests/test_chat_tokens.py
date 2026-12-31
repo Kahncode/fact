@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
+import temporal_server
 from fact.api.auth import api_tokens, chat_tokens, pool_tokens, run_tokens
 from fact.core.access_models import ProjectAccess, User
 from fact.core.auth_models import ApiToken
@@ -23,15 +24,17 @@ from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from people import cookie_headers, person
+from run_start_env import Connection
 from sqlalchemy import delete, select, update
 from structlog.testing import capture_logs
 from temporalio import workflow
+from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
-from test_interactive import QUEUE, _Connection, env  # noqa: F401 - fixture
 
 MACHINE = {"X-Fact-Machine-Id": "machine-1"}
 POOL = "fact/local"
+QUEUE = "wf-test"
 RUN = "chat-run"
 TASK = "fact:fact/plan-1"
 LOG = "line\n" * 5000
@@ -77,6 +80,12 @@ class World:
 
     async def status(self, url: str, headers: dict[str, str]) -> int:
         return (await self.http.get(url, headers=headers)).status_code
+
+
+@pytest.fixture(scope="module")
+async def env() -> AsyncIterator[WorkflowEnvironment]:
+    async with await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as e:
+        yield e
 
 
 @pytest.fixture
@@ -208,9 +217,9 @@ async def test_a_run_that_is_no_chat_and_a_factory_without_accounts_get_none(wor
 
 async def test_a_sent_message_makes_its_sender_a_writer_before_the_workflow_hears_whose_it_is(
     world: World,
-    env: WorkflowEnvironment,  # noqa: F811 - fixture
+    env: WorkflowEnvironment,
 ) -> None:
-    world.app.state.temporal = _Connection(env.client)
+    world.app.state.temporal = Connection(env.client)
     eve = cookie_headers(world.cookies["eve"], "http://test")
     base = f"/api/v1/runs/{RUN}/session"
     async with Worker(env.client, task_queue=QUEUE, workflows=[Senders]):
