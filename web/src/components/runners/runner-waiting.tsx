@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Callout } from "@/components/ui/callout";
+import { sentence } from "@/lib/format";
 import type { Where } from "@/lib/runner-setup";
 import type { Runner, RunType } from "@/lib/runners";
 
@@ -29,7 +30,7 @@ function ProjectLoad({ runner }: { runner: Runner }) {
   if (!runner.serving_state) return null;
   return (
     <Callout tone="error" role="alert">
-      {runner.hold}
+      {sentence(runner.hold ?? "")}
     </Callout>
   );
 }
@@ -60,8 +61,9 @@ export function HostedTroubleshooting({
       </li>
       {server && (
         <li>
-          It says there is no systemd user session: type <code>exit</code> to go back to your own
-          account, run the server setup again, then the two commands after it.
+          <code>fact runner status</code> says there is no systemd user session: type{" "}
+          <code>exit</code> to go back to your own account, run the server setup again, then the two
+          commands after it.
         </li>
       )}
       {runType === "docker" && (

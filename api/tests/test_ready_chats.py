@@ -67,29 +67,27 @@ async def test_a_reply_is_a_card_in_the_browser_still_in_use_once_the_last_used_
     assert service.take() == []
 
 
-PLAN, RESULTS = "fact:acme/plan-1", "fact:acme/results-experiment.tone.1"
 FACT_CHANGE = {"fact_pr": {"title": "chore: x", "body": "y"}}
 FACT_AND_TASK = {**FACT_CHANGE, "create": [{"ref": "a", "title": "feat: x"}]}
 REPLYING = {"state": SessionState.THINKING, "phase": SessionPhase.ANSWERING}
 
 
 @pytest.mark.parametrize(
-    ("key", "live", "state"),
+    ("live", "state"),
     [
-        (PLAN, REPLYING, "your_turn"),
-        (PLAN, {**REPLYING, "plan_complete": True}, "ready_to_commit"),  # its save has not ended yet
-        (PLAN, {"state": SessionState.WAITING, "saving": True, "plan_complete": True}, "ready_to_commit"),
-        (PLAN, {**REPLYING, "plan_complete": True, "output": FACT_CHANGE}, "your_turn"),  # its check has not passed yet
-        (PLAN, {"state": SessionState.WAITING, "can_commit": True, "output": FACT_CHANGE}, "ready_for_pr"),
-        (PLAN, {"state": SessionState.WAITING, "can_commit": True, "output": FACT_AND_TASK}, "ready_to_commit"),
-        (PLAN, {"state": SessionState.WAITING, "plan_complete": True}, "your_turn"),  # the commit is refused
-        (RESULTS, {"state": SessionState.WAITING, "can_commit": True}, "ready_for_pr"),
-        (PLAN, {"state": SessionState.THINKING, "phase": SessionPhase.STARTING_AGENT}, None),  # the agent's own turn
-        (PLAN, {"state": SessionState.COMMITTING}, None),
-        (PLAN, {"state": SessionState.COMMITTING, "commit_error": "refused"}, "your_turn"),
-        (PLAN, {"state": SessionState.STOPPING}, None),
+        (REPLYING, "your_turn"),
+        ({**REPLYING, "plan_complete": True}, "ready_to_commit"),  # its save has not ended yet
+        ({"state": SessionState.WAITING, "saving": True, "plan_complete": True}, "ready_to_commit"),
+        ({**REPLYING, "plan_complete": True, "output": FACT_CHANGE}, "your_turn"),  # its check has not passed yet
+        ({"state": SessionState.WAITING, "can_commit": True, "output": FACT_CHANGE}, "ready_for_pr"),
+        ({"state": SessionState.WAITING, "can_commit": True, "output": FACT_AND_TASK}, "ready_to_commit"),
+        ({"state": SessionState.WAITING, "plan_complete": True}, "your_turn"),  # the commit is refused
+        ({"state": SessionState.THINKING, "phase": SessionPhase.STARTING_AGENT}, None),  # the agent's own turn
+        ({"state": SessionState.COMMITTING}, None),
+        ({"state": SessionState.COMMITTING, "commit_error": "refused"}, "your_turn"),
+        ({"state": SessionState.STOPPING}, None),
     ],
 )
-def test_a_reply_asks_what_its_session_is_left_in(key: str, live: dict, state: str | None) -> None:
+def test_a_reply_asks_what_its_session_is_left_in(live: dict, state: str | None) -> None:
     session = SessionStatus(stage_id="plan", **live)
-    assert reply_state(key, WorkflowStatus(session=session)) == state
+    assert reply_state(WorkflowStatus(session=session)) == state

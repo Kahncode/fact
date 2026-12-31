@@ -41,7 +41,7 @@ from fact.core.tasks import (
     SESSION_TASK_PREFIX,
     internal_key,
     is_session_task,
-    opens_own_pr,
+    results_chat_of,
     session_task_number,
 )
 from fastapi import HTTPException, status
@@ -119,14 +119,16 @@ async def reopen_session_task(session: AsyncSession, row: MirroredTask) -> None:
 
 async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     """
-    Close the session task `run` worked on as completed once the run succeeded (it committed); the caller commits.
+    Close the session task, or results chat's, `run` worked on as completed once the run succeeded (it committed); the caller commits.
 
     One whose PR is open waits for it: it closes once that merges or closes (`chat_change_set_ended`).
 
     Any other end leaves it open: it holds a draft until Resume planning commits it or Discard closes it. Any other
     task, a run that had already ended, or a session task closed already is left as it is.
     """
-    if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED or not is_session_task(run.task_key):
+    if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:
+        return
+    if not (is_session_task(run.task_key) or results_chat_of(run.task_key)):
         return
     if run.outcome != RunOutcome.SUCCEEDED:
         return
@@ -148,7 +150,7 @@ async def chat_change_set_ended(session: AsyncSession, run_id: str, state: str) 
     run of any other task, or a task closed already (an earlier session's change set of the same PR), is left as it is.
     """
     run = await session.get(Run, run_id)
-    if run is None or not (is_session_task(run.task_key) or opens_own_pr(run.task_key)):
+    if run is None or not (is_session_task(run.task_key) or results_chat_of(run.task_key)):
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
@@ -278,8 +280,8 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         "## Its conversation",
         "",
     ]
-    if not messages or messages[0].body != (row.body or ""):  # a first message with files is recorded too
-        lines.append(f"**person**: {row.body or ''}")
+    if row.body and (not messages or messages[0].body != row.body):  # a first message with files is recorded too
+        lines.append(f"**person**: {row.body}")
     for message in messages:
         lines += ["", f"**{message.author_type}** ({message.author}): {said_in(message)}"]
     return "\n".join(lines)

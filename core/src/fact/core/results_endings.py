@@ -1,9 +1,9 @@
 """
-How a chat on results ends (`docs/spec/experiments.md`, A chat on the results): its endings, and what its agent answers.
+The endings of a chat on results (`docs/spec/experiments.md`, A chat on the results), beside those of any chat.
 
-The chat starts as a discussion and may end as one. Its agent may propose one ending (`ProposedEnding`), which does
-nothing: only the person's click takes it (`fact.api.results_endings`). Ship, Try on live runs and Drop go on in the
-same chat, which then changes `.fact/` and opens a PR; Run more, Compare and Run start runs and end it.
+Its agent may propose one in its proposal (`fact.core.proposal.Proposal.ending`), which does nothing: only the person's
+click takes it (`fact.api.results_endings`). Ship, Try on live runs and Drop go on in the same chat, whose agent then
+changes `.fact/` and proposes its PR as in any chat; Run more, Compare and Run start runs and end it.
 """
 
 from enum import StrEnum
@@ -71,25 +71,6 @@ class ProposedEnding(BaseModel):
     )
 
 
-class ResultsAnswer(BaseModel):
-    """What a results chat's agent answers beside its reply: the ending it proposes, then the PR of its change."""
-
-    ending: ProposedEnding | None = Field(
-        default=None, description="While you discuss: the ending you propose. Leave it out when you propose none."
-    )
-    title: str | None = Field(
-        default=None, description="Once told to go on: the PR's title, a conventional commit subject."
-    )
-    body: str = Field(
-        default="",
-        description="Once told to go on: the PR's description, in markdown: what changed in `.fact/` and why.",
-    )
-
-    def commit_refusal(self) -> str | None:
-        """Say why Open PR cannot take it; None when it can."""
-        return None if self.title and self.title.strip() else "the agent has written no PR title yet"
-
-
 class TakenEnding(BaseModel):
     """The ending a person took, recorded on the chat's run (`ENDING_KEY`)."""
 
@@ -98,5 +79,3 @@ class TakenEnding(BaseModel):
     by: str = ""
     runs: int | None = None  # the runs it queued, for one that starts runs
     comparison: int | None = None  # the comparison it started or added to
-    # one that changes `.fact/`: the session has not said yet that it goes on with it (it may), so it can be taken again
-    unconfirmed: bool = False

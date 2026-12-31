@@ -15,7 +15,7 @@ const DIFF = "@@ -1 +1 @@\n-sonnet: { probability: 0 }\n+sonnet: { probability: 
 const RUN = runDetail({
   id: "r1",
   task_key: KEY,
-  workflow_type: "results",
+  workflow_type: "chat",
   status: "running",
   steps: [
     step({
@@ -52,7 +52,7 @@ export const TRY_LIVE: Schemas["EndingOffer"] = {
   changes: true,
 };
 const SESSION: Schemas["SessionStatus"] = {
-  stage_id: "results",
+  stage_id: "chat",
   state: "waiting",
   turns: 1,
   reply: "",
@@ -61,7 +61,6 @@ const SESSION: Schemas["SessionStatus"] = {
   can_commit: false,
   joins_turn: false,
   saving: false,
-  discussing: true,
 };
 
 export function said(fields: Partial<Schemas["MessageOut"]>): Schemas["MessageOut"] {
@@ -83,18 +82,19 @@ export function said(fields: Partial<Schemas["MessageOut"]>): Schemas["MessageOu
   };
 }
 
-/** Serve the chat, its run and its session; record what the page posts. */
+/** Serve the chat, its run (`changed`: its work branch changes `.fact/`) and its session; record what the page posts. */
 export function serve(
   chat: Partial<Schemas["ResultsChat"]>,
   session: Partial<Schemas["SessionStatus"]> = {},
   messages: Schemas["MessageOut"][] = [],
+  { changed = false, ...fields }: Partial<Schemas["RunDetail"]> & { changed?: boolean } = {},
 ) {
   const calls: unknown[] = [];
   const run = {
     ...RUN,
     status: chat.state === "ended" ? "finished" : "running",
-    // while it discusses, the agent may change nothing
-    steps: (session.discussing ?? SESSION.discussing) ? [] : RUN.steps,
+    steps: changed ? RUN.steps : [],
+    ...fields,
   } as const;
   server.use(
     http.get("/api/v1/projects/{project}/results-chat", ({ response }) =>

@@ -5,8 +5,8 @@ Once the gate's step finishes (answered from the chat, the card or anywhere else
 or the question a failed run left is answered (`fact.api.routers.failed_gates`), `close_chats` closes
 the chat task `completed`, which takes it out of the Chats list. `end_chats` then settles what the chat did not commit,
 as an answer on a task settles its chat (`fact.api.chat_answers`): it marks its `proposal` output `answered`, stops the
-open run (`answered`; its end notifies no one, the workflow's `notify_end`) and deletes its work branch, which closes
-the PR a failed commit left open. The conversation stays.
+open run (`answered`; its end notifies no one, as any end of a gate's chat) and deletes its work branch, which closes
+the PR a failed commit left open, unless an earlier session's `.fact/` PR is in review from it. The conversation stays.
 
 A chat whose plan is being committed is left alone: its own commit answers the gate or stops the gated run, so it closes
 the gate it then ends on. When that commit fails after all, the run waits for no one: its end settles it
@@ -24,13 +24,13 @@ from fact.api.planning_drafts import cancel_run, mark_proposal
 from fact.api.planning_sessions import COMPLETED, close_session_task, proposal_settled
 from fact.api.repository_confirmations import project_repositories
 from fact.core.action_steps import ACTION_KEY, ActionProgress, ActionStepState
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, StepExecutor, StepStatus
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, StepExecutor, StepStatus
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow, Step
-from fact.core.run_output_keys import ANSWERED
+from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import draft_branch, gate_of_chat, internal_key, is_gate_chat_task
+from fact.core.tasks import gate_of_chat, internal_key, planning_branch
 from fact.core.tasks.base import GATE_CHAT_TASK_PREFIX
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,7 +75,7 @@ async def answered_gate_chats(session: AsyncSession, step: Step, was: str) -> li
 
 async def closing_chats(session: AsyncSession, run: Run) -> list[str]:
     """Return the chats to settle as `run` ends: those of its gates, or itself, a chat whose gate closed meanwhile."""
-    if not is_gate_chat_task(run.task_key):
+    if gate_of_chat(run.task_key) is None:
         if run.outcome == RunOutcome.FAILED:  # its question outlives it, and so does the chat about it
             return []
         return await close_chats(session, run.id)
@@ -139,6 +139,18 @@ async def end_chats(state: State, run_ids: list[str]) -> None:
                 log.warning("gate_chat_not_settled", run_id=run_id, error=str(exc))
 
 
+async def _in_review(session: AsyncSession, chat: Run) -> bool:
+    """Whether the `.fact/` PR an earlier session of the chat opened, from the same work branch, is open."""
+    query = (
+        select(RunOutputRow.id)
+        .join(Run, Run.id == RunOutputRow.run_id)
+        .where(Run.project_id == chat.project_id, Run.task_key == chat.task_key)
+        .where(RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.state == ChangeSetState.OPEN)
+        .limit(1)
+    )
+    return await session.scalar(query) is not None
+
+
 async def _settle(state: State, session: AsyncSession, run_id: str) -> None:
     chat = await session.get(Run, run_id)
     project = await session.get(Project, chat.project_id) if chat is not None else None
@@ -151,6 +163,9 @@ async def _settle(state: State, session: AsyncSession, run_id: str) -> None:
     await session.commit()  # first: its run's own end then finds it settled (`closing_chats`)
     if chat.status in OPEN_RUN_STATUSES:  # and ended, before the branch goes, so no checkpoint pushes after it
         await cancel_run(state, session, chat, ANSWERED)
+    if await _in_review(session, chat):
+        log.info("gate_chat_settled", run_id=run_id, task_key=chat.task_key, deleted=[])
+        return
     repos = await project_repositories(session, project)
-    deleted = await delete_branches(github_app.shared_app(state.settings), repos, draft_branch(chat.task_key))
+    deleted = await delete_branches(github_app.shared_app(state.settings), repos, planning_branch(chat.task_key))
     log.info("gate_chat_settled", run_id=run_id, task_key=chat.task_key, deleted=deleted)

@@ -32,8 +32,6 @@ GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a 
 # update: `SessionAction` in, `SessionAck` out, accepted at once; refused unless an
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
-# what a session answers a `change` with once it took one: the API reads it as taken
-ALREADY_CHANGES = "this chat already changes files"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -125,9 +123,6 @@ class SessionActionType(StrEnum):
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
     PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
-    # the person took an ending that changes files, in a step that discusses first (`Interactive(discusses_first=True)`):
-    # its turns may change files from this one on, whose prompt is `text`; the conversation shows `label`
-    CHANGE = "change"
     CANCEL = "cancel"  # drop the message queued while a turn runs (`SessionStatus.queued`): it never runs
 
 
@@ -136,7 +131,8 @@ class SessionAction(_Model):
 
     action: SessionActionType
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
-    label: str = Field(default="", max_length=100)  # a `change`'s name, as its button said it
+    # a `send` a button made (an ending taken, `fact.core.results_endings`): its name, shown in place of `text`
+    label: str = Field(default="", max_length=100)
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
     # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
@@ -233,8 +229,6 @@ class SessionStatus(_Model):
     saving: bool = False
     # what the agent asked and the person has not answered: open until their next message; Commit (Open PR) waits for it
     questions: list[ChatQuestion] = Field(default_factory=list)
-    # a step that discusses first has changed nothing yet, and may not before the person's `change`
-    discussing: bool = False
 
 
 class WorkflowStatus(_Model):

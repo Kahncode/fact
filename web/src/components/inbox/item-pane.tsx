@@ -158,7 +158,7 @@ function Asked(props: PaneProps) {
         />
       )}
       {!open && !item.informs && (
-        <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
+        <p className="text-sm text-muted-foreground">Done: this item left the inbox by itself.</p>
       )}
     </section>
   );

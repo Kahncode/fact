@@ -33,7 +33,7 @@ function said(session: SessionModel, refusal: Error | null): ReactNode {
   return (
     session.replaced && (
       <p role="status" className="text-xs text-muted-foreground">
-        It replaced the message queued: only the last one runs.
+        This message replaced the one queued: only the last one runs.
       </p>
     )
   );

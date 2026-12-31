@@ -196,8 +196,8 @@ test("a just-started chat on results shows its message until the chat is read", 
       read.release();
       return response(200).json({ ...CHAT, run_id: STARTED.run_id });
     }),
-    http.post("/api/v1/projects/{project}/results-chat", ({ response }) =>
-      response(201).json({ key: RESULTS_KEY, run_id: STARTED.run_id, project: "acme" }),
+    http.post("/api/v1/projects/{project}/planning-sessions", ({ response }) =>
+      response(201).json({ key: RESULTS_KEY, run: STARTED }),
     ),
   );
   const button = (

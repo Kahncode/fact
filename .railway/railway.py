@@ -9,7 +9,8 @@ Railway named them. Run the CLI through `scripts/railway_config.py`, which gives
 
 Services: `api` (the API and the built UI), `foreman` (the always-on service),
 `temporal` (Temporal's server with fact's authorizer), `temporal-db` (Railway's Postgres, Temporal's database),
-`temporal-ui` (Temporal's Web UI) and `cloudflared` (the Cloudflare Tunnel to it). `temporal-ui` has no domain and no
+`temporal-ui` (Temporal's Web UI), `cloudflared` (the Cloudflare Tunnel to it) and `deploy-cron` (the hourly deploy's
+check). `temporal-ui` has no domain and no
 TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`,
 `docs/guides/deploy-accounts.md`, Cloudflare), as Railway's edge would let a request around Access reach a Railway
 domain.
@@ -176,9 +177,19 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         env={"TUNNEL_TOKEN": preserve()},
     )
 
+    # The hourly deploy (`docs/guides/deploy-railway.md`): it starts the `Deploy` workflow when `main` has a commit to
+    # deploy, then exits until the next hour. Its token starts workflows and no more: it holds no key of Railway's,
+    # Supabase's or the GitHub App's
+    deploy_cron = service(
+        "deploy-cron",
+        **from_repository("docker/deploy-cron.Dockerfile", first_deploy=True),
+        deploy={"cronSchedule": "23 * * * *", "restartPolicyType": "NEVER"},
+        env={"GITHUB_REPOSITORY": REPOSITORY, "GITHUB_TOKEN": preserve()},
+    )
+
     return project(
         "fact",
-        resources=[temporal_db, postgres_data, data, api, foreman, temporal, temporal_ui, cloudflared],
+        resources=[temporal_db, postgres_data, data, api, foreman, temporal, temporal_ui, cloudflared, deploy_cron],
     )
 
 

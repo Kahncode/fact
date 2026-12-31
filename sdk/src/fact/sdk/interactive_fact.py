@@ -63,9 +63,7 @@ def home_of(run: RunInput) -> RepoCheckout:
 async def limit_turn(run: Run, session: Session) -> bool:
     """Limit the turn's checkpoint to what its step may change; whether it is limited."""
     checkpoints, step = run.checkpoints, session.step
-    if session.discussing:
-        await checkpoints.limit_to((), read_only=True, planning=True)
-    elif step.chat_paths:
+    if step.chat_paths:
         checkpoints.fact_home = home_of(run.input).full_name
         await checkpoints.limit_to(tuple(run.input.planning_paths), chat=True)
     elif step.paths:

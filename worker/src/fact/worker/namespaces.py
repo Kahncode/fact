@@ -112,7 +112,7 @@ async def in_namespaces(clients: TemporalClients, served: Served) -> Served:
         if await namespace_exists(client):
             found.append(project)
             continue
-        error = f"its Temporal namespace {client.namespace} does not exist"
+        error = f"the project's Temporal namespace {client.namespace} does not exist"
         log.error("project_namespace_missing", project=project.project, namespace=client.namespace)
         refused.append(Refused(project.project, error, project.home_sha, cause=LOAD, pool=project.pool.name))
     return replace(served, projects=found, refused=refused)

@@ -20,7 +20,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES, RunTrigger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import is_gate_chat_task, is_results_chat_task
+from fact.core.tasks import gate_of_chat, results_chat_of
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -53,7 +53,7 @@ async def read_states(temporal: TemporalConnection, session: AsyncSession, run_i
     """Ask the workflow of each of these chats what its last reply asks of the person."""
     runs = list(await session.scalars(select(Run).where(Run.id.in_(set(run_ids)))))
     statuses = await read_statuses(temporal, session, runs)
-    return {run.id: reply_state(run.task_key, statuses.get(run.id)) for run in runs}
+    return {run.id: reply_state(statuses.get(run.id)) for run in runs}
 
 
 async def waiting_chats(session: AsyncSession, user: User, viewer: Viewer, states: States) -> list[WaitingChat]:
@@ -87,7 +87,7 @@ async def waiting_chats(session: AsyncSession, user: User, viewer: Viewer, state
     )
     found = []
     for run_id, key, project, message_id, at, title, task_state in await session.execute(query):
-        ends_with_task = is_gate_chat_task(key) or is_results_chat_task(key)
+        ends_with_task = gate_of_chat(key) is not None or results_chat_of(key) is not None
         if ends_with_task and task_state != "open":  # settled: its gate, or its runs
             continue
         if (state := states.get(run_id, "your_turn")) is not None:

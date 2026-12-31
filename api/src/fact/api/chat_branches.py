@@ -14,7 +14,7 @@ from fact.api.planning_sessions import proposal_settled
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.github.app import GitHubApp
 from fact.core.models import Run
-from fact.core.tasks import opens_own_pr, planning_branch
+from fact.core.tasks import planning_branch
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -23,10 +23,10 @@ async def delete_ended_branch(session: AsyncSession, app: GitHubApp, run_id: str
     Delete the work branch of the chat run `run_id`, whose PRs in `repos` all ended; raises the GitHub errors.
 
     Kept while a newer session of the chat goes on or left a draft there (its own end, or Discard, deletes it), or
-    while a PR is open from it. A chat that opens its own PR (one on results) has a branch no other takes.
+    while a PR is open from it.
     """
     run = await session.get(Run, run_id)
-    if run is None or run.trigger != RunTrigger.PLAN or opens_own_pr(run.task_key):
+    if run is None or run.trigger != RunTrigger.PLAN:
         return
     newest = await last_open_or_started(session, run.task_key, project_id=run.project_id, trigger=RunTrigger.PLAN)
     if newest is not None and newest.outcome != RunOutcome.SUCCEEDED and not await proposal_settled(session, newest.id):

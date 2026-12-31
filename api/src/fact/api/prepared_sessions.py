@@ -3,21 +3,18 @@ A chat's session prepared while the person types (`fact.core.prepared_sessions`)
 
 `prepare` builds the input of the run the chat's first message would start, as `start_task` would, under a run id it
 reserves, and starts `fact.prepare_session` on the run's workflow queue: a new planning chat (its task a placeholder, its
-clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task with no planning run yet), a
-gate's chat (`gate_chat`, fact's built-in workflow, kept under the gated run's project); a built-in workflow's on
-its project's `builtin-<project>` queue. It answers False, preparing
+clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task or a gate with no chat yet). It answers False, preparing
 nothing, when the pool its start would take is a `github` one, paused or without a free slot, for a chat whose run is open, and anything it cannot
 read: it is best effort, and the first message prepares the session itself then. One per person and project: a fresh
 one of the same chat is kept; one of another chat, or a stale one, is replaced. A replaced session's workflow is left to
 remove its workspace once its time is up, as for one nobody took.
 
-`take` is the first message's: the fresh row of the same chat (workflow and task) goes, its run id is the run's, and
+`take` is the first message's: the fresh row of the same chat (its task) goes, its run id is the run's, and
 the run starts on the pool the workspace was prepared on.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Literal
 
 from fact.api.chat_choices import start_pick
 from fact.api.planning_sessions import latest_draft
@@ -31,7 +28,6 @@ from fact.api.task_ref import TaskCheck, project_files
 from fact.api.temporal import connect_temporal
 from fact.api.version_needs import RunVersion, workflow_needs
 from fact.core.activity_contract import workflow_queue
-from fact.core.builtin_workflows import builtin_queue
 from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.model_columns import new_id
@@ -55,7 +51,7 @@ from starlette.datastructures import State
 
 log = get_logger(__name__)
 
-ChatWorkflow = Literal["chat", "gate_chat"]  # the project's chat, a gate's chat
+CHAT_WORKFLOW = "chat"  # what every row holds: the project's chat workflow, whatever its name
 PLACEHOLDER = "prepared"  # a new chat's task, until its first message creates it
 NO_USER = 0  # whoever has no `users` row (a local sign-in): one person
 
@@ -70,12 +66,9 @@ def _fresh(row: PreparedSession, now: datetime) -> bool:
 
 
 async def _found(
-    state: State, session: AsyncSession, project: str, workflow: ChatWorkflow, key: str | None
+    state: State, session: AsyncSession, project: str, key: str | None
 ) -> tuple[FoundTask, str | None] | None:
     """Return the chat's task as its start would find it, and its key (None: a new chat); None when there is none."""
-    if workflow == "gate_chat" and key is not None:  # a gate's chat: its task is the project's, made as its page opened
-        body = RunStart(task_key=key, project=project, override_deps=True, handoff=False)
-        return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
     if key is not None:
         body = RunStart(task_key=key, project=project, override_deps=True)
         return await task_to_start(state.settings, session, body, plan=True, workflow=None), key
@@ -115,17 +108,16 @@ async def _run(state: State, session: AsyncSession, found: FoundTask, key: str |
 
 @dataclass(frozen=True)
 class Chat:
-    """A person's chat in a project: `chat` or `gate_chat`, and its task (`key`: a task's or a gate's; None: new)."""
+    """A person's chat in a project, on its task (`key`: a task's or a gate's; None: new)."""
 
     project: str
     user: int
-    workflow: ChatWorkflow
     key: str | None = None
 
 
 def _same(row: PreparedSession, chat: Chat) -> bool:
-    """Whether the prepared session is the chat's: the same workflow and task."""
-    return row.workflow == chat.workflow and row.task_key == chat.key
+    """Whether the prepared session is the chat's: the same task."""
+    return row.task_key == chat.key
 
 
 async def _keep(session: AsyncSession, chat: Chat, now: datetime) -> bool:
@@ -147,7 +139,7 @@ async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[Prepa
 
     None: nothing to prepare.
     """
-    found_key = await _found(state, session, chat.project, chat.workflow, chat.key)
+    found_key = await _found(state, session, chat.project, chat.key)
     if found_key is None:
         return None
     found, key = found_key
@@ -156,8 +148,7 @@ async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[Prepa
     spec = await _run(state, session, found, key, new_id())
     if spec is None:
         return None
-    queue = builtin_queue(found.ref.name) if found.built_in else workflow_queue(found.ref.name)
-    return PrepareInput(run=spec, workflow=workflow_type(found)), key, found.ref.name, queue
+    return PrepareInput(run=spec, workflow=workflow_type(found)), key, found.ref.name, workflow_queue(found.ref.name)
 
 
 async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
@@ -178,7 +169,7 @@ async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
         run_id=spec.run.run_id,
         project=chat.project,
         user_id=chat.user,
-        workflow=chat.workflow,
+        workflow=CHAT_WORKFLOW,
         task_key=key,
         pool=spec.run.runner_pool,
         created_at=now,
@@ -215,14 +206,12 @@ async def _start(
     return True
 
 
-async def take(
-    session: AsyncSession, project: str, user: int | None, workflow: ChatWorkflow, key: str | None
-) -> Prepared | None:
+async def take(session: AsyncSession, project: str, user: int | None, key: str | None) -> Prepared | None:
     """Take the person's fresh prepared session of this chat, for the run to start; None without one."""
     row = await session.scalar(
         select(PreparedSession).where(PreparedSession.project == project, PreparedSession.user_id == person(user))
     )
-    if row is None or row.workflow != workflow or row.task_key != key or not _fresh(row, datetime.now(UTC)):
+    if row is None or row.task_key != key or not _fresh(row, datetime.now(UTC)):
         return None
     deleted = await changed_rows(session, delete(PreparedSession).where(PreparedSession.run_id == row.run_id))
     await session.commit()

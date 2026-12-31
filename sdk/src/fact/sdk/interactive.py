@@ -13,13 +13,12 @@ The call runs the opening turn (the prompt, with the call's `context` as `$conte
 acts through the `send_message` update (`fact.core.gates.SessionAction`):
 
 - **Send**: the message joins the task's conversation and the agent's next turn answers it, resuming the same harness
-  session (`AgentSteps.turn`). A reply is its structured answer's required `reply` (streamed to the person as it is
+  session (`AgentSteps.turn`). One a button made (an ending taken, `SessionAction.label`) shows in the conversation as
+  that button's name. A reply is its structured answer's required `reply` (streamed to the person as it is
   written where the harness can), with its optional `output`, validated against the step's `output` model; the
   last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
-- **Change**, on a step that discusses first (`Interactive(discusses_first=True)`): the ending the person took, as the next
-  turn's prompt; that turn is the first that may change files.
 - **Pause**: a planning session's run ends at once, as after `idle_stop` (below), with the reason `paused`; any other
   step releases its slot and workspace (the long wait) and waits, and the next message resumes the session on a fresh
   workspace.
@@ -93,7 +92,6 @@ class InteractiveSteps(InteractiveCommitSteps):
     ) -> O | None:
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
-        session.discussing = step.discusses_first and not self.run.input.changes_files
         self._session = session
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
@@ -147,16 +145,12 @@ class InteractiveSteps(InteractiveCommitSteps):
         session.choice = action.choice or session.choice  # its pick runs from its own turn on
         clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
         author = action.author or "person"
-        changes = action.action == SessionActionType.CHANGE
-        said, source = (
-            (action.label or action.text, MessageSource.ENDING) if changes else (action.text, MessageSource.SESSION)
-        )
+        said, source = (action.label, MessageSource.ENDING) if action.label else (action.text, MessageSource.SESSION)
         recorded = self._record_soon(
             session, AuthorType.PERSON, author, said, source, answers=action.answers, files=action.files
         )
         try:
             await self._settle(clock)
-            session.discussing = session.discussing and not changes  # once the last turn's save, read-only, ended
             session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
             session.title_asked = False
             prompt, rules = turn_message(session.notes, with_attached(action.text, action.files), session.instructions)

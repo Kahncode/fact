@@ -15,7 +15,6 @@ from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_gate_chat_task, is_results_chat_task
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,14 +96,7 @@ async def release_for_restart(settings: Settings, session: AsyncSession, found: 
 
 
 def _planning(found: FoundTask) -> FoundTask:
-    """
-    Return the task to run with the project's chat workflow, on a branch of its own; 422 when the project names none.
-
-    A gate's chat task runs the built-in `gate_chat` it names, a results chat's the built-in `results`.
-    """
-    key = found.check.task.key
-    if found.workflow is not None and (is_gate_chat_task(key) or is_results_chat_task(key)):
-        return found
+    """Return the task to run with the project's chat workflow, on a branch of its own; 422 when the project names none."""
     workflow = found.config.workflows.chat
     if workflow is None:
         detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in its .fact/project.yaml"

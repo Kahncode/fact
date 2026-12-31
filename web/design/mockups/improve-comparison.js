@@ -98,7 +98,7 @@
       return halted(state) ? each.replace(/[qr]/g, "") : each;
     };
     const known = (runs, r) => (runs.includes("p") ? cells(partial || state === "Too few runs" ? r.map((v, i) => ([3, 5, 7].includes(i) && v ? FEW : v)) : r) : [muted("—"), muted("—"), muted("—")]);
-    const out = state === LEFT_OUT ? `<span class="cap">Left out: Its run succeeded without reaching the experiment's code, so it measured nothing of a variant.</span>` : "";
+    const out = state === LEFT_OUT ? `<span class="cap">Left out: A run of this task succeeded without reaching the experiment's code, so it measured nothing of a variant.</span>` : "";
     const rows = tasks.flatMap(([title, key, variants], i) => {
       const group = { group: `<span class="row" style="gap:4px 8px"><b>${title}</b>${taskRef(key)}${i === 2 ? out : ""}</span>` };
       return i === 2 && out ? [group] : [group, ...variants.map((r) => { const runs = runsOf(r, i); return [mono(r[0]), I.dots(runs), ...known(runs, r)]; })];
@@ -164,7 +164,7 @@
     if (state === "Error") return errorBox("Could not load the comparison: the API did not answer.");
     return head(state, phone) + result(state, phone) + report(state) + byTask(state, phone) + runs(state, phone);
   }
-  const over = (state) => (state === "Stop asks first" ? dialog("Stop this comparison?", `<p style="margin:0">Its run in progress is stopped, and the 19 others never start. The 7 that ended stay, with their results.</p><p class="cap" style="margin:0;font-size:14px">Comparing again later runs only what is missing.</p>`, btn("Cancel", { icon: "close" }) + btn("Stop comparison", { variant: "destructive", icon: "stop" })) : "");
+  const over = (state) => (state === "Stop asks first" ? dialog("Stop this comparison?", `<p style="margin:0">The run in progress is stopped, and the 19 others never start. The 7 that ended stay, with their results.</p><p class="cap" style="margin:0;font-size:14px">Comparing again later runs only what is missing.</p>`, btn("Cancel", { icon: "close" }) + btn("Stop comparison", { variant: "destructive", icon: "stop" })) : "");
   const more = sheet([{ row: ["stop", "Stop comparison"], danger: true }], "More actions");
 
   screen({

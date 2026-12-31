@@ -66,6 +66,21 @@ test("a quiet project's runners are idle, whatever their heartbeat says, and nee
   expect(within(row).queryByRole("button", { name: "kryopc" })).toBeNull();
 });
 
+test("a runner that could not load the project says so in its chip, and why under its row", async () => {
+  const hold = "could not get the acme project running, trying again shortly: no space left";
+  const broke = { ...STUDIO, serving_state: "failed" as const, hold };
+  serve({ pools: [pool({ connections: [broke], waiting: [] })], calls: [] });
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  const row = await screen.findByRole("listitem", { name: "studio-mac" });
+  expect(within(row).getByText("Failed to load")).toBeInTheDocument();
+  expect(
+    within(row)
+      .getByText(/no space left/)
+      .closest("[data-tone]"),
+  ).toHaveAttribute("data-tone", "error");
+});
+
 test("Pause takes a reason and no end; Resume clears it", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);

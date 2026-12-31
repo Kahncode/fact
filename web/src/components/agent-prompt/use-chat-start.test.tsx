@@ -7,7 +7,7 @@ import { ExperimentsView } from "@/components/improve/experiments-view";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import { NARROW_QUERY } from "@/lib/narrow";
-import { RUN, TASK } from "@/routes/plan.fixtures";
+import { RUN, STARTED, TASK } from "@/routes/plan.fixtures";
 import { chatOver } from "@/test/chat-over";
 import { servePlanStart, serveSessionStart } from "@/test/chat-start";
 import { stubMedia } from "@/test/media";
@@ -44,7 +44,6 @@ function serveTask(fields: Partial<Schemas["TaskDetail"]>) {
 }
 
 function serveGate(chat: Partial<Schemas["GateChat"]>, outputs: Schemas["OutputOut"][] = []) {
-  const sent: string[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ response }) =>
       response(200).json({ ...GATE_CHAT, ...chat }),
@@ -52,12 +51,8 @@ function serveGate(chat: Partial<Schemas["GateChat"]>, outputs: Schemas["OutputO
     http.get("/api/v1/runs/{run_id}", ({ response }) =>
       response(200).json({ ...RUN, id: "c1", status: "finished", outcome: "stopped", outputs }),
     ),
-    http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat", async ({ request, response }) => {
-      sent.push((await request.json()).message);
-      return response(201).json({ ...GATE_CHAT, run_id: "c2", running: true });
-    }),
   );
-  return sent;
+  return servePlanStart();
 }
 
 const chatPath = (key: string) => `/projects/acme/chats/${encodeURIComponent(key)}`;
@@ -127,6 +122,26 @@ test("on a narrow window a gate's Chat opens the chat full screen", async () => 
   await expect.poll(() => router.state.location.pathname).toBe(chatPath(GATE_KEY));
 });
 
+test("Chat on a gate with no chat sends the first message to the gate's chat task", async () => {
+  serveGate({});
+  const to: string[] = [];
+  server.use(
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/plan",
+      async ({ params, request, response }) => {
+        to.push(decodeURIComponent(params.key), (await request.json())?.message ?? "");
+        return response(201).json({ key: GATE_KEY, run: STARTED });
+      },
+    ),
+  );
+  renderWithRouter(gateButton());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
+
+  await expect.poll(chatOver).toBe(chatPath(GATE_KEY));
+  expect(to).toEqual([GATE_KEY, "Help me answer this."]);
+});
+
 test("Chat on a gate whose chat was discarded starts it again, with what the card's field holds", async () => {
   const discarded = { key: "proposal", output_type: "proposal", state: "discarded", data: {} };
   const sent = serveGate({ run_id: "c1" }, [discarded as Schemas["OutputOut"]]);
@@ -141,7 +156,7 @@ test("a start the API refuses says why on the card, and the button works again",
   serveGate({});
   server.use(
     http.untyped.post(
-      "/api/v1/runs/:runId/gates/:gateId/chat",
+      "/api/v1/projects/:project/tasks/:key/plan",
       () => new Response(JSON.stringify({ detail: "The gate is closed" }), { status: 409 }),
     ),
   );

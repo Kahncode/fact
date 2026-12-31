@@ -1021,7 +1021,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare Chat
-         * @description Prepare the person's session of a new planning chat, or of a draft's (`task_key`).
+         * @description Prepare the person's session of a new chat, or of the one on `task_key`.
          */
         post: operations["prepare_chat_api_v1_projects__project__chat_prepare_post"];
         delete?: never;
@@ -1491,7 +1491,9 @@ export interface paths {
         put?: never;
         /**
          * New Session
-         * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
+         * @description Start a chat (New chat, New task): its task, its run and the person's first message.
+         *
+         *     It is about nothing, a thing of the project (`about`) or some results (`results`): 409 when the results have a chat open already.
          */
         post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
         delete?: never;
@@ -1593,31 +1595,7 @@ export interface paths {
          */
         get: operations["read_results_chat_api_v1_projects__project__results_chat_get"];
         put?: never;
-        /**
-         * Message Results Chat
-         * @description Start the subject's chat on the message, or go on with its draft or its open PR (module docstring).
-         */
-        post: operations["message_results_chat_api_v1_projects__project__results_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/results-chat/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard Results Chat
-         * @description End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR.
-         */
-        post: operations["discard_results_chat_api_v1_projects__project__results_chat_discard_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1967,12 +1945,13 @@ export interface paths {
         put?: never;
         /**
          * Plan Task
-         * @description Plan: start the project's chat workflow on the task; 409 while it has a run going.
+         * @description Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going.
          *
          *     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
          *     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
          *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
-         *     conversation and the keys it created as its first context.
+         *     conversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the
+         *     gate is closed) and one on results take a message, never a blank one.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
         delete?: never;
@@ -3006,31 +2985,7 @@ export interface paths {
          */
         get: operations["read_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_get"];
         put?: never;
-        /**
-         * Open Gate Chat
-         * @description Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open.
-         */
-        post: operations["open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Prepare Gate Chat
-         * @description Prepare the person's session of the gate's chat, kept under its task's project; none once it closed.
-         */
-        post: operations["prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5711,20 +5666,6 @@ export interface components {
             /** Task Key */
             task_key: string;
         };
-        /** GateChatIn */
-        GateChatIn: {
-            /** Answers */
-            answers?: components["schemas"]["QuestionAnswer"][];
-            /** Choice */
-            choice?: string | null;
-            /** Files */
-            files?: string[];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
         /**
          * GateDecision
          * @enum {string}
@@ -7831,6 +7772,15 @@ export interface components {
          */
         ResolvedFilter: "false" | "true" | "all";
         /**
+         * ResultsAbout
+         * @description The results a chat that may end in one of their endings is on.
+         */
+        ResultsAbout: {
+            /** Name */
+            name: string;
+            subject: components["schemas"]["ResultsSubject"];
+        };
+        /**
          * ResultsChat
          * @description The chat on a comparison, an experiment or a benchmark task: where it is, and the ending it proposes.
          */
@@ -7856,26 +7806,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * ResultsChatIn
-         * @description The person's message to a subject's chat: it starts one, resumes its draft or goes on with its open PR.
-         */
-        ResultsChatIn: {
-            /** Answers */
-            answers?: components["schemas"]["QuestionAnswer"][];
-            /** Choice */
-            choice?: string | null;
-            /** Files */
-            files?: string[];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-            /** Name */
-            name: string;
-            subject: components["schemas"]["ResultsSubject"];
-        };
         /** ResultsChatPR */
         ResultsChatPR: {
             /** Number */
@@ -7886,15 +7816,6 @@ export interface components {
             state: components["schemas"]["ChangeSetState"];
             /** Url */
             url: string;
-        };
-        /** ResultsChatStarted */
-        ResultsChatStarted: {
-            /** Key */
-            key: string;
-            /** Project */
-            project: string;
-            /** Run Id */
-            run_id: string;
         };
         /**
          * ResultsRun
@@ -8985,6 +8906,7 @@ export interface components {
              * @default
              */
             message: string;
+            results?: components["schemas"]["ResultsAbout"] | null;
         };
         SessionNeed: components["schemas"]["HarnessOption"][];
         /** SessionOut */
@@ -9056,11 +8978,6 @@ export interface components {
             commit_error?: string | null;
             /** Conflict */
             conflict?: string | null;
-            /**
-             * Discussing
-             * @default false
-             */
-            discussing: boolean;
             /**
              * Joins Turn
              * @default false
@@ -9639,11 +9556,6 @@ export interface components {
             name: components["schemas"]["EndingName"];
             /** Runs */
             runs?: number | null;
-            /**
-             * Unconfirmed
-             * @default false
-             */
-            unconfirmed: boolean;
             /** Variants */
             variants?: string[];
         };
@@ -13466,74 +13378,6 @@ export interface operations {
             };
         };
     };
-    message_results_chat_api_v1_projects__project__results_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResultsChatIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResultsChatStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_results_chat_api_v1_projects__project__results_chat_discard_post: {
-        parameters: {
-            query: {
-                key: string;
-            };
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftDiscarded"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     resume_project_api_v1_projects__project__resume_post: {
         parameters: {
             query?: never;
@@ -15801,74 +15645,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GateChat"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    open_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-                gate_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GateChatIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GateChat"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_gate_chat_api_v1_runs__run_id__gates__gate_id__chat_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-                gate_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Prepared"];
                 };
             };
             /** @description Validation Error */

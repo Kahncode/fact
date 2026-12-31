@@ -222,7 +222,7 @@ Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, 
 
 ### Tooltip
 
-`ui/tooltip`. The one tooltip, on hover and focus: the popover surface, the Small style (12 px), at most 288 px wide, no arrow, radius 6 px, `shadow-popover`. With `opensOnTap`, a tap opens it too: why a button is off, on a narrow window, where nothing hovers.
+`ui/tooltip`. The one tooltip, on hover and focus: the popover surface, the Small style (12 px), at most 288 px wide, no arrow, radius 6 px, `shadow-popover`. With `opensOnTap`, a tap opens it too: why a button is off, on a narrow window, where nothing hovers. It opens after a quarter of a second, or after `delay` where it would cover what pointing brings out (the run graph).
 
 `ChartTooltip` is the same surface with a title and series rows (swatch, name, mono value), placed by the chart.
 

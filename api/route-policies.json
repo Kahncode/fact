@@ -565,18 +565,6 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/projects/{project}/results-chat",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/results-chat/discard",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
     "policy": "project(admin, by_project(project))"
@@ -988,18 +976,6 @@
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
     "class": "user",
     "policy": "project(read, by_gate(gate_id, run_id), anonymous)"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
-    "class": "user",
-    "policy": "project(write, by_gate(gate_id, run_id))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare",
-    "class": "user",
-    "policy": "project(write, by_gate(gate_id, run_id))"
   },
   {
     "method": "GET",

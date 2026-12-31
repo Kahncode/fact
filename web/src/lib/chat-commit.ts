@@ -101,7 +101,7 @@ export function commitOf(
   const planned = holdsPlan(chat);
   const changes = chat.fact.length > 0;
   if (!planned && !changes && (chat.answer || chat.ends === "answer")) return undefined;
-  const prAlone = !planned && (changes || chat.ends === "fact_pr");
+  const prAlone = !planned && changes;
   const withPr = planned && changes;
   const writes = commitLabel(chat.proposal, taskKey, chat.spec.length);
   return {

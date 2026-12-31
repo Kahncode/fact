@@ -53,7 +53,7 @@ The Runners section has one card per pool the project declares. Only the project
 
 - its machine id, over its free slots and whether other projects share them; a disconnected one, over when it was last seen;
 - a harness that cannot [sign in](connecting-a-runner.md#the-heartbeat), such as "Codex: missing";
-- its hold, such as "Docker is not running"; Loading the project while its first load runs; why it failed to load or its workers stopped; a runner unseen for 2 minutes shows Disconnected;
+- its state in a word or two: Connected, Loading the project while its first load runs, On hold, Failed to load, Stopped, or Disconnected when unseen for 2 minutes. Under the row, the whole reason of a hold (such as "Docker is not available on this runner"), a failed load or a stop;
 - the runs it holds, each a link;
 - **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call;
 - a chevron that opens the rest: its name, how it runs the pool (Docker or Local), how each harness signs in, its fact version and when it was last seen.

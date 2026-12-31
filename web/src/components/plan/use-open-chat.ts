@@ -15,17 +15,16 @@ export function useOpenChat(
   const proposal = asProposal(output);
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
   const { about } = source;
-  const ends = source.ends(live);
   return {
     about,
-    ends,
+    ends: source.ends,
     proposal,
     written,
     ...splitChanges(latestChanges(run), proposal, written),
     answer:
       proposal?.answer != null ||
       proposal?.gate_answer != null ||
-      (about.subject === "results" && about.results.offer != null && ends === "answer"),
+      (about.subject === "results" && about.results.offer != null),
     asks: asked.length > 0,
     prTitle: prTitleOf(output),
   };

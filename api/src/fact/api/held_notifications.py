@@ -61,7 +61,7 @@ def held_body(row: MirroredTask, due: Due | None = None) -> str:
     if distrust is None:
         return BODY
     return (
-        f"fact will not run it: {describe(distrust)}. A maintainer reads its title and body, then applies "
+        f"fact will not run this task: {describe(distrust)}. A maintainer reads its title and body, then applies "
         f"`{READY_LABEL}` again or edits the text on GitHub, then chooses Done."
     )
 

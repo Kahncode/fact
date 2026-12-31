@@ -9,6 +9,9 @@ import {
   serve,
   TRY_LIVE,
 } from "@/components/results-chat/results-chat.fixtures";
+import { VIEWER_HINT } from "@/lib/access";
+import { STARTED } from "@/routes/plan.fixtures";
+import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results): only the person's click takes an ending.
@@ -55,15 +58,22 @@ test("a number of runs that changed since is refused, saying so, and read again"
   server.use(
     http.untyped.post("/api/v1/runs/:run/ending/start", () => {
       serve({ offer: { ...RUN_MORE, label: "Run more: 8 runs", runs: 8 } });
-      return Response.json({ detail: "It would start 8 runs now, not 12" }, { status: 409 });
+      return Response.json({ detail: "This would start 8 runs now, not 12" }, { status: 409 });
     }),
   );
   openChat();
 
   const more = await ready(/^Run more: 12 runs$/);
   fireEvent.click(more);
-  expect(await screen.findByRole("alert")).toHaveTextContent("It would start 8 runs now, not 12");
+  expect(await screen.findByRole("alert")).toHaveTextContent("This would start 8 runs now, not 12");
   expect(await button(/^Run more: 8 runs$/)).toBeInTheDocument();
+});
+
+test("a viewer takes no ending", async () => {
+  serve({ offer: TRY_LIVE });
+  openChat("read");
+
+  await expectReadOnly(await button(/^Try on live runs$/), VIEWER_HINT);
 });
 
 test("a member's Try on live runs goes on in the same chat", async () => {
@@ -79,11 +89,12 @@ test("a member's Try on live runs goes on in the same chat", async () => {
 
 test("once it changes .fact/, the chat shows the diff and ends with Open PR", async () => {
   serve(
-    { taken: { name: "try_live", variants: ["sonnet"], by: "Ada", unconfirmed: false } },
-    { discussing: false, check_passed: true, can_commit: true },
+    { taken: { name: "try_live", variants: ["sonnet"], by: "Ada" } },
+    { check_passed: true, can_commit: true },
     [said({ source: "ending", body: "Try on live runs" })],
+    { changed: true },
   );
-  openChat();
+  openChat("write");
 
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
@@ -94,7 +105,7 @@ test("once it changes .fact/, the chat shows the diff and ends with Open PR", as
 });
 
 test("Run more ends the chat with a row that links its comparison", async () => {
-  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada", unconfirmed: false };
+  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada" };
   serve({ state: "ended", taken: { ...taken, runs: 12, comparison: 13 } }, {}, [
     said({ source: "ending", body: "Queued 12 runs" }),
   ]);
@@ -114,9 +125,14 @@ test("a follow-up once its PR merged opens the subject's next chat", async () =>
   const pr = { repo: "acme/home", number: 7, url: "https://github.com/acme/home/pull/7" };
   serve({ state: "ended", pr: { ...pr, state: "merged" } });
   const next = KEY.replace(/1$/, "2");
+  const sent: unknown[] = [];
   server.use(
-    http.post("/api/v1/projects/{project}/results-chat", ({ response }) =>
-      response(201).json({ key: next, run_id: "r2", project: "acme" }),
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/plan",
+      async ({ params, request, response }) => {
+        sent.push({ to: decodeURIComponent(params.key), message: (await request.json())?.message });
+        return response(201).json({ key: next, run: { ...STARTED, run_id: "r2" } });
+      },
     ),
   );
   const { router } = openChat();
@@ -128,4 +144,36 @@ test("a follow-up once its PR merged opens the subject's next chat", async () =>
   await waitFor(() => {
     expect(decodeURIComponent(router.state.location.pathname)).toBe(`/projects/acme/chats/${next}`);
   });
+  expect(sent).toEqual([{ to: KEY, message: "And for opus?" }]);
+});
+
+test("a .fact/ change is committed before the ending proposed with it is taken", async () => {
+  serve({ offer: RUN_MORE }, { check_passed: true, can_commit: true }, [], { changed: true });
+  openChat("write");
+
+  await ready(/^Open PR$/);
+  expect(screen.queryByRole("button", { name: /^Run more/ })).toBeNull();
+});
+
+test("a chat that ended by committing a plan alone is committed, and takes a follow-up", async () => {
+  serve({ state: "ended" }, {}, [], { outcome: "succeeded" });
+  openChat("write");
+
+  expect(await screen.findByPlaceholderText("Ask for a follow-up…")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Committed");
+});
+
+test("an ended chat of fact's former results workflow still opens", async () => {
+  const old = { workflow_type: "results", outcome: "succeeded" } as const;
+  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada" };
+  serve(
+    { state: "ended", taken },
+    {},
+    [said({ author_type: "agent", body: "Three runs each." })],
+    old,
+  );
+  openChat();
+
+  expect(await screen.findByText("Three runs each.")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Answered");
 });

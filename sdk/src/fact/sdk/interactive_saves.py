@@ -99,11 +99,10 @@ class InteractiveSaveSteps(InteractiveRecords):
         return outside
 
     def _check_due(self, session: Session, since: dict[str, str], *, undone: bool) -> bool:
-        """Whether the turn's check runs: not in a discussion, nor when what it checks is as it last was."""
+        """Whether the turn's check runs: not when what it checks is as it last was."""
         if session.step.chat_paths:
             return note_change(session, self.run.checkpoints.fact_tree, undone=undone)
-        unchanged = session.check_passed is not None and self._unchanged(session.step.writes, since)
-        return not unchanged and not session.discussing
+        return session.check_passed is None or not self._unchanged(session.step.writes, since)
 
     def _unchanged(self, writes: bool, since: dict[str, str]) -> bool:  # noqa: FBT001 - the step's `writes`
         """
@@ -141,14 +140,6 @@ class InteractiveSaveSteps(InteractiveRecords):
     async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
         """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""
         listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
-        if session.discussing:
-            note = (
-                f"Your turn changed files, so its changes were undone and nothing was pushed: {listed}. This chat is still "
-                "a discussion: change nothing until fact tells you the person took an ending that does."
-            )
-            session.notes.append(note)
-            await self._message(session, AuthorType.FACT, "fact", note)
-            return
         paths = allowed(self.run.input, session)
         note = (
             f"Your turn changed paths outside {paths}, so its changes were undone and nothing was pushed: {listed}. "

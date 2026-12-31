@@ -16,7 +16,7 @@ missing a migration the running version has (its code cannot read that database:
 the newer version). When the API cannot say what it runs, the last two are not checked: the pre-deploy migration still
 fails on a database newer than the code, and the version running stays.
 
-`--chosen` says the commit was not named by a person but chosen by `scripts/deploy_choice.py` before this job held the
+`--chosen` says the commit was not named by a person but chosen by `scripts/deploy_choice.py` or `scripts/deploy_cron.py` before this job held the
 deploys' concurrency group: once it holds it, a commit the API runs, or one before the commit it runs, is not deployed,
 as another deploy went further meanwhile, and nothing is done (its emails were that deploy's).
 
@@ -103,7 +103,7 @@ def main(args: list[str]) -> int:
     parser.add_argument("sha", help="a commit of `main`, at least 7 characters")
     parser.add_argument("--environment", choices=railway_config.VERSION_URLS, default="production")
     parser.add_argument("--allow-api-compat-change", action="store_true")
-    parser.add_argument("--chosen", action="store_true", help="chosen by deploy_choice.py: never go back")
+    parser.add_argument("--chosen", action="store_true", help="chosen by a script: never go back")
     options = parser.parse_args(args)
     history = git("rev-list", "--first-parent", "origin/main").split()
     commit = on_main(options.sha.strip().lower(), history)

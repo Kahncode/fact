@@ -11,8 +11,8 @@ type Move = Schemas["StageMove"];
 
 /**
  * `next` along the main path, `stem` from a stage to a node hanging under it, `jump` a move ahead over
- * stages of the main path, `loop` a failed stage's way back, `back` any other move to an earlier stage, or to or from one
- * the manifest does not list.
+ * stages of the main path, `loop` a failed stage's way back, `back` any other move to an earlier stage or to the one a
+ * node hangs under, or to or from one the manifest does not list.
  */
 export type EdgeRoute = "next" | "stem" | "jump" | "loop" | "back";
 
@@ -25,10 +25,6 @@ export interface GraphEdge {
   route: EdgeRoute;
   /** How many times the run went along it; 0 without a run. */
   count: number;
-  /** A move back: the nodes that ran again because of it. */
-  again: string[];
-  /** A stem: the run came back up it, to the stage the node hangs under. */
-  returned?: boolean;
 }
 
 /** The main-path stage each alternative path hangs under. */
@@ -48,23 +44,6 @@ function placeAlong(shape: GraphShape, nodes: readonly GraphNode[]): Along {
     const at = shape.main.indexOf(hosts.get(id) ?? id);
     return at < 0 ? undefined : at;
   };
-}
-
-/** The nodes that ran after each move `source->target`, until the run was back where it left from or went back again. */
-function ranAgain(move: Move, along: Along, ran: readonly string[]): string[] {
-  const left = along(move.source);
-  const again = new Set<string>();
-  ran.forEach((node, at) => {
-    if (node !== move.source || ran[at + 1] !== move.target) return;
-    let before = -1;
-    for (const later of ran.slice(at + 1)) {
-      const place = along(later);
-      if (place === undefined || place < before || (left !== undefined && place > left)) return;
-      again.add(later);
-      before = place;
-    }
-  });
-  return [...again];
 }
 
 /** Every move between two nodes, in the order first made, with how many times. */
@@ -102,7 +81,6 @@ function fixedEdges(shape: GraphShape, nodes: readonly GraphNode[]) {
     target,
     route,
     count,
-    again: [],
   });
   const next = shape.main
     .slice(1)
@@ -129,35 +107,23 @@ export function edgesOf(
       .filter(({ source, target }) => !boxed.has(source) && !boxed.has(target))
       .map(({ source, target }): GraphEdge => {
         const id = `${source}->${target}`;
-        const [start, end] = [along(source), along(target)];
-        const again =
-          start === undefined || end === undefined ? [] : shape.main.slice(end, start + 1);
-        return { id, source, target, route: backRoute(id), count: 0, again };
+        return { id, source, target, route: backRoute(id), count: 0 };
       });
     return [...next, ...stems, ...back];
   }
   // a run that asked goes on from the stage that asked
   const asking = new Set(nodes.filter((node) => boxed.has(node.stage)).map((node) => node.id));
   const ran = from.ran.filter((id) => !asking.has(id));
-  const stemOf = new Map(stems.map((stem) => [stem.target, stem]));
+  const hanging = new Set(stems.map((stem) => stem.target));
   const others: GraphEdge[] = [];
   for (const { source, target, count } of countMoves(ran)) {
-    if (stemOf.has(target)) continue; // its stem is the way to it
-    const stem = stemOf.get(source);
-    if (stem?.source === target) {
-      stem.returned = true;
-      continue;
-    }
+    if (hanging.has(target)) continue; // its stem is the way to it
     const id = `${source}->${target}`;
     const [start, end] = [along(source), along(target)];
     const ahead = start !== undefined && end !== undefined && end > start;
     const straight = ahead && end === start + 1 ? next[start] : undefined;
     if (straight) straight.count += count;
-    else if (ahead) others.push({ id, source, target, route: "jump", count, again: [] });
-    else {
-      const again = ranAgain({ source, target }, along, ran);
-      others.push({ id, source, target, route: backRoute(id), count, again });
-    }
+    else others.push({ id, source, target, route: ahead ? "jump" : backRoute(id), count });
   }
   return [...next, ...stems, ...others];
 }

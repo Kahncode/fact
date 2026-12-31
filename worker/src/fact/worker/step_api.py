@@ -25,8 +25,9 @@ from fact.core.logging import get_logger
 from fact.core.secrets import SecretsError
 from fact.core.served_models import ServedModel
 from fact.core.text_artifacts import compress_file, is_text, stored_text
-from fact.core.types import StepResult, Usage
+from fact.core.types import StepResult
 from fact.worker import presigned
+from fact.worker.step_row import recorded_outputs, usage_fields
 
 if TYPE_CHECKING:
     from fact.worker.reporting import StepReporter
@@ -40,20 +41,6 @@ RUNTIME_MAX_CHARS = 100  # `steps.harness_version` and `steps.served_model`
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-def _usage_fields(usage: Usage) -> dict[str, Any]:
-    """Return the step's usage as its harness or its script reported it; an unknown cost is sent as an explicit null, never 0."""
-    return {
-        "tokens_in": usage.tokens_in,
-        "tokens_out": usage.tokens_out,
-        "cache_read_tokens": usage.cache_read_tokens,
-        "cache_write_tokens": usage.cache_write_tokens,
-        "cost_usd": None if usage.cost_usd is None else str(usage.cost_usd),
-        "usage_partial": usage.partial,
-        "turns": usage.turns,
-        "peak_context_tokens": usage.peak_context_tokens,
-    }
 
 
 @dataclass
@@ -146,8 +133,8 @@ class StepApi:
             "outcome": result.outcome,
             "started_at": started.isoformat(),
             "ended_at": _now().isoformat(),
-            **_usage_fields(result.usage),
-            "outputs": result.outputs,
+            **usage_fields(result.usage),
+            "outputs": recorded_outputs(result),
             **runtime.fields(),
         }
         if log_ref is not None:

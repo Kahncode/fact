@@ -26,7 +26,7 @@ export function FirstMessage({ source }: { source: ChatSource }) {
   const commit = commitOf(
     {
       about: source.about,
-      ends: source.ends(undefined),
+      ends: source.ends,
       proposal: undefined,
       written: undefined,
       spec: [],

@@ -37,13 +37,13 @@ function runs(count: number): string {
 function stops(comparison: ComparisonRow, running: number | undefined): string {
   const left = comparison.runs - comparison.runs_ended;
   if (comparison.state === "waiting")
-    return `Its ${String(left)} ${runs(left)} left never ${left === 1 ? "starts" : "start"}.`;
-  if (running === undefined) return "Its runs in progress are stopped, and the others never start.";
+    return `The ${String(left)} ${runs(left)} left never ${left === 1 ? "starts" : "start"}.`;
+  if (running === undefined) return "The runs in progress are stopped, and the others never start.";
   const others = left - running;
   const going =
     running === 1
-      ? "Its run in progress is stopped"
-      : `Its ${String(running)} runs in progress are stopped`;
+      ? "The run in progress is stopped"
+      : `The ${String(running)} runs in progress are stopped`;
   if (others <= 0) return `${going}.`;
   return `${going}, and the ${others === 1 ? "other never starts" : `${String(others)} others never start`}.`;
 }

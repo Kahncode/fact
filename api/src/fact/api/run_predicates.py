@@ -19,7 +19,7 @@ expression (`docs/spec/ui-insights.md`, Insights navigation, drill-down and numb
 - A failed run (`failed` or `needs_human`) failed at the stage of its last step that ended any way but `passed`, else
   at its last step.
 - A run's attempts at a stage are its step rows of that stage; it reached the stage with one or more.
-- A project's runs are its own (`counts_for`), fact's built-in workflows' (an analysis, a gate's chat)
+- A project's runs are its own (`counts_for`), fact's built-in workflows' (an analysis)
   included, which its overview counts, cost included.
 - A run merged in a window when a change set of its was recorded `merged` in it (the output row's `updated_at`, as
   change sets merged per day counts it, `fact.api.insight_merges`); a person acted on it before the merge when someone

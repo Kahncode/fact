@@ -22,7 +22,6 @@ from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.results_endings import ENDING_KEY
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, PROPOSAL_KEY, TASKS_KEY
-from fact.core.tasks import opens_own_pr
 from fastapi import HTTPException, status
 from sqlalchemy import Row, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,7 +105,7 @@ async def _ends(session: AsyncSession, runs: list[str]) -> dict[str, list[EndOut
     """
     Return, by chat, the outputs of its task's session runs that say how it ended, the newest first.
 
-    Every session run's, as the PR of a chat on results is an earlier run's when a message was sent on it. A proposal's data is
+    Every session run's, as the ending taken on a chat on results is an earlier run's when a message was sent since. A proposal's data is
     not read: only its state counts.
     """
     if not runs:
@@ -145,11 +144,8 @@ def _committed(mine: dict[str, EndOutput]) -> tuple[ChatOutcome, int | None]:
 
 def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, int | None]:
     """Return how the chat ended and how many tasks its plan wrote (`docs/spec/chat-history.md`, The list)."""
-    if opens_own_pr(row.key):
-        if any(output.key == ENDING_KEY and output.data.get("runs") for output in outputs):
-            return "runs_started", None
-        change_set = next((output.state for output in outputs if output.key == CHANGE_SET_KEY), None)
-        return PR_OUTCOMES.get(change_set or "", "closed"), None
+    if any(output.key == ENDING_KEY and output.data.get("runs") for output in outputs):
+        return "runs_started", None
     mine = {output.key: output for output in outputs if output.run_id == row.id}
     if row.outcome == RunOutcome.SUCCEEDED:
         return _committed(mine)

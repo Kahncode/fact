@@ -17,14 +17,13 @@ Everything a person does goes through one update, `send_message`, with the actio
 
 | Action | Any step | Planning session | What it does |
 | --- | --- | --- | --- |
-| `send` | yes | yes | a message: the agent's next turn answers it |
+| `send` | yes | yes | a message: the agent's next turn answers it. One a button made (an ending of a [chat on results](gate-and-results-chats.md#a-chat-on-results)) carries its `label`, which the conversation shows in place of its text (source `ending`); it is refused, never queued, while a turn runs |
 | `cancel` | yes | yes | drops the queued message |
 | `edit` | yes | yes | replaces the current output with the person's, validated against the model |
 | `pause` | yes | yes | stops now instead of waiting to go idle (below) |
 | `apply` | yes | no | runs the workflow's callable on the current output; repeatable |
 | `finish` | yes | no | ends the step |
 | `commit` | no | yes | lands and writes the plan, then ends the step |
-| `change` | while it [discusses first](#a-discussion-first) | the same | the person took an ending that changes files: the agent's next turn does it |
 
 One action runs at a time. While a turn, an apply or a commit runs, every action is refused with the reason, except two: a message during a turn, which is queued (or joins the first turn, below), and Cancel, which drops the queued one. While only the last turn's save runs (below), the session waits for the person: a message and an edit are taken, and Commit, Pause, Apply and Finish are refused, saying they wait for the save.
 
@@ -96,14 +95,6 @@ A check that failed is the agent's to fix. Its output goes into the agent's note
 
 A check whose `env` names a secret the machine lacks did not fail: the agent cannot fix the machine, so no fix turn starts. The pool is paused ([runner configuration errors](runner-pools.md#runner-configuration-errors)), a `fact` message tells the person what is missing, and the check counts as not run, so nothing can be committed yet. In a chat, which never waits for a machine, the check runs after the next turn; any other run waits for a machine and runs it again there.
 
-### A discussion first
-
-`Interactive(discusses_first=True)` starts as a discussion and may end as one, as a [chat on results](builtin-workflows.md#a-chat-on-results) does. While `discussing` is on the session's status, a turn may change no file at all: one that did is undone, pushes nothing and is told. No check runs and a commit is refused.
-
-The `change` action ends the discussion. Its `text` is the agent's next prompt and its `label` is what the conversation shows, a message of source `ending`. The last turn's save ends first, still read-only. From then on the step's `paths`, `check` and commit hold as above. It is taken once.
-
-A run that resumes a chat already changing files gets `RunInput.changes_files` and never discusses.
-
 ### The save after a turn
 
 The save is the turn's checkpoint, then what it found (paths outside the limit, a merge conflict), then the check, then the turn's timings, in a task of the workflow (`fact.sdk.interactive_saves`) started once the reply is in. The session's status says `saving` meanwhile, its state `waiting`, and `can_commit` is off.
@@ -156,7 +147,7 @@ The worker reports each version's choices with its repositories, and what each n
 
 ## One of several harnesses
 
-A chat without `choices` may run on `first_usable([...])`, as fact's built-in chats do: Opus, else Astra (`sdk/src/fact/sdk/interactive_harness.py`). The project check wants `resume` of each harness listed, and refuses a function there.
+A chat without `choices` may run on `first_usable([...])`, such as Opus, else Astra (`sdk/src/fact/sdk/interactive_harness.py`). The project check wants `resume` of each harness listed, and refuses a function there.
 
 The machine is asked before each turn, the harness that ran the session first, so the chat stays on it while its machine has it. The draft's saved session names it (`SavedSession.harness`), for the next run and for a prepared session.
 
@@ -173,7 +164,7 @@ The long wait first pushes what the session left uncommitted as a `wip:` commit,
 
 ## Drafts
 
-A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([built-in workflows](builtin-workflows.md#how-it-ends)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([a gate's chat](gate-and-results-chats.md#how-a-gates-chat-ends)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
 
 A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
 
@@ -187,7 +178,7 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's [confirmed](projects.md#a-repository-is-confirmed-once) repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, a chat's on results its own task's branch (`fact.core.tasks.draft_branch`). A planning draft's [spec branch](planning.md#a-fact-change), left by a commit that did not finish, goes too, and its open PR refuses the discard as the work branch's does. The task's branch is never touched.
+3. It deletes the work branch in each of those repositories, through the App: the chat's own `fact/plan/<...>` (`fact.core.tasks.planning_branch`). Its [spec branch](planning.md#a-fact-change), left by a commit that did not finish, goes too, and its open PR refuses the discard as the work branch's does. The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
@@ -206,13 +197,13 @@ A person's name there is their GitHub login, `factory admin` for someone without
 
 ## Commands
 
-The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of a planning chat shows as its menu, before the chat's first message too. A gate's chat and a chat on results run at the workspace root, where the repository's skills do not load, so they have no menu.
+The harness reports the commands a message can start with (`commands` event). The worker keeps the last list of a session that ran in the home's clone, per repository and harness, through `PUT /runs/{id}/reported-commands`: a row of `reported_commands`, replaced at each report, shared by every project registering the repository. `GET /projects/{project}/commands` reads the home's (`harness=`, else the latest reported), which the composer of every chat shows as its menu, before the chat's first message too.
 
 ## Routes
 
 Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, `files` with either or alone, and the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
-`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it still discusses (`discussing`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
+`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 
 ## Turn timings
 
@@ -236,11 +227,11 @@ A turn's agent step reads the harness's events every 100 ms and pushes them to t
 
 ## Prepared sessions
 
-A chat's first turn would wait for its workspace, its container and its agent's start. So the API is asked to prepare them before the first message. A new chat, a draft or a chat not started asks at the composer's first keystroke: `POST /projects/{project}/chat/prepare` (`write`, `task_key` for a task's) or `POST /runs/{run_id}/gates/{gate_id}/chat/prepare` (those who may answer the gate), which creates the gate's chat task when it has none. A chat a button starts asks nothing: the click sends its first message. A chat on results is never prepared. The page asks once and shows nothing of the answer (`web/src/api/prepare-queries.ts`).
+A chat's first turn would wait for its workspace, its container and its agent's start. So the API is asked to prepare them before the first message. A new chat, a draft or a chat not started asks at the composer's first keystroke: `POST /projects/{project}/chat/prepare` (`write`; `task_key` for a task's, or for a gate's, whose chat task it creates when it has none). A chat a button starts asks nothing: the click sends its first message. A new chat on results is not prepared, since a button starts it. The page asks once and shows nothing of the answer (`web/src/api/prepare-queries.ts`).
 
-The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project; a gate's chat under the gated run's project, `workflow` `gate_chat`) and starts the framework workflow `fact.prepare_session` on the run's workflow queue, as for a hook. Asking again for the same chat within 5 minutes keeps the row and its session; asking for another chat replaces it, and the replaced session's workflow removes its workspace once its time is up, as for one nobody took. It prepares nothing, and says so, when the pool the chat would start on is `github`, paused or full, when the chat's run is open, or when the workflow cannot start; the first message then prepares its own, as before.
+The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a run id, records it in `prepared_sessions` (one row per person and project; a gate's chat under the gated run's project) and starts the framework workflow `fact.prepare_session` on the run's workflow queue, as for a hook. Asking again for the same chat within 5 minutes keeps the row and its session; asking for another chat replaces it, and the replaced session's workflow removes its workspace once its time is up, as for one nobody took. It prepares nothing, and says so, when the pool the chat would start on is `github`, paused or full, when the chat's run is open, or when the workflow cannot start; the first message then prepares its own, as before.
 
-`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, such as planning or a gate's chat) whose folder goes in the pool's shared sandbox.
+`fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, such as the project's `chat`) whose folder goes in the pool's shared sandbox.
 
 1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a task's, or a gate's chat's, on the work branch its run takes.
 2. For a draft, `restore_session` puts its saved agent session back, unless another harness than the one the chat would start on ran it: a step on [several harnesses](#one-of-several-harnesses) asks the machine which it can use, the draft's own first.
@@ -253,7 +244,7 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run that is open or started is a session run, a chat of the project's, a gate's chat or a chat on results, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. A chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes, whatever its plan did to its task. So does a chat on results that opened one, while its task is open; one whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([built-in workflows](builtin-workflows.md#a-gates-chat)).
+A chat is a task whose last run that is open or started is a session run, whatever it is about, and which is not settled. It is settled once that run succeeded, its draft was discarded, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. A chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes, whatever its plan did to its task. A chat on results whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([a gate's chat](gate-and-results-chats.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. A gate's chat counts for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names. `edit`, the AI edit tag, is no workflow of its own: it is a chat whose stored proposal opens a `.fact/` PR and writes nothing else, whatever button opened it.
 
@@ -261,11 +252,11 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 
 | State | When |
 | --- | --- |
-| `in_review` | its run opened its PR, still open: a chat's on results, or the `.fact/` PR of any other chat |
+| `in_review` | its run opened its `.fact/` PR, still open |
 | `draft` | the run ended, however it ended |
 | `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
 | `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
-| `opening_pr` | the same, when the commit opens a PR and writes nothing else: one on results, or a session whose proposal holds its `fact_pr` alone |
+| `opening_pr` | the same, when the commit opens a PR and writes nothing else: the session's proposal holds its `fact_pr` alone |
 | `saving_draft` | the session is `stopping` |
 | `ready_to_commit` | the session waits and may commit now |
 | `ready_for_pr` | the same, when the commit opens a PR and writes nothing else |

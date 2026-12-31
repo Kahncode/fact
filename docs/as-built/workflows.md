@@ -25,10 +25,9 @@ Class attributes set how the run works:
 - `harness`: the harness of every agent step that names none ([agent-sessions.md](agent-sessions.md)).
 - `sandbox`: a folder of the home's `.fact/sandboxes/`, or `stock`, fact's stock image. None means the project's `default_sandbox`, else the stock image.
 - `sandbox_args`: extra `docker run` arguments. They come last, after fact's hardening and the runner's own; a runner refuses those that weaken the isolation unless its pool's owner allows them, and `fact.sdk.check` reports them ([sandboxes.md](sandboxes.md)).
-- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (planning, a gate's chat, a chat on results).
+- `light_workspace`: no `setup`, nothing of the repositories executed, started and resumed past the pool's cap (the project's chats).
 - `fact_docs`: fact's [docs for agents](../spec/site.md#docs) as files in the workspace's `fact-docs/`, beside the clones, each time one is prepared (`write_fact_docs`). The stock `chat` has it: its agent reads the SDK reference and the authoring rules only when it changes `.fact/`.
 - `planning`: the run's branch lands only through its commit ([planning.md](planning.md)).
-- `notify_end`: False, the run's end sends no notification and reports nothing to its task. A gate's chat, which ends with its gate ([builtin-workflows.md](builtin-workflows.md#a-gates-chat)).
 
 The workflow file `.fact/workflows/<name>.yaml` may replace a stage's `prompt` and `max_fixes`, and nothing else ([configuration.md](configuration.md)).
 
@@ -208,6 +207,8 @@ Every activity has an `ActivitySpec` (`core/src/fact/core/activity_specs.py`): i
 - **External**: an effect outside the run. A dry run never calls such an activity and gets a stub result.
 
 Payloads hold artifact references, never logs, transcripts or diffs. A step's summary is at most 2048 bytes and its outputs 64 KiB.
+
+A step that ends `failed_error` with a summary has it on its row as `outputs.error`, unless its outputs already name one (`recorded_outputs`, `worker/src/fact/worker/step_row.py`). This covers a step whose activity raised, which has no other outputs. It is added to what the API is sent alone, not to the result the workflow gets. So when the workflow writes the row's outputs again (what a checkpoint changed, a refused path), the API keeps the `error` already there (`keep_error`, `api/src/fact/api/step_writes.py`). An agent step's outputs that hold that `error` alone are not its answer: its Output tab shows the session's last message with the error, and a scorer gets no answer.
 
 `untrusted_block` wraps text from a source fact does not trust, with every delimiter inside it escaped, and cuts the text to fit.
 

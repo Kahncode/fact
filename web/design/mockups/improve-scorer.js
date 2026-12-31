@@ -41,7 +41,8 @@
   /** The page's title while no scorer is there to head it: the name in its address. */
   const pageTitle = (phone) => (phone ? C.phoneTitle("code_qualty") : pageHead("code_qualty", "", ""));
   /** Its task is held after three failed scoring runs: the same card as the Inbox's and the task's page. */
-  const held = (phone) => INBOX.cards.heldByRun({ phone, reason: "The last 3 runs failed in a row." });
+  const ERROR = "RuntimeError: docker run failed: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?";
+  const held = (phone) => INBOX.cards.heldByRun({ phone, reason: "The last 3 runs failed in a row.", error: ERROR });
   /** Only benchmark runs were scored: the chart counts live runs alone. */
   const noLive = card(`<section class="fx-chart" style="gap:4px"><span class="fx-label">Code quality, median of each week's live runs</span>${empty("clock", "No live run scored in 90 days", "Only live runs count here.", "small")}</section>`);
   const picker = btn("Checks fixes", { after: "picker", size: "sm", aria: "Score shown" });
@@ -65,7 +66,7 @@
     area: "Improve",
     name: "Improve: a scorer",
     tab: "Improve",
-    note: "One of the scorer's scores over the last 90 days and the runs it scored, with the judge's reason where it gave one. While its task is held, after three failed scoring runs, the card that releases it comes first. Nothing is coloured good or bad: fact does not know which way a score is better.",
+    note: "One of the scorer's scores over the last 90 days and the runs it scored, with the judge's reason where it gave one. While its task is held, after three failed scoring runs, the card that releases it comes first, saying what the last run failed on. Nothing is coloured good or bad: fact does not know which way a score is better.",
     states: STATES,
     desktop: (state) => {
       const sub = state === "No such scorer" ? "code_qualty" : state === "Several scores" || state === "Score picker open" ? "rework" : "code_quality";

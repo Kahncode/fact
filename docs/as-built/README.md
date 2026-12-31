@@ -53,7 +53,7 @@ The worker process and the agent are separate: a runner starts commands and agen
 
 Locally, `fact dev` starts all of it on one machine ([Local Process Model](#local-process-model)).
 
-Hosted, the control plane is Railway services: `api`, `foreman` (the always-on service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+Hosted, the control plane is Railway services: `api`, `foreman` (the always-on service), `temporal` with its Postgres, `temporal-ui`, `cloudflared` and `deploy-cron`, which starts the hourly deploy. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
 Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
 
@@ -80,7 +80,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Built-in workflows | `builtin/.fact/` | The analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
+| Built-in workflows | `builtin/.fact/` | The analysis of an experiment or a comparison, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.local.yaml`, `fact.production.yaml` | The defaults, one machine's own (git-ignored) and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
@@ -218,6 +218,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Chats that change `.fact/`](fact-chats.md): AI edit, going on with an open PR, and the commit that only opens one.
 - [Chat history](chat-history.md): the chats that ended, and their search.
 - [Planning](planning.md): planning runs, proposals and landing a plan.
+- [Chats on a gate and on results](gate-and-results-chats.md): their tasks, first context, endings and end.
 - [Pushes](pushes.md): checkpoints, pushing, path limits.
 - [Change sets](change-sets.md): describing, opening, classifying and merging pull requests.
 - [CI and review](ci-and-review.md): waiting for checks and for people.
@@ -245,4 +246,4 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web pages](web-pages.md): what each page shows and reads.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
-- [Built-in workflows](builtin-workflows.md): `analyze`, `gate_chat` and `results`, the project's own runs on its runner.
+- [Built-in workflows](builtin-workflows.md): `analyze`, the project's own runs on its runner.

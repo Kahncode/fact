@@ -74,6 +74,6 @@ export function waitsOnNeed(run: Schemas["RunDetail"], step: Schemas["StepOut"])
 }
 
 /** The attempt a run failed at: its last finished step that did not pass. */
-export function failedStep(run: Schemas["RunDetail"] | undefined): string | undefined {
-  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed")?.id;
+export function failedStep(run: Pick<Schemas["RunDetail"], "steps"> | undefined) {
+  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed");
 }

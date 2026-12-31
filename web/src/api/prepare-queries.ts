@@ -10,21 +10,16 @@ import { api } from "@/api/client";
 // a failure is ignored: the message then prepares its own session, as without it. Asking for another chat replaces the
 // person's prepared session in that project.
 
-/** What to prepare: a chat (new, or a task's `taskKey`) or a gate's chat. */
-export type PrepareTarget =
-  { chat: "plan"; taskKey?: string | undefined } | { chat: "gate"; runId: string; gateId: string };
+/** What to prepare: a new chat, or the one of task `taskKey`, a gate's or one on results too. */
+export interface PrepareTarget {
+  taskKey?: string | undefined;
+}
 
-async function prepare(project: string, target: PrepareTarget): Promise<void> {
-  const path = { params: { path: { project } } };
-  if (target.chat === "gate")
-    await api.POST("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", {
-      params: { path: { run_id: target.runId, gate_id: target.gateId } },
-    });
-  else
-    await api.POST("/api/v1/projects/{project}/chat/prepare", {
-      ...path,
-      body: { task_key: target.taskKey ?? null },
-    });
+async function prepare(project: string, { taskKey }: PrepareTarget): Promise<void> {
+  await api.POST("/api/v1/projects/{project}/chat/prepare", {
+    params: { path: { project } },
+    body: { task_key: taskKey ?? null },
+  });
 }
 
 function usePrepare(project: string, target: PrepareTarget | undefined) {

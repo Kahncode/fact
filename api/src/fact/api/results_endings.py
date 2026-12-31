@@ -19,7 +19,6 @@ from fact.api.comparison_asks import Asked, asked, preview
 from fact.api.comparison_schemas import ComparisonAsk
 from fact.api.results_chat_schemas import EndingOffer
 from fact.api.results_chats import comparison_of
-from fact.api.results_offer import offered
 from fact.core.benchmarks import BenchmarkPoint
 from fact.core.comparisons import ComparisonTask
 from fact.core.experiments import DEFAULT_VARIANT, ExperimentConfig
@@ -81,14 +80,13 @@ async def work_out(
             _refuse(f"A chat on this {chat.subject} has no such ending.")
         config = await benchmark_config(settings, session, project)
         if changes:
-            return await _change(settings, session, project, chat, ending, config, offer)
+            return await _change(session, project, chat, ending, config, offer)
         return await _runs(session, project, chat, ending, config, offer)
     except HTTPException as exc:
         return Worked(offer.model_copy(update={"refused": str(exc.detail)}))
 
 
 async def _change(  # noqa: PLR0913, PLR0917 - the ending and where it is read
-    settings: Settings,
     session: AsyncSession,
     project: Project,
     chat: ResultsChatKey,
@@ -105,7 +103,6 @@ async def _change(  # noqa: PLR0913, PLR0917 - the ending and where it is read
     if experiment is None:
         _refuse(f"Experiment {name} is no longer declared in .fact/project.yaml.")
     variants = () if ending.name == EndingName.DROP else (_variant(name, experiment, ending.variants),)
-    await offered(settings, session, project)
     said = INSTRUCTIONS[ending.name].format(name=name, variant=variants[0] if variants else "")
     return Worked(offer, config, instruction=said, variants=variants)
 
@@ -191,5 +188,5 @@ async def _task_runs_left(session: AsyncSession, project: Project, chat: Results
         return config.benchmarks.repetitions
     going = await open_fill(session, project.id)
     if going is not None and point.id in going.points:
-        _refuse("Its runs are asked for already: they start by themselves.")
+        _refuse("These runs are asked for already: they start by themselves.")
     return max(0, point.repetitions - len((await point_runs(session, [point]))[point.id]))

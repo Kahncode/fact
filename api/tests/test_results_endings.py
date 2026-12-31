@@ -19,7 +19,7 @@ from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import task_row
-from results_chat_env import as_member, open_chat, propose, read_chat, take
+from results_chat_env import as_role, open_chat, propose, read_chat, take
 from scheduler_env import FakeTemporal
 
 
@@ -29,8 +29,9 @@ async def test_run_more_starts_the_runs_its_button_names_never_one_done(
     key = (await ready(app, client))[0]
     comparison = await start_comparison(client, key, each=1)
     done = await fill_through(client, temporal, "cfg-1", reached=RARE)
-    async with await as_member(app) as ada:  # who writes in the project starts runs
+    async with await as_role(app, "member") as ada:  # who writes in the project starts runs
         chat = await open_chat(ada, "comparison", str(comparison))
+        assert temporal.inputs[temporal.started[-1]][0] == "chat"
         await propose(app, chat["run_id"], "run_more", runs_each=3)
         offer = (await read_chat(ada, chat["key"]))["offer"]
         assert (offer["label"], offer["runs"], offer["changes"]) == ("Run more: 4 runs", 4, False)
@@ -57,9 +58,29 @@ async def test_run_more_starts_the_runs_its_button_names_never_one_done(
     assert twice.status_code == HTTPStatus.CONFLICT
 
 
+async def test_compare_starts_the_runs_its_button_names(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    key = (await ready(app, client))[0]
+    chat = await open_chat(client, "benchmark", key.rpartition("/")[2])
+    await propose(app, chat["run_id"], "compare", experiment=RARE, variants=["on"], runs_each=1)
+    offer = (await read_chat(client, chat["key"]))["offer"]
+    assert (offer["label"], offer["runs"], offer["changes"]) == ("Compare: 2 runs", 2, False)
+
+    started = await take(client, chat["run_id"], "start", "compare", runs=2)
+
+    assert started.status_code == HTTPStatus.OK, started.text
+    runs = await fill_through(client, temporal, "cfg-1", reached=RARE)
+    assert sorted(arms(runs)) == ["default", "on"]
+    assert {run.task.key for run in runs} == {key}
+    read = await read_comparison(client, started.json()["comparison"])
+    assert (read["state"], read["runs_ended"], read["runs"]) == ("finished", 2, 2)
+
+
 async def test_run_fills_the_benchmark_task_once(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
     key = (await ready(app, client))[0]
     chat = await open_chat(client, "benchmark", key.rpartition("/")[2])
+    assert temporal.inputs[temporal.started[-1]][0] == "chat"
     await propose(app, chat["run_id"], "run")
     assert (await read_chat(client, chat["key"]))["offer"]["label"] == "Run: 2 runs"
 

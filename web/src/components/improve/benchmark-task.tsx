@@ -169,7 +169,7 @@ function Tabs({ project, task }: { project: string; task: Task }) {
             <BenchmarkRuns project={project} rows={runs} />
           ) : (
             <Empty title="No runs yet" sketch="clock" size="page">
-              It takes a few laps.
+              The first runs take a few laps.
             </Empty>
           ))}
         {tab !== "task" && earlier}

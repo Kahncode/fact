@@ -33,7 +33,7 @@ async def _chat(run_id: str, request: Request, session: AsyncSession) -> tuple[P
     """Return the project and the subject of results chat run `run_id`; 404 for any other run."""
     run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
-    chat = results_chat_of(run.task_key) if run.built_in else None
+    chat = results_chat_of(run.task_key)
     project = await session.get(Project, run.project_id) if chat is not None else None
     if chat is None or project is None or project.name != chat.project:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Run {run_id} is no chat on results")

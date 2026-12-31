@@ -203,11 +203,11 @@ class LifecycleSteps(Component):
 
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         nothing: its workflow says what is worth telling (`self.notify`). Neither does an editing session's open PR (its
-        Open PR: the person who asked for it reviews it on GitHub), nor a workflow that notifies no end
-        (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the project's one notification, nor
+        Open PR: the person who asked for it reviews it on GitHub), nor a gate's chat, which ends with its gate
+        (`_gate_chat`), nor a workflow code error, whose paused pool is the project's one notification, nor
         a failure with a gate open, whose `gate_waiting` stays (`docs/spec/asking-a-person.md`, A run that fails while it asks).
         """
-        if not type(self.run.workflow).notify_end:
+        if self._gate_chat:
             return
         if result.end is not None and result.end.cause == RunEndCause.CODE_ERROR:
             return
@@ -260,6 +260,11 @@ class LifecycleSteps(Component):
         """
         return is_chat(type(self.run.workflow)) and result.outcome != RunOutcome.STOPPED
 
+    @property
+    def _gate_chat(self) -> bool:
+        """Whether the run is a gate's chat (`RunInput.plan_task`): its end is its gate's, so it tells no one."""
+        return self.run.input.plan_task is not None
+
     def _planning_stop(self, result: RunResult) -> bool:
         """Whether the run ended `stopped` telling its task nothing: a planning session's, or one a plan's commit ended."""
         stopped = result.outcome == RunOutcome.STOPPED  # a plan's (`PLAN_STOPS`): its task is closed, or waits released
@@ -270,14 +275,14 @@ class LifecycleSteps(Component):
         return result.outcome == RunOutcome.FAILED and self.run.human.asking
 
     def _end_event(self, result: RunResult) -> TaskEvent | None:
-        if self._planning_stop(result) or not type(self.run.workflow).notify_end:
+        if self._planning_stop(result) or self._gate_chat:
             return None
         if result.outcome == RunOutcome.NOTHING_TO_DO and type(self.run.workflow).planning:
             return None  # a planning run's task is the one it plans: it stays open, as after a stop
         if result.outcome != RunOutcome.SUCCEEDED:
             return "failed_asking" if self._failed_asking(result) else END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:
-            # an editing session's open PR (a chat on results): its person reviews it already, nothing holds the task
+            # an editing session's open PR (`commit_pr`): its person reviews it already, nothing holds the task
             reviewed = state == ChangeSetState.OPEN and type(self.run.workflow).planning
             return None if reviewed else CHANGE_SET_EVENTS.get(state)
         # only the tasks it filed (a design's follow-ups): its work is done, so the task closes; a planning run's task
