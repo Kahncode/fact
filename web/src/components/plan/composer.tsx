@@ -24,8 +24,8 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
 // the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
-// (`ComposerBar`). While a question shows, Send answers it. An error that stops a
-// message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
+// (`ComposerBar`). While a question shows, Send answers it, or with an empty field shows the
+// next open one; files alone answer the last. An error that stops a message shows under the bar, and why a file was not attached. Files are picked, pasted or dropped, and show above the
 // field (`AttachedFiles`); a message may be files alone. While an action runs, the field and Send are off (`disabled`). Enter sends,
 // but on a touch screen (`enterSubmits`), and Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
@@ -95,16 +95,15 @@ export function Composer({
   const commands = useChatCommands(project);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
   const unread = asking?.reading === true && asking.questions.length === 0;
+  const filed = attached.files.length > 0;
+  // while the agent asks, Send with an empty field shows the next open question, or sends files with the last answer
+  const hasMessage =
+    Boolean(value.trim()) || (questions ? questions.moves || (filed && questions.last) : filed);
   const sendable =
-    canSend &&
-    !unread &&
-    !disabled &&
-    (Boolean(value.trim()) || attached.files.length > 0) &&
-    attached.ready &&
-    !overLimit(value, max);
+    canSend && !unread && !disabled && hasMessage && attached.ready && !overLimit(value, max);
   const send = () => {
     if (!sendable) return;
-    if (questions) questions.next();
+    if (questions) questions.submit(filed);
     else {
       toEnd();
       onSend(value);

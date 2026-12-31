@@ -15,7 +15,7 @@ async function startSession(page: Page, message: string) {
   await page.goto("/projects/demo/tasks");
   await page.getByRole("button", { name: "New task" }).click();
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/new$/);
-  await expect(page.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Commit / })).toBeDisabled();
   await page.getByRole("textbox", { name: "Message" }).fill(message);
   await page.getByRole("button", { name: "Send" }).click();
 
@@ -52,7 +52,7 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await expect(
     page.getByRole("heading", { level: 2, name: /^docs\(spec\): items export as CSV/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Commit plan/ }).click();
+  await page.getByRole("button", { name: /^Commit / }).click();
 
   await expect(page.getByRole("status").getByText("Committed")).toBeVisible();
   await page.getByRole("button", { name: "Tasks 2" }).click();
@@ -109,9 +109,9 @@ test.describe("on a phone", () => {
     await expect(page.getByText(/Should the export cover archived items/)).toBeVisible();
     await page.getByRole("button", { name: "Take every recommendation" }).click();
 
-    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeEnabled();
-    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeInViewport({ ratio: 1 });
-    await chatSwitch(page, "Plan 3").click(); // two tasks and a spec file, one under the other
+    await expect(page.getByRole("button", { name: /^Commit / })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Commit / })).toBeInViewport({ ratio: 1 });
+    await chatSwitch(page, "Plan 2").click(); // its two tasks; the spec file is under them, uncounted
     const plan = page.getByRole("region", { name: "Plan" });
     await expect(plan.getByRole("heading", { name: "Tasks 2" })).toBeVisible();
     await expect(plan.getByRole("heading", { name: "Spec 1" })).toBeVisible();

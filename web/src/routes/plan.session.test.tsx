@@ -192,7 +192,7 @@ test("a public view shows the planning's actions, each off with why", async () =
     more.getByRole("button", { name: "Discard" }),
     more.getByRole("button", { name: "Pause" }),
     screen.getByRole("button", { name: "Send" }),
-    screen.getByRole("button", { name: /Commit plan/ }),
+    screen.getByRole("button", { name: /^Commit / }),
     screen.getByRole("button", { name: "Take every recommendation" }),
     within(route).getByRole("button", { name: "Edit" }),
     within(route).getByRole("button", { name: "Ready" }),
@@ -217,7 +217,7 @@ test("a new chat creates nothing until its first Send, which opens its chat", as
   );
   const { router } = renderWithRouter(<NewPlanningChat project="acme" />);
 
-  expect(await screen.findByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: /^Commit / })).toBeDisabled();
   expect((await openMore()).getByRole("button", { name: "Discard" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Export" },

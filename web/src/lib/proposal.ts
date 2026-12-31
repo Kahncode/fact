@@ -138,15 +138,23 @@ export function answerAlone(
   return hasPlan(proposal, specFiles) ? undefined : proposal.answer;
 }
 
-/** Whether the plan only updates the chat's own task: Commit plan then reads Update task. */
-export function onlyUpdates(
-  proposal: Proposal | undefined,
-  taskKey: string,
-  specFiles: number,
-): boolean {
+/** Whether the plan only updates the chat's own task. */
+function onlyUpdates(proposal: Proposal | undefined, taskKey: string, specFiles: number): boolean {
   if (!proposal || specFiles > 0 || proposal.edit.length === 0) return false;
   if (proposal.create.length > 0 || proposal.close.length > 0) return false;
   return proposal.subject === "updated" && proposal.edit.every((edit) => edit.key === taskKey);
+}
+
+/** What the commit button says it writes (docs/spec/ui-chats.md, What the commit button says); `taskKey`: the chat's. */
+export function commitLabel(
+  proposal: Proposal | undefined,
+  taskKey: string,
+  specFiles: number,
+): string {
+  if (onlyUpdates(proposal, taskKey, specFiles)) return "Update task";
+  const tasks = taskCount(proposal);
+  if (tasks > 0) return `Commit ${String(tasks)} ${tasks === 1 ? "task" : "tasks"}`;
+  return specFiles > 0 ? "Commit spec" : "Commit plan";
 }
 
 export function asApplied(value: unknown): Applied | undefined {

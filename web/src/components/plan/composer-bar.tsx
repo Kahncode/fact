@@ -12,7 +12,7 @@ import { useNarrow } from "@/lib/narrow";
 // The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
 // Discard), the model picker and Attach files at its left, then Send and the commit at its right. On a narrow window
 // Attach files, the session's main action and Send, its icon alone, stay in view, and the others are in the `⋯` sheet,
-// Discard last, the chat's model named beside them.
+// Discard last; the chat's model is there alone (Change model). A choice's two buttons take a row under the bar.
 
 export interface ComposerActions {
   discard?: ReactNode;
@@ -47,8 +47,7 @@ function NarrowBar({
   disabled,
 }: ComposerActions & SendState) {
   const { banner, hint } = useAllowed();
-  const choice = model && currentChoice(model);
-  const more = Boolean(discard) || Boolean(pause) || choice !== undefined;
+  const more = Boolean(discard) || Boolean(pause) || Boolean(model && currentChoice(model));
   return (
     <>
       <div className="flex flex-wrap items-center gap-1 [&_button]:h-11">
@@ -60,7 +59,7 @@ function NarrowBar({
           </MoreActions>
         )}
         <AttachButton onAttach={onAttach} disabled={disabled} />
-        <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{choice?.name}</span>
+        <span className="flex-1" />
         {beside}
         {after}
         <Button

@@ -44,7 +44,7 @@ test("with no plan, a gate's chat offers its answer to send and nothing to commi
   open({ ...SESSION, output: { create: [], edit: [], gate_answer: ANSWER } }, false);
 
   expect(await screen.findByRole("button", { name: "Answer" })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull();
 });
 
 test("what the agent asks shows on the composer, and the gate's answer waits for the person's", async () => {
@@ -61,7 +61,7 @@ test("a plan shows in its panel, names the gated run's task, and Commit plan com
   const plan = await screen.findByRole("region", { name: "Plan" });
   expect(await within(plan).findByText(/The commit closes/)).toHaveTextContent(/#7 as not planned/);
   expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Commit plan/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Commit / }));
 
   await expect.poll(() => calls).toEqual(["commit"]);
 });
@@ -76,10 +76,10 @@ test("the gate's answer that goes with a plan is stored in it as edited, and the
   const { edits } = open({ ...COMPLETE, output });
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   const field = screen.getByDisplayValue("Keep them.");
-  expect(screen.getByRole("button", { name: /Commit plan/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /^Commit / })).toBeEnabled();
 
   fireEvent.change(field, { target: { value: "Keep them as aliases." } });
-  expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Commit / })).toBeDisabled();
   fireEvent.blur(field);
 
   // whole, the rest of the plan with it

@@ -22,7 +22,6 @@ export function FirstMessage({
   title,
   crumbs,
   panel,
-  panelCount,
   panelName,
   commit,
   value,
@@ -110,7 +109,7 @@ export function FirstMessage({
         />
       }
       panel={panel}
-      tab={{ label: panelName ?? copy.panel, count: panelCount }}
+      tab={{ label: panelName ?? copy.panel }}
     />
   );
 }

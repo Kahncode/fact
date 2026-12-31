@@ -133,9 +133,7 @@ function Changing({ chat, model }: { chat: ResultsChat; model: SessionModel }) {
       }}
       tail={!model.going && <EditPrCard edit={chat} run={run} />}
       endedWord={prEnded(chat)}
-      commit={
-        <CommitButton why={why} count={undefined} pending={commit.isPending} onCommit={open} />
-      }
+      commit={<CommitButton why={why} pending={commit.isPending} onCommit={open} />}
       ended={<ResultsEnded chat={chat} asked={model.asked} reading={model.reading} />}
       panelCount={changes.length}
       panel={

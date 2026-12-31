@@ -20,7 +20,7 @@ test("a plan that only updates the chat's own task commits with Update task", as
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByRole("button", { name: /Update task/ })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull();
 });
 
 /** The answer's field, opened with Edit when the panel shows the text. */
@@ -52,7 +52,7 @@ test("the planner's Reschedule sends the instructions as edited, and shows as a 
     expect(released).toEqual([{ instructions: "Retry with the new key." }]);
   });
   expect(await screen.findByRole("listitem", { name: "Answered" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull(); // nothing to commit
+  expect(screen.queryByRole("button", { name: /^Commit / })).toBeNull(); // nothing to commit
 });
 
 test("the planner's Drop drops the task from its chat", async () => {
@@ -121,7 +121,7 @@ test("Commit plan waits while the edited instructions of its answer are not stor
     ),
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
-  const commit = () => screen.getByRole("button", { name: /Commit plan/ });
+  const commit = () => screen.getByRole("button", { name: /^Commit / });
   const input = await field();
   expect(commit()).toBeEnabled();
 

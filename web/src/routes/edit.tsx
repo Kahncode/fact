@@ -130,7 +130,7 @@ function Editing({
       commit={
         <CommitButton
           why={why}
-          count={undefined}
+
           pending={commit.isPending}
           onCommit={() => {
             commit.mutate();
