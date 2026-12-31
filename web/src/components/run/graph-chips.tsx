@@ -7,7 +7,7 @@ import { hoverProps } from "@/lib/hover-props";
 import { cn } from "@/lib/utils";
 
 // What hangs under a stage of the run graph: the chip of a step off the main path, and what a failed stage's way back
-// says ("Failed ×2"). Pointing at either, or selecting it, brings out its way back and what ran again.
+// says ("Failed ×2"). Pointing at either brings out its links and their ends.
 
 export interface ChipData extends StageData {
   /** The stage it goes back to, by name. */
@@ -25,7 +25,7 @@ export function ChipNodeView({ data }: NodeProps<ChipNode>) {
   return (
     <>
       <Handle type="target" position={Position.Left} id="in" className="opacity-0" />
-      <Handle type="source" position={Position.Left} id="out" className="opacity-0" />
+      <Handle type="source" position={Position.Right} id="out" className="opacity-0" />
       <NodeButton data={data} className={look} also={backTo && `back to ${backTo}`}>
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate", taken && "font-medium text-foreground")}>

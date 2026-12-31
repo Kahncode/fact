@@ -35,12 +35,12 @@ test("before any run the graph has the ways back the workflow declares", () => {
   expect(edges(graph, "stem")).toContain("review->address");
 });
 
-test("a run has the ways back it took alone, with how often and what ran again", () => {
+test("a run has the ways back it took alone, with how often", () => {
   const graph = graphOf(["implement", "lint!", "implement", "lint!", "implement", "lint", "test"]);
 
   expect(edges(graph, "back")).toEqual([]);
   expect(graph.edges.filter((edge) => edge.route === "loop")).toEqual([
-    expect.objectContaining({ id: "lint->implement", count: 2, again: ["implement", "lint"] }),
+    expect.objectContaining({ id: "lint->implement", count: 2 }),
   ]);
   expect(taken(graph)).toEqual(["implement->lint", "lint->test", "lint->implement"]);
 });
@@ -179,8 +179,11 @@ test("a step off the main path hangs under the stage it ran after, and where it 
   expect(attempts["resolve_conflicts@setup"]).toEqual(["resolve_conflicts-1"]);
   expect(attempts.sync_base).toEqual(["sync_base-3"]);
   expect(statusOf(graph, "resolve_conflicts")).toBe("not_needed"); // the declared one, under Merge
-  expect(graph.edges.filter((edge) => edge.returned).map((edge) => edge.id)).toEqual([
-    "setup->sync_base@setup",
+  expect(edges(graph, "back")).toEqual(["sync_base@setup->setup", "sync_base->wait_for_ci"]);
+  expect(taken(graph)).toEqual([
+    "setup->implement",
+    "sync_base@setup->setup",
+    "implement->merge",
+    "sync_base->wait_for_ci",
   ]);
-  expect(taken(graph)).toEqual(["setup->implement", "implement->merge", "sync_base->wait_for_ci"]);
 });

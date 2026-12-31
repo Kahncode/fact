@@ -22,7 +22,7 @@ MACHINE_PROBLEMS = {
     "git": "git cannot reach the project's home",
     "filesystem": "a disk or file-system error",
 }
-MACHINE_PROBLEM = "it cannot load the project"
+MACHINE_PROBLEM = "could not load the project"
 
 
 def runner_problems(state: ProblemState, *, access_refused: bool = False) -> list[ProjectProblem]:

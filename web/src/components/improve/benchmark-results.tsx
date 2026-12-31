@@ -102,7 +102,7 @@ export function BenchmarkResults({
   if (points.length === 0)
     return (
       <Empty title="No runs yet" sketch="clock" size="page">
-        It takes a few laps.
+        The first results take a few laps.
       </Empty>
     );
   const timeline = timelineOf(points, truncated);

@@ -42,10 +42,8 @@ export interface StageData extends Record<string, unknown> {
   clickable: boolean;
   selected: boolean;
   cursor: boolean;
-  /** It ran again because of the way back pointed at or selected. */
-  again: boolean;
-  /** Linked to another view of the stage (Insights' stage table): pointed at there, or picked. */
-  linked?: "highlighted" | "selected" | undefined;
+  /** Picked in another view of the stage (Insights' stage table). */
+  linked: boolean;
   /** The pointer or focus entered (true) or left (false) the node. */
   onHover?: ((hovered: boolean) => void) | undefined;
 }
@@ -111,6 +109,7 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
   );
 }
 
+const TIP_DELAY = 1000; // following a node's links comes first: its tooltip would cover some
 const FOCUS_RING = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /**
@@ -130,11 +129,11 @@ export function NodeButton({
   children: ReactNode;
 }) {
   const { node, lines, clickable, selected, linked, onHover } = data;
-  const chosen = selected || linked === "selected";
+  const chosen = selected || linked;
   const name = describe(node, also ? [...lines, also] : lines);
   if (!clickable)
     return (
-      <Tooltip content={node.description}>
+      <Tooltip content={node.description} delay={TIP_DELAY}>
         <div
           role="img"
           aria-label={name}
@@ -149,7 +148,7 @@ export function NodeButton({
     );
   // React Flow's `onNodeClick` selects: a click (or Enter) on the button bubbles to the node
   return (
-    <Tooltip content={node.description}>
+    <Tooltip content={node.description} delay={TIP_DELAY}>
       <button
         type="button"
         aria-label={name}
@@ -183,14 +182,7 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
 }
 
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
-export function PathEdge({ data, markerStart, markerEnd, style }: EdgeProps) {
+export function PathEdge({ data, markerEnd, style }: EdgeProps) {
   const { path = "" } = (data as { path?: string } | undefined) ?? {};
-  return (
-    <BaseEdge
-      path={path}
-      {...(markerStart && { markerStart })}
-      {...(markerEnd && { markerEnd })}
-      {...(style && { style })}
-    />
-  );
+  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
 }

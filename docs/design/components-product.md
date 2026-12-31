@@ -114,7 +114,6 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
   | --- | --- |
   | 2 px solid border in its status's colour | The step began; on Insights `border`, with no status |
   | 2 px dashed `status-queued` border, muted text | Not taken: not started, skipped, not needed, or on Insights an alternative step no run took |
-  | A `sage` ring | Pointed at from elsewhere, or ran again because of the way back brought out |
   | `sage-soft` fill and a `sage` ring | Selected |
 
   A box is filled only while selected (or hovered, `accent`), so a fill never says what happened.
@@ -123,11 +122,13 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 - Hovering or focusing a node or a chip shows what the step does in the one [Tooltip](components.md#tooltip). A box that opens nothing still takes focus for it, with the focus ring; without a description it has no tooltip and takes no focus.
 - The step's and the stage's panel say it under their title, in muted 14 px. The narrow layout's step page says it first.
 - **A box or a chip is a step, an arrow is a move.** Nothing that is not a step looks like one.
-- The main path is the thick line through the rows, solid before the run gets there: 2.4 px `graph-taken` as far as the run went, 2 px `graph-untaken` after.
+- The main path is the line through the rows, solid before the run gets there: `graph-taken` as far as the run went, `graph-untaken` after.
 - An alternative step is a **chip** under the stage it leaves from: 28 px high, 44 px with its "↺ back to Implement" line. It has no status word; once taken its name is `ink`, with its count, "×2". Asking a person is a chip under the stage that asked, only once one asked.
-- A move off the main path that the run made is a thin arrow, 1.4 px `graph-taken`: one for each place it leaves from, however often it happened. A move the run did not make has none.
+- A chip is entered at its left and left at its right. The line into it is an arrow once the run took it, and dashed `graph-untaken` with no head until then.
+- A move off the main path that the run made is an arrow, `graph-taken`: one for each place it leaves from, however often it happened. A move the run did not make has none. A step that goes back to the stage it hangs under has its arrow up to that stage's right side.
+- Every line is 2 px, 3.2 px when brought out.
 - A check that failed sends its arrow from its bottom middle, under the row, with "Failed ×2" beside it in 12 px medium `ink`. A step's way back goes over the row.
-- Hovering, focusing or selecting a chip or a "Failed" label draws its arrow at 2.4 px and rings the stages that ran again.
+- Hovering or focusing a node, a chip or a "Failed" label brings out its direct links: they thicken, and all but them and their two ends fades to 30%, with no ring. A chip not taken fades too, unless it is the one pointed at. A selected node's links stay thick, and nothing fades. Its tooltip waits a second, so it covers no link at first.
 - On Insights a chip and a "Failed" label carry their share in place of the count, and no line or chip is green at rest: green is a run's route there, and what is pointed at here. A failed check's arrow always shows, `graph-untaken`; a chip's shows only on hover, focus or selection.
 - No edge crosses a node, and two arrows never share a line.
 - Every graph canvas, the stage graph's included, uses the same dots.
@@ -383,7 +384,7 @@ A card holds:
 - **Pause** (secondary, `held`, opening an inline reason whose own Pause is destructive) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a row per runner, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
-A runner's row has its machine id over its free slots (small, muted: `1 of 2 slots free`) and the runs it holds as links, a small `waiting` chip for a harness that cannot sign in (`Codex: missing`), its state chip, **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`) and a chevron. The chevron opens its name, Runs as (Docker or Local), its sign-ins, version and last seen, under a rule at the left. A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way).
+A runner's row has its machine id over its free slots (small, muted: `1 of 2 slots free`) and the runs it holds as links, a small `waiting` chip for a harness that cannot sign in (`Codex: missing`), its state chip (Connected, On hold, Failed to load…), **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`) and a chevron. The chevron opens its name, Runs as (Docker or Local), its sign-ins, version and last seen, under a rule at the left. Why a runner is on hold, failed to load or stopped is a `Callout` under its row, `attention` or `error`, the reason whole: a chip holds a few words. A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way).
 
 ### OnboardingSteps
 

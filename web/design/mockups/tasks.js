@@ -69,7 +69,7 @@
     return group("held", "Held", paused ? 6 : 4, table(COLUMNS, groups));
   }
   const queue = (paused) =>
-    (paused ? `<p class="cap" role="status" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "") +
+    (paused ? `<p class="cap" role="status" style="font-size:14px">The project's tasks are held: project paused. The banner at the top of the page says why.</p>` : "") +
     group("gate", "Needs you", 1, plain(["#228"])) + group("runs", "Running", 2, plain(["#231", "#226"])) + nextUp(paused) + held(paused);
 
   const deploying = () => group("gate", "Needs you", 2, plain(["#228", "#226"], "deploying")) + group("runs", "Running", 1, plain(["#231"])) + nextUp(false) + held(false);
@@ -140,7 +140,7 @@
     if (state === "A long queue") return head + phoneGroup("Running", 2, ["#231", "#226"]) + phoneGroup("Next up", 84, ["#233", "#235"]) + more;
     const next = paused ? "" : phoneGroup("Next up", "1 +1", ["#233", "#236"]);
     const heldKeys = paused ? ["#224", "#237", "#240", "#236", "#239", "#233"] : ["#224", "#237", "#240", "#239"];
-    const note = paused ? `<p class="cap" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "";
+    const note = paused ? `<p class="cap" style="font-size:14px">The project's tasks are held: project paused. The banner at the top of the page says why.</p>` : "";
     const body = note + phoneGroup("Needs you", 1, ["#228"]) + phoneGroup("Running", 2, ["#231", "#226"]) + next + phoneGroup("Held", heldKeys.length, heldKeys, paused);
     return head + body + (state === "Views sheet" ? viewsSheet("Queue") : "");
   }

@@ -233,7 +233,7 @@ class ConfigVersions:
         await self._refusals.loaded(project)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
-            empty = "its `.fact/` has no workflow"  # nothing to serve until a commit adds one
+            empty = "the project's `.fact/` has no workflow"  # nothing to serve until a commit adds one
             self._refusals.settle(Refused(project, empty, sha, refusal_class=RefusalClass.PROJECT))
         elif current is None or new.version != current.version:
             await self._swap(current, new)

@@ -188,5 +188,5 @@ async def _task_runs_left(session: AsyncSession, project: Project, chat: Results
         return config.benchmarks.repetitions
     going = await open_fill(session, project.id)
     if going is not None and point.id in going.points:
-        _refuse("Its runs are asked for already: they start by themselves.")
+        _refuse("These runs are asked for already: they start by themselves.")
     return max(0, point.repetitions - len((await point_runs(session, [point]))[point.id]))
