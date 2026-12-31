@@ -109,7 +109,7 @@ async def test_a_text_of_any_format_is_stored_scrubbed_as_a_text_and_any_other_f
     env: Env, client: httpx.AsyncClient, app: FastAPI
 ) -> None:
     folder = _folder(env)
-    (folder / "count.py").write_text(f"# é\nKEY = '{HELD}'\n", encoding="utf-8")
+    (folder / "count.py").write_bytes(f"# é\nKEY = '{HELD}'\n".encode())  # bytes: Windows would write CRLF
     (folder / "runs.zip").write_bytes(b"PK\x03\x04\xff\x00")
     (folder / "wide.csv").write_bytes("runs".encode("utf-16-le"))  # valid UTF-8, but for its NULs
 
