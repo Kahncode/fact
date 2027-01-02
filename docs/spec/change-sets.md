@@ -46,6 +46,7 @@ Why: filled from earlier answers, a description said a criterion was unmet after
 | `classify` | no paths | The `ClassifyRules`: `schema_paths`, `api_paths`, `always_review_paths`, `review_before_merge_paths`, and `review_spec_ambiguous` (on) |
 | `redescribe` | none | The session that describes the change again once CI is green |
 | `max_ci_fixes` | 2 | Fix sessions for CI |
+| `max_base_syncs` | 5 | Base merges per CI or merge loop, before an approval |
 | `max_approved_syncs` | 5 | Base merges after an approval |
 
 The project's own `classify:` paths in `project.yaml` are added to the step's: both apply. A path in `review_before_merge_paths` waits for a person even under `merge_all`, and so do an unmet acceptance criterion and a change set both the classify session and the classifier ask a review for.
@@ -153,10 +154,12 @@ The merge is a step of the run, `merge`, after the wait for review: fact merges 
 
 | GitHub refuses because | What follows |
 | --- | --- |
-| The PR is out of date or conflicts | Take the base, push, wait for CI, classify again, merge again: at most twice |
+| The PR is out of date or conflicts | Take the base, push, wait for CI, classify again, merge again: at most 5 times (`max_base_syncs`) |
 | Anything else, such as branch protection | The change set goes to `fact:needs-review`, and a person is notified |
 
-A change set still out of date after those two waits for a person too.
+A change set still out of date after those base merges waits for a person too. One whose PR still conflicts while CI is awaited, after as many, ends the run `needs_human`.
+
+Why 5: in a busy repository another PR often lands while CI runs, so a finished change can conflict several times with nothing wrong in it. The limit only stops a run that would go on forever. It does not tell a base that moved from one that did not: once the base is merged, GitHub reports a new conflict only if the base moved again.
 
 ### No merge queue of our own
 
