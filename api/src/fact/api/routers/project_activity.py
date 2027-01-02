@@ -18,5 +18,5 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 @router.get("/project-activity")
 async def list_project_activity(request: Request, session: Session) -> list[ProjectActivity]:
-    """Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost."""
+    """Each project's runs going, tasks next up, change sets merged on each of the last 7 UTC days, failures, cost."""
     return await project_activity(request.app.state, session, utcnow(), listed_ids(request.state.viewer))

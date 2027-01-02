@@ -709,7 +709,7 @@ export interface paths {
         };
         /**
          * List Project Activity
-         * @description Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.
+         * @description Each project's runs going, tasks next up, change sets merged on each of the last 7 UTC days, failures, cost.
          */
         get: operations["list_project_activity_api_v1_project_activity_get"];
         put?: never;
