@@ -16,7 +16,8 @@ it is about only decides its task and its first context (`RunInput.opening_conte
 A chat whose `.fact/` PR is open starts a session on that PR's branch, with its conversation and the PR's reviews
 (`fact.api.chat_reviews`). A message to a chat that ended starts the next one: a session task's as
 `fact.api.routers.planning` says, a results chat's as its subject's next, and any other task's on that task, with the
-conversation when End chat ended it.
+conversation when End chat ended it, or on a session task about it while that task can take no chat
+(`fact.api.chat_follow_ups`).
 """
 
 from collections.abc import Sequence
@@ -24,9 +25,11 @@ from dataclasses import dataclass
 
 from fact.api import chat_reviews, prepared_sessions
 from fact.api.authors import author_of
+from fact.api.chat_about import chat_about
 from fact.api.chat_about_context import about_context
-from fact.api.chat_about_schemas import ChatAbout, kept_about
+from fact.api.chat_about_schemas import AboutSubject, ChatAbout, ChatAboutIn, kept_about
 from fact.api.chat_continuation import conversation
+from fact.api.chat_follow_ups import followed_apart
 from fact.api.counted_runs import last_open_or_started
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import chat_task, gate_of_key
@@ -158,6 +161,8 @@ class ChatStart:
         row = await find(self.session, key) if is_session_task(key) else None
         if row is not None and row.project == self.project and row.state == "closed":
             return await self._on_closed(row, said)
+        if (said.text or said.files) and (apart := await self._apart(key, said)) is not None:
+            return apart
         prepared = await self._prepared(key)
         about = await self._about(await kept_about(self.session, key))
         context = "\n\n".join(filter(None, [about, await self._review(key) or await self._ended(key)]))
@@ -186,6 +191,16 @@ class ChatStart:
         await reopen_session_task(self.session, row)
         await self.session.commit()
         return await self._run_or_undo(key, said, context, closed=closed)
+
+    async def _apart(self, key: str, said: Said) -> PlanningStarted | None:
+        """Go on with the ended chat of task `key` in a session task about it, when the task takes no chat now."""
+        project = await project_or_404(self.session, self.project)
+        if (row := await followed_apart(self.session, project, key)) is None:
+            return None
+        asked = ChatAboutIn(subject=AboutSubject.TASK, ref=row.key)
+        about = await chat_about(self.request.app.state.settings, self.session, project, asked)
+        body = await continuation_body(self.session, row)
+        return await self.start_new(body, said, title=row.title, about=about)
 
     async def _on_gate(self, key: str, said: Said) -> PlanningStarted:
         session = self.session

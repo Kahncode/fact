@@ -38,6 +38,8 @@ A session task never queues, and only a planning start may run it.
 
 Plan on a closed session task is Continue. A dropped one reopens and starts afresh. A committed one, whatever became of its PR, or one ended by End chat stays as it was: a new session task starts, whose first context is the old conversation and the keys of the tasks it created.
 
+A message to the ended chat of a tracker task (committed, answered or ended by End chat) starts the task's next planning run. While a run of the task goes, or once the task is closed, no planning run can start on it: the message then starts a new session task in the same way, about that task (`fact.api.chat_follow_ups`). Its first context leaves out the task's text, which is not the person's message; the agent gets it as data, with the task's state and runs. A start with no message is still refused (409).
+
 A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`, [Going on with an open PR](fact-chats.md#going-on-with-an-open-pr)).
 
 A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A chat on results whose draft or PR a message was to go on with stays open as it was. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.

@@ -1986,7 +1986,7 @@ export interface paths {
         put?: never;
         /**
          * Plan Task
-         * @description Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going.
+         * @description Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.
          *
          *     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
          *     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is

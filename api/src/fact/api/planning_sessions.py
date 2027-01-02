@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from fact.api.chat_about_schemas import ChatAbout
+from fact.api.counted_runs import last_open_or_started
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import delete, find
@@ -40,6 +41,7 @@ from fact.core.tasks import (
     DROPPED,
     SESSION_TASK_PREFIX,
     internal_key,
+    is_chat_task,
     is_session_task,
     results_chat_of,
     session_task_number,
@@ -260,15 +262,15 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
     """
     Return the first context of a session continuing the committed, or ended, session of `row`: its conversation, the keys created.
 
-    The keys are its last planning run's `tasks` output; the conversation is the session task's, across its runs.
+    The keys are its last planning run's `tasks` output; the conversation is the task's, across its runs. Only a chat's
+    own task has the person's first message as its body: a tracker task's is the issue's text, which anyone may write.
     """
     project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == (row.project or "").lower()))
-    created: list[str] = []
-    ended = False
-    if project_id is not None and (run := await _last_run(session, project_id, row.key)) is not None:
-        ended = await _output_state(session, run.id, PROPOSAL_KEY) == ENDED
-        tasks = await _output(session, run.id, TASKS_KEY) or {}
-        created = list(dict.fromkeys(tasks.get("created", {}).values()))
+    plan = RunTrigger.PLAN
+    run = await last_open_or_started(session, row.key, project_id=project_id, trigger=plan) if project_id else None
+    ended = run is not None and run.outcome != RunOutcome.SUCCEEDED
+    tasks = await _output(session, run.id, TASKS_KEY) if run is not None else None
+    created = list(dict.fromkeys((tasks or {}).get("created", {}).values()))
     query = (
         select(TaskMessage)
         .where(TaskMessage.project_id == project_id, func.lower(TaskMessage.task_key) == row.key.lower())
@@ -285,12 +287,11 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         "",
         *([f"- {key}" for key in created] or ["None."]),
     ]
-    opening = (
-        [f"Continues the chat {row.key} ({row.title}), which ended with nothing to write."] if ended else committed
-    )
+    opening = [f"Continues the chat {row.key} ({row.title}), which wrote no plan."] if ended else committed
     lines = [*opening, "", "## Its conversation", ""]
-    if row.body and (not messages or messages[0].body != row.body):  # a first message with files is recorded too
-        lines.append(f"**person**: {row.body}")
+    first = row.body if is_chat_task(row.key) else ""
+    if first and (not messages or messages[0].body != first):  # a first message with files is recorded too
+        lines.append(f"**person**: {first}")
     for message in messages:
         lines += ["", f"**{message.author_type}** ({message.author}): {said_in(message)}"]
     return "\n".join(lines)

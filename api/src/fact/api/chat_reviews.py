@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def _pr_in_review(session: AsyncSession, project: str, key: str) -> OpenPR | None:
+async def pr_in_review(session: AsyncSession, project: str, key: str) -> OpenPR | None:
     """Return the open PR of the chat on task `key`: its last session's, once committed, whatever other run followed; else None."""
     owner = await session.scalar(select(Project.id).where(Project.name == project))
     run = await last_open_or_started(session, key, project_id=owner, trigger=RunTrigger.PLAN)
@@ -34,7 +34,7 @@ async def _pr_in_review(session: AsyncSession, project: str, key: str) -> OpenPR
 
 async def review_context(settings: Settings, session: AsyncSession, project: str, key: str) -> str:
     """Return the first context of a new session on a chat in review, its conversation, PR and reviews; "" on any other."""
-    pr = await _pr_in_review(session, project, key)
+    pr = await pr_in_review(session, project, key)
     task = await find(session, key) if pr is not None else None
     return await continuation(settings, session, task, pr) if task is not None and pr is not None else ""
 
