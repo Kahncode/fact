@@ -1,11 +1,9 @@
-"""What the tests of `apply_proposal` share: task sources that record what is written, and a project's registry."""
+"""What the tests of `apply_proposal` share: task sources that record what is written, and a project's checkout."""
 
 import re
 from pathlib import Path
 
-from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
-from fact.worker.registry import StaticRegistry
 
 PROJECT_FILE = """name: acme
 fact: "~0.8"
@@ -53,14 +51,14 @@ class FakeWriter:
     async def close_with(self, key: str, comment: str, marker: str, *, completed: bool = False) -> None: ...
 
 
-def _registry(tmp_path: Path, source_type: str) -> StaticRegistry:
+def _checkouts(tmp_path: Path, source_type: str) -> dict[str, Path]:
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
     extra = "  repo: acme/widget\n" if source_type == "github" else ""
     (repo / ".fact" / "project.yaml").write_text(
         PROJECT_FILE.format(source_type=source_type, extra=extra), encoding="utf-8"
     )
-    return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
+    return {"acme": repo}
 
 
 MARKER = re.compile(r"<!-- fact:proposed \S+ -->")

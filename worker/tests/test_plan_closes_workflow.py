@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from apply_proposal_env import FakeWriter, _registry
+from apply_proposal_env import FakeWriter, _checkouts
 from fact.core.activity_contract import RECORD_STEP_OUTCOME
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
@@ -92,7 +92,7 @@ async def test_a_retry_refused_after_a_partial_write_leaves_the_next_commit_able
 
     env = await time_skipping_env()
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        tasks = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        tasks = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         real = [planner.agent_step, planner.record_message, planner.land_plan]
         real += [tasks.apply_proposal, tasks.read_started_tasks]
         async with workers(env.client, FakeActivities(), Chat, real=real):

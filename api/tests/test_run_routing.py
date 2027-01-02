@@ -16,6 +16,7 @@ from fact.core.types import StageSettings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
+from project_homes import register_homes
 from routing_env import BUILD_ID, route_raises
 from run_start_env import Connection, FailingClient, start, write_config
 from sqlalchemy import select
@@ -26,8 +27,8 @@ ERROR = "route raised ValueError: no route (task gh:acme/app#4)"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -37,6 +38,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        await register_homes(settings, application.state.sessions)
         application.state.temporal = Connection(None)
         yield application
 
@@ -47,10 +49,10 @@ def _bugs_to_bugfix(task: TaskInfo) -> str:
 
 
 async def test_a_start_runs_the_workflow_route_chose_pinned_to_the_version_that_answered(
-    app: FastAPI, client: AsyncClient, checkout: Path, acme_github: MirrorGitHub
+    app: FastAPI, client: AsyncClient, acme_home: Path, acme_github: MirrorGitHub
 ) -> None:
     acme_github.add(BUG, READY, "type:bug", body="Fix it." + CRITERIA)
-    write(checkout, {".fact/workflows/bugfix.yaml": "stages:\n  implement: {prompt: fix_bug}\n"})
+    write(acme_home, {".fact/workflows/bugfix.yaml": "stages:\n  implement: {prompt: fix_bug}\n"})
     fake = FailingClient()
     fake.route = _bugs_to_bugfix
     app.state.temporal = Connection(fake)

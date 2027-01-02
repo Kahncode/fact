@@ -6,11 +6,12 @@ Which projects exist and what can be done to one: the registry, the settings rea
 
 The `projects` table is the registry: which projects exist is data, not configuration. A project's settings are its own `.fact/project.yaml` ([configuration](configuration.md)).
 
-A project has a name, a home repository, its repositories, an optional path to a local checkout, a status, a pause and a visibility.
+A project has a name, a home repository, its repositories, a status, a pause and a visibility.
 
-The path is only for a project on the machine of the API. Without one, the API reads `.fact/` from the home on GitHub, and a worker from the version it serves. A relative path resolves against the folder of `fact.yaml`.
+The API reads a project's `.fact/` from its home on GitHub, on a local factory too, and a worker from the version it
+serves.
 
-The API's code reads the registry from the database (`api/src/fact/api/projects.py`). Nothing else reads `Settings.projects`.
+The API's code reads the registry from the database (`api/src/fact/api/projects.py`).
 
 Workers read it through the API, since a worker never touches the database: a runner from `GET /api/v1/runner/projects`, on each config round, so a new project is served without a restart.
 
@@ -20,15 +21,10 @@ A project is `onboarding` or `active`. The registry functions return active proj
 
 No name a person chooses starts with `_` (422): that prefix is for what fact names itself, so no list of reserved names is needed. A name already taken is 409, whatever its case.
 
-### Projects listed in `fact.yaml`
+No configuration file names a project: a new local factory starts with none, and a person adds each in the UI.
 
-The committed `fact.yaml` lists none: a new local factory starts with no project, and a person adds each in the UI.
-
-At start, in a development environment only, the API imports each project `fact.yaml` still lists whose name the registry lacks, and logs a deprecation warning. Elsewhere the list is ignored.
-
-An existing project is never changed by the import, so one edited through the API keeps its values. A deleted project that `fact.yaml` still lists comes back at the next start.
-
-Each start also refreshes the repositories of the active projects that have a local checkout. One whose config cannot be read keeps its rows, with a warning.
+Each start of the API ensures the `default` organization and says which projects are internal
+(`fact.api.projects.sync_registry`): every one in a development environment, none elsewhere.
 
 ## Settings and workflows
 
@@ -44,7 +40,12 @@ A field the viewer does not get is empty. With `read`, or for an onboarding proj
 
 The projects list does not carry the settings, since reading them may call GitHub once per project.
 
-`GET /api/v1/projects/{project}/workflows` lists each `.fact/workflows/<name>.yaml` with how each `ChangeSet` step of its code merges (method and auto-merge). A project that extends a base lists the base's files too, each naming its base, except those a file of its own replaces: the stock's come from the API's own `.fact/`, a repository base's from GitHub at its ref, so no runner needs to be connected (`api/src/fact/api/workflow_files.py`). A start takes its workflow's stage settings from the same files. During an upgrade the API's stock may be a version ahead of the one a runner still serves. An answer read from GitHub is kept for 180 seconds per project; a local checkout is read each time.
+`GET /api/v1/projects/{project}/workflows` lists each `.fact/workflows/<name>.yaml` with how each `ChangeSet` step of
+its code merges (method and auto-merge). A project that extends a base lists the base's files too, each naming its base,
+except those a file of its own replaces: the stock's come from the API's own `.fact/`, a repository base's from GitHub
+at its ref, so no runner needs to be connected (`api/src/fact/api/workflow_files.py`). A start takes its workflow's
+stage settings from the same files. During an upgrade the API's stock may be a version ahead of the one a runner still
+serves. An answer read from GitHub is kept for 180 seconds per project.
 
 The merge settings come from the code's syntax tree, because the API never imports a project's code. A value that is not a literal, or a name bound to one, is null. One inherited from a class outside those files is not found.
 
@@ -65,8 +66,6 @@ What the API does itself with the App holds to the same list (`fact.api.reposito
 `GET /api/v1/projects/{project}/repository-confirmations` lists the ones waiting, for the project's admins, each with whether the viewer may confirm it and why not.
 
 `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` records who confirmed it and when, once GitHub says they are `admin` on it now. Otherwise, or when GitHub does not answer, it is 403. A factory admin needs to be `admin` on it too.
-
-A project on a local checkout belongs to the machine's owner: nothing of it waits for confirmation.
 
 Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories`. It also records the repository the project extends, whose pushes are then tracked, the scorers the version defines, and its chats' choices (`projects.chat_choices`). A runner reports [the harnesses the version needs](scheduler.md#which-harnesses-a-run-needs) apart.
 

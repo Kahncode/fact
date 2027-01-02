@@ -21,7 +21,7 @@ from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository, Run
 from fact.core.project_config import ProjectConfig, RepositoryConfig
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, parse_key
@@ -37,8 +37,7 @@ async def _internal_body(settings: Settings, ref: ProjectRef, row: MirroredTask)
     if row.prompt is None:
         return row.body or ""
     try:
-        app = None if project_path(ref) is not None else github_app.shared_app(settings)
-        return await read_prompt(ref, app, row.prompt)
+        return await read_prompt(ref, github_app.shared_app(settings), row.prompt)
     except (HomeError, GitHubAppConfigError) as exc:
         raise TaskReadError(str(exc)) from exc
 

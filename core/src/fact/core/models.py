@@ -85,17 +85,16 @@ class Project(QuietTimes, ProjectSync, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     home_repo: Mapped[str] = mapped_column(String(300))
-    path: Mapped[str | None] = mapped_column(
-        String(1000)
-    )  # its local checkout, if any (relative: to fact.yaml's folder)
+    # unused since every project is read from its home on GitHub; dropping it would break an older worker
+    path: Mapped[str | None] = mapped_column(String(1000))
     # paused: the scheduler starts none of its tasks (runs going continue; Run now still starts one)
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
-    # every project of a dev environment, none elsewhere (`fact.api.projects.sync_projects`, at registration and at every
+    # every project of a dev environment, none elsewhere (`fact.api.projects.sync_registry`, at registration and at every
     # API start): never public, and only a factory admin reaches it (`fact.api.auth.access`)
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # its owner (`fact.api.organizations`, set at registration and at every API start for a project without one)
+    # its owner (`fact.api.organizations`, set at registration)
     organization_id: Mapped[int | None] = mapped_column(
         ForeignKey("organizations.id", name="fk_projects_organization_id_organizations")
     )

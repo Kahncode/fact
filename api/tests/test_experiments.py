@@ -40,8 +40,8 @@ REPORT = {
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    yield experiment_settings(tmp_path, checkout, monkeypatch)
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield experiment_settings(tmp_path, acme_home, monkeypatch)
     reset_settings()
 
 
@@ -134,8 +134,8 @@ async def test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measure
     assert (await client.get(f"{BASE}/never")).status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons(app: FastAPI, checkout: Path) -> None:
-    yaml = checkout / ".fact" / "project.yaml"
+async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons(app: FastAPI, acme_home: Path) -> None:
+    yaml = acme_home / ".fact" / "project.yaml"
     with_cron = "  always:\n    analyze: '0 6 * * *'\n"
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", with_cron, 1), encoding="utf-8")
     await exposed_runs(app)

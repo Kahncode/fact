@@ -13,7 +13,6 @@ from fact.cli.use import current_pin
 from fact.core.enums import RunOutcome
 from fact.core.migration_rules import API_COMPAT, VERSIONS
 from fact.core.settings import Settings
-from fact.core.settings_sections import ProjectRef
 from follow_fakes import NEW, OLD, Clock, Remote, make_workers
 
 RUNS = [OpenRun("r1", "gh:o/acme#1", "acme"), OpenRun("r2", "gh:o/acme#2", "acme")]
@@ -67,14 +66,9 @@ def _migrations(checkout: Path, *revisions: tuple[str, str | None, str]) -> None
 
 
 @pytest.fixture
-def project_settings(settings: Settings) -> Settings:
-    return settings.model_copy(update={"projects": [ProjectRef(name="acme", home="o/acme")]})
-
-
-@pytest.fixture
-def workers(project_settings: Settings, tmp_path: Path) -> Generations:
-    manager = make_workers(project_settings, tmp_path / "run")
-    _migrations(current_pin(project_settings), ("m1", None, 'op.create_table("a")'))
+def workers(settings: Settings, tmp_path: Path) -> Generations:
+    manager = make_workers(settings, tmp_path / "run")
+    _migrations(current_pin(settings), ("m1", None, 'op.create_table("a")'))
     return manager
 
 
@@ -98,8 +92,8 @@ class MigratingRemote(Remote):
 
 
 @pytest.fixture
-def remote(project_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> MigratingRemote:
-    fake = MigratingRemote(project_settings)
+def remote(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> MigratingRemote:
+    fake = MigratingRemote(settings)
     monkeypatch.setattr(follow, "latest", fake.latest)
     monkeypatch.setattr(follow, "prepare", fake.prepare)
     return fake

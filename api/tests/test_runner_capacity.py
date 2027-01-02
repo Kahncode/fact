@@ -31,8 +31,8 @@ HEARTBEAT = "/api/v1/runner/heartbeat"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=3)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home, pool_cap=3)))
     reset_settings()
     yield Settings()
     reset_settings()

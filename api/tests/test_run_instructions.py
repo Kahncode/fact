@@ -10,6 +10,7 @@ from fact.core.conversation_models import PendingInstruction
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import register_homes
 from run_start_env import Connection, FailingClient, finish, start, write_config
 from sqlalchemy import select
 from task_repo import PROJECT
@@ -20,8 +21,8 @@ RELEASE = f"/api/v1/projects/{PROJECT}/tasks/gh:acme/app%236/release"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -31,6 +32,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        await register_homes(settings, application.state.sessions)
         application.state.temporal = Connection(None)
         yield application
 

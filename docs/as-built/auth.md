@@ -144,7 +144,7 @@ The table `organizations` holds one row, `default`, which owns every project and
 
 Every project of a development environment is internal (`Project.internal`): hidden from all but factory admins, and never public. No project of any other environment is.
 
-A project gets its organization when it is registered, and each start gives one to any project without.
+A project gets its organization when it is registered.
 
 ## API tokens
 

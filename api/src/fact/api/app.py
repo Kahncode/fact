@@ -18,7 +18,7 @@ from fact.api.middleware import (
     RevokedPoolsMiddleware,
     unhandled_exception_handler,
 )
-from fact.api.projects import sync_projects
+from fact.api.projects import sync_registry
 from fact.api.push.web_push import WebPush
 from fact.api.quiet import QuietRepositories
 from fact.api.routers import (
@@ -170,7 +170,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
             await record_current(app.state.sessions, sha, VERSION)
             await carry_out(app.state)  # a breaking upgrade to this version: it is in place now
         try:
-            await sync_projects(settings, app.state.sessions)
+            await sync_registry(settings, app.state.sessions)
             async with background(register_active(app.state)):  # beside the start: Temporal may be down
                 yield
         finally:

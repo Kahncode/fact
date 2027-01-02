@@ -10,7 +10,6 @@ from breaking_fakes import (
     FakeApi,
     MigratingRemote,
     _running_factory,
-    project_settings,  # noqa: F401 - fixture
     remote,  # noqa: F401 - fixture
     workers,  # noqa: F401 - fixture
 )
@@ -23,10 +22,10 @@ from follow_fakes import NEW, pin, started
 
 
 def test_a_new_fact_dev_finishes_the_breaking_upgrade_the_last_one_left(
-    project_settings: Settings, workers: Generations, remote: MigratingRemote
+    settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi(scheduler=False)
-    factory = _running_factory(project_settings, workers, remote, api)
+    factory = _running_factory(settings, workers, remote, api)
     factory.tick()
     api.finish()
 
@@ -38,15 +37,15 @@ def test_a_new_fact_dev_finishes_the_breaking_upgrade_the_last_one_left(
 
     assert api.started == ["gh:o/acme#1", "gh:o/acme#2"]
     assert api.scheduler is False  # it was off before the upgrade
-    assert current_pin(project_settings).name == NEW
+    assert current_pin(settings).name == NEW
     assert not factory.breaking.active
 
 
 def test_a_task_restarted_before_a_crash_is_not_started_twice(
-    project_settings: Settings, workers: Generations, remote: MigratingRemote
+    settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    factory = _running_factory(project_settings, workers, remote, api)
+    factory = _running_factory(settings, workers, remote, api)
     state = factory.breaking.path
     factory.tick()
     api.finish()
@@ -63,19 +62,19 @@ def test_a_task_restarted_before_a_crash_is_not_started_twice(
 
 
 def test_a_pin_made_during_the_upgrade_replaces_its_own(
-    project_settings: Settings, workers: Generations, remote: MigratingRemote
+    settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    factory = _running_factory(project_settings, workers, remote, api)
+    factory = _running_factory(settings, workers, remote, api)
     factory.tick()
     api.finish()
     factory.tick()  # NEW current, its generation starting
     newer = "e" * 40
-    pin(project_settings, newer)  # `fact use main` before a restarted `fact dev`
+    pin(settings, newer)  # `fact use main` before a restarted `fact dev`
 
     factory.restart()
     assert factory.tick() is None
-    assert current_pin(project_settings).name == newer  # not set back to NEW
+    assert current_pin(settings).name == newer  # not set back to NEW
     changes = workers()
     assert changes is not None
     assert ChildSpec("api", [newer]) in changes.start

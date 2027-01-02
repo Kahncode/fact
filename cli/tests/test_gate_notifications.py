@@ -12,6 +12,7 @@ from api_bridge import TemporalStub, serve_api
 from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
 from fact.core.local_auth import auth_headers
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput, RunResult, Task
 from fact.sdk import Workflow
@@ -44,7 +45,7 @@ class Gated(Workflow):
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\nprojects:\n  - name: acme\n    home: acme/home\n",
+        f"data_dir: {(tmp_path / 'data').as_posix()}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
@@ -56,6 +57,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 @pytest.fixture
 async def api(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
     async with serve_api(settings, monkeypatch) as application:
+        async with application.state.sessions() as session, session.begin():
+            session.add(Project(name="acme", home_repo="acme/home"))
         yield application
 
 

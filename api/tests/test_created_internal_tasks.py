@@ -16,6 +16,7 @@ from fact.api.mirror_writes.internal import internal_source
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import declare_home
 from run_start_env import Connection, FailingClient, finish, start
 from scheduler_env import connect_runner
 from task_repo import PROJECT
@@ -26,15 +27,13 @@ BRANCH = "fact/fact-acme-onboard-widget"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        "temporal:\n  ui_url: http://ui.test/\n"
-        "pools:\n  - name: local\n"
-        f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n",
+        f"data_dir: {(tmp_path / 'data').as_posix()}\ntemporal:\n  ui_url: http://ui.test/\npools:\n  - name: local\n",
         encoding="utf-8",
     )
+    declare_home(PROJECT, "acme/home", acme_home)
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()

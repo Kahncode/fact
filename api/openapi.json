@@ -8526,17 +8526,6 @@
             "title": "Open Runs",
             "type": "integer"
           },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path"
-          },
           "paused": {
             "default": false,
             "title": "Paused",
@@ -8829,17 +8818,6 @@
             "default": 0,
             "title": "Open Runs",
             "type": "integer"
-          },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path"
           },
           "paused": {
             "default": false,
@@ -12326,17 +12304,6 @@
             "title": "Name",
             "type": "string"
           },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Path"
-          },
           "status": {
             "default": "active",
             "enum": [
@@ -12349,8 +12316,7 @@
         },
         "required": [
           "name",
-          "home_repo",
-          "path"
+          "home_repo"
         ],
         "title": "RunnerProject",
         "type": "object"
@@ -24665,7 +24631,7 @@
     },
     "/api/v1/projects/{project}/workflows": {
       "get": {
-        "description": "List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).",
+        "description": "List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL`.",
         "operationId": "get_project_workflows_api_v1_projects__project__workflows_get",
         "parameters": [
           {

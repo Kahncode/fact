@@ -2159,7 +2159,7 @@ export interface paths {
         };
         /**
          * Get Project Workflows
-         * @description List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).
+         * @description List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL`.
          */
         get: operations["get_project_workflows_api_v1_projects__project__workflows_get"];
         put?: never;
@@ -7407,8 +7407,6 @@ export interface components {
              * @default 0
              */
             open_runs: number;
-            /** Path */
-            path?: string | null;
             /**
              * Paused
              * @default false
@@ -7527,8 +7525,6 @@ export interface components {
              * @default 0
              */
             open_runs: number;
-            /** Path */
-            path?: string | null;
             /**
              * Paused
              * @default false
@@ -8744,8 +8740,6 @@ export interface components {
             home_repo: string;
             /** Name */
             name: string;
-            /** Path */
-            path: string | null;
             /**
              * Status
              * @default active

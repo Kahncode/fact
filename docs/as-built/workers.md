@@ -26,7 +26,9 @@ Why: a project's workflow code runs in the process that imports it, so that proc
 
 Every call a runner makes to the API goes to a `runner` route with its pools' tokens and its machine id, never the factory's own credential. Every GitHub token its commands need, and the identity its clones commit as, comes from the API for the run ([runner credentials](runner-access.md)).
 
-At start a runner asks the API for the App's identity. A 503 means the API has no GitHub App: the runner then runs its commands and pushes without tokens, which is what a local factory on bare remotes needs. Any other failure keeps asking for tokens later.
+At start a runner asks the API for the App's identity. A 503 means the API has no GitHub App: the runner then
+runs its commands and pushes without tokens, so a push reaches only a remote that needs none. Any other failure keeps
+asking for tokens later.
 
 A token the API refuses with 403 or 409 (another project's run, a repository outside the project, an ended run) fails the activity for good: it is the API's final answer for that run, and a retry would only delay the failure.
 

@@ -17,6 +17,7 @@ from fact.core.types import RunResult
 from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import declare_home
 from pydantic import BaseModel
 from routing_env import FakeRoute, pin_of
 from starlette.datastructures import State
@@ -46,45 +47,43 @@ def with_pools(text: str, *pools: str) -> str:
     return text.replace(LOCAL_POOL, f"pools: [{', '.join(pools)}]\n")
 
 
-def declare_pools(checkout: Path, *pools: str) -> None:
-    """Declare `pools` in the `.fact/project.yaml` of `checkout`, before `write_config` caps its one `local` pool."""
-    project = checkout / ".fact" / "project.yaml"
+def declare_pools(acme_home: Path, *pools: str) -> None:
+    """Declare `pools` in the `.fact/project.yaml` of `acme_home`, before `write_config` caps its one `local` pool."""
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(with_pools(project.read_text(encoding="utf-8"), *pools), encoding="utf-8")
 
 
-def own_pool(checkout: Path, cap: int | None) -> None:
-    """Give the project of `checkout` its own `local` pool capped at `cap`, in its `.fact/project.yaml`."""
-    project = checkout / ".fact" / "project.yaml"
+def own_pool(acme_home: Path, cap: int | None) -> None:
+    """Give the project of `acme_home` its own `local` pool capped at `cap`, in its `.fact/project.yaml`."""
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(with_pool(project.read_text(encoding="utf-8"), cap), encoding="utf-8")
 
 
-def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int | None = 3, beta: Path | None = None) -> Path:
+def write_config(tmp_path: Path, acme_home: Path, *, pool_cap: int | None = 3, beta: Path | None = None) -> Path:
     """
     `acme` (its issues: #4, #5, #6 ready, #7 waiting on #6); `broken` (an invalid config) is skipped.
 
-    `remote` has no checkout and GitHub serves no home: it offers nothing. `acme` runs on its own pool `acme/local`,
-    whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), `beta` on its own `beta/local`,
+    GitHub serves nothing of `remote`'s home: it offers nothing. `acme` runs on its own pool `acme/local`,
+    whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` home), `beta` on its own `beta/local`,
     capped the same: the two never share slots.
     """
     broken = tmp_path / "broken"  # an invalid config: skipped, not fatal
     write(broken, {".fact/project.yaml": PROJECT_YAML.replace("repo: acme/app", "")})
-    for project in (checkout, beta):
+    for project in (acme_home, beta):
         if project is not None:
             own_pool(project, pool_cap)
     config = tmp_path / "fact.yaml"
-    listed = f"  - name: {BETA}\n    home: acme/beta\n    path: {beta.as_posix()}\n" if beta else ""
-    config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
-        f"  - name: remote\n    home: acme/remote\n  - name: broken\n    home: acme/b\n    path: {broken.as_posix()}\n"
-        + listed,
-        encoding="utf-8",
-    )
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
+    declare_home(PROJECT, "acme/home", acme_home)
+    declare_home("remote", "acme/remote")
+    declare_home("broken", "acme/b", broken)
+    if beta is not None:
+        declare_home(BETA, "acme/beta", beta)
     return config
 
 
 def beta_tasks(root: Path) -> Path:
-    """Write project `beta`'s checkout: no task source, its scheduled tasks `a` and `b` (`set_due` makes them due)."""
+    """Write project `beta`'s home: no task source, its scheduled tasks `a` and `b` (`set_due` makes them due)."""
     files = {".fact/project.yaml": BETA_YAML}
     for name in ("a", "b"):
         files[f".fact/schedules/{name}.yaml"] = SCHEDULE.format(name=name)

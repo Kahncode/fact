@@ -11,10 +11,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jwt
+import pytest
 from change_set_github import private_key
 from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.claude_usage import ClaudeUsage, ClaudeWindow
+from fact.core.github import app as github_app
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, runner_headers
 from fact.core.runner_models import PoolPause, RunnerHeartbeat
 from fact.core.runner_settings import RunnerPool, RunnerSettings
@@ -34,6 +36,7 @@ from fact.worker.slots import Slots
 from fact.worker.temporal_jwt import TemporalJwts
 from fact.worker.usage_watch import UsageWatch
 from fastapi import FastAPI
+from home_app import HomeApp
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 from sqlalchemy import select
@@ -91,9 +94,13 @@ async def test_a_runner_of_two_pools_sends_one_token_as_bearer_and_the_other_bes
 
 
 async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_workspace_activities(
-    app: FastAPI, client: AsyncClient, settings: Settings, run_id: str, tmp_path: Path
+    app: FastAPI,
+    client: AsyncClient,
+    run_id: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runner = await _runner_settings(app, settings, POOL)
+    runner = await _runner_settings(app, app.state.settings, POOL)
     assert runner.github_app_private_key is None
     assert runner.github_app_private_key_path is None
     headers = runner_headers(runner, MACHINE)
@@ -109,6 +116,8 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         assert [r.name for r in await ApiRegistry(http, API).projects()] == ["fact"]
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
+        # the project's pools, read from its home
+        monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: HomeApp())
         slots = Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
         watch = UsageWatch(http, API, MACHINE, [POOL], lambda: runner)
         await Advertiser(http, API, MACHINE, {POOL: slots}, watch).after_step(FULL)  # pauses its pool, then beats

@@ -1,9 +1,9 @@
 """
 A project's Settings page beyond its project-wide settings: its workflow files, its GitHub access, its labels.
 
-`GET /projects/{project}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), those
+`GET /projects/{project}/workflows` reads each `.fact/workflows/<name>.yaml` (from its home on GitHub), those
 of the base the project extends included, each naming its base (`fact.api.workflow_files`): a file that cannot be read is said in `error`, not as an HTTP error.
-An answer read from GitHub is kept in the process for `WORKFLOWS_TTL` seconds, per project and home, so repeated reads
+An answer is kept in the process for `WORKFLOWS_TTL` seconds, per project and home, so repeated reads
 (anonymous ones on a public project included) cost no GitHub calls; losing it only costs speed.
 Each workflow also carries its `ChangeSet` steps' merge settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
@@ -46,7 +46,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, syn
 from fact.core.github import app as github_app
 from fact.core.github.pages import GitHubListTooLongError
 from fact.core.models import Project, Repository
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.workflow_config import WORKFLOW_SUFFIX
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -126,12 +126,10 @@ def _workflow_out(files: WorkflowFiles, name: str, file: str, change_sets: list[
 
 @router.get("/projects/{project}/workflows", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
-    """List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time)."""
+    """List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL`."""
     row = await project_or_404(session, project)
     settings: Settings = request.app.state.settings
     ref = ref_of(row)
-    if project_path(ref) is not None:
-        return await _read_workflows(settings, row)
     key, now = (ref.name, ref.home), time.monotonic()
     cached = _workflows_read.get(key)
     if cached is not None and now - cached[0] < WORKFLOWS_TTL:

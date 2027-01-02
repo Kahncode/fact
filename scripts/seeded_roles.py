@@ -2,7 +2,7 @@
 The seeded API's private project and its people, one of each role, for the UI's role scenarios (`web/e2e/roles.spec.ts`).
 
 `vault` is active, private and not internal, its home `example/vault`
-on the fake GitHub (`seeded_github.py`), which serves its `.fact/project.yaml`. A viewer, a member and an admin of it
+on the fake GitHub (`seeded_homes.py`), which serves its `.fact/project.yaml`. A viewer, a member and an admin of it
 are `users` with their `project_access` rows, as their GitHub permissions would give them, and each gets a session
 cookie signed as the API signs one at sign-in, written to `--roles-file` as `{role: cookie value}` for Playwright.
 Its Inbox holds one item, a task held for a person (`task_held`, no run), whose Done and Plan a viewer sees disabled.

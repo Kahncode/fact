@@ -15,6 +15,7 @@ from typing import Any
 
 import httpx
 from fact.core.github import github_client
+from project_homes import declare_home, home_contents
 from task_repo import write
 
 PROJECT = "issues"
@@ -106,6 +107,8 @@ class FakeIssues:
         return httpx.Response(200, json={"permission": "write" if login == MAINTAINER else "read"})
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if (served := home_contents(request)) is not None:
+            return served
         parts = request.url.path.strip("/").split("/")
         if request.url.path == "/graphql":
             return self._graphql(request)
@@ -179,12 +182,9 @@ class FakeApp:
 
 
 def write_issues_config(tmp_path: Path) -> Path:
-    home = tmp_path / "home"  # the checkout holds only `.fact/`: no git needed
+    home = tmp_path / "home"
     write(home, {".fact/project.yaml": PROJECT_YAML})
     config = tmp_path / "fact.yaml"
-    config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: acme/app\n    path: {home.as_posix()}\n",
-        encoding="utf-8",
-    )
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
+    declare_home(PROJECT, "acme/app", home)
     return config

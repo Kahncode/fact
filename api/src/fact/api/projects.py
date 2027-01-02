@@ -3,41 +3,31 @@ The project registry: the `projects` table, with each project's repositories fro
 
 Which projects exist is data (`docs/spec/project-config.md`, Configuration as code): a project is created through
 `POST /api/v1/projects` (`fact.api.project_home` checks its home first) and read from here by every reader, never
-from `fact.yaml`. At start, in a dev environment only, the API imports the projects `fact.yaml` still lists, once each
-(a project already registered under that name is left as it is), with a deprecation warning: a deleted project it
-still lists comes back there at the next start.
+from `fact.yaml`.
 
-Each start also ensures the organization `default` and gives it to every project without one
-(`fact.api.organizations`), and says which projects are internal (`Project.internal`, `fact.api.auth.access`): every one
-in a dev environment, as it runs alongside the factory, none elsewhere; a project registered later is internal by the
-same rule. No name a person chooses starts with `_` (`check_chosen_name`): `POST /api/v1/projects` refuses one, and the
-import skips a `fact.yaml` entry so named.
+Each start (`sync_registry`) ensures the organization `default` (`fact.api.organizations`) and says which projects are
+internal (`Project.internal`, `fact.api.auth.access`): every one in a dev environment, as it runs alongside the factory,
+none elsewhere; a project registered later is internal by the same rule. No name a person chooses starts with `_`
+(`check_chosen_name`): `POST /api/v1/projects` refuses one.
 
 A project created by New project is `onboarding` (`fact.core.enums.ProjectStatus`) until its home holds a valid `.fact/`, which activates
 it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the foreman, the runs'
 starts and the runners' project list read, give the active projects only; `registered_ref` finds either by name.
 """
 
-from pathlib import Path
-
 from fact.api import organizations
-from fact.core.config_files import ConfigError
 from fact.core.db import byte_order
 from fact.core.enums import ProjectStatus
-from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
-from fact.core.project_config import RepositoryConfig, load_project_config
-from fact.core.project_names import check_chosen_name
-from fact.core.settings import Settings, project_path
+from fact.core.project_config import RepositoryConfig
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-log = get_logger(__name__)
-
 
 def ref_of(project: Project) -> ProjectRef:
-    return ProjectRef(name=project.name, home=project.home_repo, path=Path(project.path) if project.path else None)
+    return ProjectRef(name=project.name, home=project.home_repo)
 
 
 def is_onboarding(project: Project) -> bool:
@@ -101,61 +91,8 @@ async def set_repositories(session: AsyncSession, project: Project, repos: list[
         row.merge_order = cfg.merge_order
 
 
-async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]:
-    """Register each project `fact.yaml` lists that the registry has no project of that name for."""
-    if not settings.projects:
-        return []
-    known = set(await session.scalars(select(Project.name)))
-    added = []
-    for ref in settings.projects:
-        if ref.name in known:
-            continue
-        try:
-            check_chosen_name(ref.name)
-        except ValueError as exc:
-            log.warning("fact_yaml_project_refused", project=ref.name, error=str(exc))
-            continue
-        path = ref.path.as_posix() if ref.path else None
-        organization = await organizations.ensure(session)
-        session.add(Project(name=ref.name, home_repo=ref.home, path=path, organization=organization))
-        known.add(ref.name)
-        added.append(ref.name)
-    log.warning(
-        "fact_yaml_projects_deprecated",
-        listed=[r.name for r in settings.projects],
-        imported=added,
-        hint="the project registry is in the database: create projects with POST /api/v1/projects and remove "
-        "`projects` from fact.yaml",
-    )
-    return added
-
-
-async def _refresh_repositories(session: AsyncSession) -> None:
-    """Read each active project's repositories from its local checkout; one without a readable config keeps its rows."""
-    for project in await session.scalars(select(Project).where(Project.status == ProjectStatus.ACTIVE)):
-        path = project_path(ref_of(project))
-        if path is None:
-            continue
-        try:
-            config = load_project_config(path)
-        except ConfigError as exc:
-            log.warning("project_config_unreadable", project=project.name, error=str(exc))
-            continue
-        await set_repositories(session, project, config.repositories)
-
-
-async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> None:
-    """
-    At start: import the projects `fact.yaml` still lists (once each, dev only), then refresh their repositories.
-
-    Before refreshing, it gives every project without an organization `default` and says which are internal.
-
-    Outside a dev environment the deprecated list is ignored: the registry is the database's alone.
-    """
+async def sync_registry(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> None:
+    """At start: ensure the organization `default`, and say which projects are internal (a dev environment's, all)."""
     async with sessions() as session, session.begin():
-        added = await _import_listed(session, settings) if settings.is_dev_environment() else []
-        await session.flush()
-        assigned = await organizations.assign_missing(session)
+        await organizations.ensure(session)
         await session.execute(update(Project).values(internal=settings.is_dev_environment()))
-        await _refresh_repositories(session)
-    log.info("projects_synced", imported=added, organization_assigned=assigned)

@@ -1,6 +1,7 @@
 """
-The seeded API's project `demo` (`scripts/seeded_api.py`): its home, and its runs and notifications, seeded through the API.
+The seeded API's project `demo` (`scripts/seeded_api.py`): its row, and its runs and notifications, seeded through the API.
 
+Its home is `example/demo` on the fake GitHub, whose `.fact/` is in `seeded_homes.py`.
 Runs, steps, outputs and notifications go through the API's own routes, so they are stored as the worker would store
 them, all of workflow `standard`: a failed run (`run_failed`), a passed one with a PR to review (`prs_ready`), a running
 one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), and one whose checks looped. `seed` also seeds the other
@@ -9,7 +10,6 @@ modules' parts (`seeded_live`, `seeded_chats`, `seeded_onboarding`, `seeded_hist
 
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -89,47 +89,6 @@ LOOP_STEPS = [
 LOOP_START = datetime(2026, 11, 1, 10, tzinfo=UTC)
 
 
-PROJECT_YAML = f"""name: {PROJECT}
-fact: ">=0.0.0"
-repositories:
-  - full_name: example/{PROJECT}
-    role: app
-task_source:
-  type: github
-  repo: example/{PROJECT}
-workflows:
-  chat: chat
-experiments:
-  verify_tool:
-    description: Give implement a verify tool that runs lint and tests in its session, to cut checks fixes.
-    scorers: [code_quality]
-    variants:
-      tool: {{probability: 0.5}}
-benchmarks:
-  repetitions: 2
-  scorers: [code_quality]
-"""
-WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
-
-
-@workflow("standard")
-class Standard(Workflow):
-    ship = ChangeSet(merge_method="rebase")
-"""
-WORKFLOW_YAML = """stages:
-  implement:
-    prompt: implement
-"""
-
-
-def write_home(home: Path) -> None:
-    """Write the project's home checkout: only the `.fact/` files the Settings page reads."""
-    (home / ".fact" / "workflows").mkdir(parents=True)
-    (home / ".fact" / "project.yaml").write_text(PROJECT_YAML, encoding="utf-8")
-    (home / ".fact" / "workflows" / "standard.yaml").write_text(WORKFLOW_YAML, encoding="utf-8")
-    (home / ".fact" / "workflows" / "standard.py").write_text(WORKFLOW_PY, encoding="utf-8")
-
-
 def _client(app: FastAPI) -> httpx.AsyncClient:
     """Return a client of `app` in process, with the local provider's token, as the worker calls."""
     headers = auth_headers(app.state.settings)
@@ -204,7 +163,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
 
 async def seed(settings: Settings) -> dict[str, str]:
     """
-    Create the sample runs and their notifications, then pause the project and make it public, through the API in process.
+    Register the project, create the sample runs and their notifications, then pause the project and make it public, through the API in process.
 
     Return the session cookies of the private project's people, by role (`seeded_roles`).
 
@@ -215,6 +174,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         app.router.lifespan_context(app),
         _client(app) as client,
     ):
+        await seeded_empty.register(app.state.sessions, PROJECT)
         runs: dict[str, str] = {}
         for create, changes in SAMPLE_RUNS:
             body = {"project": PROJECT, "workflow_type": "standard", **create}
@@ -247,7 +207,7 @@ async def keep_not_internal(sessions: async_sessionmaker[AsyncSession]) -> None:
     Make `demo`, `vault` and `empty`, those seeded so far, not internal, as projects registered outside a dev environment.
 
     The seeded API runs as `fact dev`, where every API start makes every project internal, so never public and open to
-    any factory admin (`fact.api.projects.sync_projects`): the public view's and the roles' scenarios need projects that
+    any factory admin (`fact.api.projects`): the public view's and the roles' scenarios need projects that
     are not. No route changes it, so it is set in the database, again after each start (`seeded_temporal.serving_app`).
     """
     names = (PROJECT, seeded_roles.PROJECT, seeded_empty.PROJECT)

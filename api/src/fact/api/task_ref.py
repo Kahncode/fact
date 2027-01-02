@@ -4,7 +4,6 @@ Open a project's task source: a `github` source reads the issues through the Git
 Its failures surface as `TaskReadError`.
 """
 
-import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -15,13 +14,13 @@ from fact.api.mirror.repos import link_repos
 from fact.api.project_home import HomeError, project_settings
 from fact.api.workflow_files import project_workflows
 from fact.core.github import GitHubError
-from fact.core.project_config import ProjectConfig, load_project_config
-from fact.core.settings import Settings, project_path
+from fact.core.project_config import ProjectConfig
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskSource, dependency_key, source_for
 from fact.core.tasks.issue_trust import Distrust
 from fact.core.types import Task
-from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
+from fact.core.workflow_config import WorkflowConfig
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -54,22 +53,16 @@ async def project_files(
     settings: Settings, ref: ProjectRef, *, skip_invalid: bool = False
 ) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
     """
-    Read the project's config and workflow files, its base's included: from its checkout, else its home on GitHub.
+    Read the project's config and workflow files, its base's included, from its home on GitHub.
 
     `skip_invalid`: leave out a workflow file that does not read, for a chat, which runs on the project's current
     version whatever its newest `.fact/` is and is how a person has it fixed.
     """
-    path = project_path(ref)
     try:
-        if path is None:
-            config = await project_settings(settings, ref)
-            return config, await project_workflows(settings, ref, config, skip_invalid=skip_invalid)
-        config = await asyncio.to_thread(load_project_config, path)
-        if config.extends is not None or skip_invalid:
-            return config, await project_workflows(settings, ref, config, skip_invalid=skip_invalid)
+        config = await project_settings(settings, ref)
+        return config, await project_workflows(settings, ref, config, skip_invalid=skip_invalid)
     except HomeError as exc:
         raise TaskReadError(str(exc)) from exc
-    return config, await asyncio.to_thread(load_workflow_configs, path)
 
 
 @asynccontextmanager
@@ -79,7 +72,7 @@ async def project_tasks(
     """
     Open the project's task source; None when its `.fact/project.yaml` names none (internal tasks only).
 
-    The config and workflow files come from the local checkout, else from the home's default branch on GitHub.
+    The config and workflow files come from the home's default branch on GitHub.
     GitHub errors (App not configured, API refusals, network), here or inside the context, raise `TaskReadError`.
     """
     config, workflows = await project_files(settings, ref)

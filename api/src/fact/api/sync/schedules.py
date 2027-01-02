@@ -9,7 +9,7 @@ Each schedule file is the internal task `fact:<project>/<name>`, its row the tas
 body or prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone removes the
 row through `store.remove` (kept, closed, when a run references it) and resolves its `task_held`. A file that does not
 parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created already holds, is
-skipped. A folder that cannot be read changes nothing, nor does a home without a checkout while the pass has no App or
+skipped. A folder that cannot be read changes nothing, nor does any home while the pass has no App or
 the home's rate budget seen last is under `task_sync.rate_floor`.
 """
 
@@ -24,7 +24,7 @@ from fact.api.sync.budget import Budgets
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.schedule_config import ScheduleConfig
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks import internal_key
@@ -73,12 +73,8 @@ def _valid_key(key: str) -> bool:
     return True
 
 
-async def _remote_skipped(session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None) -> bool:
-    """Whether the home must not be read this pass: no checkout, and no App or its rate budget under the floor."""
-    if project_path(ref) is not None:
-        return False
-    if app is None:
-        return True
+async def _under_rate_floor(session: AsyncSession, settings: Settings, ref: ProjectRef) -> bool:
+    """Whether the home must not be read this pass: its rate budget is under the floor."""
     budgets = Budgets(settings.task_sync.rate_floor)
     cursor = await session.get(TaskCursor, ref.home)
     budgets.load(ref.home, cursor.budgets if cursor is not None else None)
@@ -92,7 +88,7 @@ async def read_schedules_into_mirror(
     session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
 ) -> set[str]:
     """Mirror the project's scheduled tasks and settle them; return the keys of the rows written or removed."""
-    if await _remote_skipped(session, settings, ref, app):
+    if app is None or await _under_rate_floor(session, settings, ref):
         return set()
     try:
         files = await read_schedules(ref, app)

@@ -6,7 +6,7 @@ it whole): fact's stock scorers `code_quality` and `diff_shape` with their score
 run; two benchmark tasks (one copied from `gh:example/demo#1`, one written by hand, without a point), the first with a
 timeline of four points over two config versions, two fact versions and a harness upgrade, and a finished comparison of
 `verify_tool`'s variant beside the default (the other comparisons: `seeded_comparisons`), each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
-`demo`'s finished live runs exposed to `verify_tool` (declared in its `project.yaml`, `seeded_demo.PROJECT_YAML`), in
+`demo`'s finished live runs exposed to `verify_tool` (declared in its `project.yaml`, `seeded_homes.DEMO_YAML`), in
 both arms, and to the ended `session_labels`, each scored by both scorers; and an analysis run of `verify_tool` with its report. Every run added here
 is dated `AGO` days back, so the Insights ranges and the Runs page's first rows stay as the other seeds make them.
 """

@@ -1,6 +1,7 @@
 """What a committed plan does with its task beyond the tracker writes (`fact.api.routers.plan_endings`)."""
 
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
 
@@ -39,8 +40,8 @@ ENDING = f"{TASK_PATH}/plan-ending"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    yield planner_settings(tmp_path, checkout, monkeypatch)
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, acme_home, monkeypatch)
     reset_settings()
 
 
@@ -78,7 +79,7 @@ async def test_replaced_closes_prs_in_every_repository_of_the_project_and_never_
     hold(acme_github)
     plan = await add_run(client, "plan-1", "plan", "running")
     async with app.state.sessions() as session:
-        session.add(Repository(project_id=plan["project_id"], full_name="acme/lib"))
+        session.add(Repository(project_id=plan["project_id"], full_name="acme/lib", confirmed_at=datetime.now(UTC)))
         await session.commit()
     own = await add_run(client, "impl-1", "manual", "running")
     await open_change_set(app, own["id"], (HOME, 21), ("Acme/Lib", 22), ("other/app", 23))

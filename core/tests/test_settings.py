@@ -13,7 +13,6 @@ from fact.core.settings import (
     pool_token,
     reset_settings,
 )
-from fact.core.settings_sections import ProjectRef
 
 
 @pytest.fixture(autouse=True)
@@ -54,21 +53,17 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.api_url == "http://api.railway.internal:8000"
     assert s.temporal.address == "temporal.railway.internal:7236"
     assert s.github_webhooks
-    assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
 
 
 def test_yaml_loading(tmp_path: Path) -> None:
     (tmp_path / "fact.yaml").write_text(
-        "data_dir: ~/other\n"
-        "temporal:\n  namespace: ns\n"
-        "projects:\n  - name: fact\n    home: Kahncode/fact\n    path: .\n",
+        "data_dir: ~/other\ntemporal:\n  namespace: ns\n",
         encoding="utf-8",
     )
     s = Settings()
     assert s.data_dir == Path.home() / "other"
     assert s.temporal.namespace == "ns"
     assert s.temporal.address == "localhost:7233"  # untouched sibling keeps its default
-    assert s.projects == [ProjectRef(name="fact", home="Kahncode/fact", path=Path())]
 
 
 def test_env_overlay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

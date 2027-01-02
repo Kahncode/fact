@@ -33,9 +33,9 @@ CHOICES = StepChoices(
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    found = planner_settings(tmp_path, checkout, monkeypatch)
-    config = checkout / ".fact" / "project.yaml"
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    found = planner_settings(tmp_path, acme_home, monkeypatch)
+    config = acme_home / ".fact" / "project.yaml"
     pools = "pools: [{name: claude-code}, {name: codex, priority: 10}]"
     own = "pools:\n  - name: local\n    max_concurrent_runs: 1"
     config.write_text(config.read_text(encoding="utf-8").replace(own, pools), encoding="utf-8")

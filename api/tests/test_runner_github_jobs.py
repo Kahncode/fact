@@ -13,14 +13,17 @@ from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api.pools import project_config
 from fact.api.routers import runner_github_jobs
 from fact.core.github import Installation, InstallationToken
 from fact.core.github import app as github_app
 from fact.core.github.client import error_for
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import GitHubDispatch
+from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import home_contents
 from runner_github_env import REPO
 from sqlalchemy import select
 from test_run_scoped_routes import _run, _run_token
@@ -41,6 +44,8 @@ class FakeGitHub:
         self.failure: int | None = None  # the status it answers; None: it times out
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if (served := home_contents(request)) is not None:
+            return served
         path = request.url.path
         if self.failing is not None and path.endswith(self.failing):
             if self.failure is None:
@@ -159,10 +164,17 @@ async def test_another_runs_job_another_workflow_or_repository_and_an_ended_runs
     ],
 )
 async def test_only_a_dispatch_of_unknown_outcome_is_a_500(  # noqa: PLR0913, PLR0917 - its fixtures and parameters
-    client: AsyncClient, github: FakeGitHub, failing: str, failure: int | None, status: HTTPStatus, reason: str
+    app: FastAPI,
+    client: AsyncClient,
+    github: FakeGitHub,
+    failing: str,
+    failure: int | None,
+    status: HTTPStatus,
+    reason: str,
 ) -> None:
     run_id = await _run(client, "wf-a")
     token = await _run_token(client, run_id, "wf-a")
+    await project_config(app.state.settings, ProjectRef(name="fact", home=REPO))  # kept: the job's call alone fails
     github.failing, github.failure = failing, failure
     body = {"repository": REPO, "workflow": "fact-runner.yaml", "ref": "main", "factory_sha": FACTORY, "home_sha": HOME}
 

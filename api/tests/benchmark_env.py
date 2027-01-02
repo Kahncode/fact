@@ -32,10 +32,10 @@ CHAT_WORKFLOW = "workflows:\n  chat: chat\n"  # what a chat on results runs
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    project = checkout / ".fact" / "project.yaml"
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(project.read_text(encoding="utf-8") + BENCHMARKS + CHAT_WORKFLOW, encoding="utf-8")
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=3)))
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home, pool_cap=3)))
     reset_settings()
     yield Settings()
     reset_settings()

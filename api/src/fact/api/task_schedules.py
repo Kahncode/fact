@@ -24,7 +24,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, next_fire, temporal_schedule_id
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, parse_key
 from fact.core.temporal_namespaces import project_namespace
@@ -112,7 +112,7 @@ async def with_prompt_text(settings: Settings, session: AsyncSession, project: s
     Return the text a scheduled task's page shows as its description.
 
     A task whose file names a prompt (`.fact/prompts/<name>.md`) has no inline body: the prompt's text is read now, from
-    the checkout or the home, the same text a run gets. Any other task, or a prompt that cannot be read, keeps `body`.
+    the home, the same text a run gets. Any other task, or a prompt that cannot be read, keeps `body`.
     """
     row = await find(session, key) if is_internal(key) else None
     if row is None or row.prompt is None:
@@ -121,8 +121,7 @@ async def with_prompt_text(settings: Settings, session: AsyncSession, project: s
     if ref is None:
         return body
     try:
-        app = None if project_path(ref) is not None else github_app.shared_app(settings)
-        return await read_prompt(ref, app, row.prompt)
+        return await read_prompt(ref, github_app.shared_app(settings), row.prompt)
     except (HomeError, GitHubAppConfigError) as exc:
         log.warning("task_prompt_unreadable", task_key=key, prompt=row.prompt, error=str(exc))
         return body

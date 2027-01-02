@@ -46,9 +46,9 @@ async def test_run_now_is_refused_with_the_words_the_task_carries(  # noqa: PLR0
 
 
 async def test_an_idea_and_a_held_task_still_start_their_planning(
-    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, checkout: Path
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, acme_home: Path
 ) -> None:
-    config = checkout / ".fact" / "project.yaml"
+    config = acme_home / ".fact" / "project.yaml"
     config.write_text(config.read_text(encoding="utf-8") + "workflows:\n  chat: chat\n", encoding="utf-8")
     app.state.temporal = Connection(fake := FailingClient())
     acme_github.add(8, "fact:idea", "fact:needs-human")

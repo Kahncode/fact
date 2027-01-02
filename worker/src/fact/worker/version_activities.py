@@ -59,7 +59,6 @@ from fact.worker.activity_workers import Activity
 from fact.worker.chat_tokens import ChatTokens
 from fact.worker.fire_schedule import FireActivities
 from fact.worker.loader import ProjectWorkflows
-from fact.worker.registry import Registry, StaticRegistry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.run_scope import for_merge
@@ -86,7 +85,6 @@ class _Control:
     http: httpx.AsyncClient
     github: GitHubAccess | None
     reporter: StepReporter
-    registry: Registry
     checkouts: Mapping[str, Path]
     project: ProjectWorkflows | None
 
@@ -109,12 +107,12 @@ def _control_activities(c: _Control) -> list[Activity]:
     """Return every control activity of a project's version but the `github` pool's dispatch."""
     settings, http, github, reporter = c.settings, c.http, c.github, c.reporter
     change_set, control = ChangeSetActivities(github, reporter, settings.api_url, http), _record_activities(c)
-    follow_ups = FollowUpActivities(reporter, settings, http, c.registry, c.checkouts, github=github)
+    follow_ups = FollowUpActivities(reporter, settings, http, c.checkouts, github=github)
     gates, conversation = GateActivities(settings.api_url, http), ConversationActivities(github, settings.api_url, http)
     plan_pr = PlanPRActivities(for_merge(github), reporter)
     scoring = ScoringActivities(settings.api_url, http)
     experiments = ExperimentActivities(settings.api_url, http)
-    tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
+    tasks = {"checkouts": c.checkouts, "github": github}
     proposals = ApplyProposalActivities(settings, http, **tasks)
     return [
         change_set.open_change_set,
@@ -146,7 +144,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         proposals.read_started_tasks,
         follow_ups.file_follow_ups,
         follow_ups.read_open_tasks,
-        ClassifyActivities(github, settings, c.registry, c.checkouts).classify_signals,
+        ClassifyActivities(github, settings, c.checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,
@@ -276,10 +274,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     workspace = _workspace_activities(runner, reporter_on(http), default_sandbox, slots, extra)
     if control is None:
         return workspace
-    # for a project registered without a path; never the built-ins' folder, which holds no `.fact/` of the project's
+    # the checkout of the version this worker serves; never the built-ins' folder, which holds no project's `.fact/`
     checkouts = {project.project: project.checkout} if project and not project.built_in else {}
-    side = _Control(
-        settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
-    )
+    side = _Control(settings, control.http, control.github, reporter_on(control.http), checkouts, project)
     fire = [FireActivities(settings.api_url, http).fire_scheduled_task] if project and project.built_in else []
     return [*workspace, *_control_activities(side), *_dispatch_activities(side), *fire]

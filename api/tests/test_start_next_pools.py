@@ -38,13 +38,13 @@ def cap() -> int:
 
 @pytest.fixture
 def settings(
-    tmp_path: Path, checkout: Path, priorities: tuple[int, int], cap: int, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, acme_home: Path, priorities: tuple[int, int], cap: int, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Settings]:
     friend, mine = (f"priority: {priority}, max_concurrent_runs: {cap}" for priority in priorities)
-    project = checkout / ".fact" / "project.yaml"
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(project.read_text(encoding="utf-8") + "workflows:\n  chat: chat\n", encoding="utf-8")
-    declare_pools(checkout, f"{{name: mine, {mine}}}", f"{{name: friend, {friend}}}")
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+    declare_pools(acme_home, f"{{name: mine, {mine}}}", f"{{name: friend, {friend}}}")
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()

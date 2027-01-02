@@ -4,8 +4,7 @@ The project registry, as a runner reads it: `GET /api/v1/runner/projects` (the w
 Its pool tokens pass that route: it lists the projects of its pools, whose workflows it serves
 (`docs/spec/project-isolation.md`, Project isolation).
 
-Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
-activities that need a project's local checkout.
+Read at start (the projects to serve) and every config round (a project created meanwhile is loaded then).
 
 Each read also keeps the heads the API recorded from GitHub's `push` webhook for each project's config
 (`config_pushes`, `ApiRegistry.pushes`), which the config round compares instead of asking GitHub
@@ -15,8 +14,7 @@ An `onboarding` project (the list says its `status`) is skipped: it is a name an
 until its home's `.fact/project.yaml` reads and the API activates it; the round after that loads it.
 """
 
-from collections.abc import Callable, Sequence
-from pathlib import Path
+from collections.abc import Callable
 from typing import Protocol
 
 import httpx
@@ -29,12 +27,10 @@ ONBOARDING = "onboarding"
 
 class Registry(Protocol):
     async def projects(self) -> list[ProjectRef]: ...
-    async def get(self, name: str) -> ProjectRef | None: ...
 
 
 def _ref(body: dict) -> ProjectRef:
-    path = body.get("path")
-    return ProjectRef(name=body["name"], home=body["home_repo"], path=Path(path) if path else None)
+    return ProjectRef(name=body["name"], home=body["home_repo"])
 
 
 class ApiRegistry:
@@ -54,20 +50,3 @@ class ApiRegistry:
         listed = [p for p in response.json() if p.get("status") != ONBOARDING]
         self.pushes = {p["name"]: RecordedPushes.of(p["config_pushes"]) for p in listed if p.get("config_pushes")}
         return [_ref(p) for p in listed]
-
-    async def get(self, name: str) -> ProjectRef | None:
-        # the list, not `GET /projects/{project}`: that one also reads the project's settings, maybe from GitHub
-        return next((r for r in await self.projects() if r.name == name), None)
-
-
-class StaticRegistry:
-    """A fixed list of projects (tests, and callers that already read the registry)."""
-
-    def __init__(self, refs: Sequence[ProjectRef] = ()) -> None:
-        self._refs = list(refs)
-
-    async def projects(self) -> list[ProjectRef]:
-        return list(self._refs)
-
-    async def get(self, name: str) -> ProjectRef | None:
-        return next((r for r in self._refs if r.name == name), None)

@@ -1,5 +1,5 @@
 """
-Project `acme`: a checkout holding its `.fact/`, its tasks the issues of `acme/app` (`acme_issues`, a fake GitHub).
+Project `acme`: a home holding its `.fact/`, its tasks the issues of `acme/app` (`acme_issues`, a fake GitHub).
 
 The issues, in start order: #4 and #5 (ready), #6 (ready, complex, depends on #1, done) and #7 (ready, waits on #6).
 #9 is no issue at all.
@@ -39,15 +39,15 @@ def write(root: Path, files: dict[str, str]) -> None:
         path.write_text(text, encoding="utf-8")
 
 
-def make_checkout(tmp_path: Path) -> Path:
-    """Write acme's checkout: its `.fact/project.yaml`; its tasks are issues, not files."""
+def make_home(tmp_path: Path) -> Path:
+    """Write acme's home: its `.fact/project.yaml`; its tasks are issues, not files."""
     work = tmp_path / "work"
     write(work, {".fact/project.yaml": PROJECT_YAML})
     return work
 
 
-def copy_checkout(template: Path, tmp_path: Path) -> Path:
-    """Copy a `make_checkout` result into `tmp_path`."""
+def copy_home(template: Path, tmp_path: Path) -> Path:
+    """Copy a `make_home` result into `tmp_path`."""
     work = tmp_path / "work"
     shutil.copytree(template, work)
     return work

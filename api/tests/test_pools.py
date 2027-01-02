@@ -13,7 +13,7 @@ from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from task_repo import PROJECT_YAML
 
-REMOTE = ProjectRef(name="remote", home="acme/remote")  # no checkout: its config is read from GitHub
+REMOTE = ProjectRef(name="remote", home="acme/remote")  # GitHub serves its config
 
 
 class _Home:

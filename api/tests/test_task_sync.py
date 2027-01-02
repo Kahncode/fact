@@ -10,16 +10,13 @@ from fact.api.mirror.issue import TRUSTED
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport
-from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
-from issues_env import PROJECT, write_issues_config
+from issues_env import write_issues_config
 from mirror_github import START, FakeApp, MirrorGitHub
-from mirror_github_home import HomeGitHub
 from mirror_rows import ask_comparison, changed_since, load, to_read
 from pass_env import sync_pass
-from sqlalchemy import update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 LISTING = "/repos/acme/app/issues"
@@ -55,18 +52,6 @@ async def _rows(app: FastAPI) -> dict[str, MirroredTask]:
         for row in rows.values():
             await session.refresh(row, ["body"])
         return rows
-
-
-async def test_a_project_without_a_checkout_syncs_its_task_repository_from_its_home(app: FastAPI) -> None:
-    github = HomeGitHub()
-    github.add(1, READY)
-    async with app.state.sessions() as session:
-        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
-        await session.commit()
-
-    await _sync(app, github)
-
-    assert set(await _rows(app)) == {key(1)}
 
 
 async def test_an_unchanged_repository_costs_one_304(app: FastAPI, github: MirrorGitHub) -> None:

@@ -69,7 +69,7 @@ async def synced_repos(
     session: AsyncSession, settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None
 ) -> SyncedRepos:
     """
-    Read each registered project's `.fact/project.yaml` (its checkout, else its home on GitHub).
+    Read each registered project's `.fact/project.yaml` on its home.
 
     A project whose config cannot be read or is invalid keeps the task repositories it last synced (those of its rows
     in the mirror) and is listed in `unreadable`: a failed read is not a project that stopped syncing, so nothing is

@@ -8,6 +8,9 @@ Runs, steps, outputs and notifications are seeded through the API's own routes, 
 
 Temporal and GitHub are stand-ins. The Temporal one answers a gate as the run's workflow would, answers the status query, and accepts a start, whose run stays queued. The GitHub App is a real client over an in-memory GitHub, so onboarding runs the API's own code.
 
+Each project is a row of the registry, its home a repository of that GitHub, which serves its `.fact/`
+(`scripts/seeded_homes.py`).
+
 | Project | What it shows |
 | --- | --- |
 | `demo` | Paused and public. Runs in every state (one waiting at a gate, one whose agent output is still being written), finished runs over two workflow versions for Insights, a chat in each state, its tracker's tasks (one ready, one held for a person, one planned, and a due [human task](task-holds.md#human-tasks) in the Inbox), chats that answer, a `.fact/` change's included, and the Improve tab's benchmarks, comparisons (one in each state but running, `scripts/seeded_comparisons.py`), experiments and scorers. |

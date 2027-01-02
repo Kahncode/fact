@@ -9,6 +9,7 @@ from fact.api.app import create_app
 from fact.core.local_auth import auth_headers
 from fact.core.settings import Settings
 from httpx import ASGITransport, AsyncClient
+from project_homes import register_homes
 
 INDEX = "<!doctype html><title>fact</title>"
 
@@ -16,6 +17,7 @@ INDEX = "<!doctype html><title>fact</title>"
 async def _client(settings: Settings, dist: Path) -> AsyncIterator[AsyncClient]:
     app = create_app(settings, ui_dist=dist)
     async with app.router.lifespan_context(app):
+        await register_homes(settings, app.state.sessions)
         transport = ASGITransport(app=app, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
             yield c
