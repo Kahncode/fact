@@ -30,7 +30,7 @@ A title names the task by its title, then says what happened or what it needs fr
 
 The sender may give another severity. The Inbox sorts and filters on it.
 
-**`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review: it was routed to one, auto-merge is off, or GitHub refused the merge. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
+**`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review: it was routed to one, auto-merge is off, or the merge did not happen, with its reason: the check that is not green, the head that moved, or what GitHub answered. It says GitHub refused only when GitHub was asked. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
 
 **A run that ends well sends nothing by itself**, whoever started it and whatever it is: a task's run, a chat, a run a person stopped. Its workflow tells a person what is worth telling, with a [notification of its own](workflow-sdk.md#a-workflow-tells-a-person) (`step_notice`). What fact's own workflow sends is in [standard workflow](standard-workflow.md#what-it-tells-a-person). fact itself sends only what no workflow may forget: a run that failed or needs a person, a gate, PRs to review.
 
