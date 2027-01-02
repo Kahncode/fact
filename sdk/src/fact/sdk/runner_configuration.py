@@ -45,7 +45,7 @@ class MissingSecretError(RunnerConfigurationError):
         self.names = sorted(names)
         self.needed_by = needed_by
         super().__init__(
-            f"{needed_by} needs {', '.join(self.names)}, which is not set there: {CONFIGURE} or add it to its `.env`, or {ON_GITHUB}"
+            f"{needed_by} needs {', '.join(self.names)}, which is not set there: {CONFIGURE} or add it to the runner's `.env`, or {ON_GITHUB}"
         )
 
 

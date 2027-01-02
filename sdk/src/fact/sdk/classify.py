@@ -6,7 +6,7 @@ and security, `fact.sdk.classification.decide` combines them, and `label_change_
 `fact:needs-review` on each PR and a `## Review` section in its description; that step's outputs hold the
 classification. Signals that cannot be read, or a session with no valid answer, route to `human_review`.
 `route_to_review` relabels a change set `fact:needs-review` when fact does not merge it after all (auto-merge off for
-the step, GitHub refused the merge, or a CI job waits for a person to approve its deployment), adding why to its
+the step, GitHub refused the merge, or a CI job waits for a person to approve the deployment), adding why to its
 reasons, and keeping everything else the change set was classified with. A `ChangeSet`'s `classifier` is asked the same
 questions just before the session (`fact.sdk.classifier`): its answer is kept in the classification, once the route is
 decided. The rules (`ClassifyRules`, the `ChangeSet` step's

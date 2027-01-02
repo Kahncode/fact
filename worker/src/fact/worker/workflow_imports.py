@@ -72,7 +72,7 @@ def _import(name: str, file: Path) -> ModuleType:
     if _FINDER not in sys.meta_path:
         sys.meta_path.append(_FINDER)
     if _FINDER.files.get(name, file) != file:
-        msg = f"{file}: its module name {name} is taken by {_FINDER.files[name]}; rename one of them"
+        msg = f"{file}: the module name {name} is taken by {_FINDER.files[name]}; rename one of them"
         raise WorkflowLoadError(msg)
     _FINDER.files[name] = file
     try:

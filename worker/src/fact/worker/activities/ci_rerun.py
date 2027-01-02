@@ -117,5 +117,5 @@ async def _rerun_repo(
             step.log(f"{runs[run_id]}: re-run already (attempt {current}, {run.get('status')}): not re-run again")
             continue
         await client.post(f"/repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs")
-        step.log(f"{runs[run_id]}: re-running its failed jobs (attempt {attempt + 1})")
+        step.log(f"{runs[run_id]}: re-running the failed jobs (attempt {attempt + 1})")
     return runs

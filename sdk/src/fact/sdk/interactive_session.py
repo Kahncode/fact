@@ -251,7 +251,7 @@ def _beside_refusal(session: Session, action: SessionActionType) -> str | None:
     if action == SessionActionType.CANCEL:
         return None if session.queued is not None else "no message is queued"
     ends = session.state in {SessionState.COMMITTING, SessionState.STOPPING}
-    return f"the step is {session.state}: its session ends" if ends else None
+    return f"the step is {session.state}: the session ends" if ends else None
 
 
 # what waits for the last turn's save (`fact.sdk.interactive_saves`): a message, an edit and Cancel do not

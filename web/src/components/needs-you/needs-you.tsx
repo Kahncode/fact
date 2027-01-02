@@ -129,9 +129,7 @@ function DeploymentCard({ need, run }: Pick<NeedsYouProps, "need" | "run">) {
   const links = new Map(jobs.map((job) => [job.url, `Approve ${job.environment}`]));
   if (links.size === 0 && need.link) links.set(need.link, "Review deployments");
   return (
-    <NeedsYouCard
-      reason="The approved pull request waits for a deployment approval."
-    >
+    <NeedsYouCard reason="The approved pull request waits for a deployment approval.">
       {[...links].map(([url, label]) => (
         <Button key={url} size="sm" asChild>
           <a href={url} target="_blank" rel="noreferrer">

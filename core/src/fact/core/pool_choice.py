@@ -135,7 +135,7 @@ def usable(pools: Sequence[PoolLoad], *, built_in: bool, kept: str | None = None
 
 def undeclared_pool(key: str) -> str:
     """Say that the pool a run is kept to is gone from its project."""
-    return f"the run keeps to runner pool {key}, which its project no longer declares"
+    return f"the run keeps to runner pool {key}, which the project no longer declares"
 
 
 def pick_for(request: SlotRequest, pools: Sequence[PoolLoad]) -> PoolPick:

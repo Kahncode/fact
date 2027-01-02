@@ -204,7 +204,7 @@ function StopAllRow() {
   return (
     <Row
       title="Stop all open runs"
-      help="Each run pushes its work, writes its handoff note with your reason and holds its task. Halt the factory first, or new runs start in their place."
+      help="Each run pushes its work, writes the handoff note with your reason and holds the task. Halt the factory first, or new runs start in their place."
       action={
         !open && (
           <Button

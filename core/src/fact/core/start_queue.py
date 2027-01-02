@@ -45,7 +45,7 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
     Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
-    Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
+    Hold.PARENT: lambda t: f"waits for the ancestor {t.gated_by} to be marked ready",
     Hold.DEPENDENCY: lambda t: (
         "waits on " + ", ".join([*t.waiting_on, *([HIDDEN_BLOCKER] if t.waits_on_hidden else [])])
     ),

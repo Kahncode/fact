@@ -76,7 +76,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     session.add(lost)
     await session.commit()  # recorded before the start, which may roll its own writes back
     if restart_of is not None:
-        lost.note = f"the restart of lost run {restart_of}: its task is held"
+        lost.note = f"the restart of lost run {restart_of}: the task is held"
     elif restarts:
         lost.restart_run_id, lost.note = await _restart(state, session, run)
     await session.commit()

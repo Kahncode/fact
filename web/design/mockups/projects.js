@@ -20,7 +20,7 @@
   const count = (state) => ALL.filter((p) => p.state === state).length;
   const toolbar = (text = "", on = "All", c = [ALL.length, count("Active"), count("Onboarding"), count("Paused")]) =>
     `<div class="row" style="flex-wrap:wrap;gap:12px">${field("Search by name or repository", { size: "sm", width: 288, value: text || undefined })}${seg([["All", c[0]], ["Active", c[1]], ["Onboarding", c[2]], ["Paused", c[3]]], on)}</div>`;
-  const head = pageHead("Projects", btn("New project", { variant: "default", icon: "add", to: ["new-project"] }), `<p class="cap" style="font-size:14px">Every project the factory works on, with its last 7 days.</p>`);
+  const head = pageHead("Projects", btn("New project", { variant: "default", icon: "add", to: ["new-project"] }), `<p class="cap" style="font-size:14px">Every project the factory works on, with the last 7 days.</p>`);
 
   const BODY = {
     "Every project": () => toolbar() + table(COLUMNS, ALL.map(row)),

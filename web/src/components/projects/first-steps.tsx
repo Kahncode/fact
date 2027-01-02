@@ -30,7 +30,7 @@ export function FirstSteps({ installUrl }: { installUrl: string | null | undefin
       </Step>
       <Step n={3}>
         <p className="text-muted-foreground">
-          Connect a runner for its tasks: your computer or a cloud server
+          Connect a runner for the project's tasks: your computer or a cloud server
         </p>
       </Step>
       <Step n={4}>

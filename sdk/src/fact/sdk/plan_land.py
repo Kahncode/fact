@@ -92,7 +92,7 @@ class PlanLanding:
                         await self._push()  # the work branch takes the spec from the default branch
                         self.run.checkpoints.work_files = 0  # it changes `.fact/` alone now
                     return prs
-                await actions.skip("merge", "behind its base: the default branch is merged in again")
+                await actions.skip("merge", "behind the base branch: the default branch is merged in again")
         msg = f"the default branch kept moving: the PR was still behind it after {LAND_ROUNDS} merges. Commit again."
         raise CommitError(msg)
 

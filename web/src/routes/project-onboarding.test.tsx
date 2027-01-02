@@ -34,7 +34,8 @@ const PROJECT = {
 const NO_RUNNER = projectProblem({
   case: "no_runner",
   severity: "error",
-  title: "No runner connected: nothing in this project runs until a machine joins its pool.",
+  title:
+    "No runner connected: nothing in this project runs until a machine joins the project's pool.",
   detail: "",
   reason: "",
 });

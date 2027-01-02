@@ -110,7 +110,7 @@ async def fill(
     """
     key = await current_key(session, project.id)
     if key is None:
-        msg = f"project {project.name} has no version made current yet: its benchmark runs would have no key"
+        msg = f"project {project.name} has no version made current yet: the benchmark runs would have no key"
         raise NoKeyError(msg)
     query = select(BenchmarkTask.task_key).where(
         BenchmarkTask.project_id == project.id, BenchmarkTask.deleted_at.is_(None)

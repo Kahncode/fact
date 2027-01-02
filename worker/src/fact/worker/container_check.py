@@ -37,7 +37,7 @@ async def _ask(args: list[str], cwd: Path, accepted: Container[int] | None = Non
     output = " ".join(lines[-TAIL_LINES:]).strip()
     msg = (
         f"Docker cannot start containers on this machine (`docker {args[0]}`: {detail}{': ' if output else ''}{output})"
-        ". Restart Docker there (Docker Desktop on Windows and macOS). The runner holds its docker pools meanwhile, "
+        ". Restart Docker there (Docker Desktop on Windows and macOS). The runner holds the docker pools meanwhile, "
         "tries a container again every round, and takes runs again once one starts"
     )
     raise ContainersFailError(msg)

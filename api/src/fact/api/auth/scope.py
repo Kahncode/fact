@@ -131,7 +131,7 @@ async def _run_project(session: AsyncSession, run_id: str) -> Project:
 async def require_project_run(request: Request, session: AsyncSession, run: Run) -> None:
     """Refuse (403) a run token on a run of another project than its own run's: a scoring run scores its project's."""
     if (own := caller_run(request)) is not None and (await _run_project(session, own)).id != run.project_id:
-        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of run {own} reaches only its project's runs")
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of run {own} reaches only the project's runs")
 
 
 async def require_run_project(request: Request, session: AsyncSession, name: str) -> None:

@@ -49,7 +49,7 @@ async def _require_serving(request: Request, session: AsyncSession, run: Run) ->
         job = select(GitHubDispatch.id).where(GitHubDispatch.run_id == run.id).limit(1)
         serves = caller_run(request) == run.id and await session.scalar(job) is not None
     if not serves:
-        raise HTTPException(HTTPStatus.FORBIDDEN, f"only a runner of the pool run {run.id} is on gets its chat's token")
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"only a runner of the pool run {run.id} is on gets the chat's token")
 
 
 @router.post("/runner/runs/{run_id}/chat-token", dependencies=[RUNNER, runner(run=True)])
@@ -63,7 +63,7 @@ async def issue_chat_token(run_id: str, body: ChatTokenIn, request: Request, ses
         raise HTTPException(HTTPStatus.FORBIDDEN, f"person {body.user_id} wrote nothing in run {run_id}")
     secret = signing_secret(request.app.state.settings)
     if request.app.state.auth.supabase is None or secret is None:
-        raise HTTPException(HTTPStatus.CONFLICT, "this factory has no accounts: its chats get no token")
+        raise HTTPException(HTTPStatus.CONFLICT, "this factory has no accounts: the chats get no token")
     token, expires_at = await chat_tokens.issue(session, secret, run.id, body.user_id)
     log.info("chat_token_issued", run_id=run.id, user_id=body.user_id)
     return ChatTokenOut(token=token, expires_at=expires_at)

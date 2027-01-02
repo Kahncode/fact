@@ -55,8 +55,8 @@ function DeleteDialog({
   return (
     <Dialog title={`Delete ${project}`} onClose={onClose} initialFocus={input}>
       <p className="text-sm">
-        This deletes {project} from fact at once, with its runs (with their steps, logs and outputs)
-        and tasks, its costs and its notifications. It cannot be undone.
+        This deletes {project} from fact at once, with the runs (with their steps, logs and outputs)
+        and tasks, the costs and the notifications. It cannot be undone.
       </p>
       <p className="text-sm text-muted-foreground">
         Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation

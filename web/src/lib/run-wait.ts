@@ -24,7 +24,7 @@ function deploymentText(jobs: readonly HeldDeployment[]): string {
 }
 
 const PAUSE_WORDS: Record<Schemas["PauseCause"], (pause: Pause) => string> = {
-  usage_reserve: (pause) => `${untilOf(pause)}: pool ${poolOf(pause)} reached its usage reserve`,
+  usage_reserve: (pause) => `${untilOf(pause)}: pool ${poolOf(pause)} reached the usage reserve`,
   person: (pause) => `Until a person resumes pool ${poolOf(pause)}`,
   misconfigured: (pause) => `Until pool ${poolOf(pause)} is fixed and resumed`,
   daily_budget: (pause) => `${untilOf(pause)}: the daily budget is spent`,

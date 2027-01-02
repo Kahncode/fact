@@ -23,7 +23,7 @@
     `<section><h2>Home repository</h2><p class="note">The repository that will hold the project's <code>.fact/</code> folder.</p>${body}</section>`;
 
   const rcard = (on, title, help) => `<label class="fx-rcard ${on ? "on" : ""}"><input class="fx-radio" type="radio"${on ? " checked" : ""}><span><b>${title}</b><span>${help}</span></span></label>`;
-  const tasks = `<div class="fx-rcards"><h3>Tasks</h3>${rcard(true, `GitHub issues of <code>${HOME}</code>`, "fact runs the issues you label <code>fact:ready</code>, and creates its labels on the repository.")}${rcard(false, "fact's own tasks", "Tasks live in fact only: planned in fact, or scheduled from <code>.fact/schedules/</code>.")}</div>`;
+  const tasks = `<div class="fx-rcards"><h3>Tasks</h3>${rcard(true, `GitHub issues of <code>${HOME}</code>`, "fact runs the issues you label <code>fact:ready</code>, and creates the labels on the repository.")}${rcard(false, "fact's own tasks", "Tasks live in fact only: planned in fact, or scheduled from <code>.fact/schedules/</code>.")}</div>`;
   const SETUP = {
     choose: `<p class="note">Your coding agent writes <code>${HOME}/.fact</code>, from a prompt fact gives you on the next page, and opens a PR for you to merge. You can change any of this later with AI edit in Settings.</p>${tasks}`,
     has: callout("neutral", "info", `<code>${HOME}</code> already has a <code>.fact/</code> folder. fact uses it as it is.`),
@@ -41,8 +41,8 @@
 
   /** The first steps, while the App reaches no repository the person is an admin of (`first-steps.tsx`). */
   const steps = () =>
-    `<ol class="fx-steps" aria-label="Steps to your first project"><li><span class="n">1</span><div class="b"><h3>Give fact access to a repository</h3><p class="sm">Install the GitHub App on one you are an admin of. You come back here after.</p>${btn("Install the GitHub App", { variant: "default", after: "external" })}</div></li><li><span class="n">2</span><div class="b"><p>Pick it and name the project</p></div></li><li><span class="n">3</span><div class="b"><p>Connect a runner for its tasks: your computer or a cloud server</p></div></li><li><span class="n">4</span><div class="b"><p>Merge the setup PR</p></div></li></ol>`;
-  const lead = `<p class="lead">A project is a GitHub repository fact works on: it reads its issues as tasks and opens pull requests for them.</p>`;
+    `<ol class="fx-steps" aria-label="Steps to your first project"><li><span class="n">1</span><div class="b"><h3>Give fact access to a repository</h3><p class="sm">Install the GitHub App on one you are an admin of. You come back here after.</p>${btn("Install the GitHub App", { variant: "default", after: "external" })}</div></li><li><span class="n">2</span><div class="b"><p>Pick it and name the project</p></div></li><li><span class="n">3</span><div class="b"><p>Connect a runner for the project's tasks: your computer or a cloud server</p></div></li><li><span class="n">4</span><div class="b"><p>Merge the setup PR</p></div></li></ol>`;
+  const lead = `<p class="lead">A project is a GitHub repository fact works on: it reads the issues as tasks and opens pull requests for them.</p>`;
   const body = (html) => `<div class="fx-hp">${html}</div>`;
 
   /** The page: New project, or "Start your first project" before there is one. */

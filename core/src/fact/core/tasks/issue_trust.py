@@ -170,8 +170,8 @@ def describe(distrust: Distrust) -> str:
             return f"it was opened by {who}, who is not a maintainer of this repository"
         case "label":
             if distrust.login is None:
-                return f"fact cannot find who applied its latest `{READY_LABEL}`"
-            return f"its latest `{READY_LABEL}` was applied by {who}, who is not a maintainer of this repository"
+                return f"fact cannot find who applied the latest `{READY_LABEL}`"
+            return f"the latest `{READY_LABEL}` was applied by {who}, who is not a maintainer of this repository"
         case _:
             if distrust.login is None:
                 return "fact cannot read who made every edit to the title or body"

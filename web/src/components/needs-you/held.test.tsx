@@ -114,7 +114,7 @@ test("A held card names the stage that ended the run and its limit of attempts, 
   const more = screen.getByRole("dialog", { name: "More actions" });
   const names = (all: Iterable<Element>) =>
     [...all].map((each) => each.textContent).filter(Boolean);
-  expect(names(more.querySelectorAll("a, button"))).toEqual(["Open the last run", "Open the step"]);
+  expect(names(more.querySelectorAll("a, button"))).toEqual(["Open the step"]);
   const buttons = [...card.querySelectorAll("a, button")].filter((each) => !more.contains(each));
   expect(names(buttons)).toEqual(["Reschedule", "Chat"]);
   expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
@@ -137,9 +137,7 @@ test("A held card whose run recorded no end reads as its notification says", asy
   const card = await screen.findByRole("region", { name: "Needs you" });
 
   expect(card).toHaveTextContent("Needs instruction. The run needs you.");
-  const more = await openMore(card);
-  expect(more.queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
-  expect(more.getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
+  expect(within(card).queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
 });
 
 // A hold no run made reads as its notification says: an untrusted issue's says who made it untrusted and how a

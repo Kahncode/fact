@@ -65,7 +65,7 @@ class PushFinding:
     held: bool = False
 
     def __str__(self) -> str:  # noqa: D105
-        where = f"{self.file}, line {self.line}" if self.file is not None else f"its message, line {self.line}"
+        where = f"{self.file}, line {self.line}" if self.file is not None else f"the commit message, line {self.line}"
         return f"commit {self.commit[:12]}, {where}: {self.secret}"
 
 

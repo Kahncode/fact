@@ -220,7 +220,7 @@ function comparisonPrompt(
       ["config.md", "What an experiment is"],
       ["api.md", "The API and its tokens"],
     ]),
-    `The comparison ran these setups, each a variant or the default on a runner pool, on the same benchmark tasks: ${chat.setups.map((each) => `\`${each}\``).join(", ")}. The tasks are past ones, replayed without opening a pull request. It ended before its last run.${branch}`,
+    `The comparison ran these setups, each a variant or the default on a runner pool, on the same benchmark tasks: ${chat.setups.map((each) => `\`${each}\``).join(", ")}. The tasks are past ones, replayed without opening a pull request. It ended before the last run.${branch}`,
     `${calling(facts, "Read")}\n\n- The comparison, with its results over every task and per task: \`GET ${comparison}\`\n- Its runs: \`GET ${comparison}/runs\`\n- One run, with its steps and cost: \`GET ${api}/runs/<run_id>\``,
     "How to judge it:\n\n- How many runs succeeded comes first. Cost, time and scores are those of the runs that succeeded.\n- Each task is compared with itself. Check whether the tasks agree.\n- A task left out counts in nothing: name it, with why.\n- Read a few runs to explain a difference you see.\n- Say how sure you are, and what more runs would settle.",
     `Rank every setup, with a reason each. ${step} Change nothing: I decide.`,

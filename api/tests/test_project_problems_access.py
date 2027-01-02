@@ -27,11 +27,11 @@ async def test_a_refused_repository_stands_for_the_hold_of_the_runners_it_keeps_
     client: AsyncClient,
 ) -> None:
     await _heartbeat(client, "m1", not_running_hold("fact"))
-    error = "project fact: cannot read its home Kahncode/fact"
+    error = "project fact: cannot read the home Kahncode/fact"
     body = {
         "notification_type": "error",
         "project": "fact",
-        "title": "Project fact: GitHub refuses the factory its home",
+        "title": "Project fact: GitHub refuses the factory the project's home",
         "body": error,
         "dedupe_key": "version_refused:fact:access",
         "refusal": {"class": "access"},

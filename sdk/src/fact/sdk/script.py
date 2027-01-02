@@ -28,7 +28,7 @@ declares it read-only (a branch head it moved is a warning on its step), and `wo
 
 A script with an effect outside its sandbox (a deploy, a message) declares `external=True` and how it runs in a dry
 run (`fact.sdk.dry_runs`), which `fact.sdk.check` requires: `dry="self"` runs it with `dry: true` in its run context
-(`FACT_CONTEXT`), for it to handle; `dry=<output>` (the `output` model, or its data) skips it and returns that output.
+(`FACT_CONTEXT`), for it to handle; `dry=<output>` (the `output` model, or the data) skips it and returns that output.
 A script that is not external runs as usual in a dry run: its effects stay in the sandbox.
 
 `env` gives the command, and it alone, variables of its own: a string, or `secret(name)`, a secret by its name, as a
@@ -143,7 +143,7 @@ class Script[I: BaseModel, O: BaseModel | None = None](Step):
         self.needs_workspace = workspace
         self.needs_runner = not workspace
         if dry is not None and dry != DRY_SELF and not isinstance(dry, (BaseModel, dict)):
-            msg = f"Script {label!r}: `dry` is 'self' or an output (the `output` model, or its data), not {dry!r}"
+            msg = f"Script {label!r}: `dry` is 'self' or an output (the `output` model, or the data), not {dry!r}"
             raise TypeError(msg)
         self.external = external
         self.dry = dry

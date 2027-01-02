@@ -87,7 +87,7 @@ async def described(asked: Asked) -> Said:
 def use_project(project: Project, role: str | None) -> Words:
     """Return the words of a chat's first use of another project; `role`: its person's there, None for no role."""
     within = (
-        f"The agent will read it, and act in it within your role there: {role}. Its actions ask as they do here."
+        f"The agent will read it, and act in it within your role there: {role}. The actions ask as they do here."
         if role is not None
         else "The agent will read it, as anyone may."
     )

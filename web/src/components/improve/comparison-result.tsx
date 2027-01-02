@@ -152,7 +152,7 @@ export function ComparisonResult({ comparison }: { comparison: Comparison }) {
     return (
       <Section id="result" title="Result">
         <Empty title="No runs yet" sketch="clock" size="section">
-          {going ? "Good things take turns." : "It ended before its first lap."}
+          {going ? "Good things take turns." : "It ended before the first lap."}
         </Empty>
       </Section>
     );

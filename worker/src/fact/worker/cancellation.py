@@ -42,7 +42,7 @@ def cancellation(exc: BaseException | None = None) -> Cancelled:
             return Cancelled(StepOutcome.FAILED_ERROR, f"cancelled: {why}", detail)
     if details.cancel_requested:
         message = (
-            "stopped: the run was stopped (its handoff note says why), or its first turn starts over with a message"
+            "stopped: the run was stopped (the handoff note says why), or the first turn starts over with a message"
         )
         return Cancelled(StepOutcome.STOPPED, message, detail)
     return Cancelled(StepOutcome.FAILED_ERROR, "cancelled: Temporal gave no reason", detail)

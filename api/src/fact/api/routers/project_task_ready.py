@@ -126,7 +126,7 @@ class ReleaseIn(BaseModel):
         project("write", by_task()),
         chat_act(
             ChatLevel.CONSEQUENCES,
-            words.says("Release {} from its hold", "Released {} from its hold", "fact may then start it by itself."),
+            words.says("Release {} from the hold", "Released {} from the hold", "fact may then start it by itself."),
             own=True,
         ),
     ],

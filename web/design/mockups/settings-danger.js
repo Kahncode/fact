@@ -39,13 +39,13 @@
   }
 
   function makePublic(typed, more) {
-    const visible = `<p style="font-size:14px">Anyone, signed in or not, can then see all of ${ME}, read only, its whole history included. Only its settings, setup, runners, usage and problems stay private.</p>`;
+    const visible = `<p style="font-size:14px">Anyone, signed in or not, can then see all of ${ME}, read only, the whole history included. Only the settings, setup, runners, usage and problems stay private.</p>`;
     const risk = `<p style="font-size:14px">Agents echo whatever they read or run: environment values, file contents, command output. A secret that reaches a log becomes public with it. fact scrubs what visitors see, but the scrubber is best-effort, not a guarantee.</p>`;
     const after = P.line("Making the project private again stops access, but cannot recall what was already seen or cached elsewhere. Every repository of the project must be public on GitHub; fact checks when you confirm.");
     return modal(`Make ${ME} public`, visible + risk + after + typedName(typed, "Make public", "makePublic", more));
   }
   function deleteDialog(typed, more = {}) {
-    const body = `<p style="font-size:14px">This deletes ${ME} from fact at once, with its runs (with their steps, logs and outputs) and tasks, its costs and its notifications. It cannot be undone.</p>${P.line("Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation stay as they are, so adding the repository again picks them up.")}`;
+    const body = `<p style="font-size:14px">This deletes ${ME} from fact at once, with the runs (with their steps, logs and outputs) and tasks, the costs and the notifications. It cannot be undone.</p>${P.line("Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation stay as they are, so adding the repository again picks them up.")}`;
     return modal(`Delete ${ME}`, body + typedName(typed, "Delete project", "delete", more));
   }
 

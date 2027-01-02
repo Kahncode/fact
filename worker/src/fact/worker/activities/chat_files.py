@@ -48,7 +48,7 @@ log = get_logger(__name__)
 MISSING = "the file is missing"
 OUTSIDE = f"not a file of {CHAT_FILES_DIR}/ itself"
 TOO_LARGE = f"larger than {CHAT_FILE_MAX_BYTES // 1024 // 1024} MB"
-NOT_PICTURE = "not the picture its name says"
+NOT_PICTURE = "not the picture the name says"
 NOT_TEXT = "not UTF-8 text"
 BAD_NAME = "the file's name cannot be stored"
 

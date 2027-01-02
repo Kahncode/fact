@@ -65,7 +65,7 @@ def _refusals() -> list[tuple[ColumnElement[bool], str]]:
             not_(_left_a_commit()),
             (
                 "has no run of fact that opened a PR, so the commit it started from is not known: "
-                "write the benchmark task by hand, with its starting commit"
+                "write the benchmark task by hand, with the starting commit"
             ),
         ),
     ]

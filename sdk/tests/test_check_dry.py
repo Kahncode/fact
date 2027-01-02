@@ -39,7 +39,7 @@ def test_an_external_script_without_dry_fails(tmp_path: Path) -> None:
 def test_a_dry_output_that_does_not_match_the_output_model_fails(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path, _with_script("output=DeployOut, external=True, dry={'link': 'x'}"))
 
-    assert "deploy: its `dry` output does not match its `output` model" in _messages(fact_dir)
+    assert "deploy: the `dry` output does not match the `output` model" in _messages(fact_dir)
 
 
 @pytest.mark.parametrize(

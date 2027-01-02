@@ -63,7 +63,7 @@ async def test_an_unreadable_project_keeps_its_last_pools_and_its_tasks_are_held
     now[0] += pools.HOME_TTL  # the cached read expired
     home.error = HomeError("GitHub is down")
     got = await read_member(settings, REMOTE)
-    assert got.incompatible == "cannot read its settings: GitHub is down"
+    assert got.incompatible == "cannot read the project's settings: GitHub is down"
     assert [p.name for p in got.pools] == declared  # the pools it last declared
 
 

@@ -31,7 +31,7 @@ async def test_a_conflicting_pr_is_a_conflict_at_once_not_green(reporter: StepRe
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
     assert result.outputs == {"checks": 0, "conflict": True}
-    assert "conflicts with its base branch" in result.summary
+    assert "conflicts with the base branch" in result.summary
     assert fake.seen.count(f"gh.test{CHECK_RUNS}") == 1  # at the first poll, not after the grace
 
 

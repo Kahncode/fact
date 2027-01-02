@@ -53,7 +53,7 @@
     paused: {
       key: "gh:acme/atlas#231", title: "Wire the settings form to the API", tone: "paused", state: "Paused", main: OPEN_RUN,
       body: desc("The settings form is drawn but saves nothing. Connect it to the API and show what was refused beside its field."),
-      figures: ["19m", "$0.42"], runs: [["paused", "Paused", "standard", "2 h ago", "19m", "$0.42", ""]], place: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", ready: true, priority: "medium", type: "feature", complexity: "standard",
+      figures: ["19m", "$0.42"], runs: [["paused", "Paused", "standard", "2 h ago", "19m", "$0.42", ""]], place: "Until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve", ready: true, priority: "medium", type: "feature", complexity: "standard",
     },
     gate: {
       key: "gh:acme/atlas#228", title: "Retry failed webhook deliveries with backoff", tone: "waiting", state: "Needs you", main: OPEN_RUN, needs: "gate",

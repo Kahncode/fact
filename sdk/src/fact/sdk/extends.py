@@ -63,7 +63,7 @@ def combine(project_fact: Path, base_fact: Path, dest_fact: Path) -> None:
     may read an experiment: in a project that does not declare it, it gets the default (`fact.sdk.experiments`).
     """
     if names_a_base(base_fact):
-        msg = f"the base at {base_fact} itself extends a base (`extends` in its project.yaml): a base extends nothing"
+        msg = f"the base at {base_fact} itself extends a base (`extends` in the base's project.yaml): a base extends nothing"
         raise ExtendsError(msg)
     dest_fact.mkdir(parents=True)
     for name in BASE_FOLDERS:

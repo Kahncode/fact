@@ -60,8 +60,8 @@ function BeforeCommand({
       </p>
       <Code text={switchAccount(account)} label="The account switch" />
       <p className="text-sm">
-        Then, in that shell, {runType === "docker" && "start its Docker, "}install the runner and
-        join this pool:
+        Then, in that shell, {runType === "docker" && "start Docker, "}install the runner and join
+        this pool:
       </p>
     </>
   );

@@ -80,7 +80,7 @@ def limits_help(uid: int | None = None) -> str:
     uid = _own_uid() if uid is None else uid
     folder = f"/etc/systemd/system/user@{uid}.service.d"
     new_session = (
-        "Then start a new session of the account: sign out and in again, or restart the machine if its services "
+        "Then start a new session of the account: sign out and in again, or restart the machine if the services "
         "stay on with nobody signed in, as on a server."
     )
     return "\n".join(

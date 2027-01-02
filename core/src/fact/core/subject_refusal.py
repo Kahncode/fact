@@ -41,11 +41,11 @@ def subject_refusal(
         ),
         (
             bool(edits) and subject != SubjectFate.UPDATED,
-            f"the proposal edits {task_key} but its subject is {subject}: only updated edits it",
+            f"the proposal edits {task_key} but the subject is {subject}: only updated edits it",
         ),
         (
             subject == SubjectFate.UPDATED and not any(edit.ready is not None for edit in edits),
-            f"the proposal updates {task_key} but leaves it an idea: its edit must mark it planned or ready",
+            f"the proposal updates {task_key} but leaves it an idea: the edit must mark it planned or ready",
         ),
         (
             subject in {SubjectFate.WAITS, SubjectFate.REPLACED} and not proposal.create,
@@ -57,11 +57,11 @@ def subject_refusal(
         ),
         (
             answer is not None and subject not in {SubjectFate.GOES_ON, SubjectFate.WAITS},
-            f"the proposal answers {task_key} but its subject is {subject}: an answer goes with goes_on",
+            f"the proposal answers {task_key} but the subject is {subject}: an answer goes with goes_on",
         ),
         (
             subject == SubjectFate.WAITS and answer is not None and answer.action != AnswerAction.RESCHEDULE,
-            f"{task_key} waits for the new tasks: its answer can only be reschedule, with its instructions",
+            f"{task_key} waits for the new tasks: the answer can only be reschedule, with the instructions",
         ),
     ]
     problem = next((problem for failed, problem in checks if failed), None)
@@ -83,21 +83,21 @@ def _gate_refusal(proposal: Proposal, task_key: str) -> str | None:
     checks = [
         (
             subject == SubjectFate.UPDATED or any(edit.key == task_key for edit in proposal.edit),
-            f"{task_key} is started, its run waits at the gate: it cannot be updated, replace it or make it wait",
+            f"{task_key} is started, the run waits at the gate: it cannot be updated, replace it or make it wait",
         ),
         (ends and is_internal(task_key), f"{task_key} is not in the tracker: it can only stay or go on"),
         (ends and not proposal.create, f"{task_key} {subject} with no task created: create the tasks it is for"),
         (
             subject == SubjectFate.GOES_ON and proposal.gate_answer is None,
-            f"{task_key} goes on, but the proposal gives its gate no answer: set gate_answer",
+            f"{task_key} goes on, but the proposal gives the gate no answer: set gate_answer",
         ),
         (
             subject != SubjectFate.GOES_ON and proposal.gate_answer is not None,
-            f"the proposal answers the gate but its subject is {subject}: a gate_answer goes with goes_on",
+            f"the proposal answers the gate but the subject is {subject}: a gate_answer goes with goes_on",
         ),
         (
             answer is not None and (subject != SubjectFate.WAITS or answer.action != AnswerAction.RESCHEDULE),
-            "a gate is answered with gate_answer: answer only gives a task that waits its instructions (reschedule)",
+            "a gate is answered with gate_answer: answer only gives a task that waits the instructions (reschedule)",
         ),
     ]
     return next((problem for failed, problem in checks if failed), None)
@@ -109,7 +109,7 @@ def _human_refusal(proposal: Proposal, task_key: str) -> str | None:
     if answer is None:
         return None
     if proposal.subject == SubjectFate.GOES_ON and answer.action == AnswerAction.RESCHEDULE:
-        return f"{task_key} is a task for a person (type:human), fact never runs it: its answer is done or drop"
+        return f"{task_key} is a task for a person (type:human), fact never runs it: the answer is done or drop"
     if answer.instructions.strip():
-        return f"{task_key} is a task for a person (type:human), fact never runs it: its answer takes no instructions"
+        return f"{task_key} is a task for a person (type:human), fact never runs it: the answer takes no instructions"
     return None

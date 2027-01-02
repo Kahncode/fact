@@ -124,7 +124,7 @@ def _ty() -> str:
     except (ImportError, FileNotFoundError) as exc:
         msg = (
             f"ty is not installed beside fact-sdk in {sys.prefix}, so the types of {FACT_DIR}/ cannot be checked: "
-            "install fact-sdk again with its dependencies (`uv sync` in a checkout of fact, `fact runner update` on an "
+            "install fact-sdk again with the dependencies (`uv sync` in a checkout of fact, `fact runner update` on an "
             "installed runner)"
         )
         raise TypeCheckError(msg) from exc

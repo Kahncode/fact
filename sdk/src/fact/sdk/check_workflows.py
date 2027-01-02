@@ -132,7 +132,7 @@ def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, P
         if isinstance(d, Interactive) and not _is_model(d.output):
             found.append(f"{d.id}: `output` must be a pydantic model")
         if isinstance(d, Interactive) and d.check is not None and all(x is not d.check for x in declarations(cls)):
-            found.append(f"{d.id}: its `check` must be a `Script` the workflow declares as a stage too")
+            found.append(f"{d.id}: the `check` must be a `Script` the workflow declares as a stage too")
         if isinstance(d, Checks):
             found += [f"{d.id}: unknown check {c!r}, one of {sorted(CHECKS)}" for c in d.checks if c not in CHECKS]
             if not d.checks and d.script is None:
@@ -167,7 +167,7 @@ def script_dry_problems(script: Script[Any, Any]) -> list[str]:
     try:
         script.dry_output()
     except ValidationError as exc:
-        return [f"{script.id}: its `dry` output does not match its `output` model: {exc.error_count()} errors"]
+        return [f"{script.id}: the `dry` output does not match the `output` model: {exc.error_count()} errors"]
     return []
 
 
@@ -192,7 +192,7 @@ def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -
         try:
             cls.manifest()
         except Exception as exc:  # noqa: BLE001 - any failure to derive it is the problem
-            problems.append(Problem(where, f"its stage manifest cannot be derived: {exc}"))
+            problems.append(Problem(where, f"the stage manifest cannot be derived: {exc}"))
         problems += [
             Problem(where, f"names prompt {name!r}, but {FACT_DIR}/{PROMPTS}/{name}.md is missing")
             for name in sorted(prompts_named(cls))

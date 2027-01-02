@@ -176,7 +176,7 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
     found = []
     served = [p for p in state.pools if p.pool_type != GITHUB_POOL]
     if served and not state.quiet and not any(p.runners for p in state.pools):
-        where = "its pool" if len(served) == 1 else "one of its pools"
+        where = "the project's pool" if len(served) == 1 else "one of the project's pools"
         found.append(
             ProjectProblem(
                 case=ProblemCase.NO_RUNNER,
@@ -214,7 +214,7 @@ def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
     elif pause.paused_until is not None:
         until = f"{pause.paused_until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
         case, severity = ProblemCase.POOL_RESERVE, NotificationSeverity.WARNING
-        title = f"Runner pool `{name}` paused by its usage reserve until {until}: {pause.reason}"
+        title = f"Runner pool `{name}` paused by the usage reserve until {until}: {pause.reason}"
     else:
         case, severity = ProblemCase.POOL_PAUSED, NotificationSeverity.INFO
         who = pause.set_by.removeprefix("person ")

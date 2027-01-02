@@ -69,7 +69,7 @@ async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_other
     (refusal,) = refused
     assert refusal.project == old
     assert "declares fact '~0.0'" in refusal.error
-    assert f"this factory runs fact {VERSION}: move its range" in refusal.error  # before its workflows imported
+    assert f"this factory runs fact {VERSION}: move the range" in refusal.error  # before its workflows imported
     assert (refusal.refusal_class, refusal.file) == (RefusalClass.PROJECT, ".fact/project.yaml")
     with pytest.raises(IncompatibleProjectError):
         await load_project(old, "acme/old", runner.remote_url, settings.pinned_dir, "f" * 40)

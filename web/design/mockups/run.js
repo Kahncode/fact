@@ -19,7 +19,7 @@
   const RUNS = {
     Queued: { key: "#233", status: "queued", state: "Queued", reason: "Waiting: a free runner in pool linux", time: "—", cost: "$0.00", nodes: K.nodesOf([]) },
     Running: RUNNING,
-    "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached its 60 min limit, resumed (2 of 4)"]]) },
+    "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached the 60 min limit, resumed (2 of 4)"]]) },
     "Stopped at its limit": { ...RUNNING, status: "failed", state: "Failed", time: "2h 00m", cost: "$4.02", ago: "2 h ago", ended: true, nodes: K.nodesOf([["Implement", "agent", "failed", 7200, 2, "$4.02", "the last 60 min changed nothing"]]) },
     "A checkpoint that warned": { ...RUNNING, time: "24m 10s", cost: "$0.81", ago: "24 min ago", nodes: K.nodesOf([["Implement", "agent", "passed", 1260, 1, "$0.81", undefined, "warning: the checkpoint of acme/atlas failed, the run goes on"], P("running", 190)(1)]) },
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
@@ -27,7 +27,7 @@
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
     "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], asked: [1, "waiting", "not_started", 420], nodes: K.nodesOf([P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1)]) },
     "Waiting for a deployment approval": { ...CI, status: "waiting", state: "Waiting", prs: [CI.prs[0]], reason: `Waiting for a deployment approval: production on <a href="#">https://github.com/acme/atlas/actions/runs/812</a>`, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("passed", 640), P("waiting", 760)) },
-    "Paused: usage reserve reached": { ...RUNNING, status: "paused", state: "Paused", reason: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", time: "19m 20s", ago: "2 h ago", nodes: done(P("passed", 1160, 1, "$0.42")) },
+    "Paused: usage reserve reached": { ...RUNNING, status: "paused", state: "Paused", reason: "Until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve", time: "19m 20s", ago: "2 h ago", nodes: done(P("passed", 1160, 1, "$0.42")) },
     "Paused: runner disconnected": { ...RUNNING, status: "paused", state: "Paused", reason: "Runner build-01 is disconnected", nodes: done(P("paused", 362, 1, "$0.42")) },
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,

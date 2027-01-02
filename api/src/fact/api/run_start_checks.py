@@ -99,6 +99,6 @@ def _planning(found: FoundTask) -> FoundTask:
     """Return the task to run with the project's chat workflow, on a branch of its own; 422 when the project names none."""
     workflow = found.config.workflows.chat
     if workflow is None:
-        detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in its .fact/project.yaml"
+        detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     return replace(found, workflow=workflow, planning=True)

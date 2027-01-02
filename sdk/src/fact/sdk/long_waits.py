@@ -15,7 +15,7 @@ A push or a save that fails is retried on workflow timers, with delays doubling 
 `LONGEST_RETRY`, for `SAVE_FOR`; the run keeps its workspace meanwhile and its status says what it retries
 (`waiting`). A worker restart loses nothing: the timers and what was saved are in Temporal's history. Still failing,
 the run ends `failed`, its summary (and so its handoff note) saying what was not saved. Uncommitted work the
-checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once: a retry would not
+checkpoint could not commit (a merge in progress, a clone off the task branch) ends it at once: a retry would not
 change it. A foreign push or a secret refused still ends it `needs_human`, and
 a file over GitHub's size limit `failed`, at once (`fact.sdk.checkpoints`). A stop during the
 wait needs no workspace: the handoff note names the commits pushed.
@@ -58,7 +58,7 @@ def _failed(problems: list[str], *, retried: bool) -> RunEnded:
     """Return the run's `failed` end, naming what a long wait could not save."""
     tried = f" after retrying for {SAVE_FOR}" if retried else ""
     summary = (
-        f"Before waiting on a person, the run could not save its work{tried}, so it ended with its workspace as it is: "
+        f"Before waiting on a person, the run could not save the work{tried}, so it ended with the workspace as it is: "
         + "; ".join(problems)
     )
     return RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=summary))
@@ -131,7 +131,7 @@ class LongWaitSteps(Component):
             return True
         if checkpoints.dirty:
             left = f"uncommitted work in {', '.join(checkpoints.dirty)} could not be committed"
-            raise _failed([f"{left} (a merge in progress, or a clone off its task branch)"], retried=False)
+            raise _failed([f"{left} (a merge in progress, or a clone off the task branch)"], retried=False)
         if (final := checkpoints.conflict or checkpoints.refused or checkpoints.too_large) is not None:
             raise _failed([final], retried=False)
         problems.append(f"commits not pushed: {checkpoints.problem or 'the checkpoint did not push them'}")

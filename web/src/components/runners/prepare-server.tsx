@@ -57,7 +57,7 @@ export function PrepareServer({
       <Code text={prepareServer(account, runType)} label="The server setup" />
       <p className="text-xs text-muted-foreground">
         For Debian 12 and Ubuntu 22.04, or later. On another distribution, install those packages
-        with its package manager instead of the <code>apt-get</code> lines.
+        with the server's package manager instead of the <code>apt-get</code> lines.
       </p>
       {docker && (
         <p className="text-xs text-muted-foreground">

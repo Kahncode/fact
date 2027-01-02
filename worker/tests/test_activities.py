@@ -190,11 +190,11 @@ async def test_a_check_past_its_limit_is_stopped_with_its_output_so_far(
     assert timeout is not None
     assert 0 < timeout <= LIMIT_S
     assert result.outcome == "stopped_by_monitor"
-    assert "ran past its 15 min limit" in result.summary
+    assert "ran past the 15 min limit" in result.summary
     assert result.outputs["failure_output"] == "halfway"
-    assert "ran past its 15 min limit" in failure_context([(CheckResult(name="test", outcome=result.outcome), result)])
+    assert "ran past the 15 min limit" in failure_context([(CheckResult(name="test", outcome=result.outcome), result)])
     log = (await client.get(f"/api/v1/artifacts/{result.log_ref}")).text
-    assert "halfway\ncommand ran past its 15 min limit" in log
+    assert "halfway\ncommand ran past the 15 min limit" in log
 
 
 async def test_unknown_repo_and_missing_config_are_non_retryable(

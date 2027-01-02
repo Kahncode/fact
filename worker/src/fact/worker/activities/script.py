@@ -140,7 +140,7 @@ class ScriptActivities:
             step.finish(StepOutcome.FAILED_ERROR, limit_text(f"{RESULT_ENV} is no JSON: {exc}", 500), outputs)
             return
         if result is None and spec.wants_result:
-            step.finish(StepOutcome.FAILED_ERROR, f"exited 0 without writing its result to {RESULT_ENV}", outputs)
+            step.finish(StepOutcome.FAILED_ERROR, f"exited 0 without writing the result to {RESULT_ENV}", outputs)
             return
         summary = events.progress[-1] if events.progress else ""  # `finish` cuts it, once scrubbed
         step.finish(StepOutcome.PASSED, summary, {**outputs, "result": result})

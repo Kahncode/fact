@@ -47,7 +47,7 @@ async def _read_file(app: GitHubApp, home: str) -> str:
         try:
             response = await client.get(f"/repos/{home}/contents/{PROJECT_YAML}", headers={"Accept": RAW})
         except GitHubNotFoundError as exc:
-            msg = f"{home} has no {PROJECT_YAML} on its default branch"
+            msg = f"{home} has no {PROJECT_YAML} on the default branch"
             raise HomeNoConfigError(msg) from exc
     return response.text
 

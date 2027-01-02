@@ -35,7 +35,7 @@
       : drow("Halt the factory", "Nothing new starts in any project, even when a person starts it. Runs already going carry on.", haltOpen || haltUnder ? "" : dangerButton("Halt factory", "held"), form === "halt" ? HALT_FORM : haltUnder);
     const stopRow = drow(
       "Stop all open runs",
-      "Each run pushes its work, writes its handoff note with your reason and holds its task. Halt the factory first, or new runs start in their place.",
+      "Each run pushes its work, writes the handoff note with your reason and holds the task. Halt the factory first, or new runs start in their place.",
       stop === "form" ? "" : dangerButton("Stop all open runs", "stop"),
       stop === "form" ? STOP_FORM : stop === "done" ? STOPPED : "",
     );

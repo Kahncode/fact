@@ -54,7 +54,7 @@ def checked_redescribe(agent: Agent[Any] | None) -> Agent[Any] | None:
         msg = "`redescribe` is an `Agent` with `answer=ChangeDescription`"
         raise TypeError(msg)
     if agent.writes or agent.ask:
-        msg = "`redescribe` only reads the change and asks no one: give its `Agent` `writes=False` and `ask=False`"
+        msg = "`redescribe` only reads the change and asks no one: give the `Agent` `writes=False` and `ask=False`"
         raise TypeError(msg)
     return agent
 

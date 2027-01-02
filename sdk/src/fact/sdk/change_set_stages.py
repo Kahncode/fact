@@ -17,14 +17,14 @@ DESCRIBE_STAGE = "describe"  # the stage of a `Script` filling the `describe` sl
 # what each stage does, for the ones whose declaration does not say (an inline agent or script of a slot included)
 DESCRIPTIONS = {
     DESCRIBE_STAGE: "Writes the PR's title and description.",
-    PUSH_STAGE: "Pushes the change to the run's branch, just before its PR opens or is updated.",
+    PUSH_STAGE: "Pushes the change to the run's branch, just before the PR opens or is updated.",
     OPEN_PR_STAGE: "Pushes the change and opens the PR, or updates the one already open.",
     CI_STAGE: "Waits for the PR's CI to finish on GitHub.",
     FIX_CI_STAGE: "Fixes the change when CI fails.",
     RERUN_STAGE: "Runs the failed CI jobs again when the cause is temporary and not the change.",
     REDESCRIBE_STAGE: "Writes the PR's title and description again from the final change, once CI is green.",
     CLASSIFIER_STAGE: "Asks a decision model whether the change needs a person's review. When it and the LLM both say yes, a person reviews it.",
-    CLASSIFY_STAGE: "Asks an LLM whether the change needs a person's review. Its answer decides, with the project's rules.",
+    CLASSIFY_STAGE: "Asks an LLM whether the change needs a person's review. The answer decides, with the project's rules.",
     LABEL_STAGE: "Labels the PR with what Classify decided.",
     REVIEW_STAGE: "Waits for a person to review the PR on GitHub, when the change needs one.",
     REVIEW_REPLY_STAGE: "Answers a review on the PR and decides whether the change needs more work.",

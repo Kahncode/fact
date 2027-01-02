@@ -22,7 +22,7 @@
 
   // Notify this device: the switch, or why this browser has none (web/src/components/shell/notify-device.tsx)
   const WHY_NOT = {
-    blocked: "This browser blocks fact's notifications. Allow them in its settings for this site.",
+    blocked: "This browser blocks fact's notifications. Allow them in the browser's settings for this site.",
     homeScreen: "Here, only an app on the Home Screen can notify you. Tap Share, then Add to Home Screen, and open fact from there.",
     unsupported: "This browser cannot show fact's notifications.",
   };

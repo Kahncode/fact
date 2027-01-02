@@ -61,12 +61,12 @@ def access(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # noqa: 
     needed = NEEDED | (NEEDED_ON_TASKS if reads.task_repository else {})
     granted: Mapping[str, str] = reads.permissions.value or {}
     if lacking := [f"{name}: {level}" for name, level in needed.items() if granted.get(name) != level]:
-        message = f"The GitHub App lacks {', '.join(lacking)} here: accept its permissions on the installation page."
+        message = f"The GitHub App lacks {', '.join(lacking)} here: accept the permissions on the installation page."
         return out(SetupStatus.ADVICE, message)
     if granted.get("actions") != RERUN["actions"]:
         message = (
             "The GitHub App lacks actions: write here, so a CI job that failed outside a change waits for a person to"
-            " re-run it: accept its permissions on the installation page."
+            " re-run it: accept the permissions on the installation page."
         )
         return out(SetupStatus.ADVICE, message)
     return out(SetupStatus.PASSED, f"The GitHub App reaches {reads.full_name} with {', '.join(needed | RERUN)} write.")
@@ -132,7 +132,7 @@ def fact_check(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # no
     out = _check(SetupCheckId.FACT_CHECK, "CI checks .fact/", reads.page("/actions"))
     if not reads.home:
         return out(SetupStatus.PASSED, "Not the home repository: .fact/ lives on the home repository only.")
-    advice = "so a change that breaks .fact/ fails on its PR, before fact loads it."
+    advice = "so a change that breaks .fact/ fails on the PR, before fact loads it."
     if reads.workflows.missing:
         return out(SetupStatus.ADVICE, f"No CI workflow: add one that runs fact's .github/actions/check, {advice}")
     if reads.workflows.error:

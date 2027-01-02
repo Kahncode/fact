@@ -145,7 +145,7 @@ async def found_request(session: AsyncSession, run: Run, request_id: str, user_i
 def _said(row: ChatRequest, now: datetime) -> ChatAnswer:
     if row.state == ChatRequestState.OPEN:
         waits = now < row.created_at + WAIT_ALL
-        say = "Call this again." if waits else "End your turn: the request stays, and its answer starts your next turn."
+        say = "Call this again." if waits else "End your turn: the request stays, and the answer starts your next turn."
         return ChatAnswer(state="open", waits=waits, say=f"Not answered yet. {say}")
     if row.state == ChatRequestState.DENIED:
         return ChatAnswer(state="denied", waits=False, say="Your person denied this: go on without it.")

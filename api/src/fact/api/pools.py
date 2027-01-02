@@ -93,7 +93,7 @@ async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = Fal
         if isinstance(exc, HomeConfigError):
             _config_errors[ref.name] = str(exc)
         pools, error = _last_pools.get(ref.name, ()), _config_errors.get(ref.name, "")
-        return Member(ref.name, f"cannot read its settings: {exc}", paused, pools=pools, config_error=error)
+        return Member(ref.name, f"cannot read the project's settings: {exc}", paused, pools=pools, config_error=error)
     _config_errors.pop(ref.name, None)
     pools = _last_pools[ref.name] = tuple(project_pools(ref.name, config))
     mismatch = incompatible(config)

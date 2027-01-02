@@ -36,7 +36,7 @@ export function fixMessage({
     : "not known: the error names no file";
   const sandbox = refusal?.sandbox ? `the sandbox \`${refusal.sandbox}\`` : "the sandbox";
   const refused = raised
-    ? `A workflow of ${home} raised an error in its code, which ended its run and paused the runner pool. Fix it.`
+    ? `A workflow of ${home} raised an error in the code, which ended the run and paused the runner pool. Fix it.`
     : `fact refused \`.fact/\` of ${home}${at}. Fix it.`;
   return [
     refusal

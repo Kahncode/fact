@@ -63,8 +63,8 @@ async def test_steps_get_the_workflows_harness_and_the_projects_limits() -> None
 
 async def test_a_paused_session_is_committed_and_resumed_as_often_as_its_step_says() -> None:
     paused = [
-        _limited(LimitReached(value="60 min", resumes=True, note="reached its 60 min limit, resumed (2 of 4)")),
-        _limited(LimitReached(value="300 turns", resumes=True, note="reached its 300 turn limit, resumed (3 of 4)")),
+        _limited(LimitReached(value="60 min", resumes=True, note="reached the 60 min limit, resumed (2 of 4)")),
+        _limited(LimitReached(value="300 turns", resumes=True, note="reached the 300 turn limit, resumed (3 of 4)")),
     ]
     fakes = FakeActivities(implement_script=list(paused))
     result, _ = await run_standard(fakes, "run-paused")

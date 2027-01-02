@@ -118,7 +118,7 @@ class GitHubRunnerSteps(Component):
         home = run_input.home_repo
         repo = next((r for r in run_input.repos if home is None or r.full_name.lower() == home.lower()), None)
         if repo is None:
-            msg = f"run {run_input.run_id} has no home repository to dispatch its job in"
+            msg = f"run {run_input.run_id} has no home repository to dispatch the job in"
             raise RuntimeError(msg)
         return repo.full_name, repo.default_branch
 

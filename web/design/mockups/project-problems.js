@@ -32,7 +32,7 @@
     },
     noRunner: {
       tone: "error", icon: "error",
-      title: "No runner connected: nothing in this project runs until a machine joins its pool.",
+      title: "No runner connected: nothing in this project runs until a machine joins the project's pool.",
       actions: () => small("Connect a runner", "settings", ["settings"]),
     },
     signInsDiffer: {
@@ -52,7 +52,7 @@
     },
     reserve: {
       tone: "attention", icon: "held",
-      title: "Runner pool <code>linux</code> paused by its usage reserve until Dec 24, 2026, 4:01 AM: Claude five_hour 91% (reserve 10%)",
+      title: "Runner pool <code>linux</code> paused by the usage reserve until Dec 24, 2026, 4:01 AM: Claude five_hour 91% (reserve 10%)",
       actions: () => resume,
     },
     paused: {
