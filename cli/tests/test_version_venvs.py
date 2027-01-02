@@ -215,12 +215,18 @@ def test_the_installed_fact_runs_the_runner_from_the_current_versions_venv(
 ) -> None:
     settings = runner_settings
     version = version_venvs.version_dir(settings, NEW)
-    (version / ".venv" / "bin").mkdir(parents=True)
-    (version / ".venv" / "bin" / "python").touch()
-    marker = version / ".venv" / "lib" / "python3.15" / "site-packages" / version_venvs.MARKER
-    marker.parent.mkdir(parents=True)
-    marker.touch()
-    version_venvs.set_current(settings, NEW)
+    supervised: list[str] = []
+
+    def supervise(*_a: object, **_k: object) -> int:  # with no version installed: here, until it installs one
+        supervised.append("here")
+        (version / ".venv" / "bin").mkdir(parents=True)
+        (version / ".venv" / "bin" / "python").touch()
+        marker = version / ".venv" / "lib" / "python3.15" / "site-packages" / version_venvs.MARKER
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+        version_venvs.set_current(settings, NEW)
+        return relaunch.RESTART
+
     ran: list[tuple[list[str], dict[str, str]]] = []
 
     def run(argv: list[str], env: dict[str, str], **_: object) -> Any:  # noqa: ANN401
@@ -228,10 +234,11 @@ def test_the_installed_fact_runs_the_runner_from_the_current_versions_venv(
         return type("Done", (), {"returncode": 0})()
 
     monkeypatch.setattr(relaunch.subprocess, "run", run)
-    monkeypatch.setattr(runner_run, "follow_api", lambda *_a, **_k: pytest.fail("not supervised here"))
+    monkeypatch.setattr(runner_run, "follow_api", supervise)
 
     assert runner_run.launch_runner(settings, ["--slots", "2"], None) == 0
 
+    assert supervised == ["here"]
     ((argv, env),) = ran
     assert argv[:5] == [str(version / ".venv" / "bin" / "python"), "-m", "fact.cli.main", "runner", "--slots"]
     assert "--in-version" in argv

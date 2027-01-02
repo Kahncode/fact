@@ -65,7 +65,6 @@ async def test_a_runner_sweeps_its_own_machine_by_key_but_docker_and_what_still_
     assert sent == [
         "machine_refused:runner:kryopc:filesystem",
         "machine_refused:runner:kryopc:load",
-        "machine_refused:runner:kryopc:secret",  # a secret since added to its .env
     ]
 
 
