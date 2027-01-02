@@ -1,24 +1,33 @@
-This is an unattended report task. Investigate, report and file what you found; change no code and write nothing to the spec.
+This is an unattended report task. Investigate, report and file what you found; change no code and write nothing to the
+spec.
 
 ## What you are looking for
 
-What got clearly worse in fact's own code over the last month. [tare](https://github.com/Kahncode/tare) measures the repository every night and commits one JSON record per day to the orphan branch `tare-data`. You compare two of those records, confirm in the code what they point at, and file only what is worse and worth fixing. Most months should file little, and a month where nothing got clearly worse files nothing.
+What got clearly worse in fact's own code over the last month. [tare](https://github.com/Kahncode/tare) measures the
+repository every night and commits one JSON record per day to the orphan branch `tare-data`. You compare two of those
+records, confirm in the code what they point at, and file only what is worse and worth fixing. Most months should file
+little, and a month where nothing got clearly worse files nothing.
 
 ## Read the records
 
-Read them with git, in fact's clone, from `origin/tare-data`; check nothing out. If git cannot read the branch, answer `blocked` with the error.
+Read them with git, in fact's clone, from `origin/tare-data`; check nothing out. If git cannot read the branch, answer
+`blocked` with the error.
 
 ```bash
 git ls-tree --name-only origin/tare-data   # one <YYYY-MM-DD>.json per day
 git show origin/tare-data:<date>.json      # one record: always pipe it into a script, never print it
 ```
 
-A record is hundreds of KB, mostly import graphs: never print a whole one, nor the `imports` in it (or a list like it). Take the fields you need with a short script.
+A record is hundreds of KB, mostly import graphs: never print a whole one, nor the `imports` in it (or a list like it).
+Take the fields you need with a short script.
 
-1. **The newest record** is the last date. More than 3 days before today, it is a finding: the nightly job (`.github/workflows/tare.yaml`) stopped. File a task for it, which counts towards the five, and still compare.
-2. **The older record** is the one whose date is closest to one month before the newest. When the two are less than three weeks apart, say so and judge the changes with that in mind.
+1. **The newest record** is the last date. More than 3 days before today, it is a finding: the nightly job
+   (`.github/workflows/tare.yaml`) stopped. File a task for it, which counts towards the five, and still compare.
+2. **The older record** is the one whose date is closest to one month before the newest. When the two are less than
+   three weeks apart, say so and judge the changes with that in mind.
 
-This prints every measure to compare at both dates. Run it from fact's clone with the two dates filled in, and write your own like it for the names and the files:
+This prints every measure to compare at both dates. Run it from fact's clone with the two dates filled in, and write
+your own like it for the names and the files:
 
 ```bash
 uv run --no-project python -I - <older date> <newest date> <<'EOF'
@@ -119,17 +128,31 @@ EOF
 
 A path that ends early is a gap in everything below it.
 
-**The records may hold more than this task names.** tare follows its own `main` and adds fields: a list naming the worst functions, the import loops left without the type-only imports, or the figures of a web tool that failed until then. Look at the keys the script prints, read what a new one means in [tare's reference](https://github.com/Kahncode/tare/blob/main/docs/reference.md) (when you can open it), and prefer it where it is closer to what the table below asks for. Compare its figures only when both records hold it; what it names in the newest record helps you find the code either way.
+**The records may hold more than this task names.** tare follows its own `main` and adds fields: a list naming the worst
+functions, the import loops left without the type-only imports, or the figures of a web tool that failed until then.
+Look at the keys the script prints, read what a new one means in [tare's
+reference](https://github.com/Kahncode/tare/blob/main/docs/reference.md) (when you can open it), and prefer it where it
+is closer to what the table below asks for. Compare its figures only when both records hold it; what it names in the
+newest record helps you find the code either way.
 
 ## Compare only what both records measured
 
-- **A gap is never a zero and never an improvement.** A gap is a field the record does not hold, a `null`, an `{"error": ...}` or a `{"skipped": ...}`. Leave the measure out of the comparison, give the figure of the date that has one, and say the other is a gap.
-- **What the newest record could not measure is reported** in the summary, with the tool and the start of its error: a tool `missing` in `tools`, an `error`, or a web project whose `packages` have the `status` `failed`. A field this task names that the newest record lacks altogether is reported too. Web code measured by one record only has no trend: say so, and file nothing from that figure.
-- **A tool whose version changed** between the two records (`tools`) may count differently. Compare its measures with care, only trust a change you see in the code itself, and name the tool and both versions in the summary. tare follows its own `main`, so what it counts can change with its version (`tare`) and every tool unchanged: when a figure jumps, look at the days between the two records, and distrust a jump on one day that the code of that day does not explain.
+- **A gap is never a zero and never an improvement.** A gap is a field the record does not hold, a `null`, an `{"error":
+  ...}` or a `{"skipped": ...}`. Leave the measure out of the comparison, give the figure of the date that has one, and
+  say the other is a gap.
+- **What the newest record could not measure is reported** in the summary, with the tool and the start of its error: a
+  tool `missing` in `tools`, an `error`, or a web project whose `packages` have the `status` `failed`. A field this task
+  names that the newest record lacks altogether is reported too. Web code measured by one record only has no trend: say
+  so, and file nothing from that figure.
+- **A tool whose version changed** between the two records (`tools`) may count differently. Compare its measures with
+  care, only trust a change you see in the code itself, and name the tool and both versions in the summary. tare follows
+  its own `main`, so what it counts can change with its version (`tare`) and every tool unchanged: when a figure jumps,
+  look at the days between the two records, and distrust a jump on one day that the code of that day does not explain.
 
 ## What to compare
 
-Python is under `plugins/python`, web code under `plugins/typescript/projects/<web or site>`. `functions`, `lines` and `duplication` cover both.
+Python is under `plugins/python`, web code under `plugins/typescript/projects/<web or site>`. `functions`, `lines` and
+`duplication` cover both.
 
 | Measure | Fields | What is behind it |
 | --- | --- | --- |
@@ -144,24 +167,43 @@ Python is under `plugins/python`, web code under `plugins/typescript/projects/<w
 | File size | `lines/file_size`: `avg`, `p95`, `max` and the `distribution`. It counts data files too, so `max` is often one of them | Count the lines of the tracked files |
 | Dead code, for its trend only | Python's `dead_code`: `items`, `lines`. Web code's `dead_code` | None needed |
 
-**Web code has gaps today.** In the record of 2026-12-26, a web project's `cognitive_complexity`, `complexity_cap`, `dead_code` and `type_coverage` hold only an `error`, and `as_casts` and `non_null_assertions` are `null`: their tools were missing. Once a record has them, the script prints the figures under their own names. Until then report the gaps, and judge web code by the measures that have figures.
+**Web code has gaps today.** In the record of 2026-12-26, a web project's `cognitive_complexity`, `complexity_cap`,
+`dead_code` and `type_coverage` hold only an `error`, and `as_casts` and `non_null_assertions` are `null`: their tools
+were missing. Once a record has them, the script prints the figures under their own names. Until then report the gaps,
+and judge web code by the measures that have figures.
 
-**Finding the functions behind a figure.** When the records do not name the worst functions, find them yourself, at both commits (`commit/sha` of each record), and compare the two lists. For Python, a short script with `ast` over `git show <sha>:<path>` gives each function's length and branches. For web code, start from the largest files and the ones that grew most (`git diff --stat <older sha> <newest sha> -- web site`). A record's list of the worst functions is cut at a fixed length: one missing from the older list may only have been past its end.
+**Finding the functions behind a figure.** When the records do not name the worst functions, find them yourself, at both
+commits (`commit/sha` of each record), and compare the two lists. For Python, a short script with `ast` over `git show
+<sha>:<path>` gives each function's length and branches. For web code, start from the largest files and the ones that
+grew most (`git diff --stat <older sha> <newest sha> -- web site`). A record's list of the worst functions is cut at a
+fixed length: one missing from the older list may only have been past its end.
 
 ## Judge what is worse
 
-- **Weigh size against growth.** Put counts over the code they were counted in (`functions` for functions, the `code` lines of the same language and category, `modules` for loops). Twice the code with twice the long functions is not worse; a share that rises is, and so is one function that grew far past the others.
-- **App code comes before tests.** Something worse only in the tests is filed only when it is much worse and there is room.
-- **A number alone is not a finding.** Open each file the records name and confirm the problem in the code: the loop's imports, the long function, both sides of the duplicate, the undeclared import. Read it at the older date too (`git show <the older record's commit/sha>:<path>`), so you know that it got worse in the month and was not always so. Drop what you cannot confirm.
-- **Drop what is there on purpose**: what a comment, `docs/adr/` or the area's page in `docs/` explains, generated code, a table or a list of cases that is long but simple. deptry reads packages from tare's environment, not fact's: check an undeclared module against the `pyproject.toml` that should declare it, under the package's own name (`jwt` is `pyjwt`), and drop the false ones.
-- **Dead code is not yours.** `architecture_deletions_report` files it. Give its trend in the summary and file nothing for it.
+- **Weigh size against growth.** Put counts over the code they were counted in (`functions` for functions, the `code`
+  lines of the same language and category, `modules` for loops). Twice the code with twice the long functions is not
+  worse; a share that rises is, and so is one function that grew far past the others.
+- **App code comes before tests.** Something worse only in the tests is filed only when it is much worse and there is
+  room.
+- **A number alone is not a finding.** Open each file the records name and confirm the problem in the code: the loop's
+  imports, the long function, both sides of the duplicate, the undeclared import. Read it at the older date too (`git
+  show <the older record's commit/sha>:<path>`), so you know that it got worse in the month and was not always so. Drop
+  what you cannot confirm.
+- **Drop what is there on purpose**: what a comment, `docs/adr/` or the area's page in `docs/` explains, generated code,
+  a table or a list of cases that is long but simple. deptry reads packages from tare's environment, not fact's: check
+  an undeclared module against the `pyproject.toml` that should declare it, under the package's own name (`jwt` is
+  `pyjwt`), and drop the false ones.
+- **Dead code is not yours.** `architecture_deletions_report` files it. Give its trend in the summary and file nothing
+  for it.
 
 You cannot read the tracker, so a finding may already be filed; a person merges the duplicates.
 
 ## The report (your `summary`)
 
-1. The two records compared (date and commit), then one short table: each measure, its figure at the older date, at the newest, and better, worse, the same or not comparable. Python and web code apart. A gap says `gap`, never `0`.
-2. Below it, the gaps of the newest record, the tools whose version changed and, when it applies, that the newest record is stale.
+1. The two records compared (date and commit), then one short table: each measure, its figure at the older date, at the
+   newest, and better, worse, the same or not comparable. Python and web code apart. A gap says `gap`, never `0`.
+2. Below it, the gaps of the newest record, the tools whose version changed and, when it applies, that the newest record
+   is stale.
 3. What was filed, one line each.
 4. What was dropped and why, one line each. When nothing got clearly worse, say so here.
 
@@ -169,8 +211,10 @@ You cannot read the tracker, so a finding may already be filed; a person merges 
 
 File at most five tasks, the ones worth a run each. Nothing clearly worse: answer `[]`.
 
-- **One task per area of the code, not per metric**: a module that gained long functions, a loop and a duplicate is one task. Keep each to one PR.
+- **One task per area of the code, not per metric**: a module that gained long functions, a loop and a duplicate is one
+  task. Keep each to one PR.
 - Say in plain words, first in the body, what got worse and what it costs whoever works there next.
-- Then the files with their lines, the figures of both dates with the dates, and what to change. The acceptance criteria are about that code (the loop is gone, the function is split), never about a total of the repository.
+- Then the files with their lines, the figures of both dates with the dates, and what to change. The acceptance criteria
+  are about that code (the loop is gone, the function is split), never about a total of the repository.
 - Set the `priority` to `low`, or `medium` when it already causes bugs or the nightly job stopped.
 - When it needs a decision, begin the body with `Needs a decision:` and say what.

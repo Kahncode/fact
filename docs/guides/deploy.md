@@ -1,6 +1,9 @@
 # Deploy fact
 
-How to set up the hosted factory, in order: the control plane on Railway, the factory database and sign-in on Supabase, email through Resend, DNS and admin access through Cloudflare, and a runner on your machine. What each part must do is in [Hosting](../spec/hosting.md). Why these providers: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+How to set up the hosted factory, in order: the control plane on Railway, the factory database and sign-in on Supabase,
+email through Resend, DNS and admin access through Cloudflare, and a runner on your machine. What each part must do is
+in [Hosting](../spec/hosting.md). Why these providers: [Cloud on Railway and
+Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
 Never deploy without the owner's explicit yes.
 
@@ -16,17 +19,24 @@ Never deploy without the owner's explicit yes.
 | `cloudflared` | `docker/cloudflared.Dockerfile` (the Tunnel) | Private: it dials out to Cloudflare |
 | `deploy-cron` | `docker/deploy-cron.Dockerfile` ([the hourly deploy](deploy-railway.md#the-hourly-deploy)'s check), run every hour | Private |
 
-`.railway/railway.py` declares every service: its build, commands, healthcheck, restart policy, volume, domain, private host, TCP proxy and variables. Only secret values live in Railway.
+`.railway/railway.py` declares every service: its build, commands, healthcheck, restart policy, volume, domain, private
+host, TCP proxy and variables. Only secret values live in Railway.
 
-`temporal-ui` and `cloudflared` have no Railway domain and no TCP proxy. Railway's edge routes by Host and SNI, so a request sent straight to a Railway domain would reach Temporal's UI around Cloudflare Access, and that UI can terminate or reset runs. The Tunnel is the only way in.
+`temporal-ui` and `cloudflared` have no Railway domain and no TCP proxy. Railway's edge routes by Host and SNI, so a
+request sent straight to a Railway domain would reach Temporal's UI around Cloudflare Access, and that UI can terminate
+or reset runs. The Tunnel is the only way in.
 
-Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`, Temporal and the API on Railway's private network, and webhooks on. A `FACT_*` environment variable overrides both files (`__` for nesting). Secrets are never in a file.
+Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
+Temporal and the API on Railway's private network, and webhooks on. A `FACT_*` environment variable overrides both files
+(`__` for nesting). Secrets are never in a file.
 
-`api` runs `python -m fact.core.migrate` before each deploy. A migration that fails stops the deploy, and the running version keeps serving.
+`api` runs `python -m fact.core.migrate` before each deploy. A migration that fails stops the deploy, and the running
+version keeps serving.
 
 ### Try the API image
 
-CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite. By hand, with Docker:
+CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite. By
+hand, with Docker:
 
 ```
 docker build -f docker/api.Dockerfile -t fact-api .
@@ -38,8 +48,14 @@ The second command serves `http://localhost:8000/health`, and the UI at `/`.
 
 ### Known limits
 
-- **A sandbox image that does not build is not caught before its version is current.** Each runner builds its own images, so a version can become current although its Dockerfile fails on another runner of the project. That runner sends an `error` notification, and the version's runs there wait for a fixed version. Build `.fact/sandboxes/` in the project's CI before merging.
-- **A runner cannot ask Temporal whether a run has closed.** fact's authorizer refuses that call through the public frontend. The runner serves runs, logs those refusals, and keeps a slot it cannot check. Which of its versions still need a worker it asks the API, which asks Temporal for it ([Upgrades](../as-built/upgrades.md), When a generation stops).
+- **A sandbox image that does not build is not caught before its version is current.** Each runner builds its own
+  images, so a version can become current although its Dockerfile fails on another runner of the project. That runner
+  sends an `error` notification, and the version's runs there wait for a fixed version. Build `.fact/sandboxes/` in the
+  project's CI before merging.
+- **A runner cannot ask Temporal whether a run has closed.** fact's authorizer refuses that call through the public
+  frontend. The runner serves runs, logs those refusals, and keeps a slot it cannot check. Which of its versions still
+  need a worker it asks the API, which asks Temporal for it ([Upgrades](../as-built/upgrades.md), When a generation
+  stops).
 
 ## Before you start
 
@@ -51,9 +67,11 @@ Accounts:
 - Cloudflare, with the `sofact.dev` zone;
 - admin of the fact GitHub App and of the GitHub repositories it serves.
 
-On your machine: the Railway CLI, 5.77 or later (`npm i -g @railway/cli`; `railway config` is its Infrastructure as Code command), and this repository after `uv sync`.
+On your machine: the Railway CLI, 5.77 or later (`npm i -g @railway/cli`; `railway config` is its Infrastructure as Code
+command), and this repository after `uv sync`.
 
-Generate three secrets, each with `python -c "import secrets; print(secrets.token_urlsafe(48))"`, and keep them in your password manager:
+Generate three secrets, each with `python -c "import secrets; print(secrets.token_urlsafe(48))"`, and keep them in your
+password manager:
 
 | Secret | Variable | What it does |
 | --- | --- | --- |
@@ -61,7 +79,9 @@ Generate three secrets, each with `python -c "import secrets; print(secrets.toke
 | Service token | `FACT_SERVICE_TOKEN` | What the foreman sends to the API. Anyone holding it can act as the factory: never put it in the UI or a log |
 | Webhook secret | `FACT_GITHUB_WEBHOOK_SECRET` | Signs the GitHub App's deliveries |
 
-Generate the **Temporal JWT key**, `FACT_TEMPORAL_JWT_KEY`, the RSA key the API signs runners' Temporal JWTs with. Save this as a file outside the repository, run it with `uv run python <file>`, and keep what it prints in your password manager:
+Generate the **Temporal JWT key**, `FACT_TEMPORAL_JWT_KEY`, the RSA key the API signs runners' Temporal JWTs with. Save
+this as a file outside the repository, run it with `uv run python <file>`, and keep what it prints in your password
+manager:
 
 ```python
 from cryptography.hazmat.primitives import serialization as s
@@ -71,7 +91,8 @@ key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 print(key.private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode())
 ```
 
-Its public half is the JWKS Temporal trusts (`GET /api/v1/temporal/jwks`). To replace the key, change it and redeploy `api`: runners ask for a new JWT within minutes, and Temporal reads the JWKS again.
+Its public half is the JWKS Temporal trusts (`GET /api/v1/temporal/jwks`). To replace the key, change it and redeploy
+`api`: runners ask for a new JWT within minutes, and Temporal reads the JWKS again.
 
 Have the GitHub App's App ID and a private key, a `.pem` from the App's settings, **Private keys**.
 
@@ -81,7 +102,8 @@ Follow it from top to bottom.
 
 1. [The Supabase project](deploy-accounts.md#the-supabase-project): database, artifacts bucket, signing keys, sign-in.
 2. [Email through Resend](deploy-accounts.md#email-through-resend).
-3. [The Railway project](deploy-railway.md#the-railway-project), then its [service variables](deploy-railway-variables.md).
+3. [The Railway project](deploy-railway.md#the-railway-project), then its [service
+   variables](deploy-railway-variables.md).
 4. [The GitHub App](deploy-accounts.md#the-github-app).
 5. [Cloudflare](deploy-accounts.md#cloudflare): DNS, the Tunnel and Access.
 6. [Accounts and signing in](#accounts-and-signing-in).
@@ -94,33 +116,53 @@ Then read [Operate the hosted factory](operate-hosted.md): the kill switch, back
 
 ## Accounts and signing in
 
-1. Invite the person: **Invite beta-tester**, a page of Admin (`/admin/invite`), with the primary email address of their GitHub account. It creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens `https://app.sofact.dev/login`. Inviting an address again sends the email again. The page is listed once the factory can invite: `FACT_SUPABASE__SECRET_KEY` and `FACT_EMAIL__RESEND_API_KEY` set ([Email through Resend](deploy-accounts.md#email-through-resend)). The first factory admin, whom nobody can invite, is created in Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**. Never use the dashboard's **Send invitation**: Supabase's link signs in by email, without a GitHub identity, which fact refuses for anyone but a factory admin; with fact's templates in place, its button opens the login page instead.
-2. For a factory admin, who reaches every project, set the flag in **SQL Editor**. Only the dashboard can write it, never the person, and it counts from their next sign-in:
+1. Invite the person: **Invite beta-tester**, a page of Admin (`/admin/invite`), with the primary email address of their
+   GitHub account. It creates their account on Supabase, confirmed, and sends them fact's invitation, whose button opens
+   `https://app.sofact.dev/login`. Inviting an address again sends the email again. The page is listed once the factory
+   can invite: `FACT_SUPABASE__SECRET_KEY` and `FACT_EMAIL__RESEND_API_KEY` set ([Email through
+   Resend](deploy-accounts.md#email-through-resend)). The first factory admin, whom nobody can invite, is created in
+   Supabase, **Authentication > Users > Add user > Create new user** with **Auto Confirm User**. Never use the
+   dashboard's **Send invitation**: Supabase's link signs in by email, without a GitHub identity, which fact refuses for
+   anyone but a factory admin; with fact's templates in place, its button opens the login page instead.
+2. For a factory admin, who reaches every project, set the flag in **SQL Editor**. Only the dashboard can write it,
+   never the person, and it counts from their next sign-in:
 
    ```sql
    update auth.users set raw_app_meta_data = raw_app_meta_data || '{"factory_admin": true}' where email = '<email>';
    ```
 
-3. Anyone else signs in with GitHub and can add a project of their own: the GitHub App must be public for them to install it on their repository. To work on an existing project they need a GitHub role on its home: `write` or `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
-4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers nothing else. A factory admin may also open `https://app.sofact.dev/admin/login`, where a signed-out browser asking for an admin page lands, and sign in with GitHub or a link by email: the link creates no account and comes back through `/login`, the one URL Supabase allows (`https://app.sofact.dev/login**`).
+3. Anyone else signs in with GitHub and can add a project of their own: the GitHub App must be public for them to
+   install it on their repository. To work on an existing project they need a GitHub role on its home: `write` or
+   `maintain` makes them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
+4. Open `https://app.sofact.dev/login` and sign in with GitHub, whose email must be the account's. The login page offers
+   nothing else. A factory admin may also open `https://app.sofact.dev/admin/login`, where a signed-out browser asking
+   for an admin page lands, and sign in with GitHub or a link by email: the link creates no account and comes back
+   through `/login`, the one URL Supabase allows (`https://app.sofact.dev/login**`).
 
-fact reads the person's role on every project from GitHub when they sign in. An account with no role sees only public projects until it adds its own. One with no GitHub identity and no admin flag is refused (403) and gets no session.
+fact reads the person's role on every project from GitHub when they sign in. An account with no role sees only public
+projects until it adds its own. One with no GitHub identity and no admin flag is refused (403) and gets no session.
 
-To remove someone, delete the user in Supabase. A session cookie already set stays valid until it expires (30 days), or until `FACT_SESSION_SECRET` is replaced, which signs everyone out.
+To remove someone, delete the user in Supabase. A session cookie already set stays valid until it expires (30 days), or
+until `FACT_SESSION_SECRET` is replaced, which signs everyone out.
 
 ## The first project
 
-1. Choose **New project** in the UI and pick its home repository. fact checks that the App reaches it and that its `.fact/project.yaml` parses.
+1. Choose **New project** in the UI and pick its home repository. fact checks that the App reaches it and that its
+   `.fact/project.yaml` parses.
 2. Its runs use every pool it declares under `pools` (a name, a priority and a cap), the highest priority first.
 3. In the project's Settings tab, use **Sync labels** to create fact's labels on its task repository.
 
-How a runner runs the pool (`docker` or `local`) is that runner's own choice. The project's workflows run on its runners too, so its tasks wait until one of its pools has a runner.
+How a runner runs the pool (`docker` or `local`) is that runner's own choice. The project's workflows run on its runners
+too, so its tasks wait until one of its pools has a runner.
 
 ## The first pool tokens
 
-A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token serves no pool. Make one for each pool the runner will serve, the pool a project runs on, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
+A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token
+serves no pool. Make one for each pool the runner will serve, the pool a project runs on, such as `fact/docker`: an
+admin of the project makes its token in the project's Settings, Runners.
 
-Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for this command only, never in a runner's `.env`, and name the token after the machine (`pc`):
+Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for this command only, never
+in a runner's `.env`, and name the token after the machine (`pc`):
 
 ```
 curl -sS -X POST https://api.sofact.dev/api/v1/pools/fact/docker/tokens -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"name": "pc"}'
@@ -128,15 +170,20 @@ curl -sS -X POST https://api.sofact.dev/api/v1/pools/fact/docker/tokens -H "Auth
 
 The answer's `token` is shown only this once: keep it in your password manager.
 
-`GET /api/v1/pools` lists every pool's tokens, and `GET /api/v1/pools/<project>` one project's. If a token leaks, revoke it with `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`.
+`GET /api/v1/pools` lists every pool's tokens, and `GET /api/v1/pools/<project>` one project's. If a token leaks, revoke
+it with `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`.
 
 ## Check the control plane
 
 - `https://api.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
 - The `temporal` log ends with the `default` namespace registered.
-- The `api` log shows `temporal_namespace_registered` for each project's namespace, `fact-<project>`, the first time it is registered.
+- The `api` log shows `temporal_namespace_registered` for each project's namespace, `fact-<project>`, the first time it
+  is registered.
 - A project's Settings, Runners, shows its runner connected.
-- The `foreman` service's log shows a pass ended, `foreman_pass_done`, for each project within a few minutes of its start; a project's next one comes about an hour after its last one started.
-- `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was changed on the dashboard.
+- The `foreman` service's log shows a pass ended, `foreman_pass_done`, for each project within a few minutes of its
+  start; a project's next one comes about an hour after its last one started.
+- `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was
+  changed on the dashboard.
 
-Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the plain-text export keeps only the level and drops the message and fields.
+Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the
+plain-text export keeps only the level and drops the message and fields.

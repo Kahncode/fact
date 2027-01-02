@@ -1,17 +1,24 @@
 # fact's built-in workflows
 
-The workflows that ship with fact and run on any project (`*.py`, each with its settings in `<name>.yaml`): `docs/spec/project-config.md`, Built-in workflows. How a runner loads and serves them is in `docs/as-built/builtin-workflows.md`.
+The workflows that ship with fact and run on any project (`*.py`, each with its settings in `<name>.yaml`):
+`docs/spec/project-config.md`, Built-in workflows. How a runner loads and serves them is in
+`docs/as-built/builtin-workflows.md`.
 
-- `analyze.py`: an experiment's analysis, or a comparison's report. One read-only session reads the runs and answers the report, and one notification says what it recommends. Its tasks (`fact:<project>/analyze-<experiment>`, `fact:<project>/analyze-comparison.<id>`) name it too.
+- `analyze.py`: an experiment's analysis, or a comparison's report. One read-only session reads the runs and answers the
+  report, and one notification says what it recommends. Its tasks (`fact:<project>/analyze-<experiment>`,
+  `fact:<project>/analyze-comparison.<id>`) name it too.
 
 ## Rules
 
-- These files follow the rules of any project's workflows (`.fact/workflows/README.md`). They ship with fact: a change takes effect with a new fact version, never by itself.
-- Each run is a run of the project it works on, whose repository fact does not trust. The workspace is light, nothing of the repository runs on the runner's host, and the scripts that read it run in the sandbox.
+- These files follow the rules of any project's workflows (`.fact/workflows/README.md`). They ship with fact: a change
+  takes effect with a new fact version, never by itself.
+- Each run is a run of the project it works on, whose repository fact does not trust. The workspace is light, nothing of
+  the repository runs on the runner's host, and the scripts that read it run in the sandbox.
 - `analyze.py` runs on Claude Code alone, as one model has to judge every run.
 - Claude Code's tools are listed in the code and hold no general shell. Never add one.
 - A prompt is read from `../prompts/`, in the runner's own copy of this folder, never from the workspace.
 - `../project.yaml` holds a name and the `fact` range only, so the folder can be checked: it is no project's.
 - There is no route hook: every task of a built-in workflow names it.
 
-`uv run python -m fact.sdk.check builtin/.fact` checks the folder, as CI does. The workflow tests are in `worker/tests/`.
+`uv run python -m fact.sdk.check builtin/.fact` checks the folder, as CI does. The workflow tests are in
+`worker/tests/`.

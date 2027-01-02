@@ -1,6 +1,8 @@
 # The worker never runs where the agent runs
 
-A worker holds Temporal access for its whole namespace, and an agent beside it would share that access. So the worker runs on the host and drives the sandbox from outside, with `docker exec` or a provider's exec API; nothing of fact's credentials is inside the sandbox.
+A worker holds Temporal access for its whole namespace, and an agent beside it would share that access. So the worker
+runs on the host and drives the sandbox from outside, with `docker exec` or a provider's exec API; nothing of fact's
+credentials is inside the sandbox.
 
 ## Considered options
 

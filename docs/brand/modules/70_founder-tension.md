@@ -8,29 +8,37 @@
 
 ### Carried from earlier modules
 
-> "this can be extremely beneficial for me and also show me as more than a game developer, which is my background." (module 10, Q3)
+> "this can be extremely beneficial for me and also show me as more than a game developer, which is my background."
+> (module 10, Q3)
 
 > "I'm not a developer, I'm an architect. I'm a software engineer." (module 10, Q7)
 
 > "I actually hate promoting myself." Not on social media. (module 40, Q4)
 
-> "for a tech brand, I don't mind being in the spotlight, but [on another, consumer project] it was harder for me. [...] it felt really out of place to be the face of [it]." (module 40, Q4b)
+> "for a tech brand, I don't mind being in the spotlight, but [on another, consumer project] it was harder for me. [...]
+> it felt really out of place to be the face of [it]." (module 40, Q4b)
 
 > "We is me for now, and maybe one day a team of maintainers." (module 50, Q2)
 
-> "the agency might be another brand, and you might run like 10 virtual agencies branded differently for different slices of the market" (module 30, Q3)
+> "the agency might be another brand, and you might run like 10 virtual agencies branded differently for different
+> slices of the market" (module 30, Q3)
 
 ### Q1. In three years, what should people think when they hear the founder's name? Is fact how they come to think it?
 
-> "I don't want to be defined by any one of the projects that I've done, and I will certainly probably do more things in a year. In fact, will enable me to do more things."
+> "I don't want to be defined by any one of the projects that I've done, and I will certainly probably do more things in
+> a year. In fact, will enable me to do more things."
 
-> "I want to be known for being someone who is taken seriously as far as engineering opinions are concerned, and technology, and entrepreneurship. And I don't want to be someone that you'd invite to your conferences because it's cool, and I wouldn't mind some notoriety, but I don't want to be known for only one thing."
+> "I want to be known for being someone who is taken seriously as far as engineering opinions are concerned, and
+> technology, and entrepreneurship. And I don't want to be someone that you'd invite to your conferences because it's
+> cool, and I wouldn't mind some notoriety, but I don't want to be known for only one thing."
 
-> "I've done games for 18 years. I've had a startup that I exited from, which I'm very proud of. And this is another exciting project, but I want to be known for someone that's smart and a great engineer."
+> "I've done games for 18 years. I've had a startup that I exited from, which I'm very proud of. And this is another
+> exciting project, but I want to be known for someone that's smart and a great engineer."
 
 ### Q2. How present is the founder on sofact.dev?
 
-> "I'm probably not present on the landing page. Maybe there is a footnote somewhere on the landing page that is like, redirecting to my main cancode.com website, like built by Code or something like this. But that's really it."
+> "I'm probably not present on the landing page. Maybe there is a footnote somewhere on the landing page that is like,
+> redirecting to my main cancode.com website, like built by Code or something like this. But that's really it."
 
 > "fact speaks for itself, mostly from the landing page, because that's an even more cocky stance to the whole thing."
 
@@ -46,7 +54,8 @@
 
 ### What does the founder want for their personal brand in 3–5 years?
 
-- Taken seriously on engineering, technology and entrepreneurship; smart, a great engineer; some notoriety welcome, but not a conference curiosity and not defined by one project (Q1).
+- Taken seriously on engineering, technology and entrepreneurship; smart, a great engineer; some notoriety welcome, but
+  not a conference curiosity and not defined by one project (Q1).
 
 ---
 
@@ -54,11 +63,13 @@
 
 ### Current state: where on the spectrum?
 
-Institutional by choice, from day one. fact is a product brand that speaks for itself; the founder is behind it, not in front of it.
+Institutional by choice, from day one. fact is a product brand that speaks for itself; the founder is behind it, not in
+front of it.
 
 ### What the founder brand should own (and keeps owning)
 
-- The founder's own brand, Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects (18 years of games, an exited startup, fact, what comes next). Not defined by any one of them.
+- The founder's own brand, Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects
+  (18 years of games, an exited startup, fact, what comes next). Not defined by any one of them.
 - The agency brands built on fact (module 30), if they happen.
 
 ### What the organisation brand needs to own (independently of the founder)
@@ -73,7 +84,8 @@ Nothing to transition: "we" already names a group of maintainers, so contributor
 
 ### Risk if nothing changes
 
-- Low. The one risk: an open-source project with a single, unnamed maintainer can read as anonymous. The public instance and the GitHub history answer that.
+- Low. The one risk: an open-source project with a single, unnamed maintainer can read as anonymous. The public instance
+  and the GitHub history answer that.
 
 ### Open questions / threads for Module 90 Synthesis
 

@@ -1,17 +1,31 @@
 # Naming: never "kind"
 
-Never write the word `kind` in fact: not in code, a database column, an API field, a config key, UI copy, a doc or a comment. It names nothing: out of context a reader (and an agent) cannot tell what it classifies. Name the thing by what it is, qualified by its owner. A bare `type` is just as vague, so it is not the replacement either.
+Never write the word `kind` in fact: not in code, a database column, an API field, a config key, UI copy, a doc or a
+comment. It names nothing: out of context a reader (and an agent) cannot tell what it classifies. Name the thing by what
+it is, qualified by its owner. A bare `type` is just as vague, so it is not the replacement either.
 
 ## The rule
 
-1. **Say what it is.** Prefer the specific noun: a step's `executor`, a session's `action`, a task key's `prefix`, a gate's `stage`.
-2. **Else `<owner>_type`**, with the owner in the name wherever the name stands alone: a variable, parameter, constant, enum, component, column, query parameter or JSON field: `notification_type`, `NotificationType`, `NOTIFICATION_TYPE_FILTERS`, `NotificationTypeIcon`, `output_type`, `author_type`, `PoolType`. In TypeScript, `notificationType`.
-3. **The one exception is a config key directly under its owner's own key**, with the pydantic model that reads it: `task_source: {type: github}`, `pools.<name>.type`. The parent names the owner.
-4. **A discriminated union names its tag after the union**: `Command.commandType`, `TranscriptItem.itemType`, `RecentItem.itemType`; not `{kind: "go"}`.
-5. **In prose, plain English**: "a sort of", "what the wait is for", "the notification's type". The rule applies to the word wherever it is written; the only places it stays are this file and the rule that names it (`AGENTS.md`), past migrations (never edited), dated records (interview quotes in `docs/brand/modules/`, `docs/research/`) and what a third party defines.
-6. **Do not reuse a word that already means something else here.** "Step type" is an SDK class (`Agent`, `Checks`, `Script`, `ChangeSet`); `work_type` is a task's `feature`, `bug` or `chore`; a workflow type is a workflow class; a *stage* is a workflow stage. Check the [glossary](../spec/glossary.md) before you pick a term.
+1. **Say what it is.** Prefer the specific noun: a step's `executor`, a session's `action`, a task key's `prefix`, a
+   gate's `stage`.
+2. **Else `<owner>_type`**, with the owner in the name wherever the name stands alone: a variable, parameter, constant,
+   enum, component, column, query parameter or JSON field: `notification_type`, `NotificationType`,
+   `NOTIFICATION_TYPE_FILTERS`, `NotificationTypeIcon`, `output_type`, `author_type`, `PoolType`. In TypeScript,
+   `notificationType`.
+3. **The one exception is a config key directly under its owner's own key**, with the pydantic model that reads it:
+   `task_source: {type: github}`, `pools.<name>.type`. The parent names the owner.
+4. **A discriminated union names its tag after the union**: `Command.commandType`, `TranscriptItem.itemType`,
+   `RecentItem.itemType`; not `{kind: "go"}`.
+5. **In prose, plain English**: "a sort of", "what the wait is for", "the notification's type". The rule applies to the
+   word wherever it is written; the only places it stays are this file and the rule that names it (`AGENTS.md`), past
+   migrations (never edited), dated records (interview quotes in `docs/brand/modules/`, `docs/research/`) and what a
+   third party defines.
+6. **Do not reuse a word that already means something else here.** "Step type" is an SDK class (`Agent`, `Checks`,
+   `Script`, `ChangeSet`); `work_type` is a task's `feature`, `bug` or `chore`; a workflow type is a workflow class; a
+   *stage* is a workflow stage. Check the [glossary](../spec/glossary.md) before you pick a term.
 
-Why an owner-qualified name: `kind` and `type` were each used for a dozen different things in one codebase (a step's executor, a notification's type, a policy's class); the name has to tell which one without opening the file.
+Why an owner-qualified name: `kind` and `type` were each used for a dozen different things in one codebase (a step's
+executor, a notification's type, a policy's class); the name has to tell which one without opening the file.
 
 ## The renames
 
@@ -39,4 +53,5 @@ Why an owner-qualified name: `kind` and `type` were each used for a dozen differ
 | drafts in the API and the UI: `POST /projects/{project}/drafts`, `DraftIn`, `DraftStarted`, `isDraftKey`, `TaskFilter.draft` | `POST /projects/{project}/planning-sessions`, `SessionIn`, `PlanningStarted`, `isSessionTaskKey`; the `draft` filter is gone | the same |
 | Insights' `DayRuns.merged_by_fact`, `DayRuns.merged_after_review`, tokens `chart-merged-by-fact`, `chart-merged-after-review`, labels "Merged by fact", "Merged after human review" | `auto_merged`, `human_review`, `chart-auto-merged`, `chart-human-review`, "Auto merged", "Human review" | the merge buckets say how the change set merged, recorded on its change set output as `merge_review` (`fact.core.enums.MergeReview`: `auto_merged`, `human_review`), never a classify step's route or label; the SDK's `merged_by_fact` (a change set fact merged itself, approved or not) is another thing and stays |
 
-Generated files (`api/openapi.json`, `web/src/api/schema.ts`, `web/src/api/limits.ts`, `sdk/api-snapshot.json`, `api/route-policies.json`) are regenerated, never edited by hand. A name not in the table follows the rule above.
+Generated files (`api/openapi.json`, `web/src/api/schema.ts`, `web/src/api/limits.ts`, `sdk/api-snapshot.json`,
+`api/route-policies.json`) are regenerated, never edited by hand. A name not in the table follows the rule above.

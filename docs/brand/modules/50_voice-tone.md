@@ -1,6 +1,8 @@
 # Module 50 — Voice & Tone
 
-> Status: done (session 1, 1 Dec 2026). Its first answers were pre-captured in an earlier brand-voice interview: These answers came from an early brand-voice interview (1 Dec 2026), before discovery. Revisit them when the interview reaches this module: the earlier modules may change them.
+> Status: done (session 1, 1 Dec 2026). Its first answers were pre-captured in an earlier brand-voice interview: These
+> answers came from an early brand-voice interview (1 Dec 2026), before discovery. Revisit them when the interview
+> reaches this module: the earlier modules may change them.
 
 ---
 
@@ -8,9 +10,12 @@
 
 ### Q1. The founder's approved copy (session 1, discovery)
 
-> "I like the sound scary is because it is. I like the don't like it or not happy question mark, fork it. I like the see it for yourself."
+> "I like the sound scary is because it is. I like the don't like it or not happy question mark, fork it. I like the see
+> it for yourself."
 
-> "I like to talk about humans, and the term humans is key in the copy. You're a human and other things are not human, and maybe it's the software factory for humans. It's a cool tagline, I don't know. But I want to kind of put the human experience at the center of it."
+> "I like to talk about humans, and the term humans is key in the copy. You're a human and other things are not human,
+> and maybe it's the software factory for humans. It's a cool tagline, I don't know. But I want to kind of put the human
+> experience at the center of it."
 
 Approved lines so far (all sessions):
 
@@ -21,13 +26,17 @@ Approved lines so far (all sessions):
 - "One good architect with a factory beats a team of developers without one." (module 20)
 - "A software factory that builds itself." / "The laid-back software factory." (tagline candidates, module 20)
 - "fact has built 100% of its code itself."
-- "fact produces great applications because we apply state-of-the-art software engineering practices to it: steering architecture, improving security and controlling the amount of slop."
+- "fact produces great applications because we apply state-of-the-art software engineering practices to it: steering
+  architecture, improving security and controlling the amount of slop."
 
 ### Q2. "You" or "human" in the app?
 
-> "U is U. Some, like the stats is like how many PRs needed humans, but you are one of the humans, and when we address you like a human, so it's you. Hey, you have something to do this."
+> "U is U. Some, like the stats is like how many PRs needed humans, but you are one of the humans, and when we address
+> you like a human, so it's you. Hey, you have something to do this."
 
-> "you is part of the copy. Just like we is part of the copy, and fact talking about itself is part of the copy. So all of these talk about different people. We is me for now, and maybe one day a team of maintainers. You is you, the user. We love you."
+> "you is part of the copy. Just like we is part of the copy, and fact talking about itself is part of the copy. So all
+> of these talk about different people. We is me for now, and maybe one day a team of maintainers. You is you, the user.
+> We love you."
 
 Pronoun system (Q2):
 
@@ -40,13 +49,21 @@ Pronoun system (Q2):
 
 ### Q3. The app's voice when something goes wrong (three drafts of an Inbox card)
 
-> "the app's own voice is still the first one. It's short and to the point. CI is still red after 2 fixes. Look at the PR, then click retry or stop. I really like one better, I think."
+> "the app's own voice is still the first one. It's short and to the point. CI is still red after 2 fixes. Look at the
+> PR, then click retry or stop. I really like one better, I think."
 
-> "That doesn't mean we take ourselves seriously, though. But trying to inject jokes on top of technical context is something to avoid."
+> "That doesn't mean we take ourselves seriously, though. But trying to inject jokes on top of technical context is
+> something to avoid."
 
-> "We want to speak human language, though, and not machine language. So maybe that's the important part. If you dump me a lot of technical things, and I've been running factory for months, I'm not very close to the code and the technology, and so you need to give me both something for humans and maybe the log for machines, or the log extraction. But realistically, you need to talk to a human. So I'm talking to you as an instrument. Does that make sense?"
+> "We want to speak human language, though, and not machine language. So maybe that's the important part. If you dump me
+> a lot of technical things, and I've been running factory for months, I'm not very close to the code and the
+> technology, and so you need to give me both something for humans and maybe the log for machines, or the log
+> extraction. But realistically, you need to talk to a human. So I'm talking to you as an instrument. Does that make
+> sense?"
 
-Decided (Q3): the app is the instrument (draft 1). No jokes on top of technical context. Human language first, the machine detail (log, extract) beside it, never instead of it. The "goes right" case was not answered; assumed the same register.
+Decided (Q3): the app is the instrument (draft 1). No jokes on top of technical context. Human language first, the
+machine detail (log, extract) beside it, never instead of it. The "goes right" case was not answered; assumed the same
+register.
 
 ### Q4. Does the landing page swear?
 
@@ -54,25 +71,33 @@ Decided (Q3): the app is the instrument (draft 1). No jokes on top of technical 
 
 ### Q5. "Developers will die": say it, invite, or keep private?
 
-> "you don't have to use the word dying if you think that this is unfair, but I think this is still cocky copy and a hot take that isn't such a hot take. Developers are dying, and developers are a job of the past. Writing code is a job of the past."
+> "you don't have to use the word dying if you think that this is unfair, but I think this is still cocky copy and a hot
+> take that isn't such a hot take. Developers are dying, and developers are a job of the past. Writing code is a job of
+> the past."
 
-> "I don't think anyone will be hurt by option 1, but if they are, then maybe that's the way for them to reevaluate their options and to look at fact."
+> "I don't think anyone will be hurt by option 1, but if they are, then maybe that's the way for them to reevaluate
+> their options and to look at fact."
 
-Decided (Q5): say it (option 1). Interviewer's framing to keep it fair: aim at the job, never at the people ("Writing code is a job of the past. Engineering isn't.").
+Decided (Q5): say it (option 1). Interviewer's framing to keep it fair: aim at the job, never at the people ("Writing
+code is a job of the past. Engineering isn't.").
 
 ### Q6. British or American English?
 
-> "we write actually American English. However, we definitely do not use the American dates system or metrics because that is just [...]. We are European. But I think international English tends to be American, and I probably write more American English myself than British English."
+> "we write actually American English. However, we definitely do not use the American dates system or metrics because
+> that is just [...]. We are European. But I think international English tends to be American, and I probably write more
+> American English myself than British English."
 
 (Raw note: one word removed.)
 
-Decided (Q6): American spelling (color, labeled, canceled, behavior); European dates and units (1 Dec 2026, metric). Supersedes the "British spelling" observed in the repo's UI copy.
+Decided (Q6): American spelling (color, labeled, canceled, behavior); European dates and units (1 Dec 2026, metric).
+Supersedes the "British spelling" observed in the repo's UI copy.
 
 ### Earlier answers (brand-voice interview, before discovery)
 
 ### Who we talk to
 
-Developers and software engineers as individuals, not companies. Address the reader as "you", as one person talks to another.
+Developers and software engineers as individuals, not companies. Address the reader as "you", as one person talks to
+another.
 
 ### Two registers, one character
 
@@ -84,7 +109,9 @@ Developers and software engineers as individuals, not companies. Address the rea
 
 ### In the product: instrument plus context
 
-Terse, like a good CLI or a flight instrument: what the state is, why, and what to do next. People increasingly sit further from the technical details and cannot decide without context the agents have. So every message that asks for a decision carries:
+Terse, like a good CLI or a flight instrument: what the state is, why, and what to do next. People increasingly sit
+further from the technical details and cannot decide without context the agents have. So every message that asks for a
+decision carries:
 
 1. **State**: what happened, plainly.
 2. **Cause**: why, with enough context for someone who did not follow the run.
@@ -95,11 +122,13 @@ Terse, like a good CLI or a flight instrument: what the state is, why, and what 
 Lead with the vision, then back it up. Candid about the risks, confident about the engineering. Approved lines:
 
 - "fact has built 100% of its code itself. Sounds scary? It's because it is!"
-- "fact produces great applications because we apply state-of-the-art software engineering practices to it: steering architecture, improving security and controlling the amount of slop."
+- "fact produces great applications because we apply state-of-the-art software engineering practices to it: steering
+  architecture, improving security and controlling the amount of slop."
 
 ### Mechanics (observed in the current UI copy)
 
-- ~~British spelling~~ (observed in the repo; superseded by Q6: American spelling, European dates and units). Dates as "1 Dec 2026".
+- ~~British spelling~~ (observed in the repo; superseded by Q6: American spelling, European dates and units). Dates as
+  "1 Dec 2026".
 - The product name is always lowercase: fact.
 - UI messages are full sentences ending in a period: "Could not load the projects." "Choose how the run goes on."
 - Buttons are verbs: Run now, Mark ready, Stop.
@@ -115,8 +144,10 @@ Lead with the vision, then back it up. Candid about the risks, confident about t
 
 ### Q8. Where the category name goes (end of session 1)
 
-- The founder: "Better proof line: 'fact builds itself'. let's only use the 'software factory' term in the tagline, everything else jus talks about fact. This is important to record i feel."
-- Decided: "software factory" appears in the tagline only ("A software factory for humans."); all other copy says "fact". The proof line is "fact builds itself."
+- The founder: "Better proof line: 'fact builds itself'. let's only use the 'software factory' term in the tagline,
+  everything else jus talks about fact. This is important to record i feel."
+- Decided: "software factory" appears in the tagline only ("A software factory for humans."); all other copy says
+  "fact". The proof line is "fact builds itself."
 
 ---
 
@@ -124,7 +155,10 @@ Lead with the vision, then back it up. Candid about the risks, confident about t
 
 ### Voice statement
 
-fact talks like a European engineer who is very good at the job and has nothing to prove: direct, proud of the craft, a little cocky about the engineering, honest about the risk and relaxed about the rest. On the landing page that comes out as hot takes and dry jokes that are true. In the app it is an instrument that speaks human: what happened, why, what to do, with the machine detail one click away. It never hustles, never swears and never softens an opinion to be liked.
+fact talks like a European engineer who is very good at the job and has nothing to prove: direct, proud of the craft, a
+little cocky about the engineering, honest about the risk and relaxed about the rest. On the landing page that comes out
+as hot takes and dry jokes that are true. In the app it is an instrument that speaks human: what happened, why, what to
+do, with the machine detail one click away. It never hustles, never swears and never softens an opinion to be liked.
 
 ### Voice spectrum
 
@@ -164,7 +198,8 @@ humans, you, architect, steer, guardrails, slop, fork it, see it for yourself, t
 
 ### Words we avoid
 
-enterprise-ready, unlock, supercharge, 10x, seamless, revolutionize, leverage, synergy, game-changer, "just" (as minimizer)
+enterprise-ready, unlock, supercharge, 10x, seamless, revolutionize, leverage, synergy, game-changer, "just" (as
+minimizer)
 
 ### Mechanics
 
