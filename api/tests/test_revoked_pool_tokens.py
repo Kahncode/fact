@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 MACHINE = "machine-1"
 PROJECTS = "/api/v1/runner/projects"
-GONE, KEPT = "remote/docker", "fact/docker"  # a pool of each project the test fact.yaml lists
+GONE, KEPT = "remote/docker", "fact/docker"  # a pool of each project of the test factory
 
 
 def _as_runner(*tokens: str, machine: str = MACHINE) -> dict[str, str]:

@@ -64,7 +64,7 @@ async def test_reachable_repositories_say_which_are_homes_already(client: AsyncC
     assert answer["install_url"] == "https://github.com/apps/fact-factory/installations/new"
     assert answer["repositories"] == [
         {"full_name": HOME, "project": None},
-        {"full_name": "Kahncode/remote", "project": "remote"},  # registered by the tests' fact.yaml
+        {"full_name": "Kahncode/remote", "project": "remote"},  # registered by the `app` fixture
     ]
 
 

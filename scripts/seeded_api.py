@@ -1,8 +1,9 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The main project, `demo`, is paused, not internal and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
-local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
+The main project, `demo`, is paused, not internal and public (signed out it opens read only, `web/e2e/public.spec.ts`), its
+home `example/demo` on the fake GitHub, whose `.fact/` holds its settings and one workflow (`seeded_homes.py`). The
+local sign-in's user is its `admin`, so it is listed.
 The private project `vault` has a viewer, a member and an admin, whose session cookies `--roles-file` writes out
 (`seeded_roles.py`, `web/e2e/roles.spec.ts`). The project `empty` is active, not internal, its home
 `example/empty` on the fake GitHub, with no task, run or notification, so each of its tabs shows its empty state; the
@@ -51,16 +52,14 @@ from fact.core.local_auth import TOKEN_FILE as LOCAL_TOKEN
 from fact.core.local_auth import ensure_local_token
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
-from seeded_demo import PROJECT, PROJECT_YAML, seed, write_home
+from seeded_demo import seed
 from seeded_temporal import serving_app
 from starlette.types import Receive, Scope, Send
 
 
-def write_config(config: Path, data_dir: Path, port: int, home: Path | None) -> None:
-    """Write the factory's settings at `config`: `demo` its one configured project, its checkout at `home`, else none."""
+def write_config(config: Path, data_dir: Path, port: int) -> None:
+    """Write the factory's settings at `config`."""
     text = f"data_dir: {data_dir.as_posix()}\napi:\n  host: 127.0.0.1\n  port: {port}\n"
-    if home is not None:
-        text += f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n"
     config.write_text(text, encoding="utf-8")
 
 
@@ -71,9 +70,8 @@ def use_config(config: Path) -> Settings:
     return Settings()
 
 
-# The template a seeded API copies (`write_template`): the data folder, the home checkout and the roles' cookies.
+# The template a seeded API copies (`write_template`): the data folder and the roles' cookies.
 TEMPLATE_DATA = "data"
-TEMPLATE_HOME = "home"
 TEMPLATE_ROLES = "roles.json"
 # The seeded API's own route, outside the API's: put the API back to the template (`SeededServer.reset`).
 RESET_PATH = "/seeded/reset"
@@ -83,15 +81,12 @@ STREAM_PATH = "/api/v1/stream"
 
 
 def write_template(template: Path, *, bare: bool = False) -> None:
-    """Seed the template a seeded API starts from and resets to: its data folder, `demo`'s home and the roles' cookies."""
-    home = None if bare else template / TEMPLATE_HOME
-    if home is not None:
-        write_home(home)
+    """Seed the template a seeded API starts from and resets to: its data folder and the roles' cookies."""
     config = template / "fact.yaml"
-    write_config(config, template / TEMPLATE_DATA, 0, home)
+    write_config(config, template / TEMPLATE_DATA, 0)
     settings = use_config(config)
     ensure_local_token(settings)
-    seeded_github.install(PROJECT_YAML)
+    seeded_github.install()
     cookies = {} if bare else asyncio.run(seed(settings))
     if not bare:
         asyncio.run(seeded_improve.seed_improve(settings))
@@ -118,8 +113,8 @@ class SeededServer:
     `POST /seeded/reset` puts it back to the template, for each Playwright scenario (`web/e2e/fixtures.ts`): it waits for
     the requests still running, stops the stand-ins acting in the background (a start being recorded, a planning
     session), stops the API, then starts a new one, its stand-ins new, on a fresh copy in a new data folder. Each copy
-    gets its own folder, so no file an old connection may still hold is replaced. The home checkout is the template's,
-    which nothing writes. The token and the session cookies stay valid: the copy keeps the local token that signs them.
+    gets its own folder, so no file an old connection may still hold is replaced. The token
+    and the session cookies stay valid: the copy keeps the local token that signs them.
     """
 
     def __init__(self, template: Path, folder: Path, port: int) -> None:
@@ -143,11 +138,10 @@ class SeededServer:
         """Start the API on a new copy of the template's data folder."""
         self._generation += 1
         await asyncio.to_thread(shutil.copytree, self._template / TEMPLATE_DATA, self.data_dir)
-        home = self._template / TEMPLATE_HOME
         config = self._folder / f"fact-{self._generation}.yaml"
-        write_config(config, self.data_dir, self._port, home if home.is_dir() else None)
+        write_config(config, self.data_dir, self._port)
         settings = use_config(config)
-        seeded_github.install(PROJECT_YAML)  # the fake GitHub's issues as seeded
+        seeded_github.install()  # the fake GitHub's issues as seeded
         app = serving_app(settings)
         lifespan = app.router.lifespan_context(app)
         await lifespan.__aenter__()
