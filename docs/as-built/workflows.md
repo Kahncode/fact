@@ -255,6 +255,18 @@ A person's own coding agent runs it with only `uv`, at the factory's commit: `GE
 
 It checks a copy of the files in a temporary folder. `.fact` is not a name a Python package can have, so ty could not place a hook's `from ..workflows.standard import Standard` in the folder itself; the copy is a package named `project`. The copy also leaves behind any `ty.toml` or `pyproject.toml` around the project.
 
+## Checking a repository's Markdown
+
+`python -m fact.sdk.markdown_check` (or `fact-markdown`) fails on Markdown over
+[the limits](../spec/standard-workflow.md#markdown-limits), constants in `fact.sdk.markdown_lines`. It exits 1 on a
+problem, and 2 when it cannot list the files (git fails, or `--changed-since` names a ref git cannot read). A project
+runs it in its CI with `.github/actions/markdown`; fact runs it on no project. Its options and how a project adopts it
+are in the docs for agents (`scripts/agent_docs_sources/check.md`).
+
+`--fix` (`fact.sdk.markdown_fix`) breaks only lines of paragraphs, a list item's and a quote's text included. It keeps
+a break only when the top-level block around the line renders the same with it as without. Why the block and not the
+file: it holds all a break can change, so a long file stays quick.
+
 ## SDK snapshot
 
 `sdk/api-snapshot.json` holds what fact promises to projects at its version: the public `fact.sdk` names and signatures, the schemas of `project.yaml` and of a schedule file, the step protocol, the harness protocol, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and each requirement of its image).

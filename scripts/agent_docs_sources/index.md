@@ -18,7 +18,7 @@ Markdown, and its links are relative to it.
 - [The config](config.md): `project.yaml`, scheduled tasks, experiments and prompts: their rules and their schemas
 - [Workflows](workflows.md): how a workflow, its settings and the `route` hook are written
 - [Sandboxes](sandboxes.md): what fact's stock image holds, and how to build one of the project's own
-- [The check](check.md): the one command that says whether fact can read the folder
+- [The check](check.md): the command that says whether fact can read the folder, and the Markdown limits check
 - [Examples](examples.md): whole `.fact/` folders, each passing the check at this version
 
 ## The SDK

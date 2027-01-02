@@ -24,7 +24,7 @@ from agent_docs_api import routes
 from agent_docs_sdk import json_block, names
 from fact.core import sandbox_contract, step_protocol
 from fact.core.agent_docs import INDEX, PAGES_DIR, AgentPage
-from fact.core.fact_check import check_line
+from fact.core.fact_check import PYTHON, check_line, sdk_source
 from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION
@@ -82,7 +82,10 @@ def slots() -> dict[str, dict[str, str]]:
         },
         AgentPage.WORKFLOWS: {"rules": _rules("workflows")},
         AgentPage.SANDBOXES: {"rules": _rules("sandboxes"), "contract": json_block(sandbox_contract.contract())},
-        AgentPage.CHECK: {"command": check_line("<commit>")},
+        AgentPage.CHECK: {
+            "command": check_line("<commit>"),
+            "markdown_command": f'uvx --python {PYTHON} --from "{sdk_source("<commit>")}" fact-markdown',
+        },
         AgentPage.EXAMPLES: {"examples": examples()},
         AgentPage.SDK: {"version": VERSION, "names": names(), "step_protocol": json_block(step_protocol.contract())},
         AgentPage.API: {"routes": routes(ROOT / "api")},
