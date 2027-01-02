@@ -32,7 +32,7 @@ A `learn` that does not pass leaves the docs as they were, and the run goes on. 
 
 Out of fixes, `checks` asks a person at the `needs_human` gate. Try again loops the checks, with the person's note for the next fix session; Stop stops the run. No PR exists yet.
 
-Out of CI fixes (2), or still in conflict after 2 base merges, the run ends `needs_human` with its PR open and no gate. The run's end says which stage gave up, and so does the hold on the task.
+Out of CI fixes (2), or still in conflict after 5 base merges, the run ends `needs_human` with its PR open and no gate. The run's end says which stage gave up, and so does the hold on the task.
 
 A session blocked on a question, or on something only a person can do, asks on the task and resumes with the answer ([agent sessions](agent-sessions.md)). A person who answers stop ends the run `needs_human`.
 
