@@ -16,11 +16,11 @@
   }
 
   function budget(state) {
-    if (state === "No budget") return P.section("Daily budget", `<p>$8.42 spent today <span class="fx-set-line" style="display:inline">No budget is set: no limit.</span></p>`);
+    if (state === "No budget") return P.section("Daily budget", `<p>$8.42 spent today on what is billed per call <span class="fx-set-line" style="display:inline">No budget is set: no limit.</span></p>`);
     const reached = state === "Budget reached";
     const lifted = state === "Budget lifted";
     const over = reached || lifted;
-    const line = reached ? "Reached: no new task starts and runs hold until 00:00 UTC." : lifted ? "Lifted for today by an admin." : "Resets at 00:00 UTC. Once it is reached, no new task starts and runs hold.";
+    const line = reached ? "Reached: nothing billed per call runs until 00:00 UTC. Subscriptions go on." : lifted ? "Lifted for today by an admin." : "Counts what is billed per call, not subscriptions. Resets at 00:00 UTC.";
     return P.section("Daily budget", `<div class="stack" style="gap:8px"><p>${over ? "$25.38" : "$8.42"} of $25.00 spent today</p><div class="fx-meter ${reached ? "reached" : ""}" role="meter" aria-label="Daily budget spent"><i style="width:${over ? 100 : 34}%"></i></div>${P.line(line)}</div>`);
   }
 

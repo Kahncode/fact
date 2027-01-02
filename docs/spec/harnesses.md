@@ -98,12 +98,16 @@ machine.
 deterministic. It is refused while the run holds no workspace.
 
 `await run.can_use_harness(codex())` asks the same machine whether a harness can run there: its CLI installed (on `PATH`
-on `local`, in the run's image on `docker`) and one of its sign-ins present. Each harness value declares its own, so it
-holds for Claude Code, Codex, Pi or a custom harness alike.
+on `local`, in the run's image on `docker`) and one of its sign-ins present, and not [paused for its
+usage](runner-pools.md#a-usage-limit-pauses-a-harness-not-the-pool) in the run's pool. Each harness value declares its
+own sign-ins, so it holds for Claude Code, Codex, Pi or a custom harness alike. A project's own chooser so falls back
+with no change.
+
 **The first a machine can use.** The SDK ships the usual chooser: a list of harnesses in order, of which each session
-takes the first its machine can use. A workflow that should run on several accounts names it: Opus, else Astra. Because
-it is a list and not a function, fact can read it, so the run goes only to [a pool that has one of
-them](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses).
+takes the first its machine can use. When all it can sign in to are paused, it takes the first of those, and [the run
+holds](runner-pools.md#a-paused-harness-and-the-run). A workflow that should run on several accounts, or go on with one
+when the other's usage runs out, names it: Opus, else Astra. Because it is a list and not a function, fact can read it,
+so the run goes only to [a pool that has one of them](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses).
 
 The secret names `has_secret` tests are the project's choice, harnesses' or any other. fact never predicts which secrets
 a machine should hold.
@@ -312,7 +316,7 @@ exactly as fact's own.
 | `command` | In an interactive turn, the agent ran a command of its own, such as `/compact`, and the model gave no answer. Not a failure: the result's text is shown as a notice |
 | `no_answer` | The step fails |
 | `credential_error` | A [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool): the pool is paused until a person resumes it, the run waits, no failure |
-| `rate_limited` | Saved, and resumed after the reset ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)) |
+| `rate_limited` | Its harness is paused; the step goes on with another, or is resumed after the reset ([runner pools](runner-pools.md#a-refused-session-goes-on-elsewhere-or-waits)) |
 | `interrupted` | Resumed on the next attempt, as when a worker stops |
 | `error` | `failed_error` |
 
@@ -344,7 +348,8 @@ back at the same paths before a resume, passing the id in the request.
 
 Waits on a person and interactive turns therefore work on any harness that can resume.
 
-A run is pinned to its workflow version, so a session resumes on the harness that started it.
+A session resumes only on the harness that started it. A run is pinned to its workflow version, so that harness is still
+in its code.
 
 ## Capabilities
 
@@ -383,9 +388,25 @@ Claude Code and Codex each sign in with a subscription or with an API key, both 
 | `claude_code()` | `CLAUDE_CODE_OAUTH_TOKEN`, made once with `claude setup-token` | `ANTHROPIC_API_KEY` |
 | `codex()` | A ChatGPT plan's login | `CODEX_API_KEY` |
 
-When the machine holds both, the subscription signs the session in. There is no fallback from one to the other: a person
-uses one or the other. A subscription is watched against its usage windows ([the usage
-reserve](runner-pools.md#the-usage-reserve)); an API key bills per call and is not watched.
+When the machine holds both, the subscription signs the session in, and `claude_code()` never falls back to the key by
+itself. Why: a key bills real money, so spending it is the project's choice.
+
+A workflow makes that choice by listing both, the second naming its key:
+
+```python
+subscription = claude_code(model="opus")
+api = claude_code(model="opus", env={"ANTHROPIC_API_KEY": secret("ANTHROPIC_API_KEY")})
+
+
+class Standard(Workflow):
+    harness = first_usable([subscription, api])
+```
+
+Its sessions run on the subscription until its reserve, then on the key until the project's [daily
+budget](runner-pools.md#budgets) is spent, then wait for the first of the two to come back.
+
+A subscription is watched against its usage windows ([the usage reserve](runner-pools.md#the-usage-reserve)); an API key
+is billed per call and is not watched.
 
 A Codex subscription is a login file, `auth.json`, that Codex refreshes, not a variable
 ([research](../research/2026-12-codex-subscription-auth.md)). `fact runner join` makes it with `codex login

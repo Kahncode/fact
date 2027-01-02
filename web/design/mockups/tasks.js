@@ -31,7 +31,7 @@
   };
   const PAUSED = { "#233": ["passed", "Ready", "project paused"], "#236": ["passed", "Ready", wait("#228", "waiting")] };
   /** Runs that wait for capacity: their pool paused, their machine gone. */
-  const RUNS_PAUSED = { "#231": ["paused", "Paused", "until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve"], "#226": ["paused", "Paused", "runner build-01 is disconnected"] };
+  const RUNS_PAUSED = { "#231": ["paused", "Paused", "until Dec 24, 2026, 4:01 AM: Claude Code reached its usage limit on pool linux"], "#226": ["paused", "Paused", "runner build-01 is disconnected"] };
   /** An approved PR held for a deployment approval. */
   const DEPLOYING = { "#226": ["waiting", "Needs you", "waiting for a deployment approval"] };
   /** The daily budget reached: a ready task that would start next says so. */

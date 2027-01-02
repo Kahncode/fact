@@ -172,7 +172,8 @@ The default's runs are the task's ordinary benchmark runs, which take the defaul
 the task's timeline, and for a comparison whose setup has their pool.
 
 **A run keeps to its setup's pool** for its whole life. While the pool is paused or has no runner, the comparison waits
-and says so.
+and says so. It waits for a [paused harness](runner-pools.md#a-paused-harness-and-the-run) too, and never falls back to
+another.
 
 A comparison runs to its end whatever version is made current meanwhile. Each of its runs takes the version current when
 it starts, and the page says which. On each task, its setups run in turn, so a new version falls on all of them alike.

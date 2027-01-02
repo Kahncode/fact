@@ -245,6 +245,7 @@ What fact-paid compute on a repository nobody vouched for needs comes with it:
 | --- | --- |
 | Organization config | Pools, defaults and budgets as files in an organization's config repository, loaded and versioned like project config. An organization with one repository keeps them there. Secrets stay with the runners, and live state in the database |
 | Skills from plugins in a run | The plugins a repository enables in `.claude/settings.json` work in fact's sandboxes. To settle: who installs them, since fact installs no tool at runtime. Until then a repository commits the skills it needs |
+| A daily limit per harness | `budget_usd_per_day` on a harness value in code, such as `pi(budget_usd_per_day=5)`, for one billed per call. The factory counts it as the project's [daily budget](runner-pools.md#budgets), which still applies, and reaching it pauses that harness alone until 00:00 UTC. In code because no YAML file names a harness |
 | Several accounts of one harness provider | Fallback from one account to another on a runner, possibly through a proxy such as dario |
 | Billing | For other people's use of fact and for projects run for clients |
 | People's avatars | Each person's GitHub avatar beside their login, in chats, instructions and gate answers. After 1.0 at the earliest; #652, closed, holds a plan |

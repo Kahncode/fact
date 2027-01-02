@@ -215,7 +215,8 @@ the code that acts on it ships.
 at probability 0, it tries a change on real work while every other run keeps the default.
 
 In a project with several pools the person also picks the [pool](runner-pools.md) it runs on, or leaves it to priority.
-The run keeps to that pool for its whole life, and waits for it while it is paused.
+The run keeps to that pool for its whole life, and waits for it while it is paused. It then [never falls
+back](runner-pools.md#a-paused-harness-and-the-run) to another harness.
 
 It is a live run like any other: it opens a PR, waits for CI and merges as its workflow does. The button and its form
 say so, and never "try" or "test", because the run changes the project. Like Run now, it needs write access. The way to

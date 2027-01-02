@@ -49,13 +49,13 @@
     },
     budget: {
       tone: "attention", icon: "held",
-      title: "Daily budget of $40.00 reached ($41.12 spent today): no new task starts and runs in progress hold at their next runner step until 00:00 UTC.",
+      title: "Work waits for the daily budget until 00:00 UTC: $41.12 of $40.00 spent today, and no subscription can take it",
       actions: (o) => act("Lift for today", "lift it", o),
     },
     reserve: {
       tone: "attention", icon: "held",
-      title: "Runner pool <code>linux</code> paused by the usage reserve until Dec 24, 2026, 4:01 AM: Claude five_hour 91% (reserve 10%)",
-      actions: resume,
+      title: "Work waits for usage until Dec 24, 2026, 4:01 AM, no runner pool can take it: Claude Code on <code>linux</code>, five-hour window at 91% (reserve 10%)",
+      actions: () => small("Open Runners", "settings", ["settings-runners", "Every harness paused"]),
     },
     paused: {
       tone: "neutral", icon: "held",
@@ -94,13 +94,13 @@
     "Several problems, no admin": { html: H.problems(SEVERAL, { open: true, readOnly: true }), q: "paused" },
     "Machines sign in differently": { html: H.BANNERS.signInsDiffer, q: "busy" },
     "Default branch red": { html: H.BANNERS.redBranch, q: "busy" },
-    "Daily budget reached": { html: H.BANNERS.budget, q: "busy" },
-    "Runner pool and runs paused": { html: H.BANNERS.reserve, q: "runsPaused" },
+    "Daily budget reached": { html: H.BANNERS.budget, q: "budgetPaused" },
+    "Work waits for usage": { html: H.BANNERS.reserve, q: "runsPaused" },
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },
     "Workflow code error, whole": { html: H.problems(["codeError"], { whole: true }), q: "paused" },
     "Newest .fact/ refused": { html: H.BANNERS.refused, q: "busy" },
     "Resume refused": { html: H.problems(["paused"], { refused: "the API answered 503 Service Unavailable" }), q: "paused" },
-    "Lift for today refused": { html: H.problems(["budget"], { refused: "the API answered 503 Service Unavailable" }), q: "busy" },
+    "Lift for today refused": { html: H.problems(["budget"], { refused: "the API answered 503 Service Unavailable" }), q: "budgetPaused" },
     "Fix: no runner connected": { html: H.problems(["refused"], { start: { only: true } }), q: "busy", over: agentDialog("Fix", "fix", NO_RUNNER) },
     "Fix: the prompt": { html: H.problems(["refused"], { start: { agent: true } }), q: "busy", over: agentDialog("Fix", "fix") },
   };

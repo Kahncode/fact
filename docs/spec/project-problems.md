@@ -37,8 +37,8 @@ place that shows it. Errors come first, then warnings, then info; within a sever
 | 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** | While an error |
 | 6 | **Runner pool stopped by fact**: its machine is not set up, or a workflow's code raised an error | Error | **Resume**; for a code error, **Fix** before it, and the line links the file | Yes |
 | 7 | **Deprecated uses in `.fact/`** | Warning | **Fix** | No |
-| 8 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** | No |
-| 9 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** | No |
+| 8 | **Work waits for usage**, until a reset | Warning | **Open Runners** | No |
+| 9 | **Work waits for the daily budget**, until 00:00 UTC | Warning | **Lift for today** | No |
 | 10 | **Project paused** | Info | **Resume** | No |
 | 11 | **Runner pool paused by a person** | Info | **Resume** | No |
 | 12 | **A pool's machines sign in differently**: one lacks a harness another has | Warning | **Open Runners** | Yes |
@@ -53,6 +53,12 @@ What each case covers:
   ([project-isolation.md](project-isolation.md)).
 - **A runner's problem**: Docker not running, a secret its harnesses need missing, a fact version it cannot install.
 
+- **Work waits for usage**, or for the daily budget: a run asks for a slot, or a ready task would start, and no pool of
+  the project can take it because of [paused harnesses](runner-pools.md#a-paused-harness-and-the-run). One problem per
+  project for each of the two causes, naming the harnesses and the earliest end. While every run and task can go on with
+  another harness or pool, or nothing waits, there is none: Settings alone says what is paused. Why: falling back is
+  what the workflow asked for, and a banner that shows while work goes on teaches people to ignore it. Why Open Runners:
+  several harnesses may be paused, each resumed on its own line there.
 - **A pool's machines sign in differently**: the pool counts as having only what all its machines have ([runner
   pools](runner-pools.md#a-run-goes-to-a-pool-that-has-its-harnesses)). The line names the machine, the harness it lacks
   and `fact runner configure`. One problem per pool. A subscription on one machine and an API key on another is no

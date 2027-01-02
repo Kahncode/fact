@@ -61,9 +61,10 @@ starts wrong work.
 
 - a mirror change: a webhook, a sync pass or a write-back;
 - a run ending, releasing its slot or asking for one;
-- a pool's capacity coming back: a runner's heartbeat advertising free slots again, or a person clearing the pool's
-  pause;
-- a pool's pause or a project's daily budget hold [ending by itself](#a-hold-that-ends-by-itself);
+- a pool's capacity coming back: a runner's heartbeat advertising free slots again, or a person clearing its pause or a
+  harness's;
+- a pause, of a pool or of one of its harnesses, or a project's daily budget hold [ending by
+  itself](#a-hold-that-ends-by-itself);
 - a person's action.
 
 Each project's [pass](task-mirror.md#the-foreman) ends by calling it. That is the safety net for an event that was
@@ -74,7 +75,7 @@ slot, even with several API replicas. Nothing is kept in process memory.
 
 ### A hold that ends by itself
 
-A runner's pause for usage ends at a set time, and a daily budget hold at 00:00 UTC. The first heartbeat of one of the
+A harness's pause for usage ends at a set time, and a daily budget hold at 00:00 UTC. The first heartbeat of one of the
 pool's runners after that time calls `start_next`, so work resumes within about 30 seconds.
 
 Why the heartbeat: it already comes every 30 seconds, so nothing new polls the database. A pool with no runner connected
@@ -261,9 +262,11 @@ so two pools may be granted the same last slot. The second run then waits for th
 
 A paused pool is unavailable, and an unavailable pool starts no new task. Who pauses one, and when, is in [Runner
 pools](runner-pools.md). Runs already going are held too, at their next step that needs the runner: they give their slot
-back and ask for it again, and no slot is granted in a paused pool.
+back and ask for it again, and no slot is granted in a paused pool. A pool is also paused for the runs whose harnesses
+are [paused there](runner-pools.md#a-paused-harness-and-the-run), and for them alone.
 
-A project that has spent its daily budget is held the same way, alone in its pools ([Budgets](runner-pools.md#budgets)).
+A project that has spent its daily budget has its harnesses billed per call paused the same way, for it alone
+([Budgets](runner-pools.md#budgets)).
 
 A person's start never waits: it ignores the cap, the pool's capacity, its pause and the project's budget. A restart
 (the run that replaces one an upgrade or a recovery stopped) is not a person's start: the cap, the capacity, the pause
@@ -291,11 +294,12 @@ Why: a factory is meant to be busy. Behind every ready task, this work would wai
 
 ### Usage limits
 
-The pool's pause reacts before the account's limit is reached, which makes a refusal rare. A session the account does
-refuse waits for the reset and resumes; it is not a failure and does not count toward the failure cap ([Runner
-pools](runner-pools.md#a-refused-session-waits-and-resumes)).
+The harness's pause reacts before the account's limit is reached, which makes a refusal rare. A session the account does
+refuse goes on with another harness, or waits for the reset; it is not a failure and does not count toward the failure
+cap ([Runner pools](runner-pools.md#a-refused-session-goes-on-elsewhere-or-waits)).
 
-No workflow handles usage: the framework does, in one place.
+No workflow handles usage: its code at most lists the harnesses it can run on, and the framework does the rest in one
+place.
 
 ## Seeing what the scheduler will do
 

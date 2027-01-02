@@ -118,9 +118,9 @@ different pools.
 ### The pool is chosen at every grant
 
 A run takes a pool when it is granted a slot: at its start, and each time it asks for its slot back after a [long
-wait](runs.md#long-waits). A run whose pool is paused, by a person, its runner's usage reserve or a session its account
-refused, holds at its next step that needs the runner, gives back its slot and workspace, and is granted a slot in the
-next pool that can take it. The saved session resumes there.
+wait](runs.md#long-waits). A run [held by a pause](#what-a-pause-holds), of its pool or of every harness its next
+session can use, gives back its slot and workspace, and is granted a slot in the next pool that can take it. The saved
+session resumes there.
 
 Why: the workspace is gone at that point, so nothing ties the run to its machine, and the work goes on with the account
 that has usage left instead of waiting for a reset.
@@ -128,8 +128,9 @@ that has usage left instead of waiting for a reset.
 A run that holds a workspace never changes pool or machine.
 
 A session resumes on the new pool when its harness can resume it there. Otherwise the next agent step starts a new
-session from the run's handoff note: a move to another harness, or a resume another account refuses. It is best effort,
-and starting over is accepted.
+session from the run's handoff note: a move to another harness, on another pool or [on the same
+one](#a-paused-harness-and-the-run), or a resume another account refuses. It is best effort, and starting over is
+accepted.
 
 ### No preemption
 
@@ -162,7 +163,7 @@ Why: every long-lived runner of the project runs its workflows, all runs include
 runs would protect nothing.
 
 A pool has no budget of its own. The project's daily budget covers all its pools, and the party behind a pool limits
-what it gives with its own runner: its slots, its usage reserve, or pausing the pool.
+what it gives with its own runner: its slots, its usage reserve, its key's limit at the provider, or pausing the pool.
 
 ### Still open
 
@@ -221,7 +222,8 @@ Usage limits are a runner's business, never the factory's. The factory stores no
 or hands out a Claude credential.
 
 The factory stores one fact per pool, a pause: until when, why, and who set it. A pool is unavailable while it is
-paused.
+paused. It stores the same fact per [harness of a pool](#a-usage-limit-pauses-a-harness-not-the-pool), for an account's
+usage alone. A [daily budget](#budgets) pauses harnesses too, with nothing stored.
 
 `start_next` starts no new task in an unavailable pool. The hold says who paused it and until when, in the scheduler's
 preview and in the pool's listing. A run a person starts is not held by a pause.
@@ -232,7 +234,8 @@ A run already going stops at its next step that needs the runner: an agent sessi
 [long wait](runs.md#long-waits), giving back its slot and its workspace, and asks for a slot again. `start_next` grants
 none until the pause ends, then serves the runs waiting before any new task.
 
-Why every step and not agent sessions alone: one rule, and a person who pauses a pool can empty a machine quickly.
+Why every step and not agent sessions alone, as for a paused harness: one rule, and a person who pauses a pool can empty
+a machine quickly.
 
 A step that is running finishes. A pause never interrupts a session, which would lose the turn and pay for it twice.
 
@@ -260,12 +263,62 @@ held](scheduling.md#a-hold-that-ends-by-itself), without waiting for a sync pass
 A runner of the pool pauses it with its pool token. An admin of the pool's project, or a factory admin, pauses and
 resumes it, in the project's Settings.
 
-A person's pause has no end: it lasts until a person resumes it. A runner's pause for usage has a time. A pause for a
-[runner configuration error](#a-runner-configuration-error-pauses-its-pool) has no end either.
+A person's pause has no end: it lasts until a person resumes it. A runner pauses only a harness, for usage, and its
+pause has a time. A pause for a [runner configuration error](#a-runner-configuration-error-pauses-its-pool) has no end
+either.
 
-A runner may only move a pause's end later, never earlier, so a stale sender cannot reopen a pool.
+A runner may only move a pause's end later, never earlier, so a stale sender cannot reopen a harness.
 
-A person's Resume clears a runner's pause too.
+A person resumes a pool and each of its paused harnesses apart. Nobody pauses a harness by hand.
+
+### A usage limit pauses a harness, not the pool
+
+When an account reaches its [reserve](#the-usage-reserve) or [refuses a
+session](#a-refused-session-goes-on-elsewhere-or-waits), the runner pauses the harness that signs in with it, in every
+pool it serves. The pool goes on with its other harnesses, and with every step that runs no agent.
+
+What is paused is the harness as it signs in. Claude Code on a subscription, on an API key its value names, and on
+another provider's endpoint are three: each has its own limit, so none pauses another.
+
+Why not the pool: a machine with Claude Code and Codex stopped with the first account to run out, whatever the other had
+left. A person's pause and a [configuration error](#a-runner-configuration-error-pauses-its-pool) still stop the whole
+pool.
+
+Why one value per harness and not per model: an account's windows are mostly shared by its models. A window of one model
+alone, such as Claude's weekly one for Opus, pauses Claude Code whole.
+
+Nothing is configured for it: a workflow falls back when its code lists [several
+harnesses](harnesses.md#chosen-from-what-the-machine-has), and one that names a single harness waits for it.
+
+### A paused harness and the run
+
+**A pool is paused for a run** when the pool is, or when one of the run's sessions has no harness left there: each one
+the session can use that the pool has is paused. So a run whose sessions can all run on Opus or Astra starts while
+Claude Code is paused, and one with a session on Claude Code alone does not. Everything a pool's pause does then holds:
+no new task starts there, no slot is granted there, [priority](#strict-priority) goes to the next pool, and it ends at
+the earliest time that gives each session a harness.
+
+Why every session and not the first: a run that starts without a harness for its review stops halfway, its PR open.
+
+**Pools come before harnesses.** The run goes to the highest priority pool that fits, and takes there the first harness
+of its list that is not paused. It does not go to a lower pool for a harness it prefers. Why: priority says whose
+capacity is spent first, and a list already says that each of its harnesses will do.
+
+**A run going on** chooses its harness before each session, and a session whose every harness is paused holds the run,
+as a pool's pause does. Its request for a slot carries what that session can use, so a harness only the step's call or
+the project's own chooser names is waited for too. A step that runs no agent is not held.
+
+**A session never starts on a paused harness**, but for the runs no pause holds: one a person started during the pause,
+and a chat. The first takes a harness that is not paused when its list has one.
+
+**Some runs never fall back**, and wait for their harness:
+
+- a chat's conversation, which stays on the model its person picked. They may start a new chat on another;
+- a run kept to one pool, a [comparison's](benchmarks.md#comparisons) or [Run on a
+  task's](experiments.md#run-on-a-task), whose sessions each keep to the first of their list that the machine can sign
+  in to. Why: a result named after Opus must not come partly from Astra.
+
+A benchmark run that is no comparison's falls back, since it measures what live runs get.
 
 ### A runner configuration error pauses its pool
 
@@ -286,9 +339,10 @@ When a step raises one:
 - the run enters a long wait and is granted a slot in the next pool that can take it, by
   [priority](#a-projects-pools-have-priorities).
 
-Why the whole pool and with no end: every pool must be set up right to take runs, and a pool is usually one party's
-machines. The pause already exists, and a hold per machine would be new machinery for little gain. A machine of the pool
-that is set up right waits with it.
+Why the whole pool, a refused login included, and with no end: a person must act, and going on with another harness
+could hide it for weeks. Every pool must be set up right to take runs, and a pool is usually one party's machines. The
+pause already exists, and a hold per machine would be new machinery for little gain. A machine of the pool that is set
+up right waits with it.
 
 Why not a failure: a missing secret says nothing about the task, and as failures it would fail every ready task until
 each reached its failure cap.
@@ -297,10 +351,11 @@ The audit log records the pause as the pool's, naming the machine and the step.
 
 ### Pool pause, not account usage in the factory
 
-The pause is one value per pool, written by the party that can see the usage, so another sender cannot undo it.
+The pause is one value per pool, and one per harness of a pool, written by the party that can see the usage, so another
+sender cannot undo it.
 
 Usage reported in heartbeats would not hold: the worker generations of a machine share it, and an older one's report
-would reopen a paused pool.
+would reopen a paused harness.
 
 ### The usage reserve
 
@@ -320,7 +375,7 @@ A plan has some of its provider's windows, and the reserve watches those it has.
 The two providers share no window names, model or defaults in the code, even where they are equal today. Why: their
 plans and limits change independently, and mapping one onto the other hides a window the other does not have.
 
-A window fact does not know has no reserve and pauses the pools only once it is used up. The agent step that saw it
+A window fact does not know has no reserve and pauses its harness only once it is used up. The agent step that saw it
 carries a warning naming it and its length, so that it gets a field of its own.
 
 Every runner process on a machine, a draining generation's included, learns its account's windows from the stream of
@@ -330,31 +385,44 @@ With `claude.usage_source: login`, the newest generation's runner also reads the
 Claude Code login, at most every 5 minutes. The token agents run with cannot read it, so the person declares that the
 login is the same account.
 
-When a window reaches the share left to the person, the runner pauses every pool it serves, since they share the
-machine's account. With a reserve of 10%, a window counts as reached at 90%.
+When a window reaches the share left to the person, the runner [pauses that account's
+harness](#a-usage-limit-pauses-a-harness-not-the-pool) in every pool it serves, since they share the machine's account.
+With a reserve of 10%, a window counts as reached at 90%.
 
 The person sets each reserve with [`fact runner configure`](connecting-a-runner.md#what-configure-asks), and every
 runner process on the machine, a draining generation's included, applies a change within seconds, as it does its slots.
-A pause already written keeps its end: a person resumes the pool to end it sooner.
+A pause already written keeps its end: a person resumes the harness to end it sooner.
 
-The pause lasts until that window's reset plus 90 seconds. The runner neither reads nor writes until then.
+The pause lasts until that window's reset plus 90 seconds. The runner neither reads nor writes that account's usage
+until then, and goes on watching the other's.
 
-Runners on other machines signed in to the same subscription see the same windows in their own steps and pause their own
-pools, so pools are never linked in configuration.
+Runners on other machines signed in to the same subscription see the same windows in their own steps and pause the
+harness in their own pools, so pools are never linked in configuration.
 
 The `claude.*` and `codex.*` settings are the machine's own, read from its `fact.yaml`, `.env` and variables, never from
 the hosted factory.
 
 The reserve is the share left so that runs in progress can finish.
 
-With an API key nothing is read and nothing pauses.
+An API key has no window to read, so only a refusal pauses its harness.
 
-### A refused session waits and resumes
+### A refused session goes on elsewhere or waits
 
-A session the account refuses is saved, the runner pauses its pools until the reset, and the run waits like any run the
-pause holds. After it, the same session resumes where it was.
+When the account refuses a session, the runner pauses its harness until the reset, or for an hour when the harness gives
+none. This holds for every harness, whatever pays for it: a subscription, an API key or another provider's.
 
-When the harness gives no reset time, the pause lasts an hour. A session refused again waits again.
+1. The session and its uncommitted work are saved, as when [a limit ends one](runs.md#uncommitted-work).
+2. When the session can use another harness of the machine that is not paused, the step goes on there at once, in the
+   same workspace. It resumes the session when that harness is the same program, such as Claude Code on an API key.
+   Otherwise a new session starts on the step's context, told that the work so far is on the branch.
+3. Else the run waits like any run the pause holds. It resumes the same session in another pool that can take it, or in
+   the same one after the reset.
+
+Why start over and not wait: a weekly window can be days from its reset, and the commits hold the work. What is lost is
+what the agent had read and thought.
+
+A run never goes back to a harness that refused it before that reset, even when the pause could not be written, so it
+cannot meet the same refusal in a loop.
 
 It is not a failure: nothing counts toward the failure cap, and no notification is sent. Why: the work is sound and only
 the account is short, so failing would throw a session away and could hold the task for a person.
@@ -364,19 +432,41 @@ refusal rare, and with overage credits it does not happen.
 
 ## Budgets
 
-A project may set `budget_usd_per_day` in its `.fact/project.yaml`. None set: no limit.
+A project may set `budget_usd_per_day` in its `.fact/project.yaml`: one amount, over all its pools and harnesses. None
+set: no limit.
 
-What counts is the cost of its runs' steps since 00:00 UTC, dry, scoring and benchmark runs included. An [estimated
-cost](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md) counts like a reported one. A step
-with no known cost counts nothing, and the project's page says how many there were.
+**It limits money, not usage.** What counts is what its runs' steps were billed per call since 00:00 UTC, dry, scoring
+and benchmark runs included: a session on an API key or a provider's, and the model calls of a
+[script](../guides/script-steps.md). A session on a subscription counts nothing, though its cost is recorded and shown:
+its plan is paid already, and [the usage reserve](#the-usage-reserve) limits it. Why: [The daily budget counts only what
+is billed per call](../adr/2027-01-02-the-daily-budget-counts-only-what-is-billed-per-call.md).
 
-At 80% the project's admins get a warning. At 100% the project is held until 00:00 UTC, by the same rule as a paused
-pool: no new task starts, and runs going hold at their next step that needs the runner. A restart is held too, as by a
-pause. Only this project is held. A running session finishes, so a day can go over by what it costs.
+Each step records whether its session signed in with a subscription or is billed per call, which the runner knows. A
+plan with a flat price that signs in with a key counts as billed per call, since nothing tells them apart.
 
-The hold is a [project problem](project-problems.md), with one action for an admin: lift it for the rest of the day.
+An [estimated cost](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md) counts like a
+reported one. A step billed per call with no known cost counts nothing, and the project's page says how many there were.
+
+At 80% the project's admins get a warning. At 100% every harness billed per call is paused for this project, in all its
+pools, until 00:00 UTC. That is [a paused harness](#a-paused-harness-and-the-run) like any other, so:
+
+- a run that can go on with a subscription does, and the others wait for it or for the next day, whichever comes first;
+- a project whose harnesses are all billed per call starts nothing new;
+- a restart is held, and a person's start and a chat are not.
+
+A running session finishes, so a day can go over by what it costs. A script is never held, as fact does not know
+beforehand that it calls a model.
+
+The factory works the pause out from the day's spend each time it is read, and stores none. Why the factory and not the
+runner: it has the cost of every step, while a runner sees its own alone.
+
+While it holds work it is a [project problem](project-problems.md), with one action for an admin: lift it for the rest
+of the day.
 
 A budget never fails or stops a run. Work that is held costs nothing and loses nothing.
+
+A party that lends a key limits it at its provider. A session the provider then refuses [pauses that
+harness](#a-refused-session-goes-on-elsewhere-or-waits).
 
 ## On-demand compute and managed compute
 

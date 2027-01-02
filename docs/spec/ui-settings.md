@@ -31,7 +31,7 @@ fact never writes the default branch from here.
 | --- | --- |
 | Runners | The pools and their runners |
 | Repositories | One row per repository: its role, whether tasks come from it, and what it needs |
-| Daily budget | What was spent today of the budget, and whether it holds the project |
+| Daily budget | What was spent today of the budget on sessions billed per call, and whether it pauses them |
 | Workflows | One row per workflow: the project's own or fact's stock one, and its file on GitHub |
 | Danger zone | Rare, critical actions |
 
@@ -65,6 +65,9 @@ does. What a pool and a runner are is in [runner-pools.md](runner-pools.md).
 runner is connected, and, when the pool is paused, why and who set it, and that runs already going stop at their next
 step.
 
+**A line per [paused harness](runner-pools.md#a-usage-limit-pauses-a-harness-not-the-pool)** comes under it, with its
+own **Resume**: "Claude Code is paused until 4:01 AM: five-hour window at 91%". There is no action to pause a harness.
+
 **A row per runner** (one connection and its token) shows:
 
 - its machine id, over its free slots and whether other projects share them; a disconnected one, over when it was last
@@ -92,7 +95,7 @@ A row of a runner that is not connected is clickable anywhere and opens what con
 A token never expires: one that never joined stays listed until Cancel.
 
 **The card's actions** are **Connect a runner**, and **Pause** or **Resume**. Pause takes a reason and has no timer, as
-Pause project has none. Resume also clears the pause a runner set for its usage reserve.
+Pause project has none. Resume clears the pool's pause alone, never a harness's.
 
 A pool with no runner shows an empty state with Connect a runner.
 

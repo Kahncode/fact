@@ -1,3 +1,7 @@
+---
+status: accepted, its daily budget consequence superseded by 2027-01-02-the-daily-budget-counts-only-what-is-billed-per-call.md
+---
+
 # A cost no harness reports is estimated from a price table
 
 Supersedes [An unknown cost is NULL, never 0 and never estimated](2026-11-27-unknown-cost-is-null.md). A cost a harness

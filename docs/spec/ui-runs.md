@@ -26,10 +26,10 @@ A paused run says why, under or beside its status:
 
 | What paused it | It says |
 | --- | --- |
-| Its pool, by a runner's usage reserve or a limit reached | Until Dec 30, 2026, 4:01 AM: pool linux reached the usage reserve |
+| Its harness, by its usage reserve or a limit reached | Until Dec 30, 2026, 4:01 AM: Claude Code reached its usage limit on pool linux |
 | Its pool, by a person | Until a person resumes pool linux |
 | Its pool, by fact: a machine not set up, or an error of a workflow's code | Until pool linux is fixed and resumed |
-| Its project's daily budget | Until Dec 31, 2026, 1:00 AM: the daily budget is spent |
+| Its harness, by its project's daily budget | Until Dec 31, 2026, 1:00 AM: the daily budget is spent |
 | No runner connected | No runner is connected |
 | Its machine is gone | Runner build-01 is disconnected |
 

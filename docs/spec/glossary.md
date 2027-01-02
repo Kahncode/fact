@@ -132,9 +132,9 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Handoff note**: what a run leaves for the task's next run.
 - **Stopped**: said of a run a person ended where it was. It is never restarted, and a new run of the task resumes from
   its note.
-- **Paused (run)**: said of a run that stopped going on until capacity comes back: its pools paused or without a runner,
-  its project's daily budget spent, or its machine disconnected ([runs](runs.md#a-paused-run)). A run finishing its step
-  in a paused pool is still running.
+- **Paused (run)**: said of a run that stopped going on until capacity comes back: its pools or its harnesses paused, no
+  runner connected, its project's daily budget spent, or its machine disconnected ([runs](runs.md#a-paused-run)). A run
+  finishing its step in a paused pool is still running.
 - **Slot (of a pool)**: a run's permission to use compute. A run in a long wait holds none.
 - **Slots (of a runner)**: how many runs its machine takes at once, shared by every pool it serves.
 - **Concurrent**: said of a run that is queued or running. A run waiting on a person is not.
@@ -205,6 +205,12 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
   ([pausing a project](scheduling.md#pausing-a-project)).
 - **Quiet project**: a paused project with no run or chat open. fact does no background work for it.
 - **Paused (pool)**: said of a pool that starts no new task, until a time or until a person resumes it.
+- **Paused (harness)**: said of a harness in a pool whose account reached its usage reserve or refused a session: no
+  session starts on it there until a time, and the pool's other harnesses go on ([runner
+  pools](runner-pools.md#a-usage-limit-pauses-a-harness-not-the-pool)). A project's spent daily budget pauses those
+  billed per call.
+- **Billed per call**: said of a session whose harness signs in with an API key or a provider's key, not a subscription.
+  Its cost is money spent, which the [daily budget](runner-pools.md#budgets) counts.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Runner configuration error**: a machine of a pool not set up for the work it was given, such as a missing secret. A
   project error that pauses the pool until a person resumes it ([runner

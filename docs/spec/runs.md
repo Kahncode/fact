@@ -48,8 +48,9 @@ Every step ends with a typed outcome, and workflows branch on it, never on an ag
 | `stopped_by_monitor` | fact ended it at a limit: a shell step past its time, or an agent session the [guard](observability.md#the-guard-on-resuming) stopped resuming |
 | `stopped` | A person's Stop ended it, and its log says so |
 
-A step the harness's account refuses for its usage limit is recorded `failed_error`, but it is no failure: the run waits
-for the reset and resumes the same session ([runner pools](runner-pools.md#a-refused-session-waits-and-resumes)).
+A step the harness's account refuses for its usage limit is recorded `failed_error`, but it is no failure: the step goes
+on with another harness, or the run waits for the reset and resumes the same session ([runner
+pools](runner-pools.md#a-refused-session-goes-on-elsewhere-or-waits)).
 
 ## Preparing the workspace
 
@@ -141,8 +142,8 @@ meanwhile. Still failing, the run ends `failed` and says what was not saved; [wh
 answer](asking-a-person.md#a-run-that-fails-while-it-asks). Why: a workspace cannot be kept for weeks, and work must not
 be lost silently.
 
-A run held by its pool's pause or its project's budget waits the same way ([runner pools](runner-pools.md)), and is
-[paused](#a-paused-run).
+A run held by its pool's pause, its harness's or its project's budget waits the same way ([runner
+pools](runner-pools.md)), and is [paused](#a-paused-run).
 
 What the run waits on decides, and no setting does. Waiting for CI is not a long wait: it takes minutes, and a red CI
 needs the workspace at once.
@@ -158,9 +159,11 @@ An agent should rarely ask while it implements: a question there is a critical e
 A run is **paused** when it stopped going on and only capacity coming back makes it go on, with nothing asked of a
 person about the run itself. It reads Paused everywhere, with what paused it and until when:
 
-- **It asks for a slot and no pool it may take can give one**, because each is paused or has no runner connected, or
-  because its project spent its daily budget. A pool that has no runner, never joined ones included, does not hide
-  another's pause: the pause is what the run says. With no pool paused, it says that no runner is connected.
+- **It asks for a slot and no pool it may take can give one**, because each is paused, [for this
+  run](runner-pools.md#a-paused-harness-and-the-run) or for all, or has no runner connected. A [daily
+  budget](runner-pools.md#budgets) spent is one cause of such a pause. A pool that has no runner, never joined ones
+  included, does not hide another's pause: the pause is what the run says. With no pool paused, it says that no runner
+  is connected.
 - **The machine holding its workspace is disconnected**: its runner was not seen for 2 minutes, as Settings counts it.
   It says "runner liquid is disconnected".
 

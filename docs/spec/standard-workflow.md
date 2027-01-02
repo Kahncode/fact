@@ -66,9 +66,9 @@ so one model has to judge them all.
 An experiment on a provider's models is read only by a run whose code is written on that provider, so its arms never mix
 the two. A run that moves to a pool of the other provider goes on with that one's default or variant.
 
-A full usage window does not move a run to the other provider on the same machine: the [pool
-pauses](runner-pools.md#the-usage-reserve), and the run may move to another pool. A project changes the order in its own
-workflows.
+When one provider's usage runs out, the workflow [goes on with the
+other](runner-pools.md#a-usage-limit-pauses-a-harness-not-the-pool) on a machine that has both, until the reset. A
+project changes the order in its own workflows.
 
 This is the workflow's default and not an [experiment](experiments.md): an experiment compares variants on purpose,
 while this choice only follows the machine.

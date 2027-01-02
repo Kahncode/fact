@@ -149,7 +149,7 @@ What holds a `Ready` task is its detail line, never a state of its own:
   first few, then how many more, so a row stays as tall as the others;
 - a parent not ready;
 - [a chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone);
-- the project paused, its daily budget reached, its pool full or without a runner;
+- the project paused, its daily budget reached with no other harness to run on, its pool full or without a runner;
 - an incompatible fact version, or a factory problem.
 
 While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for a
