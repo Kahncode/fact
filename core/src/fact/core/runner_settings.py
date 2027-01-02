@@ -74,8 +74,7 @@ class RunnerPool(BaseModel):
         """
         Return the entry for a runner process this one starts (`runner_env`), but its token.
 
-        How it runs the pool goes only when set, so a runner of an older version, which knows no `type`, still reads
-        an entry that leaves them to their defaults.
+        How it runs the pool goes only when set: an entry for a `local` pool holding Docker limits would be refused.
         """
         fields = {"pool"} | (self.model_fields_set & ({"type"} | DOCKER_ONLY_FIELDS))
         return self.model_dump(mode="json", include=fields)

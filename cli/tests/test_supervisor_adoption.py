@@ -8,12 +8,10 @@ import time
 from dataclasses import replace
 
 import psutil
-from fact.cli.dev_commands import foreman_command
-from fact.cli.processes import ChildSpec, RunDir
+from fact.cli.processes import RunDir
 from fact.cli.supervisor import Supervisor
 from fact.core.process_records import ProcessRecord, process_alive
-from fact.core.settings import Settings
-from supervisor_env import GRACEFUL, SLEEPER, run_dir, sleeper  # noqa: F401 - run_dir is a fixture
+from supervisor_env import SLEEPER, run_dir, sleeper  # noqa: F401 - run_dir is a fixture
 
 
 def test_a_restarted_supervisor_adopts_the_live_children(run_dir: RunDir) -> None:
@@ -70,28 +68,3 @@ def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -
         assert run_dir.records()["api"].build == "abc123"
     finally:
         new.stop_all()
-
-
-def test_a_sync_an_older_fact_dev_left_running_is_stopped_before_the_foreman_starts(
-    run_dir: RunDir, settings: Settings
-) -> None:
-    old = Supervisor([ChildSpec("sync", GRACEFUL), sleeper("other")], run_dir)
-    old.start_missing()
-    left, other = old.children["sync"], old.children["other"]
-    foreman = replace(foreman_command(settings, environ={}), argv=SLEEPER, wait_for=None, graceful=False)
-    new = Supervisor([foreman], run_dir)
-
-    try:
-        new.adopt()
-
-        assert left.exit_code() is None  # never polled by its own `fact dev`, which is gone
-        assert left.exited()
-        assert left.exit_code() == 0  # on its stop file, not killed
-        assert set(run_dir.records()) == {"other"}  # a process it knows nothing of is left alone
-        new.start_missing()
-        assert set(run_dir.records()) == {"foreman", "other"}
-        new.check_stop_files()  # the stop file of `sync` is gone: nothing takes it for `fact shutdown`
-    finally:
-        new.stop_all()
-        old.stop_all()
-    assert other.exited()

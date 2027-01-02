@@ -14,7 +14,7 @@ import typer
 from fact.cli import version_venvs
 from fact.cli.dev_commands import plain_env
 from fact.cli.dev_lock import LOCK_NAME, RUNNER, AlreadyRunningError, DevLock
-from fact.cli.relaunch import launch
+from fact.cli.relaunch import launch, run_cli
 from fact.cli.runner_credential import with_credential
 from fact.cli.runner_follow import already_running, follow_api, launched_env, runs_from_checkout
 from fact.cli.supervisor import INTERRUPTED
@@ -92,19 +92,19 @@ def launch_runner(settings: Settings, options: list[str], machine_id: str | None
     # the pool token goes in the environment, never on a command line
     env = {**plain_env(os.environ), **launched_env(settings)}
 
-    def child_argv(version: Path) -> list[str]:
-        return [str(venv_python(version)), "-m", "fact.cli.main", "runner", *options, *hidden]
-
     def current() -> Path | None:
         try:
             return version_venvs.current_version(settings)
         except PinError:
             return None
 
-    def supervise() -> int:
-        return follow_api(settings, options, machine_id=machine_id)
+    def run() -> int:
+        version = current()
+        if version is None or not version_venvs.runs_in_version(version):
+            return follow_api(settings, options, machine_id=machine_id)  # here, until one is installed
+        return run_cli([str(venv_python(version)), "-m", "fact.cli.main", "runner", *options, *hidden], env)
 
-    return launch(settings, child_argv, env, supervise, current=current, runs=version_venvs.runs_in_version)
+    return launch(run)
 
 
 def github_job(api: str | None, run_id: str, shas: tuple[str, str] | None) -> int:

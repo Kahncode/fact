@@ -78,15 +78,14 @@ def foreman_command(
 
     A pass over each project every `foreman.dev_interval_seconds` with a time box of `foreman.dev_max_seconds`, and
     at once over one that goes live. It starts once the API accepts connections (the API migrates the database),
-    and stops on its stop file. A `sync` an older `fact dev` recorded is the same service under its former name: it is
-    stopped, never left running beside this one.
+    and stops on its stop file.
     """
     foreman = settings.foreman
     argv = [*python_argv(pinned), "-m", "fact.api.foreman"]
     argv += ["--interval-seconds", str(foreman.dev_interval_seconds), "--max-seconds", str(foreman.dev_max_seconds)]
     build, api = SOURCE_BUILD if pinned is None else pinned.name, (settings.api.host, settings.api.port)
     env = _child_env(environ)
-    return ChildSpec("foreman", argv, build=build, wait_for=api, env=env, unset=VENV_VARS, replaces="sync")
+    return ChildSpec("foreman", argv, build=build, wait_for=api, env=env, unset=VENV_VARS)
 
 
 def worker_command(

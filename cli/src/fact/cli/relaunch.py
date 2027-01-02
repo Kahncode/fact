@@ -5,12 +5,12 @@ The `fact dev` a person starts is a launcher (`launch`): it runs `fact dev --in-
 and waits for it; that one supervises. When the pin moves to one whose CLI differs (`cli/` or `core/` changed,
 `SelfRestart`), the supervising `fact dev` exits with `RESTART`, leaving every process running, and the launcher runs
 `fact dev` again from the new pin, which adopts them through their records (`fact.cli.processes`): Temporal, the API
-and the workers are not restarted. A pin older than this module cannot be run so: the launcher supervises itself, and
-restarts the same way once a pin that can is current. A supervising `fact dev` whose launcher is gone exits too,
-its processes left running, as killing `fact dev` always did.
+and the workers are not restarted. A supervising `fact dev` whose launcher is gone exits too, its processes left
+running, as killing `fact dev` always did.
 
 `fact runner` launches the same way from its versions' venvs (`fact.cli.version_venvs`): the installed `fact` runs
-`fact runner --in-version` from the current version's venv, which restarts from each version it follows.
+`fact runner --in-version` from the current version's venv, which restarts from each version it follows. While none is
+installed yet, it supervises itself, and installs one.
 """
 
 import subprocess
@@ -25,40 +25,21 @@ from fact.core.process_records import process_alive
 from fact.core.settings import Settings
 
 RESTART = 75  # the supervising `fact dev`'s exit code asking its launcher to run it again from the current pin
-MARKER = Path("cli/src/fact/cli/relaunch.py")  # a pin holding it can be run with `--in-pin`
 CLI_PATHS = ["cli/", "core/"]  # the code `fact dev` runs
 CHECK_INTERVAL_S = 5.0
 
 
-def runs_in_pin(checkout: Path) -> bool:
-    """Return whether `checkout`'s CLI can run `fact dev --in-pin` (it holds this module)."""
-    return (checkout / MARKER).is_file()
+def launch(run: Callable[[], int]) -> int:
+    """Call `run`, which runs the CLI of the current version, again while it answers `RESTART`."""
+    while (code := run()) == RESTART:
+        pass
+    return code
 
 
-def launch(  # noqa: PLR0913
-    settings: Settings,
-    child_argv: Callable[[Path], list[str]],
-    env: Mapping[str, str],
-    supervise: Callable[[], int],
-    *,
-    current: Callable[[], Path | None] | None = None,
-    runs: Callable[[Path], bool] = runs_in_pin,
-) -> int:
-    """
-    Run the CLI from the current pin (`child_argv`), or `supervise` here for an older pin, until no `RESTART`.
-
-    `current` and `runs` default to `fact dev`'s pins; `fact runner` passes its versions (`fact.cli.version_venvs`),
-    where `current` is None while none is installed yet: it supervises here, and installs one.
-    """
-    while True:
-        checkout = current_pin(settings) if current is None else current()
-        if checkout is not None and runs(checkout):
-            with ignore_stop_signals():  # the child shares the console: it handles Ctrl-C and exits
-                code = subprocess.run(child_argv(checkout), env=dict(env), check=False).returncode  # noqa: S603
-        else:
-            code = supervise()
-        if code != RESTART:
-            return code
+def run_cli(argv: list[str], env: Mapping[str, str]) -> int:
+    """Run a version's CLI and wait for it; return its exit code."""
+    with ignore_stop_signals():  # the child shares the console: it handles Ctrl-C and exits
+        return subprocess.run(argv, env=dict(env), check=False).returncode  # noqa: S603
 
 
 def _process(pid: int | None) -> psutil.Process | None:
@@ -83,7 +64,7 @@ class SelfRestart:
         launcher: int | None = None,
         clock: Callable[[], float] = time.monotonic,
         current: Callable[[], Path] | None = None,
-        runs: Callable[[Path], bool] = runs_in_pin,
+        runs: Callable[[Path], bool] = lambda _checkout: True,
         differs: Callable[[str, str], bool] | None = None,
     ) -> None:
         self._settings, self._repo, self._log, self._clock = settings, repo, log, clock
@@ -114,7 +95,7 @@ class SelfRestart:
             return None
         self._checked = pin
         if self._running is None and not self._runs(checkout):
-            return None  # from the source tree: only a pin that can run `--in-pin` is worth restarting for
+            return None  # supervising here: only a version that can be launched is worth restarting for
         if self._running is not None and not self._differs(self._running, pin):
             return None
         msg = f"pinned {pin[:12]} runs another CLI: restarting from it"

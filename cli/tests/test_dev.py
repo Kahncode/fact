@@ -1,10 +1,11 @@
 import contextlib
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
 import typer
-from fact.cli import dev, dev_commands, dev_setup
+from fact.cli import dev, dev_commands, dev_setup, relaunch
 from fact.cli.dev_lock import DevLock
 from fact.cli.main import app
 from fact.core import generations
@@ -162,7 +163,7 @@ def test_dev_pinned_runs_current_pin(
 
     monkeypatch.setattr(dev, "run_all", fake_run_all)
 
-    result = CliRunner().invoke(app, ["dev", "--pinned"])
+    result = CliRunner().invoke(app, ["dev", "--pinned", "--in-pin", "--source", "elsewhere"])
 
     assert result.exit_code == 0, result.output
     assert f"Running pinned {sha}" in result.output
@@ -173,20 +174,40 @@ def test_dev_pinned_runs_current_pin(
     assert started[2][:3] == [str(dev.venv_python(checkout)), "-m", "fact.api.foreman"]  # the pin's foreman
     assert started[3][-4:] == ["--role", "runner", "--generation", generation.id]
     assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the foreman, the runner (not the UI dev server)
-    assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
+    assert ui_sources == []  # its launcher runs the UI dev server
 
 
-def test_a_supervisor_launched_in_a_pin_never_runs_the_ui_dev_server(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, ui_sources: list[Path]
+@pytest.mark.parametrize(
+    ("args", "passed"),
+    [
+        (["--pinned"], ["--pinned"]),
+        (["--follow", "main"], ["--follow", "main", "--on", "commit"]),
+        (["--follow", "main", "--on", "version"], ["--follow", "main", "--on", "version"]),
+    ],
+)
+def test_the_launcher_runs_fact_dev_from_each_new_pin_until_it_ends(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, ui_sources: list[Path], args: list[str], passed: list[str]
 ) -> None:
-    _pinned(settings, "f" * 40)
+    first = _pinned(settings, "c" * 40)
     monkeypatch.setattr(dev.shutil, "which", lambda name: name)
-    monkeypatch.setattr(dev, "run_all", lambda *_: 130)
+    ran: list[list[str]] = []
+    pins = [first]
 
-    result = CliRunner().invoke(app, ["dev", "--pinned", "--in-pin", "--source", "elsewhere"])
+    def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        ran.append(argv)
+        if len(ran) == 1:
+            pins.append(_pinned(settings, "f" * 40))  # the follower pinned another, whose CLI changed
+            return subprocess.CompletedProcess(argv, relaunch.RESTART)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(relaunch.subprocess, "run", fake_run)
+
+    result = CliRunner().invoke(app, ["dev", *args])
 
     assert result.exit_code == 0, result.output
-    assert ui_sources == []
+    assert [argv[0] for argv in ran] == [str(dev.venv_python(pin)) for pin in pins]
+    assert all(argv[3 : argv.index("--in-pin")] == ["dev", *passed] for argv in ran)
+    assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
 
 
 def test_children_start_without_the_venv_activation(settings: Settings, tmp_path: Path) -> None:
@@ -242,7 +263,7 @@ def test_dev_follow_pins_when_nothing_is_pinned_and_supervises_with_a_follower(
         dev, "run_all", lambda _specs, _run_dir, restarter, _on_exit: supervised.append(restarter) or 130
     )
 
-    result = CliRunner().invoke(app, ["dev", "--follow", "main"])
+    result = CliRunner().invoke(app, ["dev", "--follow", "main", "--in-pin"])
 
     assert result.exit_code == 0, result.output
     assert supervised[0] is not None
