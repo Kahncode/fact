@@ -191,7 +191,7 @@ Commit plan is one operation, in this order:
 
 A commit that fails is retried by pressing it again.
 
-Nothing else writes what a session proposes, in a project's own chat workflow too: there is no action that writes a part of it while the conversation goes on. A chat does not have to commit: one that led to nothing to write is left as its [draft](#drafts) or [discarded](#discard).
+Nothing else writes what a session proposes, in a project's own chat workflow too: there is no action that writes a part of it while the conversation goes on. A chat does not have to commit: one that led to nothing to write [ends](#end-chat) without it.
 
 Why one commit: writing in the middle of a session could leave half a plan in the tracker, and nothing a person has not agreed to may land.
 
@@ -334,9 +334,19 @@ A dropped session task is hidden from the Tasks tab's default list and shown by 
 
 Discard is offered only while the task's last run is an uncommitted planning run. It is refused while the work branch has an open PR.
 
+### End chat
+
+A chat that did its work and has nothing to write, such as a question and its answer, ends with **End chat**. The agent offers it once it thinks the conversation is over, and the person's click ends it: the agent never ends a chat by itself.
+
+It writes nothing, so it is offered only while the chat holds no plan, no spec or `.fact/` change and no answer to send. It takes one click, with no dialog, as nothing is lost: the conversation goes to [History](chat-history.md), and a message on it starts [a new session](#after-a-commit) that reads it. It ends the run if one is open, and works on a draft too, without starting a run.
+
+A session task is closed as completed. A tracker task stays as it is: a hold or a gate still waits for its answer, and a ready task may start.
+
+Why beside Discard: Discard throws the chat away, and it is then in no list. A chat that answered a question was worth having, and is found again in History.
+
 ### After a commit
 
-A message sent on a committed session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New chat** beside the composer opens an empty one.
+A message sent on a committed or an ended session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New chat** beside the composer opens an empty one.
 
 A task's page links the session that planned it.
 
