@@ -84,6 +84,9 @@ def update(
     except (HomeError, PinError, ServiceError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from None
+    finally:
+        if finish:  # Windows: the shell drew its prompt when the command that started this one ended, above this output
+            typer.echo("Press Enter to get your prompt back.")
 
 
 def _begin(home: Home) -> None:
@@ -193,5 +196,5 @@ def _finish(home: Home, pids: list[int], *, start: bool) -> None:
     finally:
         if start:
             runner_home_commands.SERVICE(home.folder).start()
-            typer.echo("Started the runner's service.")
+            typer.echo("Started the runner's service; its workers were not restarted.")
     typer.echo(f"Updated: `fact` is now at {sha[:12]}.")
