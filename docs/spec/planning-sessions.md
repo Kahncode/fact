@@ -49,13 +49,17 @@ Why: preparing took 14 s and starting the agent 8 s more in the first hosted ses
 
 In a new chat, the first message creates the session's internal task, `fact:<project>/plan-<n>`, never in the tracker and with the message as its body, and starts its planning run.
 
-On a task (an issue, an idea, a planned or held task), the start is a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open, unless it is held.
+On a task (an issue, an idea, a planned or held task), the start is a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open, unless it is held or a work run of it goes.
 
 **A chat never releases a hold**, neither by starting nor by a message. A held task stays held, and in the Inbox, until the person answers it or the chat's outcome settles it.
 
 Why: talking about a task does not do what it asks. A hold released by the chat left nothing in the Inbox when the person walked away from it, and let the scheduler start a task nobody had answered for.
 
-Plan is off while the task has a run going, as any start is.
+**A chat never waits for the task's work, and the work never waits for a running chat**, but for [the scheduler's own start](#the-scheduler-leaves-the-task-alone). A chat starts, resumes and takes messages while a run works on the task, and Run now starts a run while a chat is open. A task has one chat at a time.
+
+A chat started while a run goes is told of that run and where it is. What the run should do differently goes to that run as an [instruction](asking-a-person.md#instructions), and the agent says so: the chat itself changes nothing of the run.
+
+Why: the two work on branches of their own, so nothing can collide. One run of any sort at a time refused a person's question about a task for as long as it was worked on, often a minute after their own commit had started it.
 
 A planning run starts and resumes past its pool's cap, as AI edit and a gate's chat do, since a person waits on it. This is fine on a machine of one's own; at a larger scale planning needs pools that start compute on demand.
 
@@ -297,6 +301,8 @@ Once a ready task's chat has started, the scheduler does not start the task unti
 
 Why: it could otherwise start between two messages, on the text the person is changing. A draft never expires, so after 24 hours without a message the chat also [goes to the Inbox](ui-inbox.md#needs-you-card). fact never drops the chat and starts the task by itself, because that text may be the one the person was changing.
 
+The same holds for a chat opened while a run goes: when that run fails, the next one waits until the chat is settled. Why: the person is likely talking about that very failure.
+
 ## Drafts
 
 A planning session lives as long as its *draft*, not its run. The draft is what a session whose run ended uncommitted keeps:
@@ -332,7 +338,7 @@ The conversation and the runs stay, as history. The task's Plan then starts afre
 
 A dropped session task is hidden from the Tasks tab's default list and shown by its Closed filter.
 
-Discard is offered only while the task's last run is an uncommitted planning run. It is refused while the work branch has an open PR.
+Discard is offered only while the task's last planning run is uncommitted, whatever work run followed it. It is refused while the work branch has an open PR.
 
 ### End chat
 
@@ -348,9 +354,9 @@ Why beside Discard: Discard throws the chat away, and it is then in no list. A c
 
 A message sent on a committed or an ended session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New chat** beside the composer opens an empty one.
 
-On a task, the new session is the task's next planning run. While the task's own run goes, or once the task is closed, it is a chat of its own [about the task](ui-chats.md#a-chat-over-any-page), which opens in its place.
+On a task, the new session is the task's next planning run, also while a run works on the task and once the task is closed. On a closed task it has no answer to give, and its plan leaves the task as it is.
 
-Why: a commit often lets the task start, and the scheduler starts it within a minute. The person's next question was then refused until they stopped the run.
+A chat whose `.fact/` PR is open goes on in the same way, [on that PR's branch](ui-chats.md#once-the-pr-is-open).
 
 A task's page links the session that planned it.
 

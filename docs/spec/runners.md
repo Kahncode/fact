@@ -80,7 +80,7 @@ A remote sandbox hands its commits over as a git bundle in object storage, which
 
 ## Workspaces
 
-Each run works on its task branch: `origin/<branch>` when it exists, else a new branch cut from the default branch. A task has one active run at a time, so the branch is the task's own.
+Each run works on its task branch: `origin/<branch>` when it exists, else a new branch cut from the default branch. A task has one active [work run](glossary.md#runs) at a time, so the branch is that run's own. A planning run works on [a branch of its own](planning-sessions.md#spec-and-backlog-edits-stay-in-the-session-until-its-commit).
 
 Every commit a writing step makes is pushed, so a task's next run resumes from the remote branch, unfinished work included.
 

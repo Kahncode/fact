@@ -4,7 +4,7 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed and its `.fact/` PR, if it has one, is merged or closed, its gate or its held task is answered, its task is closed, it is ended, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed and its `.fact/` PR, if it has one, is merged or closed, its gate or its held task is answered, its task is closed, it is ended, or it is discarded. A task's closing settles the chat open at that time; one a message goes on with afterwards is open until it is settled itself. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 

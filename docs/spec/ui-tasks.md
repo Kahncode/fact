@@ -96,10 +96,10 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 | State | Means |
 | --- | --- |
 | `Idea` | Not planned yet; may be planned, or marked ready as it is |
-| `Planning` | A planning run is open on it, and it is not held |
+| `Planning` | A planning run is open on it, no work run goes, and it is not held |
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
-| `Running` | A run is going |
+| `Running` | A work run is going, whether or not a chat is open on it |
 | `Paused` | Its run is [paused](runs.md#a-paused-run). It takes the place of `Running` alone: a run waiting on a person or a review keeps `Needs you` or `In review` |
 | `Needs you` | Held for a person (`fact:needs-human`, or the failure cap), or its approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) |
 | `In review` | Its PR waits for a review |
@@ -133,10 +133,10 @@ The Tasks tab has one Status filter, on these states.
 | State | Actions |
 | --- | --- |
 | `Idea` | Plan, Mark ready, Drop |
-| `Planning` | **Open chat**, with **Open the run** beside it |
+| `Planning` | **Open chat**, with **Run now** beside it on a ready task, else **Open the run** |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
-| `Running`, `Paused` | Open the run |
+| `Running`, `Paused` | Open the run, Chat |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
 Mark ready on an idea makes it a ready task: it is an idea no more. A human task is never marked ready, and has no Run now either.
@@ -164,11 +164,11 @@ On an open issue the sidebar edits fact's labels: a Ready switch, and Priority, 
 
 Opening a task shows the mirror's copy at once, body included, and reads it again from the tracker in the background.
 
-**The main action** is Run now, or Open the run while one is going. Open in task tracker is beside it.
+**The main action** is Run now, or Open the run while a work run is going. Open in task tracker is beside it.
 
 ### Run now
 
-Run now is on for a ready task with no open dependency, no run going and no hold. Otherwise it is off and says why. The API decides, refuses the same starts with the same words, and the UI shows its answer.
+Run now is on for a ready task with no open dependency, no work run going and no hold. An open chat does not turn it off. Otherwise it is off and says why. The API decides, refuses the same starts with the same words, and the UI shows its answer.
 
 It opens a small form under the header, wherever it shows: an optional **Instructions for the next run** field and **Start**. Enter starts. The instructions reach every agent session of the run that starts, and no later run.
 
