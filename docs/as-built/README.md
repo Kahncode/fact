@@ -73,7 +73,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | --- | --- | --- |
 | `fact.core` | `core/` | The shared foundation: settings, database models and migrations, the types and contracts that cross processes, task sources, GitHub access, artifacts, secrets. |
 | `fact.api` | `api/` | The FastAPI app, the scheduler, the task mirror and its sync, sign-in and access, Insights. |
-| `fact.sdk` | `sdk/` | What a project's workflow code imports: workflows, stages, steps, harness values, and the `.fact/` checker. |
+| `fact.sdk` | `sdk/` | What a project's workflow code imports: workflows, stages, steps, harness values, the `.fact/` checker, and the Markdown check. |
 | `fact.worker` | `worker/` | The runner and the GitHub runners job: loading project versions and running activities. |
 | `fact.harness` | `harness/` | `fact-harness`, run in the sandbox: one agent session with Claude Code, Codex or Pi. |
 | `fact.cli` | `cli/` | The `fact` command: runs and operates the factory's machine and the runners, nothing else. |

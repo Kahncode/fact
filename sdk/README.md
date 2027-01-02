@@ -1,7 +1,8 @@
 # fact.sdk
 
-The step library and workflow base class that project workflows import (`from fact.sdk import ...`), `fact.sdk.check`, which checks a project's `.fact/` folder, and `fact.sdk.markdown_check`, which checks the line
-and file sizes of a repository's Markdown.
+The step library and workflow base class that project workflows import (`from fact.sdk import ...`), `fact.sdk.check`,
+which checks a project's `.fact/` folder, and `fact.sdk.markdown_check`, which checks the line and file sizes of a
+repository's Markdown.
 
 How it works:
 
@@ -25,10 +26,9 @@ uv run python scripts/sdk_snapshot.py
 - The docs for agents (`core/README.md`, The docs for agents) publish every public name's signature and docstring at this version: after changing either, run `uv run python scripts/agent_docs.py`, whose `--check` fails in CI until then. A person's own agent runs `fact-check` with nothing installed, `uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@<commit>#subdirectory=sdk" fact-check .fact` (`fact.core.fact_check.check_line`).
 - A step's call is typed by its `run_on` (`Step.__get__`): give a new step type's `run_on` precise parameters and a precise return, never `Any` or `**kwargs`, since `fact-check` refuses a project's workflow by them. The package ships `py.typed`.
 - ty is a dependency at an exact version, the one `uv run ty check` uses on fact's own code. Moving it can refuse a project's workflows: run `fact-check` on `.fact/`, `builtin/.fact/` and the examples, and read `RULES` in `check_types.py` against the new version's rules.
-- `fact-check` is this package's console script.
-- `fact-markdown` (`markdown_check.py`, with `markdown_lines.py` and `markdown_fix.py`) is the other: it fails on
-  Markdown over [the limits](../docs/spec/standard-workflow.md#markdown-limits), `--fix` breaks long prose lines, and
-  `.github/actions/markdown` runs it in a project's CI. fact runs it on no project by itself.
+- This package has two console scripts: `fact-check` (`check.py`) and `fact-markdown` (`markdown_check.py`), which
+  fails on Markdown over [the limits](../docs/spec/standard-workflow.md#markdown-limits)
+  ([how it works](../docs/as-built/workflows.md#checking-a-repositorys-markdown)).
 
 ## Rules for changing `fact.sdk`
 
