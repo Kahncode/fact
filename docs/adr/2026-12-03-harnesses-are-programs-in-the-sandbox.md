@@ -1,6 +1,9 @@
 # Harnesses are programs in the sandbox, behind a protocol
 
-fact should run any coding agent, and mix several in one run, without a series of special cases. It knows only a protocol: a request file, transcript events and a result file. Claude Code, Codex and Pi are programs (`fact-harness <name>`) run in the sandbox, and a project may bring its own. There a harness holds nothing the agent does not already have, while the runner process holds the pool, GitHub and Temporal tokens.
+fact should run any coding agent, and mix several in one run, without a series of special cases. It knows only a
+protocol: a request file, transcript events and a result file. Claude Code, Codex and Pi are programs (`fact-harness
+<name>`) run in the sandbox, and a project may bring its own. There a harness holds nothing the agent does not already
+have, while the runner process holds the pool, GitHub and Temporal tokens.
 
 ## Considered options
 

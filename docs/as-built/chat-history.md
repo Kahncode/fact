@@ -1,10 +1,14 @@
 # Chat history
 
-How the API lists and searches the chats that ended. The list they leave, and a chat's states, are in [Interactive sessions](interactive-sessions.md#chats).
+How the API lists and searches the chats that ended. The list they leave, and a chat's states, are in [The list of
+chats](chat-list.md).
 
 ## The list
 
-`GET /projects/{project}/chat-history` and `GET /chat-history` list the chats that ended, under the access rules of the two lists, newest ended first ([the design](../spec/chat-history.md)). `limit` (30 by default) sets the page, `more` says whether others follow, and `after`, the `run_id` of the last row, starts the next page. Why a cursor and not an offset: a chat that ends while the person scrolls would shift every page by one.
+`GET /projects/{project}/chat-history` and `GET /chat-history` list the chats that ended, under the access rules of the
+two lists, newest ended first ([the design](../spec/chat-history.md)). `limit` (30 by default) sets the page, `more`
+says whether others follow, and `after`, the `run_id` of the last row, starts the next page. Why a cursor and not an
+offset: a chat that ends while the person scrolls would shift every page by one.
 
 What is open and what ended is one rule, in SQL: `open_chat` and `ended_chat` (`api/src/fact/api/chat_rule.py`),
 conditions on a run that both lists select on. A task is one row, by the last session run of its newest chat that was
@@ -26,8 +30,13 @@ PR merges or closes, even when its plan closed or started its task.
 | `runs_started` | a results chat's `ending` output |
 | `closed` | none of these |
 
-A chat that ended by its PR alone is tagged `AI edit`, whatever button opened it; a gate's keeps `gate` and one on results `improve`.
+A chat that ended by its PR alone is tagged `AI edit`, whatever button opened it; a gate's keeps `gate` and one on
+results `improve`.
 
 ## The search
 
-`q` searches (`api/src/fact/api/chat_history_search.py`): each word is in the title, in a session task's body (its first message) or in a message of one of its session runs. A word under three letters is looked for in titles alone. On Postgres the messages are matched with `ILIKE` in a subquery of its own, which reads the trigram index `ix_task_messages_body_trgm` (`pg_trgm`); SQLite matches them plainly, and ignores the case of ASCII letters only. A row the title alone did not find has its `passage`, cut in SQL around the first word the title lacks.
+`q` searches (`api/src/fact/api/chat_history_search.py`): each word is in the title, in a session task's body (its first
+message) or in a message of one of its session runs. A word under three letters is looked for in titles alone. On
+Postgres the messages are matched with `ILIKE` in a subquery of its own, which reads the trigram index
+`ix_task_messages_body_trgm` (`pg_trgm`); SQLite matches them plainly, and ignores the case of ASCII letters only. A row
+the title alone did not find has its `passage`, cut in SQL around the first word the title lacks.

@@ -1,8 +1,10 @@
 # fact as built
 
-What runs, how the parts talk, what each package is for and where each part is described. Everything under `docs/as-built/` states what the code does; what it should become is in [`docs/spec/`](../spec/README.md).
+What runs, how the parts talk, what each package is for and where each part is described. Everything under
+`docs/as-built/` states what the code does; what it should become is in [`docs/spec/`](../spec/README.md).
 
-fact turns tracker issues into reviewed GitHub pull requests with coding agents. Temporal runs every workflow durably, the API owns the data and starts the work, and runners give it compute.
+fact turns tracker issues into reviewed GitHub pull requests with coding agents. Temporal runs every workflow durably,
+the API owns the data and starts the work, and runners give it compute.
 
 ## System Overview
 
@@ -47,25 +49,39 @@ flowchart LR
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, fact's built-in ones, the fires of their scheduled tasks, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
-A project's code runs only on its runners, and fact has no Temporal worker of its own. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
+A project's code runs only on its runners, and fact has no Temporal worker of its own. Why: [Project code never runs in
+the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
-The worker process and the agent are separate: a runner starts commands and agent sessions in the run's workspace, and the runner itself never runs there. Why: [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
+The worker process and the agent are separate: a runner starts commands and agent sessions in the run's workspace, and
+the runner itself never runs there. Why: [The worker never runs where the agent
+runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
 
 Locally, `fact dev` starts all of it on one machine ([Local Process Model](#local-process-model)).
 
-Hosted, the control plane is Railway services: `api`, `foreman` (the always-on service), `temporal` with its Postgres, `temporal-ui`, `cloudflared` and `deploy-cron`, which starts the hourly deploy. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+Hosted, the control plane is Railway services: `api`, `foreman` (the always-on service), `temporal` with its Postgres,
+`temporal-ui`, `cloudflared` and `deploy-cron`, which starts the hourly deploy. The factory database and the artifact
+store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in
+[deploy](../guides/deploy.md). Why: [Cloud on Railway and
+Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
-Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
+Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and
+an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
 
 ### How a run goes through them
 
-1. A person (`POST /api/v1/runs`) or `start_next` starts a run: the API writes its row, builds its input and starts the workflow in the project's Temporal namespace ([run start](run-start.md)).
-2. A runner of the project's pools picks the workflow up, prepares the workspace and runs the steps ([run lifecycle](run-lifecycle.md), [workflows](workflows.md)).
-3. Each step reports to the API when it starts and ends, and sends its log and transcript to the artifact store while it runs ([artifacts and streams](artifacts-and-streams.md)).
-4. A step that needs a person opens a gate; the answer goes through the API to the waiting workflow ([gates and notifications](gates-and-notifications.md)).
-5. The run pushes its branch and opens, checks and merges its change set ([pushes](pushes.md), [change sets](change-sets.md)).
+1. A person (`POST /api/v1/runs`) or `start_next` starts a run: the API writes its row, builds its input and starts the
+   workflow in the project's Temporal namespace ([run start](run-start.md)).
+2. A runner of the project's pools picks the workflow up, prepares the workspace and runs the steps ([run
+   lifecycle](run-lifecycle.md), [workflows](workflows.md)).
+3. Each step reports to the API when it starts and ends, and sends its log and transcript to the artifact store while it
+   runs ([artifacts and streams](artifacts-and-streams.md)).
+4. A step that needs a person opens a gate; the answer goes through the API to the waiting workflow ([gates and
+   notifications](gates-and-notifications.md)).
+5. The run pushes its branch and opens, checks and merges its change set ([pushes](pushes.md), [change
+   sets](change-sets.md)).
 
-Temporal history is for the engine: the UI reads rows and artifacts, and nothing about a step is stored in the database beyond its `steps` row.
+Temporal history is for the engine: the UI reads rows and artifacts, and nothing about a step is stored in the database
+beyond its `steps` row.
 
 ## Component Map
 
@@ -103,7 +119,9 @@ graph TD
     harness["fact-harness"] --> core
 ```
 
-The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`; `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` checks them and the loop rule below in pre-commit, CI and `scripts/check.py lint`:
+The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`; `uv run lint-imports --no-cache
+pyproject.toml importlinter-cycles.toml` checks them and the loop rule below in pre-commit, CI and `scripts/check.py
+lint`:
 
 | Contract | What it refuses |
 | --- | --- |
@@ -114,21 +132,34 @@ The boundaries are import-linter contracts in `[tool.importlinter]` of `pyprojec
 | Only the app imports the API's routes | Any module outside `fact.api.routers` but `fact.api.app` importing a route module, for types too: what a route shares with other code lives outside the routes. |
 | The task sync never reaches what starts a run | `fact.api.sync` importing `fact.api.foreman`, `fact.api.scheduler` or `fact.api.start_task`, directly or through others, for types too: starting a run [uses the sync](task-mirror.md#the-foreman). |
 
-Why: agents write most of the code, so a broken boundary has to fail pre-commit and CI rather than wait for a reviewer to notice it.
+Why: agents write most of the code, so a broken boundary has to fail pre-commit and CI rather than wait for a reviewer
+to notice it.
 
-Inside `fact.core`, `fact.api`, `fact.cli`, `fact.worker`, `fact.sdk` and `fact.harness`, no two sibling modules import each other, directly or through others, at any depth: an `acyclic_siblings` contract in `importlinter-cycles.toml`, with no ignored import. An import inside a function counts; one under `TYPE_CHECKING` does not, as it never runs. It has a file of its own because `exclude_type_checking_imports` holds for a whole file, and the boundaries above count type-only imports. Both files run with `--no-cache`: grimp's cache shares file times between the two graphs but not their imports, so the second would read stale ones and miss a new loop.
+Inside `fact.core`, `fact.api`, `fact.cli`, `fact.worker`, `fact.sdk` and `fact.harness`, no two sibling modules import
+each other, directly or through others, at any depth: an `acyclic_siblings` contract in `importlinter-cycles.toml`, with
+no ignored import. An import inside a function counts; one under `TYPE_CHECKING` does not, as it never runs. It has a
+file of its own because `exclude_type_checking_imports` holds for a whole file, and the boundaries above count type-only
+imports. Both files run with `--no-cache`: grimp's cache shares file times between the two graphs but not their imports,
+so the second would read stale ones and miss a new loop.
 
-In `fact.api` the direction is [the design's](../spec/overview.md#code-depends-one-way). The mirror is two packages for it: `fact.api.mirror_writes` saves a task's change and sends or resolves its notifications, notifications read `fact.api.mirror`, and that one uses neither. What several parts write stands on its own: `fact.api.push_checks`, since every session writes those rows, and `fact.api.webhook_deliveries`, since the sync prunes what the webhooks store.
+In `fact.api` the direction is [the design's](../spec/overview.md#code-depends-one-way). The mirror is two packages for
+it: `fact.api.mirror_writes` saves a task's change and sends or resolves its notifications, notifications read
+`fact.api.mirror`, and that one uses neither. What several parts write stands on its own: `fact.api.push_checks`, since
+every session writes those rows, and `fact.api.webhook_deliveries`, since the sync prunes what the webhooks store.
 
 Fix a violation rather than loosen a contract. An exception goes in `ignore_imports` with a follow-up issue.
 
-A project's `.fact/` is loaded by path, outside any package import-linter sees, so `python -m fact.sdk.check` checks its imports ([workflows](workflows.md)).
+A project's `.fact/` is loaded by path, outside any package import-linter sees, so `python -m fact.sdk.check` checks its
+imports ([workflows](workflows.md)).
 
-`worker/tests/test_in_process_state.py` guards another boundary: it fails when `worker/src` or `sdk/src` keeps an `asyncio` lock, event or semaphore in a module, class or instance attribute, or an empty mutable container at module level, because a run must survive a restart. Its `ALLOWED` list says for each exception why losing it costs only speed.
+`worker/tests/test_in_process_state.py` guards another boundary: it fails when `worker/src` or `sdk/src` keeps an
+`asyncio` lock, event or semaphore in a module, class or instance attribute, or an empty mutable container at module
+level, because a run must survive a restart. Its `ALLOWED` list says for each exception why losing it costs only speed.
 
 ## Clients while the API restarts
 
-Every worker and CLI call to the API retries while the API is away, so an upgrade that restarts it changes nothing anyone sees (`fact.core.http_retry`).
+Every worker and CLI call to the API retries while the API is away, so an upgrade that restarts it changes nothing
+anyone sees (`fact.core.http_retry`).
 
 | Client | Budget since the first attempt | Retried on |
 | --- | --- | --- |
@@ -137,25 +168,38 @@ Every worker and CLI call to the API retries while the API is away, so an upgrad
 
 The wait starts at 0.25 s and doubles up to 5 s.
 
-A connection error is safe to resend whatever the method, because the request never reached the API. A 502 or 503 is not: the API also answers one after doing work (`POST /runs` records a failed start when Temporal refuses), so the CLI never resends a `POST`. The worker's calls are reports, safe to send twice, but for the dispatch of a GitHub job: the API answers 500 when its outcome is unknown, so it is not sent again ([one dispatch per run](github-runners.md#one-dispatch-per-run)).
+A connection error is safe to resend whatever the method, because the request never reached the API. A 502 or 503 is
+not: the API also answers one after doing work (`POST /runs` records a failed start when Temporal refuses), so the CLI
+never resends a `POST`. The worker's calls are reports, safe to send twice, but for the dispatch of a GitHub job: the
+API answers 500 when its outcome is unknown, so it is not sent again ([one dispatch per
+run](github-runners.md#one-dispatch-per-run)).
 
-A status is retried only for a body that can be sent again. A streamed upload is not, so `StepReporter` sends it again with a fresh stream, for the same 60 s.
+A status is retried only for a body that can be sent again. A streamed upload is not, so `StepReporter` sends it again
+with a fresh stream, for the same 60 s.
 
 ## Local Process Model
 
-`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the foreman with a pass over each project every 10 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
+`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the foreman with a pass over each
+project every 10 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173.
+The commands are in [factory CLI](factory-cli.md).
 
-The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
+The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev`
+adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 
-`uv run fact dev --pinned` runs the API and the runner from the pinned checkouts under `pinned/factory/` instead of the source tree, one runner per version still holding runs ([upgrades](upgrades.md)). Agents editing fact then never edit the factory that runs them.
+`uv run fact dev --pinned` runs the API and the runner from the pinned checkouts under `pinned/factory/` instead of the
+source tree, one runner per version still holding runs ([upgrades](upgrades.md)). Agents editing fact then never edit
+the factory that runs them.
 
-A record is a process only while its pid is alive with the start time recorded, so a reused pid is never taken for it. `fact.core.process_records.process_alive` is the one liveness check.
+A record is a process only while its pid is alive with the start time recorded, so a reused pid is never taken for it.
+`fact.core.process_records.process_alive` is the one liveness check.
 
-On Windows that check waits on the process's own handle. An exited process stays listed while any handle to it is open, so psutil's `is_running()` and `pid_exists()`, and its `wait`, report a dead process as alive.
+On Windows that check waits on the process's own handle. An exited process stays listed while any handle to it is open,
+so psutil's `is_running()` and `pid_exists()`, and its `wait`, report a dead process as alive.
 
 ## The data folder
 
-`data_dir` holds everything a machine's factory or runner writes: `~/.fact` from a checkout, `/data` in the hosted images, and the runner home for an installed runner. An entry exists only where the process that writes it runs.
+`data_dir` holds everything a machine's factory or runner writes: `~/.fact` from a checkout, `/data` in the hosted
+images, and the runner home for an installed runner. An entry exists only where the process that writes it runs.
 
 | Entry | What it holds |
 | --- | --- |
@@ -173,7 +217,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `github-app-later` | Set when a person left the GitHub App for later: `fact dev` asks again only with `--configure`. |
 | `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, which names its source tree, and the pin that one runs from. |
 
-`fact cleanup` removes the files of old versions and ended runs; `fact reset` empties the folder ([factory CLI](factory-cli.md)).
+`fact cleanup` removes the files of old versions and ended runs; `fact reset` empties the folder ([factory
+CLI](factory-cli.md)).
 
 ## Index
 
@@ -190,7 +235,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 - [API](api.md): app start, route conventions, runs, steps and outputs, the published snapshot.
 - [Auth](auth.md): route classes and policies, sign-in, access to projects, public projects, the audit log.
-- [A chat's access to fact](chat-access.md): a chat's token, what its agent asks its person first, the requests and their answers.
+- [A chat's access to fact](chat-access.md): a chat's token, what its agent asks its person first, the requests and
+  their answers.
 - [Runner credentials](runner-access.md): pool tokens, run tokens, Temporal namespaces and JWTs, GitHub's OIDC.
 - [Projects](projects.md): the registry, pause and delete, visibility, setup checks.
 - [Onboarding](onboarding.md): from New project to an active project.
@@ -200,7 +246,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 ### Tasks and scheduling
 
 - [Task sources](task-sources.md): reading tasks from GitHub Issues and writing back.
-- [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the foreman's passes, the task sync and its daily comparison, lost runs.
+- [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the foreman's passes, the task sync and
+  its daily comparison, lost runs.
 - [Internal tasks](internal-tasks.md): scheduled tasks and the ones fact creates.
 - [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL, one task's page, and search.
 - [Scheduler](scheduler.md): `start_next`, its triggers, slots and the preview.
@@ -215,7 +262,10 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Harnesses](harnesses.md): the harness protocol and live sessions.
 - [Harness adapters](harness-adapters.md): Claude Code, Codex and Pi.
 - [Gates and notifications](gates-and-notifications.md): answering a run, and what reaches the Inbox.
-- [Interactive sessions](interactive-sessions.md): conversations with an agent, drafts and chats.
+- [Interactive sessions](interactive-sessions.md): conversations with an agent, and drafts.
+- [Prepared sessions and turn timings](prepared-sessions.md): a chat made ready before its first message, and how long
+  each turn's phases take.
+- [The list of chats](chat-list.md): what counts as a chat, its state, count and unread mark.
 - [Chats that change `.fact/`](fact-chats.md): AI edit, going on with an open PR, and the commit that only opens one.
 - [Chat history](chat-history.md): the chats that ended, and their search.
 - [Planning](planning.md): planning runs, proposals and landing a plan.
@@ -224,7 +274,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Change sets](change-sets.md): describing, opening, classifying and merging pull requests.
 - [CI and review](ci-and-review.md): waiting for checks and for people.
 - [Standard workflow](standard-workflow.md): fact's own workflow for a task, step by step.
-- [Experiments and benchmarks](experiments-and-benchmarks.md): variants, dry runs, scorers, benchmarks.
+- [Experiments and benchmarks](experiments-and-benchmarks.md): variants, dry runs and scorers.
+- [Benchmarks](benchmarks.md): benchmark tasks, their points and fills, and comparisons.
 
 ### Workers and runners
 
@@ -245,6 +296,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 - [Web app](web-app.md): stack, routing, live updates, chats saved on the device, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
+- [The web app's chats](web-chats.md): the Chats pages, a chat over the page and a chat's page.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
 - [Built-in workflows](builtin-workflows.md): `analyze`, the project's own runs on its runner.

@@ -17,6 +17,7 @@ illustration:
   }
 ---
 
-fact takes the work off your plate and asks you only for the important decisions. Your time goes where it matters most: feeding the queue monster, architecture, design, code quality, performance...
+fact takes the work off your plate and asks you only for the important decisions. Your time goes where it matters most:
+feeding the queue monster, architecture, design, code quality, performance...
 
 How much can it get through in a day? The sky is the limit.

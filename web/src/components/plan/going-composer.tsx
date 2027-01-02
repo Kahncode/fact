@@ -15,7 +15,7 @@ const EARLY = "Add anything it should know…";
 const BEFORE_REPLY = "Nothing to discard before the first reply";
 const WORKING = "The agent is working: pause once it answers";
 
-/** What the field says, by where the session stands (docs/design/components-product.md, Composer). */
+/** What the field says, by where the session stands (docs/design/components-chats.md, Composer). */
 function placeholder({ starting, live }: SessionModel, commit: ChatCommit | undefined): string {
   if (starting) return EARLY;
   if (commit && live?.state === "committing")

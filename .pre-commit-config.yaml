@@ -56,6 +56,14 @@ repos:
         language: system
         files: ^(AGENTS\.md|scripts/agents_size\.py)$
         pass_filenames: false
+      # Markdown within its limits (AGENTS.md, Quality gates), in the files this commit changes: a page another change left
+      # over a limit does not stop it. `scripts/markdown_lengths.py --fix` breaks the long lines.
+      - id: markdown-lengths
+        name: markdown-lengths
+        entry: uv run python scripts/markdown_lengths.py --changed-since HEAD
+        language: system
+        files: \.md$
+        pass_filenames: false
       # docs/ is inert (AGENTS.md): no code, script, test, config, Dockerfile or workflow reads a path under it.
       - id: docs-inert
         name: docs-inert

@@ -1,21 +1,28 @@
 # fact's spec
 
-What fact should be: the target design, including what is not built. It records no progress. What the code does is in [`docs/as-built/`](../as-built/README.md), and decisions that are hard to reverse are in `docs/adr/`.
+What fact should be: the target design, including what is not built. It records no progress. What the code does is in
+[`docs/as-built/`](../as-built/README.md), and decisions that are hard to reverse are in `docs/adr/`.
 
 ## How to read it
 
-Start with the [overview](overview.md) and read only the pages your task points to. Use the words of the [glossary](glossary.md).
+Start with the [overview](overview.md) and read only the pages your task points to. Use the words of the
+[glossary](glossary.md).
 
-Where the spec and the code differ, the code is the truth for what exists and the spec for what it should become. Build what your task asks for, never more of the spec than that.
+Where the spec and the code differ, the code is the truth for what exists and the spec for what it should become. Build
+what your task asks for, never more of the spec than that.
 
-Where a task and the spec disagree, follow the spec for the design and the task for what to build: the task may be older than the spec.
+Where a task and the spec disagree, follow the spec for the design and the task for what to build: the task may be older
+than the spec.
 
 ## How to change it
 
 - A change to the design changes its page in the same commit. Never change the spec to match the code.
-- A page states the design in the present tense, with no dates, progress or issue numbers. Open work is in the issue tracker and the [backlog](backlog.md).
+- A page states the design in the present tense, with no dates, progress or issue numbers. Open work is in the issue
+  tracker and the [backlog](backlog.md).
 - One page owns each fact; other pages link to it.
-- A reason sits in its own short paragraph under what it explains, and a changed design rewrites its reason. A decision that is hard to reverse, surprising and the result of a real trade-off gets a file in `docs/adr/` instead, linked from the page.
+- A reason sits in its own short paragraph under what it explains, and a changed design rewrites its reason. A decision
+  that is hard to reverse, surprising and the result of a real trade-off gets a file in `docs/adr/` instead, linked from
+  the page.
 - Code comments cite pages by heading: search the code for a heading before renaming it.
 - A planning session writes here by the procedure in the [planning guide](../guides/planning.md).
 

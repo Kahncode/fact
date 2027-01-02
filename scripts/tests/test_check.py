@@ -25,6 +25,8 @@ def load_script() -> ModuleType:
 
 
 check = load_script()
+SINCE = "origin/main"
+MARKDOWN = [f"uv run python scripts/markdown_lengths.py --fix --changed-since {SINCE}"]
 LENGTHS = ["uv run python scripts/file_lengths.py"]
 LINT = [
     "uv run ruff check --fix .",
@@ -47,7 +49,9 @@ PRETTIER = "(in web/) pnpm exec prettier --write --ignore-unknown"
 
 
 def planned(paths: list[str], *modes: str, **kwargs: object) -> list[str]:
-    return [str(command).removeprefix("$ ") for command in check.plan(paths, modes or check.MODES, **kwargs)]
+    return [
+        str(command).removeprefix("$ ") for command in check.plan(paths, modes or check.MODES, since=SINCE, **kwargs)
+    ]
 
 
 def pytest_run(paths: list[str], **kwargs: object) -> list[str]:
@@ -55,19 +59,22 @@ def pytest_run(paths: list[str], **kwargs: object) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "paths",
+    ("paths", "commands"),
     [
-        ["docs/spec/07-reference-workflow.md", "CLAUDE.md"],
-        ["README.md", "worker/README.md", "site/README.md"],
-        [],
+        (["docs/spec/07-reference-workflow.md", "CLAUDE.md"], MARKDOWN),
+        (["README.md", "worker/README.md", "site/README.md"], MARKDOWN),
+        (["docs/gone.md"], []),
+        (["docs/spec/mockups/home/index.html"], []),
+        ([], []),
     ],
 )
-def test_only_docs_runs_nothing(paths: list[str]) -> None:
-    assert planned(paths) == []
+def test_only_docs_fixes_the_changed_markdown_alone(paths: list[str], commands: list[str]) -> None:
+    assert planned(paths, exists=lambda path: "gone" not in path) == commands
 
 
-def test_a_changed_agents_md_runs_its_size_check_alone_even_with_only_docs() -> None:
-    assert planned(["AGENTS.md", "docs/spec/README.md"]) == ["uv run python scripts/agents_size.py"]
+def test_a_changed_agents_md_runs_its_size_check_too_even_with_only_docs() -> None:
+    # the size last, on the fixed file
+    assert planned(["AGENTS.md", "docs/spec/README.md"]) == [*MARKDOWN, "uv run python scripts/agents_size.py"]
     assert planned(["AGENTS.md"], "test") == []
 
 
@@ -102,7 +109,7 @@ def test_a_deleted_test_file_is_not_run() -> None:
     [
         (["worker/src/fact/worker/slots.py"], LINT + LENGTHS),
         (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + AGENT_DOCS + LENGTHS),
-        ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
+        ([".fact/prompts/implement.md"], MARKDOWN + LINT + FACT_CHECK + LENGTHS),
         (["builtin/.fact/workflows/results.py"], LINT + FACT_CHECK + LENGTHS),
         # the lengths last: the fixers change them
         (

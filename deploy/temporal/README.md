@@ -1,6 +1,7 @@
 # Temporal on Railway
 
-The `temporal` service (`docs/guides/deploy.md`; design and findings in `docs/spec/hosting.md`, Temporal on Railway): Temporal
+The `temporal` service (`docs/guides/deploy.md`; design and findings in `docs/spec/hosting.md`, Temporal on Railway):
+Temporal
 server 1.32.2 built with fact's authorizer, TLS on the public frontend, JWTs checked against a JWKS.
 
 | File | What |
@@ -14,7 +15,8 @@ Namespaces: each project has its own, `fact-<project>`, which holds its runs, it
 `fire_schedule` workflows they start. The API registers it, with the retention of `temporal.retention_days`, when the
 project is registered or activated and at each API start (so an emptied Temporal gets every active project's back), and
 deletes it with the project. `default` (`DEFAULT_NAMESPACE`) holds nothing: it is the one a client connects with before
-it asks for a project's. A runner's JWT names only its pools' projects' namespaces; the authorizer looks a `worker` role up in the
+it asks for a project's. A runner's JWT names only its pools' projects' namespaces; the authorizer looks a `worker` role
+up in the
 call's own namespace, so it reaches no other (`authorizer_test.go`).
 
 Ports: **7233** is the public frontend (TLS, JWT required), behind the TCP proxy at `temporal.sofact.dev`; **7236** is
@@ -43,7 +45,8 @@ All declared in `.railway/railway.py`; only the certificate's two are set in Rai
 
 ## The certificate
 
-The frontend's certificate comes from fact's own CA, which clients pin (`docs/spec/hosting.md` says why). Make both once, on
+The frontend's certificate comes from fact's own CA, which clients pin (`docs/spec/hosting.md` says why). Make both
+once, on
 your PC, in a folder outside the repository (keys never go in git), with OpenSSL (Git for
 Windows ships it). In Git Bash or MSYS2, run them with `MSYS_NO_PATHCONV=1` (Git Bash) or `MSYS2_ARG_CONV_EXCL='*'`
 (MSYS2) set, or the shell rewrites `-subj "/CN=..."` into a Windows path and OpenSSL refuses the subject:
@@ -65,7 +68,8 @@ extendedKeyUsage=serverAuth
 
 Keep `ca.key` in the password manager and off any server. `ca.pem` is public: runners trust it (the check's
 `--ca-cert`). Set `TEMPORAL_TLS_FRONTEND_CERT_DATA` and `_KEY_DATA` to the base64 of `temporal.pem` and `temporal.key`
-on one line (`python -c "import base64,sys;print(base64.b64encode(open(sys.argv[1],'rb').read()).decode())" temporal.pem`).
+on one line (`python -c "import base64,sys;print(base64.b64encode(open(sys.argv[1],'rb').read()).decode())"
+temporal.pem`).
 The server logs a warning from 30 days before the certificate expires: make a new one with the last two commands and
 redeploy.
 
@@ -77,7 +81,8 @@ redeploy.
    (`uv run --group deploy python scripts/railway_config.py apply`). Do the whole check between two deploys: a deploy
    of `main` applies `main`'s file, so it reverts this change or fails on it
    (`docs/guides/deploy-railway.md`, Changing the project).
-2. `uv run python scripts/temporal_jwt_check.py check --address temporal.sofact.dev:<the TCP proxy's port> --ca-cert ca.pem`.
+2. `uv run python scripts/temporal_jwt_check.py check --address temporal.sofact.dev:<the TCP proxy's port> --ca-cert
+   ca.pem`.
    It prints one `PASS` or `FAIL` line per check and exits 1 on any failure:
 
    ```
@@ -92,7 +97,8 @@ redeploy.
    ```
 
 The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and apply again. Leave
-`TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does, `docs/guides/connect-a-runner.md`);
+`TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does,
+`docs/guides/connect-a-runner.md`);
 set it back to `False` only when none does.
 
 ## Trying it on a PC
@@ -100,5 +106,6 @@ set it back to `False` only when none does.
 `DB=sqlite` keeps everything in memory. With the 1.32.2 release's binaries (or `go build` in `server/`) and the
 `temporal` CLI on PATH, a certificate for `localhost` (add `DNS:localhost` to `temporal.ext`), and the variables
 `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA` and `TEMPORAL_JWKS` set, run
-`FACT_TEMPORAL_CONFIG=deploy/temporal/config.yaml FACT_TEMPORAL_JWKS_FILE=<a file> TEMPORAL_JWKS_URL=file://<that file> python deploy/temporal/start.py`,
+`FACT_TEMPORAL_CONFIG=deploy/temporal/config.yaml FACT_TEMPORAL_JWKS_FILE=<a file> TEMPORAL_JWKS_URL=file://<that file>
+python deploy/temporal/start.py`,
 then the check with `--address 127.0.0.1:7233 --ca-cert ca.pem --server-name localhost`.

@@ -10,7 +10,7 @@ import { useReadyCards } from "@/lib/ready-chats";
 import { useShowChat } from "@/lib/show-chat";
 import { cn } from "@/lib/utils";
 
-// The other chats that are ready while fact is in front (docs/design/components-product.md, ReadyCards): a card each,
+// The other chats that are ready while fact is in front (docs/design/components-chats.md, ReadyCards): a card each,
 // over the page under the header at the right, across the top on a narrow window. A press opens the chat; a swipe to
 // either side, Close or 4 seconds take the card away, but never while it is touched, hovered or holds the focus.
 
