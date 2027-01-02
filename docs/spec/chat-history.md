@@ -17,6 +17,7 @@ A task's conversation is one row, however many sessions it took, and has none wh
 | **Plan committed** | Its plan was committed and only changed the spec |
 | **Answered** | Its task or its gate was answered |
 | **PR merged**, **PR closed** | The PR it opened ended so |
+| **Ended** | The person pressed [End chat](planning-sessions.md#end-chat): it had nothing to write |
 | **Runs started** | It was about results and started the runs it proposed |
 | **Closed** | Anything else: its task closed or went on without it |
 
