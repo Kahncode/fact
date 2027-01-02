@@ -67,6 +67,33 @@ An agent step that does not pass ends the run, except `learn`.
 
 It is not required, so the run then goes on with the docs as they were.
 
+## Markdown limits
+
+The documentation rules fact gives its agents limit every Markdown file:
+
+- **A line** holds at most 120 characters, like a line of fact's Python code. One that cannot break is exempt: a table
+  row (600 characters at most), a code block, front matter, a single link or word.
+- **A file** holds at most 36,000 characters, which is 300 lines of 120. Lines are not counted.
+
+Why: with a limit on lines alone, agents packed a page's text into a few huge ones. Git merges by line, so any two
+changes to one of them conflict, and runs kept taking their base again. A limit on size gains nothing from packing.
+
+The rule is in the prompt of every session of the stock workflow that writes files, and of chats.
+
+**The Markdown check** enforces it, and a project chooses to add it:
+
+- `fact-markdown` runs with nothing but `uv`, like [`fact-check`](workflow-versions.md#checking-a-projects-workflows),
+  or as a reusable GitHub Action in the project's CI. It reads the repository's tracked Markdown files, prints one line
+  per problem and fails when there is any. A project can leave out files, such as generated ones.
+- `fact-markdown --fix` breaks each line over the limit and changes no other. What the page shows stays the same: a line
+  it cannot break safely is left and reported. A file over its size is for a person or an agent to cut or split.
+
+fact never runs it on a project by itself. Why: a project that joins with long docs would have every run fail on text
+the run did not write. A project turns it on once `--fix` has run on its files.
+
+The check can read only the files a change touches, and fact's own repository runs it that way in CI, once its files are
+within the limits. Why: a page another change left over a limit must not fail work that never opened it.
+
 ## The PR text comes from the sessions that write the change, then from the final diff
 
 `implement` answers the first title and summary. `address_review` answers new ones only when its change alters what the PR does: a new behaviour, a dropped part, a different approach. Otherwise the earlier text stays.
