@@ -336,9 +336,9 @@ Discard is offered only while the task's last run is an uncommitted planning run
 
 ### End chat
 
-A chat that did its work and has nothing to write, such as a question and its answer, ends with **End chat**. The agent offers it once it thinks the conversation is over, and the person's click ends it: the agent never ends a chat by itself.
+A chat that did its work and has nothing to write, such as a question and its answer, ends with **End chat**. The agent offers it once it thinks the conversation is over, and the person's click ends it: the agent never ends a chat by itself. The person can also end it from `⋯`, without the agent's offer.
 
-It writes nothing, so it is offered only while the chat holds no plan, no spec or `.fact/` change and no answer to send. It takes one click, with no dialog, as nothing is lost: the conversation goes to [History](chat-history.md), and a message on it starts [a new session](#after-a-commit) that reads it. It ends the run if one is open, and works on a draft too, without starting a run.
+It writes nothing, so it is there only while the chat holds no plan, no spec or `.fact/` change and no answer to send, and not while the agent works, as its turn may still write something. It takes one click, with no dialog, as nothing is lost: the conversation goes to [History](chat-history.md), and a message on it starts [a new session](#after-a-commit) that reads it. It ends the run if one is open, and works on a draft too, without starting a run.
 
 A session task is closed as completed. A tracker task stays as it is: a hold or a gate still waits for its answer, and a ready task may start.
 

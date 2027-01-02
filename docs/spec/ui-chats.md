@@ -184,13 +184,14 @@ The person's edits to a proposed task are stored in the proposal and reach the a
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Discard and Pause are behind `⋯`. Its message field is resized from its top edge. [Files](chat-files.md) can be attached to a message.
+The composer is docked at the bottom of the conversation, with every action in it. Discard, Pause and End chat are behind `⋯`. Its message field is resized from its top edge. [Files](chat-files.md) can be attached to a message.
 
 Enter sends, and Shift+Enter starts a new line; no hint on the page says so. On a touch screen Enter starts a new line and only Send sends: a phone's keyboard has no Shift+Enter. The same holds in every field where Enter submits a text of several lines, such as a drop's reason.
 
 | Action | Does |
 | --- | --- |
 | **Discard** | Asks to confirm, then drops the session's work |
+| **End chat** | [Ends a chat](planning-sessions.md#end-chat) that has nothing to write or send. In `⋯` whenever that is so, and the main button when the agent offers it |
 | **Pause** | Ends the run and keeps the draft |
 | **Send** | Sends the message |
 | **Commit plan** | Writes the plan, once the planner says it is complete. The button names [what it writes](#what-the-commit-button-says) |
@@ -288,7 +289,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 **Once the run ended**, what shows depends on how:
 
-- A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`.
+- A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`, with **End chat** when the draft has nothing to write or send.
 - After a commit or End chat, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
 - After a discard, a tracker task's page is its chat [not started](#a-chat-on-a-task-or-a-gate) again.
 
