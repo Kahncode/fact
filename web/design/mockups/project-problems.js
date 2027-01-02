@@ -43,7 +43,7 @@
     redBranch: {
       tone: "attention", icon: "error",
       title: '<code>main</code> is red in acme/atlas: <a href="#">test (2/2)</a> and <a href="#">lint</a> failed on <a href="#">85c997c</a>',
-      actions: () => split("Plan", { size: "sm", to: ["chat"] }),
+      actions: aiFix,
     },
     budget: {
       tone: "attention", icon: "held",

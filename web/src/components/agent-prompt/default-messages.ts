@@ -14,9 +14,9 @@ export const HELP_ANSWER = "Help me answer this.";
 export const WHY_HELD = "Why is this held, and what should I do?";
 /** Plan on a task or an idea. */
 export const PLAN_TASK = "Plan this task.";
-/** Plan on a red default branch. */
-export const PLAN_RED_BRANCH = "Plan a fix for these failed checks.";
-/** Fix with AI. */
+/** Fix with AI on a red default branch. */
+export const FIX_RED_BRANCH = "Plan a fix for these failed checks.";
+/** Fix with AI on a refused `.fact/` or a workflow's error. */
 export const FIX_ERROR = "Fix this error.";
 /** AI edit. */
 export const AI_EDIT = "What is out of date in `.fact/`?";
@@ -47,9 +47,9 @@ export function taskMessage(task: Schemas["TaskDetail"]): string | undefined {
   return isToPlan(task) ? PLAN_TASK : undefined;
 }
 
-/** Plan on a red default branch, with its failed `checks`. */
+/** Fix with AI on a red default branch, with its failed `checks`. */
 export function redBranchMessage(checks: string): string {
-  return `${PLAN_RED_BRANCH}\n\n${untrustedBlock("the failed checks", checks)}`;
+  return `${FIX_RED_BRANCH}\n\n${untrustedBlock("the failed checks", checks)}`;
 }
 
 /** Fix with AI, with the error and what fixed means. */

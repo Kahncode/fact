@@ -48,7 +48,7 @@ const CASES: [string, ChatSubject, Partial<PromptFacts>, string[]][] = [
     ["`widgets`", "`docs/**`", "`acme/tracker`", "`acme/widgets-api`", `${DOCS}planning.md`],
   ],
   [
-    "a red branch's Plan",
+    "a red branch's Fix with AI",
     { chat: "plan", message: "main is red.", attached: { source: "checks", text: "- lint" } },
     {},
     ["main is red.", "- lint"],

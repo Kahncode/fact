@@ -4,13 +4,13 @@ import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { ActionError } from "@/components/ui/action-error";
 
-// Plan, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line.
+// Fix with AI, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line.
 
 /**
- * Plan starts a new chat, its default message sent with the click with the failed checks as data, or opens the one
- * still open on the same checks. With the person's agent, its prompt holds them.
+ * Starts a new chat, its default message sent with the click with the failed checks as data, or opens the one still
+ * open on the same checks. With the person's agent, its prompt holds them.
  */
-export function PlanRedBranch({
+export function FixRedBranch({
   project,
   title,
   detail,
@@ -21,8 +21,8 @@ export function PlanRedBranch({
   detail: string;
 }) {
   const chat = useChatStart(project);
-  const plan = useAgentStart({
-    label: "Plan",
+  const fix = useAgentStart({
+    label: "Fix with AI",
     project,
     chat: {
       chat: "plan",
@@ -36,10 +36,10 @@ export function PlanRedBranch({
   return (
     <>
       <AgentSplitButton
-        label="Plan"
-        start={plan}
+        label="Fix with AI"
+        start={fix}
         size="sm"
-        variant="secondary"
+        variant="destructive"
         pending={chat.pending}
       />
       <ActionError error={chat.error} what="start the chat" className="basis-full" />

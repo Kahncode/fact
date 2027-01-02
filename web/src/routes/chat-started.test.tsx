@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { OpenChat } from "@/components/chats/open-chat";
-import { PlanRedBranch } from "@/components/home/plan-red-branch";
+import { FixRedBranch } from "@/components/home/fix-red-branch";
 import { CHAT, KEY as RESULTS_KEY, said } from "@/components/results-chat/results-chat.fixtures";
 import { ResultsChatButton } from "@/components/results-chat/results-chat-button";
 import { RUN, SESSION, STARTED, TASK } from "@/routes/plan.fixtures";
@@ -165,7 +165,7 @@ test.each([
   if (text) expectShown(text);
 });
 
-test("the red default branch's Plan shows the message it sent at once", async () => {
+test("the red default branch's Fix with AI shows the message it sent at once", async () => {
   serveRun();
   server.use(
     http.get("/api/v1/projects/{project}/chats", ({ response }) => response(200).json([])),
@@ -175,11 +175,11 @@ test("the red default branch's Plan shows the message it sent at once", async ()
     http.get("/api/v1/projects/{project}/tasks/{key}", () => new Promise<never>(() => undefined)),
   );
   renderWithRouter(
-    <Page button={<PlanRedBranch project="acme" title="Red" detail="lint" />} />,
+    <Page button={<FixRedBranch project="acme" title="Red" detail="lint" />} />,
     LIST,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix with AI" }));
 
   await screen.findByText("Getting ready…");
   expect(within(conversation()).getByText(/lint/)).toBeInTheDocument();
