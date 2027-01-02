@@ -34,8 +34,8 @@ type: chore
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -47,8 +47,8 @@ async def _row(app: FastAPI) -> MirroredTask | None:
         return await store.find(session, KEY)
 
 
-async def test_a_schedule_file_is_mirrored_with_its_fields(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+async def test_a_schedule_file_is_mirrored_with_its_fields(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
 
     row = await _row(app)
 
@@ -68,8 +68,8 @@ async def test_a_schedule_file_is_mirrored_with_its_fields(app: FastAPI, checkou
     assert row.due_since is None
 
 
-async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
     await _row(app)
     async with app.state.sessions() as session:
         row = await store.find(session, KEY)
@@ -83,8 +83,8 @@ async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, check
     assert row.labels == ["fact:planned", "fact:needs-human"]
 
 
-async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
     row = await _row(app)
     assert row is not None
     async with app.state.sessions() as session:
@@ -104,7 +104,7 @@ async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: 
         )
         await session.commit()
 
-    (checkout / ".fact/schedules/a.yaml").unlink()
+    (acme_home / ".fact/schedules/a.yaml").unlink()
 
     gone = await _row(app)  # a run references it: kept, closed, never unlinked
     assert gone is not None
@@ -122,8 +122,8 @@ async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: 
     assert gone.due_since is None
 
 
-async def test_a_kept_row_whose_file_comes_back_is_open_without_a_closing_time(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+async def test_a_kept_row_whose_file_comes_back_is_open_without_a_closing_time(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
     await _row(app)
     async with app.state.sessions() as session:
         row = await store.find(session, KEY)
@@ -137,19 +137,19 @@ async def test_a_kept_row_whose_file_comes_back_is_open_without_a_closing_time(a
     assert (row.state, row.close_reason, row.closed_at) == ("open", None, None)
 
 
-async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+async def test_an_invalid_file_keeps_its_row(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
     await _row(app)
 
-    write(checkout, {".fact/schedules/a.yaml": "title: no cron\n"})
+    write(acme_home, {".fact/schedules/a.yaml": "title: no cron\n"})
 
     row = await _row(app)
     assert row is not None
     assert row.cron == "0 3 * * *"
 
 
-async def test_a_file_whose_name_makes_no_key_is_skipped(app: FastAPI, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE, ".fact/schedules/my nightly.yaml": SCHEDULE})
+async def test_a_file_whose_name_makes_no_key_is_skipped(app: FastAPI, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE, ".fact/schedules/my nightly.yaml": SCHEDULE})
 
     await _row(app)
 
@@ -158,10 +158,10 @@ async def test_a_file_whose_name_makes_no_key_is_skipped(app: FastAPI, checkout:
         assert list(keys) == [KEY]
 
 
-async def test_a_file_whose_name_a_created_task_holds_is_skipped(app: FastAPI, checkout: Path) -> None:
+async def test_a_file_whose_name_a_created_task_holds_is_skipped(app: FastAPI, acme_home: Path) -> None:
     async with app.state.sessions() as session:
         await create_internal_task(session, PROJECT, "a", title="Created", body="Its body.", work_type="chore")
-    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+    write(acme_home, {".fact/schedules/a.yaml": SCHEDULE})
 
     row = await _row(app)  # the pass would fail on the duplicate key if it wrote one
 

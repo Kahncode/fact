@@ -136,11 +136,11 @@ class FakeGitHub:
         return httpx.Response(204)
 
 
-def planner_settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+def planner_settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     """Configure `acme` with its chat workflow; the caller resets the settings once done."""
     planner = PROJECT_YAML + "workflows:\n  chat: chat\n"
-    write(checkout, {".fact/project.yaml": planner})
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+    write(acme_home, {".fact/project.yaml": planner})
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     return Settings()
 

@@ -21,7 +21,7 @@ from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import Client
 
 
-def write_config(tmp_path: Path, checkout: Path) -> Path:
+def write_config(tmp_path: Path, acme_home: Path) -> Path:
     """
     `acme`'s tasks are acme/app's issues; GitHub serves nothing of `remote`'s home; `broken`'s are acme/broken's.
 
@@ -34,7 +34,7 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
         broken,
         {".fact/project.yaml": PROJECT_YAML.replace("pools: [{name: local}]", own).replace("acme/app", "acme/broken")},
     )
-    yaml = checkout / ".fact" / "project.yaml"
+    yaml = acme_home / ".fact" / "project.yaml"
     capped = "pools:\n  - name: local\n    max_concurrent_runs: 1"
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("pools: [{name: local}]", capped), encoding="utf-8")
     config = tmp_path / "fact.yaml"
@@ -42,7 +42,7 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
         f"data_dir: {(tmp_path / 'data').as_posix()}\nui:\n  url: http://fact.test/\n",
         encoding="utf-8",
     )
-    declare_home(PROJECT, "acme/home", checkout)
+    declare_home(PROJECT, "acme/home", acme_home)
     declare_home("remote", "acme/remote")
     declare_home("broken", "acme/broken-home", broken)
     return config
@@ -119,8 +119,8 @@ async def finish(client: AsyncClient, run_id: str, outcome: str = "succeeded") -
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()

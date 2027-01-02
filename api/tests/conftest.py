@@ -27,7 +27,7 @@ from fact.api import analytics
 from fact.core.github import app as github_app
 from mirror_github import FakeApp, MirrorGitHub
 from project_homes import HomesApp, declare_home, forget_homes, register_homes
-from task_repo import copy_checkout, make_checkout
+from task_repo import copy_home, make_home
 
 DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
 
@@ -54,9 +54,9 @@ def _homes(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.fixture(scope="session")
-def checkout_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def home_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Built once: git subprocesses cost about a second per test on Windows."""
-    return make_checkout(tmp_path_factory.mktemp("checkout"))
+    return make_home(tmp_path_factory.mktemp("acme"))
 
 
 @pytest.fixture
@@ -74,9 +74,9 @@ def acme_app(acme_github: MirrorGitHub) -> FakeApp:
 
 
 @pytest.fixture
-def checkout(tmp_path: Path, checkout_template: Path, acme_github: MirrorGitHub) -> Path:  # noqa: ARG001
-    """Copy acme's checkout privately; its issues (`acme_github`) are served from then on."""
-    return copy_checkout(checkout_template, tmp_path)
+def acme_home(tmp_path: Path, home_template: Path, acme_github: MirrorGitHub) -> Path:  # noqa: ARG001
+    """Copy acme's home privately; its issues (`acme_github`) are served from then on."""
+    return copy_home(home_template, tmp_path)
 
 
 @pytest.fixture(autouse=True)

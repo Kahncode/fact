@@ -27,13 +27,13 @@ BRANCH = "fact/fact-acme-onboard-widget"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\ntemporal:\n  ui_url: http://ui.test/\npools:\n  - name: local\n",
         encoding="utf-8",
     )
-    declare_home(PROJECT, "acme/home", checkout)
+    declare_home(PROJECT, "acme/home", acme_home)
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()

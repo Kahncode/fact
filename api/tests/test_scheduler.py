@@ -24,8 +24,8 @@ FAILED = {"status": "finished", "outcome": "failed", "ended_at": "2026-11-26T00:
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -139,10 +139,10 @@ async def test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed(clien
 
 
 async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
-    client: AsyncClient, checkout: Path
+    client: AsyncClient, acme_home: Path
 ) -> None:
     """The range is read from the project's home, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: "~0.0"')})
+    write(acme_home, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: "~0.0"')})
     forget_configs()
 
     preview = (await client.get(PREVIEW)).json()
@@ -153,9 +153,9 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     assert "declares fact '~0.0'" in refused.json()["detail"]
 
 
-async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, checkout: Path) -> None:
+async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, acme_home: Path) -> None:
     """A range only a newer fact satisfies: no change in the project fixes it, so its tasks send the person to Home."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: ">=99.0"')})
+    write(acme_home, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: ">=99.0"')})
     forget_configs()
 
     preview = (await client.get(PREVIEW)).json()

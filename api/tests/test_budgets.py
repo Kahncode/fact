@@ -50,9 +50,9 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    config = write_config(tmp_path, checkout, pool_cap=2, beta=beta_tasks(tmp_path / BETA))
-    project = checkout / ".fact" / "project.yaml"
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    config = write_config(tmp_path, acme_home, pool_cap=2, beta=beta_tasks(tmp_path / BETA))
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(project.read_text(encoding="utf-8") + "budget_usd_per_day: 10\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()

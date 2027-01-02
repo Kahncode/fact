@@ -178,12 +178,12 @@ async def test_a_task_whose_run_succeeds_without_reaching_the_experiment_is_left
     ("declared", "renamed"), [("  rare:", "  common:"), ('"on": {probability: 0.0', '"off": {probability: 0.0')]
 )
 async def test_a_comparison_ends_early_once_the_project_no_longer_declares_what_it_compares(  # noqa: PLR0913, PLR0917
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, checkout: Path, declared: str, renamed: str
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_home: Path, declared: str, renamed: str
 ) -> None:
     [key] = await ready(app, client)
     comparison_id = await start_comparison(client, key)
     [first] = going_runs(temporal)
-    project = checkout / ".fact" / "project.yaml"
+    project = acme_home / ".fact" / "project.yaml"
     text = project.read_text(encoding="utf-8")
     assert declared in text
     project.write_text(text.replace(declared, renamed), encoding="utf-8")
