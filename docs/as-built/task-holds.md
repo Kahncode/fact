@@ -79,7 +79,8 @@ The task's state stays `Needs you`, never `Planning`, while that run goes (`web/
 
 A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its last
 planning run did not succeed, whatever work run followed it, a message of the conversation was said in it
-(`task_messages.run_id`), and its `proposal` is not settled (`discarded`, `ended` by End chat, or `answered` by an answer on the task): its planning run is open, or it holds a
+(`task_messages.run_id`), and its `proposal` is not settled (`discarded`, `ended` by End chat, or `answered` by an
+answer on the task): its planning run is open, or it holds a
 draft, paused or not. A committed, answered, ended or discarded chat, or a planning run with no message yet, holds
 nothing. A chat opened while a run of the task went holds it too, once that run failed.
 

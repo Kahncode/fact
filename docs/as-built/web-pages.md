@@ -93,7 +93,8 @@ Plan becomes Chat once the task is past planned, and Open chat once its chat sta
 holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. While a
 work run goes, Open the run is the main action, with Chat beside it unless the run waits at a gate, whose card has the
 chat, or for a review. While only a chat goes, Open chat is, with Run now beside it on a task that may start,
-else Open the run (`use-task-page-actions.tsx`). Drop takes an optional note and asks no confirmation, because nothing is deleted.
+else Open the run (`use-task-page-actions.tsx`). Drop takes an optional note and asks no confirmation, because
+nothing is deleted.
 
 A task's run time is its runs' stored machine time (`totals.machine_seconds`), the same on its row, its page's header and its sidebar. It moves when a step ends and does not tick. A cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 

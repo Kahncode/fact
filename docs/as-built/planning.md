@@ -250,7 +250,8 @@ for, the work branch deleted), but its `proposal` output is marked `answered`, n
 the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts a new
 plan, given the conversation unless Discard ended it. Its page still shows the conversation, its header reading
 Answered, and the task's next run reads the conversation as every one of its task. A session task's chat is never
-settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for
+settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a
+release refused for
 another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule
 ask to confirm first while the chat holds a proposed task, edit or close, or a `commit_title` for its spec changes,
 since it is discarded; a human task's Done and Drop do too.
