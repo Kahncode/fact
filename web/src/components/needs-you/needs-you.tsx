@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectQuery, runQuery } from "@/api/queries";
+import { projectQuery } from "@/api/queries";
+import { runQuery } from "@/api/run-queries";
 import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { NeedsYouCard } from "@/components/needs-you/card";

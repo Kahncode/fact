@@ -127,7 +127,7 @@ Every refresh time and poll is a constant of `web/src/lib/refresh-times.ts`; not
 
 ### Windows
 
-Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts`), and a hint that makes it stale refetches it once, at the end of its group's window:
+Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts`), and a hint that makes it stale refetches it once, at the end of its group's window. Every `runs` key is built with `runsKey` (`web/src/api/runs-key.ts`), whose union of second levels the groups cover, so a name nobody registered fails the type-check. The windows:
 
 | Group | Window |
 | --- | --- |
@@ -139,7 +139,7 @@ Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts
 
 The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest since each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
 
-Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A notification hint concerns the inbox, the counts, and Home's runs, whose rows say whether their task waits on the person. A task hint concerns the task lists, that task's page, Home's rows that need a person, which show their task's title and are ordered by its priority, and the chats, which settle when their task closes. A scorer's own task also concerns the reads that say whether a scorer is held: the scorers' list and a scorer's own, not its scores.
+Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A chat on results names no run in its key, so any run's hint (never a step's) and any task's of its project concerns it. A run hint also concerns the lists, Insights, and the open task if the run may be its. A notification hint concerns the inbox, the counts, and Home's runs, whose rows say whether their task waits on the person. A task hint concerns the task lists, that task's page, Home's rows that need a person, which show their task's title and are ordered by its priority, and the chats, a chat on results included, which settle when their task closes. A scorer's own task also concerns the reads that say whether a scorer is held: the scorers' list and a scorer's own, not its scores.
 
 The list of projects and one project's own reads refetch only on a project's hint, and the chats that are ready only on a chat's.
 

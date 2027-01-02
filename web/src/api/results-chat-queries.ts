@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api, type Schemas } from "@/api/client";
 import { answered, retryUnrefused } from "@/api/refusal";
+import { runsKey } from "@/api/runs-key";
 
 // A chat on results (docs/spec/experiments.md, A chat on the results; `fact.api.routers.results_chats`): on a
 // comparison, an experiment or a benchmark task, one open at a time on each. Read it by its subject (its open chat) or
@@ -23,7 +24,7 @@ export type ResultsChat = Schemas["ResultsChat"];
 /** The subject's open chat, `key` null when it has none. */
 export function openResultsChatQuery(project: string, { subject, name }: ResultsAbout) {
   return queryOptions({
-    queryKey: ["runs", "results-chat", project, subject, name],
+    queryKey: runsKey("results-chat", project, subject, name),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/results-chat", {
@@ -36,7 +37,7 @@ export function openResultsChatQuery(project: string, { subject, name }: Results
 /** The chat of task `key`, open or ended. */
 export function resultsChatQuery(project: string, key: string) {
   return queryOptions({
-    queryKey: ["runs", "results-chat", project, key],
+    queryKey: runsKey("results-chat", project, key),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/results-chat", {

@@ -169,7 +169,7 @@ SQLAlchemy runs the `after_commit` hook when a savepoint is released too, so `se
 
 A task's hint (`fact.api.task_hints`, its `id` the task's key) is sent only when a column a list or its page shows changed. A sync that stamps a row it found unchanged says nothing.
 
-A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`. So does a write to a table no hint tracks that changes what a page shows, with its run's hint: a message recorded in a conversation, a draft discarded, a score saved. The UI polls none of these.
+A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`. So does a write to a table no hint tracks that changes what a page shows, with its run's hint: a message recorded in a conversation, a draft discarded, a score saved, the end of a finished run's change set (`record_if_ended`, by webhook or task sync). The UI polls none of these.
 
 The foreman is another process. Its sessions use a `Forwarder`, which posts each commit's changes to `POST /api/v1/stream/events` for the API to publish. A failed post is logged and dropped.
 

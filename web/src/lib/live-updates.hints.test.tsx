@@ -64,6 +64,27 @@ test("a message recorded shows in its open chat within 2 seconds: planning, a ga
   expect(reads()).toEqual([1, 1, 1, 1, 1, 0, 0, 1]);
 });
 
+test("a run or task hint of its project reads a chat on results again, another project's does not", async () => {
+  const { reads } = await page([
+    { key: ["runs", "results-chat", "demo", "experiment", "shorter"] },
+    { key: ["runs", "results-chat", "demo", "fact:demo/chat-1"] },
+  ]);
+
+  runHint("r1", "other");
+  hint({ type: "task", id: "gh:acme/app#1", project: "other" });
+  hint({ type: "step", id: "s1", run: "r1" });
+  await pass(2_000);
+  expect(reads()).toEqual([0, 0]);
+
+  runHint("r1");
+  await pass(2_000);
+  expect(reads()).toEqual([1, 1]);
+
+  hint({ type: "task", id: "gh:acme/app#1" });
+  await pass(2_000);
+  expect(reads()).toEqual([2, 2]);
+});
+
 test("a run hint reads the open task's page only for a run of that task, and no other project's lists", async () => {
   const one = { key: "gh:o/r#1", last_run: { id: "r1" }, runs: [{ id: "r1" }] };
   const tasks = [one, { key: "gh:o/r#2", last_run: { id: "r2" } }];

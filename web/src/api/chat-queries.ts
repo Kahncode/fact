@@ -10,6 +10,7 @@ import { answered, done } from "@/api/refusal";
 import { isGoingOn } from "@/lib/chat-state";
 import type { AboutRef } from "@/lib/page-about";
 import { RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
+import { runsKey } from "@/api/runs-key";
 
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
 // first, how many are the person's turn, and marking one read as it is opened. The keys start with `runs`, so a run
@@ -19,7 +20,7 @@ import { RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
 /** The chats of `project`, or of every project the person reads (`undefined`: Home's Chats). */
 export function chatsQuery(project: string | undefined) {
   return queryOptions({
-    queryKey: ["runs", "chats", project ?? null],
+    queryKey: runsKey("chats", project ?? null),
     queryFn: () =>
       answered(
         project
@@ -52,7 +53,7 @@ const HISTORY_PAGE = 30;
 /** The ended chats of `project`, or of every project, that hold every word of `q`, a page at a time. */
 export function chatHistoryQuery(project: string | undefined, q: string) {
   return infiniteQueryOptions({
-    queryKey: ["runs", "chat-history", project ?? null, q],
+    queryKey: runsKey("chat-history", project ?? null, q),
     queryFn: ({ pageParam }) => {
       const query = { q, limit: HISTORY_PAGE, ...(pageParam && { after: pageParam }) };
       return answered(
@@ -74,7 +75,7 @@ export function chatHistoryQuery(project: string | undefined, q: string) {
  */
 export function yourTurnCountQuery(project: string | undefined) {
   return queryOptions({
-    queryKey: ["runs", "chat-count", project ?? null],
+    queryKey: runsKey("chat-count", project ?? null),
     queryFn: async () => {
       const data = await answered(
         project
@@ -96,6 +97,6 @@ export function useMarkChatRead() {
           params: { path: { run_id: runId } },
         }),
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "chats"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: runsKey("chats") }),
   });
 }

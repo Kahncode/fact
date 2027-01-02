@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { openRunsPoll, SAFETY_NET_MS } from "@/lib/refresh-times";
+import { runsKey } from "@/api/runs-key";
 
 // Home's reads (docs/spec/ui-home.md, Home) beside the ones it shares with other pages. The keys start
 // with the sort of row they show, so the stream's hints refetch them (`@/lib/live-updates`). The finished
@@ -16,7 +17,7 @@ const ACTIVE_LIMIT = 20;
  */
 export function activeRunsQuery(project: string | undefined) {
   return queryOptions({
-    queryKey: ["runs", "active", project ?? null],
+    queryKey: runsKey("active", project ?? null),
     queryFn: async () => {
       const query = { limit: ACTIVE_LIMIT };
       const data = await answered(

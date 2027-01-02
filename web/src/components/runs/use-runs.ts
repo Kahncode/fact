@@ -6,6 +6,7 @@ import { projectWorkflowsQuery } from "@/api/queries";
 import { openRunsPoll, SAFETY_NET_MS } from "@/lib/refresh-times";
 import { useSwitched } from "@/lib/switched";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
+import { runsKey } from "@/api/runs-key";
 
 /**
  * One page of the Runs page's runs, whether another follows (the query asks one row more than a page) and how many
@@ -28,7 +29,7 @@ async function fetchPage(search: RunsSearch, project: string, size = PAGE_SIZE) 
 /** One page of runs, in progress first; the key starts with `runs`, so the stream's run hints refetch it. */
 export function useRuns(search: RunsSearch, project: string) {
   return useQuery({
-    queryKey: ["runs", "list", { ...search, project }],
+    queryKey: runsKey("list", { ...search, project }),
     queryFn: () => fetchPage(search, project),
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) => openRunsPoll(state.data?.rows ?? [], SAFETY_NET_MS),
@@ -46,7 +47,7 @@ export function useRunsPreview(
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ["runs", "preview", { ...search, project, size }],
+    queryKey: runsKey("preview", { ...search, project, size }),
     queryFn: () => fetchPage(search, project, size),
     enabled,
   });

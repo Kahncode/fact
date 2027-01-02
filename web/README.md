@@ -54,7 +54,7 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 How it works is in [live updates](../docs/as-built/web-app.md#live-updates).
 
 - A refresh time or a poll is a constant of `src/lib/refresh-times.ts`, never a number in a query.
-- A query's key decides its window and which hints refetch it (`src/lib/refresh-groups.ts`). A new key goes under the root of the rows it shows, with its group and its hints there.
+- A query's key decides its window and which hints refetch it (`src/lib/refresh-groups.ts`). A new key goes under the root of the rows it shows, with its group and its hints there. A `runs` key is built with `runsKey` (`src/api/runs-key.ts`), its name added to that file's union: as a run's own read (`OwnRunRead`) or with a group (`RunGroupName`).
 - Poll only what no hint tells. When a write sends no hint, add the hint in the API ([its rules](../api/README.md#data)).
 - A closed menu, sheet, panel or tab reads nothing until it opens, and a count comes from a count route, never from its list.
 

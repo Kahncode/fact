@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { answered, retryUnrefused } from "@/api/refusal";
 import { openRunsPoll, RUN_STATUS_POLL_MS } from "@/lib/refresh-times";
+import { runsKey } from "@/api/runs-key";
 
 // The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
 // its own run's (`@/lib/refresh-groups`).
@@ -38,7 +39,7 @@ export function stepOutputUrl(step: StepAttempt, name: OutputName, offset: numbe
 
 export function runQuery(runId: string) {
   return queryOptions({
-    queryKey: ["runs", "detail", runId],
+    queryKey: runsKey("detail", runId),
     queryFn: () =>
       answered(
         api.GET("/api/v1/runs/{run_id}", {
@@ -74,7 +75,7 @@ export function runMovesQuery(runId: string, enabled: boolean) {
 /** The run's scores (docs/spec/experiments.md, Measures): named numbers its scorers wrote. */
 export function runScoresQuery(runId: string) {
   return queryOptions({
-    queryKey: ["runs", "scores", runId],
+    queryKey: runsKey("scores", runId),
     queryFn: () =>
       answered(
         api.GET("/api/v1/runs/{run_id}/scores", {
@@ -88,7 +89,7 @@ export function runScoresQuery(runId: string) {
 /** The workflow's own view: the open gate, why it waits, the instructions still queued. Only while it runs. */
 export function liveStatusQuery(runId: string, active: boolean) {
   return queryOptions({
-    queryKey: ["runs", "status", runId],
+    queryKey: runsKey("status", runId),
     queryFn: () =>
       answered(
         api.GET("/api/v1/runs/{run_id}/status", {
@@ -106,7 +107,7 @@ export function liveStatusQuery(runId: string, active: boolean) {
 /** Every run of the run's task, newest first; through its project's own list (public with it) once that is known. */
 export function taskRunsQuery(taskKey: string, project: string | undefined) {
   return queryOptions({
-    queryKey: ["runs", "task", project, taskKey],
+    queryKey: runsKey("task", project, taskKey),
     queryFn: async () => {
       const query = { task_key: taskKey };
       return answered(
@@ -124,7 +125,7 @@ export function taskRunsQuery(taskKey: string, project: string | undefined) {
 /** An artifact as text, such as a step's changes. */
 export function artifactTextQuery(key: string) {
   return queryOptions({
-    queryKey: ["runs", "artifact", key],
+    queryKey: runsKey("artifact", key),
     queryFn: () =>
       answered(
         api.GET("/api/v1/artifacts/{key}", {

@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
+import { runsKey } from "@/api/runs-key";
 
 // The Improve tab's reads and writes (docs/spec/experiments.md, The Improve tab): a project's
 // benchmark tasks and their points, its experiments and their reports (its scorers: `scorer-queries.ts`). Every key starts with `runs`, so
@@ -10,7 +11,7 @@ import { answered } from "@/api/refusal";
 /** How many benchmark tasks, experiments and scorers the project has: the Improve tab's sidebar, which shows no list. */
 export function improveCountsQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "counts"],
+    queryKey: runsKey("improve", project, "counts"),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/improve-counts", {
@@ -22,7 +23,7 @@ export function improveCountsQuery(project: string) {
 
 export function benchmarksQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "benchmarks"],
+    queryKey: runsKey("improve", project, "benchmarks"),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/benchmarks", {
@@ -35,7 +36,7 @@ export function benchmarksQuery(project: string) {
 /** How far the runs the benchmarks still have going are; null without any. */
 export function benchmarkFillQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "benchmarks", "fill"],
+    queryKey: runsKey("improve", project, "benchmarks", "fill"),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/benchmarks/fill", { params: { path: { project } } }),
@@ -45,7 +46,7 @@ export function benchmarkFillQuery(project: string) {
 
 export function benchmarkTaskQuery(project: string, key: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "benchmarks", key],
+    queryKey: runsKey("improve", project, "benchmarks", key),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/benchmarks/tasks/{key}", {
@@ -58,7 +59,7 @@ export function benchmarkTaskQuery(project: string, key: string) {
 /** The task's `limit` newest points, oldest first. */
 export function benchmarkPointsQuery(project: string, key: string, limit: number) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "benchmarks", key, "points", limit],
+    queryKey: runsKey("improve", project, "benchmarks", key, "points", limit),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", {
@@ -70,7 +71,7 @@ export function benchmarkPointsQuery(project: string, key: string, limit: number
 
 export function experimentsQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "experiments"],
+    queryKey: runsKey("improve", project, "experiments"),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/experiments", {
@@ -82,7 +83,7 @@ export function experimentsQuery(project: string) {
 
 export function experimentQuery(project: string, name: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "experiments", name],
+    queryKey: runsKey("improve", project, "experiments", name),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/experiments/{name}", {
@@ -94,7 +95,7 @@ export function experimentQuery(project: string, name: string) {
 
 export function useRefetchImprove(project: string) {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: ["runs", "improve", project] });
+  return () => client.invalidateQueries({ queryKey: runsKey("improve", project) });
 }
 
 /** Add task: a copy of a task of the project (`task_key`), or one written by hand (`title`, `body`, `base_sha`). */

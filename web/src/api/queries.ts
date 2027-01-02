@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { API_POLL_MS, RUNNER_POLL_MS } from "@/lib/refresh-times";
+import { runsKey } from "@/api/runs-key";
 
 // Query keys start with the sort of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
 // `insights`), so a change hint from `/api/v1/stream` refetches what shows it (`@/lib/refresh-groups`).
@@ -100,7 +101,7 @@ export function projectWorkflowsQuery(name: string) {
  * runs and cost. Under `runs`, as a run starting, ending or merging changes it.
  */
 export const projectActivityQuery = queryOptions({
-  queryKey: ["runs", "project-activity"],
+  queryKey: runsKey("project-activity"),
   queryFn: () =>
     answered(api.GET("/api/v1/project-activity"), "could not load the projects' activity"),
 });
@@ -142,20 +143,6 @@ export function notificationQuery(id: number, project?: string) {
               params: { path: { notification_id: id } },
             }),
         "could not load the notification",
-      ),
-  });
-}
-
-/** One run with its steps and outputs. */
-export function runQuery(runId: string) {
-  return queryOptions({
-    queryKey: ["runs", runId],
-    queryFn: () =>
-      answered(
-        api.GET("/api/v1/runs/{run_id}", {
-          params: { path: { run_id: runId } },
-        }),
-        "could not load the run",
       ),
   });
 }

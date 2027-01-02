@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { answered, retryUnrefused } from "@/api/refusal";
+import { runsKey } from "@/api/runs-key";
 
 // The conversation of a chat's task, across its runs, oldest first. It is read whole once: every read after it, a change
 // hint's included, asks for what came after the messages held (the route's docstring says how none is missed) and joins
@@ -13,7 +14,7 @@ type Message = Schemas["MessageOut"];
 /** The opened chat (`chatId`), whose runs share one conversation; undefined where the address names no chat's task. */
 export const OpenedChatContext = createContext<string | undefined>(undefined);
 
-const CONVERSATIONS = ["runs", "conversation"] as const;
+const CONVERSATIONS = runsKey("conversation");
 
 export function conversationQuery(runId: string, chat: string | undefined) {
   return queryOptions({
