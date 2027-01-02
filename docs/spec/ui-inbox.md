@@ -130,9 +130,9 @@ Every button says what it does. The actions by situation:
 | Checks out of fixes | Needs instruction | **Try again**, with instructions (optional); **Stop** |
 | A project's own gate, a choice | Needs instruction | **Approve** and **Decline**, or the names its workflow gave them, with a note (optional) |
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
-| An approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) | Needs human action | **Approve `<environment>`**, one per Actions run to approve: the approval happens on GitHub; **Open the run** |
+| An approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) | Needs human action | **Approve `<environment>`**, one per Actions run to approve: the approval happens on GitHub |
 | A held task no run held | Needs human action | **Done**; **Chat** |
-| A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
+| A task held by a run's end | Needs instruction | **Reschedule**; **Open the step**; **Chat** |
 | A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
 | A factory problem | none | See [project-problems.md](project-problems.md#factory-problems) |
 
@@ -156,7 +156,7 @@ A task held by `fact:needs-human` with no run going shows one of two cards:
 - **Needs human action**, when no run held it: a [human task](#a-human-task), a hold set by hand, or untrusted text. The person does what the task says, then chooses Done.
 - **Needs instruction**, when a run's end held it: it failed up to the failure cap, needed a person, was stopped, ran out of fixes, or ended with its PR open or closed. A stopped run's card shows its handoff note.
 
-When the run that held the task ended `failed`, the card shows the error of its last failed step (the step's `outputs.error`) as plain text, with **Open the step** beside **Open the last run**. The error takes the place of the handoff note, which is written for the next run's agent and hides the one line a person needs; the run's page still shows it. A failed run with no such error shows its note when it has one. A scoring run writes no note, so the error is all its card says about why.
+When the run that held the task ended `failed`, the card shows the error of its last failed step (the step's `outputs.error`) as plain text, with **Open the step**. The error takes the place of the handoff note, which is written for the next run's agent and hides the one line a person needs; the run's page still shows it. A failed run with no such error shows its note when it has one. A scoring run writes no note, so the error is all its card says about why.
 
 A task whose run failed while it asked something shows that question's own card instead, without Stop ([asking-a-person.md](asking-a-person.md#a-run-that-fails-while-it-asks)).
 

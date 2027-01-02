@@ -39,7 +39,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
 | Public view: "Public view, read only. Sign in to interact." | `neutral` | Sign in |
-| A signed-in viewer: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." | `neutral`, icon `user` | None |
+| A signed-in viewer: "Read only. You can view this project. Your access comes from GitHub: write access to the repository lets you act here." | `neutral`, icon `user` | None |
 
 ## What needs a person
 
@@ -51,7 +51,9 @@ Its line opens with the need in words, "Needs human action." or "Needs instructi
 
 Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
 
-The leading action and Chat stay in view, and the others (Stop, Drop, Open the last run, Open the step) are behind `⋯`, last. A card without Chat keeps its two buttons in view, but in the [narrow layout](patterns.md#the-narrow-layout). A choice keeps both its buttons, since either is an answer.
+The leading action and Chat stay in view, and the others (Stop, Drop, Open the step) are behind `⋯`, last. A card without Chat keeps its two buttons in view, but in the [narrow layout](patterns.md#the-narrow-layout). A choice keeps both its buttons, since either is an answer.
+
+A card never links to its run: the opened item's links, the task's page and the run's page already do. Open the step stays, as it opens the very step that failed.
 
 | Card | Buttons |
 | --- | --- |
@@ -59,9 +61,9 @@ The leading action and Chat stay in view, and the others (Stop, Drop, Open the l
 | A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat**; with options, their rows above the field |
 | Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
 | A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
-| An approved PR waiting for a deployment approval | **Approve `<environment>`** (primary, `external`), one per Actions run, or **Review deployments** when the run's jobs are not read; **Open the run** (secondary, `runs`) |
+| An approved PR waiting for a deployment approval | **Approve `<environment>`** (primary, `external`), one per Actions run, or **Review deployments** when the run's jobs are not read |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
-| A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
+| A task held by a run's end | **Reschedule** (primary, `retry`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
 | A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 

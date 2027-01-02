@@ -118,7 +118,7 @@ A shell step has no session to resume. At its limit the worker stops its command
 
 ### A limit is shown as a limit
 
-A step stopped or resumed at a limit says so on its node in the run graph and in its log: `reached its 60 min limit, resumed (2 of 4)`, or the guard's reason. It never shows Temporal's error or a cancellation in its place.
+A step stopped or resumed at a limit says so on its node in the run graph and in its log: `reached the 60 min limit, resumed (2 of 4)`, or the guard's reason. It never shows Temporal's error or a cancellation in its place.
 
 ## Seeing what the scheduler will do
 
