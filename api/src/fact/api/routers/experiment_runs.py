@@ -90,6 +90,7 @@ async def run_on_task(  # noqa: PLR0913, PLR0917 - what a route takes
         forced=Forced(experiment=name, variant=body.variant),
         kept_pool=body.pool,
     )
+    await session.refresh(row)  # a start rolls back when another takes its workflow id first
     detail = {"run_id": started.run_id, "task_key": start.task_key, "variant": body.variant, "pool": body.pool}
     await audit.record(session, request, "experiment.run", name, project=row, detail=detail)
     await session.commit()

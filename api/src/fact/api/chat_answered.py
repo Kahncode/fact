@@ -73,6 +73,8 @@ async def start_next_run(
     project = await session.get_one(Project, run.project_id)
     key, text = run.task_key, "\n\n".join(answer_text(row, allow=allow) for row in rows)
     await ChatStart(request, session, project.name).go_on(key, Said(text))
+    for held in (run, *rows):  # the start may have rolled back
+        await session.refresh(held)
 
 
 async def _waits(state: Any, session: AsyncSession, run: Run) -> bool:  # noqa: ANN401 - the app's state

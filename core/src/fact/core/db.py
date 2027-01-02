@@ -64,6 +64,13 @@ async def changed_rows(session: AsyncSession, statement: UpdateBase) -> int:
     return result.rowcount
 
 
+async def roll_back(session: AsyncSession, *keep: Base) -> None:
+    """Roll back, then read `keep` again: a rollback expires every row, and reading an expired one raises."""
+    await session.rollback()
+    for row in keep:
+        await session.refresh(row)
+
+
 def database_url(settings: Settings) -> URL:
     """Return the factory DB's URL: `settings.database_url` on Postgres (always with asyncpg), else the SQLite file."""
     if settings.database_url is None:

@@ -24,6 +24,7 @@ from fact.api.routing import RoutingError
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
 from fact.core.config_files import ConfigError
+from fact.core.db import roll_back
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN
@@ -121,10 +122,10 @@ async def release_routing_holds(settings: Settings, session: AsyncSession, ref: 
     rows = await session.scalars(
         select(MirroredTask).where(MirroredTask.project == ref.name, MirroredTask.route_held_for.is_not(None))
     )
+    # a hold of the version that failed, still the current one, stays
+    held = [row for row in rows if row.route_held_build is None or row.route_held_build != build_id]
     released: list[str] = []
-    for row in rows.all():
-        if row.route_held_build is not None and row.route_held_build == build_id:
-            continue  # the version that failed is still the current one
+    for done, row in enumerate(held):
         try:
             if await _still_held(session, row.key):
                 await _release(settings, session, ref, row)
@@ -132,7 +133,7 @@ async def release_routing_holds(settings: Settings, session: AsyncSession, ref: 
             row.route_held_for, row.route_held_build = None, None
             await session.commit()
         except HOLD_ERRORS as exc:
-            await session.rollback()
+            await roll_back(session, *held[done:])  # this one, logged, and those still to release
             log.warning("route_release_failed", task_key=row.key, error=str(exc))
     if released:
         log.info("route_holds_released", project=ref.name, build_id=build_id, tasks=released)

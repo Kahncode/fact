@@ -18,6 +18,7 @@ from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
 from fact.core.chat_questions import numbered_options
+from fact.core.db import roll_back
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Project, Run, Step
@@ -103,7 +104,7 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
             work_type="chore",
         )
     except InternalTaskExistsError, IntegrityError:
-        await session.rollback()  # another Chat created it meanwhile: take that one
+        await roll_back(session, gate.run, gate.step)  # another Chat created it meanwhile: take that one
     if (row := await find(session, key)) is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not create the gate's chat")
     return row

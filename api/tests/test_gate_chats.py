@@ -14,11 +14,12 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
-from fact.api import start_task
+from fact.api import gate_chats, start_task
 from fact.core.activity_contract import workflow_queue
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
 from fact.core.prepared_sessions import PREPARE_WORKFLOW
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import planning_branch
 from fact.core.tasks.work_branches import PLANNING_PREFIX
 from fastapi import FastAPI
@@ -45,6 +46,7 @@ from planning_env import (
 from run_start_env import finish
 from scheduler_env import connect_runner
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 
 
@@ -166,3 +168,23 @@ async def test_an_old_gate_chat_still_opens_and_its_next_message_goes_on_in_the_
     assert [(each["key"], each["workflow"]) for each in listed] == [(chat["key"], "gate")]
     assert (await start_chat(client, run_id, "And now?")).status_code == HTTPStatus.CREATED
     assert temporal.started[-1][0] == "chat"
+
+
+async def test_the_loser_of_two_simultaneous_starts_goes_on_with_the_winners_chat(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id, _ = await gated(app)
+    create = gate_chats.create_internal_task
+
+    async def _beaten(session: AsyncSession, *args: Any, **kwargs: Any) -> MirroredTask:  # noqa: ANN401
+        async with app.state.sessions() as winner:
+            await create(winner, *args, **kwargs)
+        return await create(session, *args, **kwargs)
+
+    monkeypatch.setattr(gate_chats, "create_internal_task", _beaten)
+
+    opened = await start_chat(client, run_id)
+
+    assert opened.status_code == HTTPStatus.CREATED, opened.text
+    assert opened.json()["key"] == chat_key(run_id)
+    assert ASKED in temporal.started[-1][1].opening_context

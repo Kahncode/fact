@@ -224,6 +224,7 @@ async def analyze_comparison(
     asked = await request_analysis(
         state, session, owner, row.experiment, row.scorers, user=user, comparison_id=comparison_id
     )
+    await session.refresh(owner)  # the analysis's task or run may have rolled back
     detail = {"run_id": asked.run_id} if asked.run_id else {"runs_left_to_score": asked.runs_left}
     await audit.record(session, request, "comparison.analyze", str(comparison_id), project=owner, detail=detail)
     await session.commit()

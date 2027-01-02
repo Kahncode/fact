@@ -51,6 +51,7 @@ uv run alembic -c core/alembic.ini upgrade head
 - A new text or JSON column goes in the scrubbed or the exempt list (`scrubbed_columns.py`, `exempt_columns.py` in `api/src/fact/api/`).
 - An unknown cost is NULL, never 0. Usage is what the harness returned or a script's `usage` events reported: only Codex's cost is an estimate, made in its adapter.
 - How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
+- A rollback expires every row the session holds, and reading an expired one raises `MissingGreenlet`. Roll back with `roll_back(session, *keep)` (`fact.core.db`) when a row loaded before is read after: it reads `keep` again.
 
 ### Types and payloads
 

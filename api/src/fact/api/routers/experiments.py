@@ -158,6 +158,7 @@ async def analyze_experiment(
     found = await _found(request, session, row, name)
     state, user = request.app.state, request.state.viewer.user_id
     asked = await request_analysis(state, session, row, name, found.scorers, user=user)
+    await session.refresh(row)  # the analysis's task or run may have rolled back
     detail = {"run_id": asked.run_id} if asked.run_id else {"runs_left_to_score": asked.runs_left}
     await audit.record(session, request, "experiment.analyze", name, project=row, detail=detail)
     await session.commit()

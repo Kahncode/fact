@@ -116,5 +116,6 @@ async def answer_failed_gate(  # noqa: PLR0913, PLR0917 - the answer's facts
         await session.commit()  # before the mirror shows the task released: its next start finds the instruction
         await write_through(request, session, background, key, project=project, remove=[NEEDS_HUMAN])
         await session.commit()
+        await session.refresh(gate.run)  # the mirror's write may have rolled back; the caller reads it too
     background.add_task(end_chats, state, chats)
     log.info("failed_gate_answered", run_id=gate.run.id, gate_id=gate.gate_id, decision=answer.decision, task_key=key)
