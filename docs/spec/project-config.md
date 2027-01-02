@@ -13,7 +13,9 @@ Config lives in git in two sets that never share a file:
 
 A project owns its config in its own source control. fact is a project of itself, so its own project config is its `.fact/` and never `fact.yaml`.
 
-The project registry is neither: registering a project is data in the factory's database, like creating a repository on GitHub.
+The project registry is neither: registering a project is data in the factory's database, like creating a repository on GitHub. No settings file lists projects.
+
+Every factory, a local one included, reads a project's `.fact/` from its home on GitHub, never from a folder of its own machine. Why: one way to read a project means a local factory behaves as the hosted one does, and the runs already took their config from GitHub.
 
 ## Where projects live
 
