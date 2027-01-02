@@ -17,6 +17,7 @@ from fact.core import version_drainage
 from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
+from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest
 from temporalio.client import Schedule, ScheduleActionStartWorkflow, ScheduleSpec
 from temporalio.testing import WorkflowEnvironment
 from versioned_workflow import FAST_DRAINAGE, make_current, until, worker
@@ -47,7 +48,10 @@ async def test_fact_dev_sets_the_namespace_retention(env: WorkflowEnvironment) -
     await asyncio.to_thread(setter)
 
     assert setter.done
-    assert await temporal_admin.retention(settings) == timedelta(days=7)
+    described = await env.client.workflow_service.describe_namespace(
+        DescribeNamespaceRequest(namespace=settings.temporal.namespace)
+    )
+    assert described.config.workflow_execution_retention_ttl.ToTimedelta() == timedelta(days=7)
 
 
 async def test_a_drained_version_is_deleted_and_the_current_one_refused(env: WorkflowEnvironment) -> None:

@@ -1,8 +1,13 @@
 """Setup shared by the harness's tests."""
 
+import sys
 from pathlib import Path
 
 import pytest
+
+# Test modules import shared helpers (`claude_results`) by name; `--import-mode=importlib` adds no path.
+if str(Path(__file__).parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent))
 
 
 @pytest.fixture(autouse=True)

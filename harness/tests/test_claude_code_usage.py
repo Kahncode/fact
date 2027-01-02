@@ -11,8 +11,9 @@ A woken session (two `result` messages) counts its whole session: turns over eve
 from pathlib import Path
 from typing import Any
 
+from claude_results import result_from_messages
 from fact.core.types import Usage
-from fact.harness.claude_code.collector import parse_line, result_from_messages
+from fact.harness.claude_code.collector import parse_line
 from fact.harness.claude_code.usage import StreamUsage
 
 FIXTURES = Path(__file__).parent / "fixtures"

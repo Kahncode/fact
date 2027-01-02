@@ -23,7 +23,7 @@
   }
   function week(w) {
     const names = ["Runs", "Tasks done", "Total cost", "Needed a human"];
-    const tiles = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[0, 1, 2, 4].map((i, n) => stat(names[n], w.tiles[i], "", "", true)).join("")}</div>`;
+    const tiles = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${[0, 1, 2, 4].map((i, n) => stat(names[n], w.tiles[i], "", true)).join("")}</div>`;
     const peak = Math.max(1, ...w.runs.map((d) => d.reduce((a, b) => a + b, 0)));
     const colors = ["--chart-auto-merged", "--chart-human-review", "--chart-other", "--chart-failed"];
     const bars = `<div class="fx-bars fx-days" style="height:88px">${w.runs.map((d) => `<span class="col">${d.map((n, i) => (n ? `<i style="height:${(n / peak) * 100}%;background:var(${colors[i]})"></i>` : "")).join("")}</span>`).join("")}</div>`;

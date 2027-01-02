@@ -39,7 +39,7 @@ from fact.core.gates import (
 )
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.params import Depends as DependsParam
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,7 +56,6 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-Key = Annotated[str, Path(max_length=100)]
 
 
 class MessageIn(BaseModel):

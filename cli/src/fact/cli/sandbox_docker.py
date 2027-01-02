@@ -102,7 +102,6 @@ class LabeledContainer:
 
     name: str
     run_label: str
-    light_label: str
     running: bool
     changed: datetime
 
@@ -205,13 +204,13 @@ class DockerCli:
         ids = [container for container, label in rows if label]
         if not ids:
             return []
-        fmt = f'{{{{.Name}}}}\t{{{{index .Config.Labels "{LABEL_RUN}"}}}}\t{{{{index .Config.Labels "{LABEL_LIGHT}"}}}}'
+        fmt = f'{{{{.Name}}}}\t{{{{index .Config.Labels "{LABEL_RUN}"}}}}'
         fmt += "\t{{.State.Running}}\t{{.Created}}\t{{.State.StartedAt}}\t{{.State.FinishedAt}}"
         found = []
         for line in self._docker("container", "inspect", "--format", fmt, *ids):
-            name, run, light, running, *times = _fields(line, 7)
+            name, run, running, *times = _fields(line, 6)
             changed = max(_moment(text) for text in times)
-            found.append(LabeledContainer(name.removeprefix("/"), run, light, running == "true", changed))
+            found.append(LabeledContainer(name.removeprefix("/"), run, running == "true", changed))
         return found
 
     def volumes_created(self, names: Iterable[str]) -> dict[str, datetime]:

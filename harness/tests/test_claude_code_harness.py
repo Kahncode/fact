@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from claude_results import result_from_messages
 from fact.core.harness_protocol import (
     MessageEvent,
     SessionEvent,
@@ -17,7 +18,7 @@ from fact.core.harness_protocol import (
     ToolDenial,
     ToolResultEvent,
 )
-from fact.harness.claude_code.collector import Collector, parse_line, protocol_result, result_from_messages
+from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
 from fact.harness.claude_code.events import EventTranslator
 
 FIXTURES = Path(__file__).parent / "fixtures"

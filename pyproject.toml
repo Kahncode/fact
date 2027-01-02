@@ -32,7 +32,6 @@ dev = [
     "actionlint-py>=1.7.12.25",
     "numpy>=2.5.5",
     "pytest-randomly>=5.1.0",
-    "pytest-repeat>=0.9.4",
 ]
 # The SDK `.railway/railway.py` is written with, pinned while it is in beta (`scripts/railway_config.py`)
 deploy = ["railway-sdk==0.7.0"]

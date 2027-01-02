@@ -15,8 +15,3 @@ export const HELD_TITLES: Record<HeldGroup, string> = {
   factory: "Held by a factory problem",
   not_started: "Not started yet",
 };
-
-/** Whether the group holds its tasks from starting. */
-export function isHeldGroup(group: QueueGroup): group is HeldGroup {
-  return group in HELD_TITLES;
-}

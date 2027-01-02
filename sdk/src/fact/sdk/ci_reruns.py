@@ -51,10 +51,9 @@ Failed = list[tuple[PRRef, StepResult]]
 
 @dataclass
 class Rerun:
-    """A re-run that started: what `rerun_ci` did, the failed CI it re-ran, and each flaky test filed (idea key)."""
+    """A re-run that started: what `rerun_ci` did, and each flaky test filed (idea key)."""
 
     result: RerunCIResult
-    failed: Failed
     filed: list[tuple[str, FlakyOccurrence]] = field(default_factory=list)
 
 
@@ -132,7 +131,7 @@ class CIRerunSteps(Component):
             return with_note(result, rerun.refused)
         self.rerun_heads |= heads
         filed = await self._file(cause) if cause.flaky_tests else []
-        self.started = Rerun(rerun, list(self.failed), filed)
+        self.started = Rerun(rerun, filed)
         return result.model_copy(update={"outputs": {**result.outputs, HANDED_BACK: True}})
 
     async def settle(self, rerun: Rerun, results: Sequence[tuple[PRRef, StepResult]]) -> None:

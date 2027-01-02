@@ -50,9 +50,7 @@ class FakeDocker(DockerCli):
         """Return every run's container as changed just now: none is idle (`test_kept_sandboxes.py` has those)."""
         now = datetime.fromtimestamp(NOW, UTC)
         return [
-            LabeledContainer(c.name, c.run_label, "", running=True, changed=now)
-            for c in self.containers_
-            if c.run_label
+            LabeledContainer(c.name, c.run_label, running=True, changed=now) for c in self.containers_ if c.run_label
         ]
 
     def volumes_created(self, names: Iterable[str]) -> dict[str, datetime]:

@@ -51,7 +51,7 @@ from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.projects import is_onboarding, ref_of
-from fact.api.schedule_firing import ScheduleSync, sync_schedules
+from fact.api.schedule_firing import sync_schedules
 from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable, hold_untrusted
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
@@ -86,18 +86,10 @@ class SyncReport:
     pull_requests: PullRequests | None = None
     resolved: int = 0  # notifications the sweep resolved
     held_notified: list[str] = field(default_factory=list)  # tasks held without a notification that got one
-    chats_notified: list[str] = field(default_factory=list)  # tasks whose forgotten chat got its `chat_open`
-    freed: list[str] = field(default_factory=list)  # ended runs whose slot the pass freed
-    schedules: ScheduleSync | None = None  # what the pass changed in Temporal's Schedules; None: not reached
     finished: bool = True  # False: the time box cut it
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
-    orphans: list[str] = field(default_factory=list)  # open workflows with no run row, terminated
-    drifted: bool = False  # its benchmark `drift` cron started a fill
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
-    activated: bool = False  # it was onboarding and its `.fact/` is now valid
-    analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses started
-    branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
     first_synced: bool = False  # its first sync was asked for, and is done
     retry_at: datetime | None = None  # its first sync failed: when it is tried again
     project_id: int = 0
@@ -217,15 +209,15 @@ async def sync_pass(  # noqa: PLR0913 - the pass and what it may reach
         if about.active:
             await _schedules(session, settings, about.ref, app)
             if temporal is not None:
-                report.schedules = await sync_schedules(session, temporal, project)
+                await sync_schedules(session, temporal, project)
         if app is not None:  # None: the GitHub App is not configured, issues are not read
             await _github(session, sessions, app, settings, deadline, about, report)
         await _sweep(session, report, about)
         if app is not None:
-            report.branches = await read_stale(session, app, project)
+            await read_stale(session, app, project)
         await session.commit()
         await keep_soon(settings, sessions, [project])
-        report.freed = await free_ended(session, about.id)
+        await free_ended(session, about.id)
         await session.commit()
     return report
 
@@ -273,7 +265,7 @@ async def _sweep(session: AsyncSession, report: SyncReport, about: _Pass) -> Non
             *await notify_held_tasks(session, now, about.name),
             *await notify_due_of(session, now, about.name),
         ]
-        report.chats_notified = await notify_open_chats(session, now, about.id)
+        await notify_open_chats(session, now, about.id)
         await session.commit()
     except DBAPIError as exc:  # a write conflict with a hydrate (the same notification, a deadlock): the next pass
         await _given_up(session, exc)

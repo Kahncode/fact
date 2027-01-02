@@ -54,11 +54,6 @@ def test_a_key_that_names_no_experiment_is_no_analysis_task(key: str) -> None:
     assert not is_analyze_task(key)
 
 
-def test_github_key_number() -> None:
-    assert parse_key("gh:acme/app#12").number == 12  # noqa: PLR2004
-    assert parse_key("fact:acme/nightly").number is None
-
-
 @pytest.mark.parametrize(
     "key",
     [

@@ -65,7 +65,7 @@ An alternative path names the main-path stage it leaves from (`leaves_from`) and
 
 A stage `hidden_until_started` is an alternative path that shows only once it ran. It leaves from the last main-path stage declared before it, else from the framework's stage before it (`prepare`, `setup`); with none at all it is on the main path, always shown. It has a way back only when `returns_to` says so (an `Agent` with `then`): its `loops_to` is a failure loop. `fact_check` is one, under the last check (`check_stages.py`).
 
-A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places and descriptions never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places and descriptions never make a new one. The run page and Insights draw the graph from the places ([web-run-page.md](web-run-page.md#run-graph)).
 
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 
