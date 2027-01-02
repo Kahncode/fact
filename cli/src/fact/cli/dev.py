@@ -36,7 +36,7 @@ from fact.cli.dev_setup import TEMPORAL_MISSING, find_temporal, set_up, with_tem
 from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
-from fact.cli.relaunch import SelfRestart, launch
+from fact.cli.relaunch import SelfRestart, launch, run_cli
 from fact.cli.sign_in import SignInLink
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
 from fact.cli.temporal_admin import NamespaceRetention
@@ -183,29 +183,26 @@ def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = No
         lock.release()
 
 
-def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned: bool, on: On) -> int:
+def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, on: On) -> int:
     """
-    Run `fact dev` from the newest pin each time it asks (`fact.cli.relaunch`); supervise here for an older pin.
+    Run `fact dev` from the newest pin each time it asks (`fact.cli.relaunch`).
 
     The UI's Vite dev server runs here, from this repository, across those restarts.
     """
     if follow is not None:
         _follow_pin(settings, follow)
     _pinned_or_exit(settings)
-    mode = ["--follow", follow] if follow is not None else ["--pinned"]
-    if on == "version":  # only then: a pin from before `--on` follows every commit, and refuses the option
-        mode += ["--on", on]
+    mode = ["--follow", follow, "--on", on] if follow is not None else ["--pinned"]
     hidden = ["--in-pin", "--source", str(REPO_ROOT), "--launcher", str(os.getpid())]
+    env = with_temporal(plain_env(os.environ), temporal_exe)
 
-    def child_argv(checkout: Path) -> list[str]:
-        return [str(venv_python(checkout)), "-m", "fact.cli.main", "dev", *mode, *hidden]
-
-    def supervise() -> int:
-        return _locked(settings, lambda: _supervise(settings, temporal_exe, follow, pinned=pinned, on=on))
+    def run() -> int:
+        checkout = current_pin(settings)
+        return run_cli([str(venv_python(checkout)), "-m", "fact.cli.main", "dev", *mode, *hidden], env)
 
     try:
         with ui_dev_server(settings, REPO_ROOT):
-            return launch(settings, child_argv, with_temporal(plain_env(os.environ), temporal_exe), supervise)
+            return launch(run)
     except PinError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from exc
@@ -277,7 +274,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     temporal_exe = _launched_temporal() if in_pin else _set_up(settings, configure=configure)
     ensure_local_token(settings)  # the local provider's: the API, the workers, the foreman and the CLI send it
     if (pinned or follow is not None) and not in_pin:
-        code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
+        code = _launch(settings, temporal_exe, follow, on=trigger)
     else:
 
         def body() -> int:

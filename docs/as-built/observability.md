@@ -94,7 +94,7 @@ fact's product events go to PostHog when `posthog.api_key` is set, to its EU clo
 
 An event is captured in the transaction that records its fact, and sent by the session class once that transaction commits. A rollback drops it. Hooking the session puts that rule in one place instead of at every call.
 
-A caller whose transaction already committed passes `analytics.COMMITTED` and sends at once. Sending is best effort: a failure is logged and never fails the request.
+Sending is best effort: a failure is logged and never fails the request.
 
 The person is fact's user id, never an email, and none for the scheduler's and the factory's work. The project's id is the plain property `project`, never a PostHog group, which is a paid add-on.
 

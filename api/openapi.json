@@ -17379,31 +17379,18 @@
             ]
           },
           "chat_choices": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StepChoices"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chat Choices"
+            "items": {
+              "$ref": "#/components/schemas/StepChoices"
+            },
+            "maxItems": 100,
+            "title": "Chat Choices",
+            "type": "array"
           },
           "config_version": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Config Version"
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Config Version",
+            "type": "string"
           },
           "repositories": {
             "items": {
@@ -17414,23 +17401,20 @@
             "type": "array"
           },
           "scorers": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ScorerSpec"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scorers"
+            "items": {
+              "$ref": "#/components/schemas/ScorerSpec"
+            },
+            "maxItems": 100,
+            "title": "Scorers",
+            "type": "array"
           }
         },
         "required": [
-          "repositories"
+          "repositories",
+          "base",
+          "scorers",
+          "config_version",
+          "chat_choices"
         ],
         "title": "VersionRepositories",
         "type": "object"
@@ -17448,31 +17432,18 @@
             ]
           },
           "chat_choices": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/StepChoices"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chat Choices"
+            "items": {
+              "$ref": "#/components/schemas/StepChoices"
+            },
+            "maxItems": 100,
+            "title": "Chat Choices",
+            "type": "array"
           },
           "config_version": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Config Version"
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Config Version",
+            "type": "string"
           },
           "repositories": {
             "items": {
@@ -17483,23 +17454,20 @@
             "type": "array"
           },
           "scorers": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ScorerSpec"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scorers"
+            "items": {
+              "$ref": "#/components/schemas/ScorerSpec"
+            },
+            "maxItems": 100,
+            "title": "Scorers",
+            "type": "array"
           }
         },
         "required": [
-          "repositories"
+          "repositories",
+          "base",
+          "scorers",
+          "config_version",
+          "chat_choices"
         ],
         "title": "VersionRepositories",
         "type": "object"

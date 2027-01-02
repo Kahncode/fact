@@ -6,6 +6,7 @@ are on `sys.path`, so a test importing helpers from that name may get the worker
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fact.api.auth import pool_tokens
 from fact.core.github import BotIdentity, GitHubError, Installation, InstallationToken
@@ -35,6 +36,16 @@ class FakeApp(HomesApp):
 
     async def bot_identity(self) -> BotIdentity:
         return BotIdentity(slug="fact", name="fact[bot]", email="7+fact[bot]@users.noreply.github.com")
+
+
+# a config version with nothing in it, as a runner reports one (`PUT .../repositories`): every field is required
+EMPTY_VERSION: dict[str, Any] = {
+    "repositories": [],
+    "base": None,
+    "scorers": [],
+    "config_version": "v0",
+    "chat_choices": [],
+}
 
 
 async def runner_headers(app: FastAPI, pool: str, machine: str = "machine-1") -> dict[str, str]:

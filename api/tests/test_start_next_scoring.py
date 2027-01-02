@@ -29,7 +29,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
 from pass_env import sync_pass
-from runner_github_env import runner_headers
+from runner_github_env import EMPTY_VERSION, runner_headers
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from scoring_env import FIRST, SCORER, TASK, VERSION, ended_runs
 from sqlalchemy import select
@@ -227,7 +227,8 @@ async def test_a_versions_scorers_reported_with_its_repositories_are_kept_with_t
     url = f"/api/v1/runner/projects/{PROJECT}/repositories"
     runner = await runner_headers(app, f"{PROJECT}/local")
     scorers = [{"name": SCORER, "sample": 0.25, "batch": 5}, {"name": "other"}]
-    version = {"repositories": [{"full_name": "acme/app", "role": "app"}], "scorers": scorers, "config_version": "v1"}
+    repositories = [{"full_name": "acme/app", "role": "app"}]
+    version = {**EMPTY_VERSION, "repositories": repositories, "scorers": scorers, "config_version": "v1"}
     assert (await client.put(url, json=version, headers=runner)).status_code == HTTPStatus.OK
     assert (
         await client.put(url, json={**version, "scorers": scorers[:1], "config_version": "v2"}, headers=runner)

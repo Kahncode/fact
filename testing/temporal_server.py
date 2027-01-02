@@ -2,7 +2,7 @@
 Start a Temporal test environment.
 
 Every test that starts a `WorkflowEnvironment` comes here. fact's sandbox image holds both server binaries at
-`SERVERS_DIR` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
+`/opt/temporal` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
 clock to fetch one.
 
 - `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `~/.fact/tools/` (`fact.core.temporal_cli`), else
@@ -17,7 +17,6 @@ root `conftest.py`); elsewhere a test process killed outright (`kill -9`) leaves
 import shutil
 from collections.abc import Sequence
 from datetime import timedelta
-from pathlib import Path
 
 import temporal_test_server
 from fact.core import temporal_cli
@@ -25,7 +24,6 @@ from fact.core.release_download import tools_dir
 from temporalio.converter import DataConverter
 from temporalio.testing import WorkflowEnvironment
 
-SERVERS_DIR = Path("/opt/temporal")
 TEST_SERVER = temporal_test_server.PREINSTALLED  # for `start_time_skipping`
 DEV_SERVER = temporal_cli.PREINSTALLED  # for `start_local`
 TOOLS = tools_dir()

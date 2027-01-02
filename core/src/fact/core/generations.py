@@ -74,13 +74,8 @@ class Generation:
         return number(self.id)
 
     def build_id(self, project: str) -> str | None:
-        """
-        Return the build id of the project's version, or None when the project is not recorded.
-
-        A record written by a pin from before config versions has no `configs`: its build ids were
-        `<factory SHA[:12]>+<home SHA>`, and runs are still pinned to them.
-        """
-        config = self.configs.get(project) or self.projects.get(project)
+        """Return the build id of the project's version, or None when the project is not recorded."""
+        config = self.configs.get(project)
         return None if config is None else version_id(self.factory, config)
 
     def supersedes(self, older: Generation) -> bool:

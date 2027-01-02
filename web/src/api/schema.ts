@@ -10563,27 +10563,27 @@ export interface components {
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {
-            base?: components["schemas"]["ReportedBase"] | null;
+            base: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
-            chat_choices?: components["schemas"]["StepChoices"][] | null;
+            chat_choices: components["schemas"]["StepChoices"][];
             /** Config Version */
-            config_version?: string | null;
+            config_version: string;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
             /** Scorers */
-            scorers?: components["schemas"]["ScorerSpec"][] | null;
+            scorers: components["schemas"]["ScorerSpec"][];
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
-            base?: components["schemas"]["ReportedBase"] | null;
+            base: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
-            chat_choices?: components["schemas"]["StepChoices"][] | null;
+            chat_choices: components["schemas"]["StepChoices"][];
             /** Config Version */
-            config_version?: string | null;
+            config_version: string;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
             /** Scorers */
-            scorers?: components["schemas"]["ScorerSpec"][] | null;
+            scorers: components["schemas"]["ScorerSpec"][];
         };
         /** VersionStage */
         VersionStage: {

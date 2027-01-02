@@ -8,16 +8,9 @@ import { StatusDot } from "@/components/ui/status-dot";
 // of what it is (its project, its key, what its run does), and one value at the right. Clickable anywhere: it follows
 // the row's task link (`TaskLink` with `row`), as a table row does.
 
-/** A row's status dot, named for assistive technology when it says something its row does not. */
-export function Dot({ status, label }: { status: Status; label?: string | undefined }) {
-  const dot = <StatusDot status={status} className="mx-auto mt-1.5 block" />;
-  return label ? (
-    <span role="img" aria-label={label} className="contents">
-      {dot}
-    </span>
-  ) : (
-    dot
-  );
+/** A row's status dot. */
+export function Dot({ status }: { status: Status }) {
+  return <StatusDot status={status} className="mx-auto mt-1.5 block" />;
 }
 
 /** A project's name, as a small chip on a row of a list across projects. */

@@ -61,7 +61,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.review_contexts import rework_context
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE
 
-MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
+MAX_BASE_SYNCS = 5  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
 AUTO_MERGE_OFF = "auto-merge is off for this workflow"
 NOT_MERGED = "the merge did not happen"  # the reason of a `merge` slot that gave none

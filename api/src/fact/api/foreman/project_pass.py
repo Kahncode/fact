@@ -43,16 +43,17 @@ async def pass_project(state: State, app: GitHubApp | None, deadline: Deadline, 
     """
     report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal, project=project)
     if app is not None:
-        report.activated = bool(await activate_waiting(state, [project]))
+        await activate_waiting(state, [project])
     report.reconciled = await record_closed_runs(state, project)
     await end_closed_gates(state, project)
-    report.orphans = await terminate_orphans(state, project, datetime.now(UTC))
+    await terminate_orphans(state, project, datetime.now(UTC))
     if await lookup(state.sessions, project) is None:  # onboarding: nothing of it starts
         return report
     await hold_missed(state, project)
-    report.drifted = await drift_due(state, project, datetime.now(UTC))
+    await drift_due(state, project, datetime.now(UTC))
     await settle_project(state, project)
-    report.analyses = [*await start_due_analyses(state, project), *await start_scored(state, project)]
+    await start_due_analyses(state, project)
+    await start_scored(state, project)
     for name in [project, *sorted(report.listed.woken - {project})]:
         report.started += [run.workflow_id for result in await start_ready(state, name) for run in result.started]
     return report

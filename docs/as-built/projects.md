@@ -67,7 +67,7 @@ What the API does itself with the App holds to the same list (`fact.api.reposito
 
 `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` records who confirmed it and when, once GitHub says they are `admin` on it now. Otherwise, or when GitHub does not answer, it is 403. A factory admin needs to be `admin` on it too.
 
-Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories` for a runner, and `PUT /api/v1/projects/{project}/repositories` for the service. It also records the repository the project extends, whose pushes are then tracked, the scorers the version defines, and its chats' choices (`projects.chat_choices`). A runner reports [the harnesses the version needs](scheduler.md#which-harnesses-a-run-needs) apart.
+Recording a config version's repositories is `PUT /api/v1/runner/projects/{project}/repositories`. It also records the repository the project extends, whose pushes are then tracked, the scorers the version defines, and its chats' choices (`projects.chat_choices`). A runner reports [the harnesses the version needs](scheduler.md#which-harnesses-a-run-needs) apart.
 
 ## Pausing a project
 

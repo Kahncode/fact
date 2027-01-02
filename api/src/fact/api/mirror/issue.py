@@ -65,10 +65,6 @@ class Issue:
     trust: Trust | None = None  # None: not judged (not `fact:ready`): the row's is not decided
 
     @property
-    def ref(self) -> Ref:
-        return Ref(self.key, self.node_id, self.state, self.close_reason)
-
-    @property
     def fact_labelled(self) -> bool:
         return not self.is_pr and names_task(self.labels)
 

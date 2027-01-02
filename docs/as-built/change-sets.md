@@ -33,7 +33,7 @@ A change set holds one repository: the PR activity refuses a workspace with seve
 | `classifier` | none | a `Script` asked what the classify session is asked, for comparison ([below](#the-classifier)) |
 | `redescribe` | none | an `Agent` that describes the change again once CI is green ([below](#described-again-once-ci-is-green)) |
 | `max_ci_fixes` | 2 | fix sessions per CI loop; the workflow file's `max_fixes` for `wait_for_ci` wins |
-| `max_base_syncs` | 2 | base merges per loop |
+| `max_base_syncs` | 5 | base merges per loop |
 | `max_approved_syncs` | 5 | base merges after an approval |
 | `rework` | none | the stage a review's rework goes back to, shown in the run graph |
 

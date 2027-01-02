@@ -26,7 +26,6 @@ from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.namespace.v1 import NamespaceConfig
 from temporalio.api.workflowservice.v1 import (
     DeleteWorkerDeploymentVersionRequest,
-    DescribeNamespaceRequest,
     ListNamespacesRequest,
     UpdateNamespaceRequest,
 )
@@ -155,13 +154,6 @@ async def set_retention(settings: Settings) -> None:
         namespace=client.namespace, config=NamespaceConfig(workflow_execution_retention_ttl=ttl)
     )
     await client.workflow_service.update_namespace(request)
-
-
-async def retention(settings: Settings) -> timedelta:
-    """Return the namespace's retention, as Temporal reports it."""
-    client = await _connect(settings)
-    response = await client.workflow_service.describe_namespace(DescribeNamespaceRequest(namespace=client.namespace))
-    return response.config.workflow_execution_retention_ttl.ToTimedelta()
 
 
 class NamespaceRetention:

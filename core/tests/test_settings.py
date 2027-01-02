@@ -10,7 +10,6 @@ from fact.core.settings import (
     AppEnv,
     Settings,
     get_settings,
-    override_settings_class,
     pool_token,
     reset_settings,
 )
@@ -128,22 +127,6 @@ def test_yaml_env_var_expansion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert s.temporal.address == "t.example:7233"
     assert s.temporal.namespace == "from-file"
     assert s.api.host == "${UNSET_VAR_FOR_TEST}"  # unresolved references stay as written
-
-
-def test_override_settings_class_only_before_first_load() -> None:
-    class AppSettings(Settings):
-        extra_flag: bool = True
-
-    override_settings_class(AppSettings)
-    assert isinstance(get_settings(), AppSettings)
-    with pytest.raises(RuntimeError):
-        override_settings_class(AppSettings)
-
-
-def test_override_after_load_fails() -> None:
-    get_settings()
-    with pytest.raises(RuntimeError):
-        override_settings_class(Settings)
 
 
 def test_a_runner_pool_is_named_with_its_project_and_its_token_comes_from_its_variable(

@@ -1,7 +1,7 @@
 """
 An experiment's numbers per arm (`docs/spec/experiments.md`, Experiments): what its analysis reads.
 
-Each exposed run (`ArmRun`) has its built-in measures (`MEASURES`, from what fact records of every run) and the latest
+Each exposed run (`ArmRun`) has its built-in measures (`ArmRun.measures`, from what fact records of every run) and the latest
 value of each of its scores. An arm (`ArmSummary`) compares by medians with a bootstrap interval (`Estimate`): fact's
 volume is small, so a mean would follow one outlier, and the interval says how far the median could move. The same per
 work type and per complexity, since a variant may help one sort of task and hurt another. The bootstrap is seeded, so
@@ -14,17 +14,6 @@ from collections.abc import Callable, Iterable, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# the built-in measures of a run, each a number (`ArmRun.measures`)
-MEASURES = (
-    "cost_usd",
-    "wall_seconds",
-    "machine_seconds",
-    "human_wait_seconds",
-    "human_touches",
-    "turns",
-    "steps",  # every step attempt: retries, fixes and review rounds included
-    "succeeded",  # 1 when it ended `succeeded`, else 0: the median of an arm is its majority
-)
 RESAMPLES = 1000
 LEVEL = 0.9  # the interval's coverage
 SEED = "fact-experiment"  # the bootstrap's: the same runs give the same intervals

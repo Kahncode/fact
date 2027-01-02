@@ -65,10 +65,6 @@ class TaskKey:
     repo: str | None = None  # for `gh`: the repository holding the issue, "owner/repo"
     project: str | None = None  # for `fact`: the project the internal task belongs to
 
-    @property
-    def number(self) -> int | None:
-        return int(self.id) if self.prefix == "gh" else None
-
 
 def parse_key(key: str) -> TaskKey:
     """Parse `gh:owner/repo#12` or `fact:<project>/<name>`; anything else raises ValueError."""
@@ -174,10 +170,6 @@ class TaskSource(Protocol):
 
     async def get(self, key: str) -> Task | None:
         """Return the task with this key, or None when the source has no such task."""
-        ...
-
-    async def assignees(self, key: str) -> list[str]:
-        """Return the logins of the people task `key` is assigned to now; none for a source without assignees."""
         ...
 
     async def deps_done(self, task: Task) -> bool:

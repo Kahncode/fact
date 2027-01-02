@@ -7,17 +7,14 @@ export function RangeSwitch<T extends string>({
   labels,
   value,
   onChange,
-  label = "Time range",
 }: {
   options: readonly T[];
   labels: Record<T, string>;
   value: T;
   onChange: (value: T) => void;
-  /** The group's accessible name. */
-  label?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1">
+    <div role="group" aria-label="Time range" className="flex gap-1">
       {options.map((option) => (
         <FilterChip
           key={option}
