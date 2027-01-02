@@ -20,6 +20,7 @@ illustration:
   }
 ---
 
-We build all of fact with fact. This page too. We're fact's first users and its toughest critics. Every rough edge costs us before it costs you.
+We build all of fact with fact. This page too. We're fact's first users and its toughest critics. Every rough edge costs
+us before it costs you.
 
 Want to see how it works? No account needed.

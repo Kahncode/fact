@@ -13,10 +13,10 @@ const INSIGHT_CHARTS = (() => {
     }
   };
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /** The last `n` UTC days, ending today (Dec 23 in the mockup's world). */
+  /** The last `n` UTC days, ending yesterday (Dec 22 in the mockup's world), where Insights ends. */
   const days = (n) =>
     Array.from({ length: n }, (_, i) => {
-      const d = new Date(Date.UTC(2026, 11, 23 - (n - 1 - i)));
+      const d = new Date(Date.UTC(2026, 11, 22 - (n - 1 - i)));
       return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
     });
   /** A wave that looks like a week's work: lower at the weekend, never below 0. */
@@ -25,6 +25,8 @@ const INSIGHT_CHARTS = (() => {
       const weekend = (i + seed) % 7 >= 5 ? 0.45 : 1;
       return Math.max(0, Math.round(weekend * (base + amp * Math.sin(i * 0.9 + seed) + amp * 0.6 * Math.sin(i * 2.3 + seed * 2))));
     });
+  /** The pinned bar's words: which runs the numbers count. */
+  const spanOf = (n) => `<span class="cap">Runs created ${days(n)[0]} to ${days(n)[n - 1]}, UTC</span>`;
   const sum = (values) => values.reduce((a, b) => a + b, 0);
   const niceTop = (max) => 2 * [1, 2, 3, 5, 10, 20, 25, 50, 100, 200, 500].find((step) => step * 2 >= max);
   const usd = (n) => `$${n.toFixed(2)}`;
@@ -62,10 +64,12 @@ const INSIGHT_CHARTS = (() => {
 
   /**
    * A stacked bar chart per day (`DayCharts`): { title, unit, one, buckets: [{ label, color, values }], labels }.
+   * The chart may format its values (`fmt`), its axis (`axis`) and a series' total (`total(values)`).
    * opts: fade(i) for days outside a picked version, focus { index, bucket } for a hovered segment and its tooltip.
    */
   function dayBars(chart, { fade, focus, linked = true, level = 4 } = {}) {
     const H = 176;
+    const { fmt = String, axis: tick = fmt, total = (values) => fmt(sum(values)) } = chart;
     const n = chart.labels.length;
     const totals = chart.labels.map((_, i) => sum(chart.buckets.map((b) => b.values[i])));
     const top = niceTop(Math.max(1, ...totals));
@@ -80,12 +84,12 @@ const INSIGHT_CHARTS = (() => {
       if (hit) ring = `<rect x="${x}" y="${hit.y}" width="${width}" height="${hit.h}" style="fill:var(--foreground);fill-opacity:.1;stroke:var(--ring);stroke-opacity:.5;stroke-width:3" vector-effect="non-scaling-stroke"/>`;
       return `<g${fade && fade(i) ? ' opacity="0.3"' : ""}>${segs.map((s) => s.rect).join("")}</g>`;
     });
-    const entries = chart.buckets.map((b) => ({ label: b.label, color: b.color, total: sum(b.values), link: linked }));
+    const entries = chart.buckets.map((b) => ({ label: b.label, color: b.color, total: total(b.values), link: linked }));
     const tipHtml = focus
-      ? tip(focus.title ?? chart.labels[focus.index], [...chart.buckets.map((b) => [b.color, b.label, b.values[focus.index]]), ["", "Total", `${totals[focus.index]} ${totals[focus.index] === 1 ? chart.one : chart.unit}`]], { index: focus.index, count: n, footer: linked ? "Click: open these runs" : "" })
+      ? tip(focus.title ?? chart.labels[focus.index], [...chart.buckets.map((b) => [b.color, b.label, fmt(b.values[focus.index])]), ["", "Total", `${fmt(totals[focus.index])} ${totals[focus.index] === 1 ? chart.one : chart.unit}`]], { index: focus.index, count: n, footer: linked ? "Click: open these runs" : "" })
       : "";
-    const svg = `<svg class="stretch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${chart.title}: ${sum(totals)} ${chart.unit} over ${n} days">${grid}${bars.join("")}${ring}</svg>`;
-    const axis = `<div class="fx-yaxis"><span>${top}</span><span>${top / 2}</span><span>0</span></div>`;
+    const svg = `<svg class="stretch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${chart.title}: ${fmt(sum(totals))} ${chart.unit} over ${n} days">${grid}${bars.join("")}${ring}</svg>`;
+    const axis = `<div class="fx-yaxis"><span>${tick(top)}</span><span>${tick(top / 2)}</span><span>${tick(0)}</span></div>`;
     const x = `<div class="fx-xaxis"><span>${chart.labels[0]}</span><span>${chart.labels[n - 1]}</span></div>`;
     return `<section class="fx-chart">${head(chart.title, "", level)}${legend(entries)}<div class="fx-plot">${axis}<div class="fx-plot-area">${svg}${tipHtml}${x}</div></div></section>`;
   }
@@ -141,7 +145,7 @@ const INSIGHT_CHARTS = (() => {
     const now = backlog[n - 1];
     const end = `<text x="${W - 32}" y="${y(now) + 4}" class="fx-svgtext ink">${now}</text>`;
     const xs = `<text x="${cx(0)}" y="${H - 4}" class="fx-svgtext sans" text-anchor="middle">${labels[0]}</text><text x="${cx(n - 1)}" y="${H - 4}" class="fx-svgtext sans" text-anchor="middle">${labels[n - 1]}</text>`;
-    const figs = figures([["Waiting for you now", now], ["Opened", sum(opened)], ["Resolved", sum(resolved)]]);
+    const figs = figures([[`Waiting, end of ${labels[n - 1]}`, now], ["Opened", sum(opened)], ["Resolved", sum(resolved)]]);
     const lg = legend([{ label: "Waiting at day's end", color: "var(--foreground)", mark: "sw" }, { label: "Opened", color: "var(--chart-opened)" }, { label: "Resolved", color: "var(--chart-resolved)" }]);
     const svg = `<svg class="fit" viewBox="0 0 ${W} ${H}" role="img" aria-label="Human actions per day">${yGrid([0, top / 2, top], y, 36, String)}${backlogArea}${flow.join("")}${axis}${end}${xs}</svg>`;
     return `<section class="fx-chart">${head("Human actions per day")}${figs}${lg}${svg}</section>`;
@@ -210,5 +214,5 @@ const INSIGHT_CHARTS = (() => {
   const pickerBtn = (label, name, count) => btn(`${label}${count === undefined ? "" : ` ${mono(`<b>${count}</b>`)}`}`, { icon: name, after: "picker", size: "lg" });
   const phoneTitle = (title, actions = "") => `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">${title}</h2>${actions}</div>`;
 
-  return { narrow, withSide, linkNav, banner, pickerBtn, phoneTitle, days, series, sum, legend, figures, tip, head, dayBars, costChart, actionsChart, spread, sparkline, change, usd };
+  return { narrow, withSide, linkNav, banner, pickerBtn, phoneTitle, days, spanOf, series, sum, legend, figures, tip, head, dayBars, costChart, actionsChart, spread, sparkline, change, usd };
 })();

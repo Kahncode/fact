@@ -12,4 +12,6 @@ illustration:
   }
 ---
 
-Bring your own model key or subscription, and run on your own laptop or your servers. Stay in full control: your jobs run on your machines, and we don't want to see your secrets. Pay us what you cost us, and throw in a tip for the service.
+Bring your own model key or subscription, and run on your own laptop or your servers. Stay in full control: your jobs
+run on your machines, and we don't want to see your secrets. Pay us what you cost us, and throw in a tip for the
+service.

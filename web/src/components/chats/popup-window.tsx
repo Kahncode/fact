@@ -18,7 +18,7 @@ import {
 } from "@/lib/use-popup-box";
 import { cn } from "@/lib/utils";
 
-// The popup's window (docs/design/components-product.md, ChatPopup): dragged by its header, resized from its edges and
+// The popup's window (docs/design/components-chats.md, ChatPopup): dragged by its header, resized from its edges and
 // corners. It holds the box, so a drag draws the window again and not the chat in it.
 
 const STEP_PX = 32; // an arrow key on an edge

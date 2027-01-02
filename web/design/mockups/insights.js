@@ -51,8 +51,8 @@
   }
 
   const ranges = (current) => `<div class="end">${Object.keys(RANGE).map((r) => filter(r, undefined, r === current)).join("")}</div>`;
-  const rangeBar = (current) => `<div class="fx-rangebar" role="region" aria-label="Time range">${ranges(current)}</div>`;
-  const STATES = ["7 days", "30 days", "90 days", "A bar segment focused", "Some costs unknown", "Too little data", "No runs in this range", "Loading", "Error", "Public visitor", "Picking a dashboard"];
+  const rangeBar = (current) => `<div class="fx-rangebar" role="region" aria-label="Time range">${C.spanOf(RANGE[current])}${ranges(current)}</div>`;
+  const STATES = ["7 days", "30 days", "90 days", "A bar segment focused", "Some costs unknown", "Too little data", "No runs in this range", "First day", "Loading", "Error", "Public visitor", "Picking a dashboard"];
   const rangeOf = (state) => (RANGE[state] ? state : "7 days");
 
   /** The dashboard under the bar, in a state: its charts, or what takes their place. */
@@ -60,11 +60,12 @@
     if (state === "Loading") return loading("Loading the insights…", { page: true });
     if (state === "Error") return errorBox("Could not load the insights: the API did not answer.");
     if (state === "No runs in this range") return empty("boat", "No runs in this range", "A quiet stretch.", phone ? "section" : "page");
+    if (state === "First day") return empty("seedling", "The first numbers show tomorrow", "Insights counts full days, up to yesterday.", phone ? "section" : "page");
     const sparse = state === "Too little data";
     const w = world(RANGE[rangeOf(state)], sparse);
     const unknown = state === "Some costs unknown" ? [1, 4] : [];
     const n = w.labels.length;
-    const focus = state === "A bar segment focused" ? { index: w.failed.findLastIndex((v) => v > 0), bucket: "Failed" } : sparse ? { index: n - 1, bucket: "Auto merged", title: `${w.labels[n - 1]}, so far` } : undefined;
+    const focus = state === "A bar segment focused" ? { index: w.failed.findLastIndex((v) => v > 0), bucket: "Failed" } : sparse ? { index: n - 1, bucket: "Auto merged" } : undefined;
     const draw = () => [C.dayBars(mergedChart(w)), C.dayBars(runsChart(w), { focus }), C.costChart(w.labels, w.costs, { unknown }), C.actionsChart(w.labels, w.opened, w.resolved)];
     const [merged, runs, cost, actions] = C.narrow(draw, phone ? 360 : 440);
     const tileRow = `<div class="${phone ? "fx-stats2" : "fx-stats6"}">${tiles(w, { unknown: unknown.length > 0, sparse }).join("")}</div>`;
@@ -84,7 +85,7 @@
     sheet([{ title: "Insights" }, { row: ["insights", "Overview"], current: true }, { title: "Workflows" }, { row: ["workflow", "standard"] }, { row: ["workflow", "planning"] }], "Insights");
 
   function phone(state) {
-    const top = `${C.phoneTitle("Insights")}${C.pickerBtn("Overview", "insights")}<div class="row" style="gap:4px">${Object.keys(RANGE).map((r) => filter(r, undefined, r === rangeOf(state))).join("")}</div>`;
+    const top = `${C.phoneTitle("Insights")}${C.pickerBtn("Overview", "insights")}<div class="row" style="gap:4px">${Object.keys(RANGE).map((r) => filter(r, undefined, r === rangeOf(state))).join("")}</div>${C.spanOf(RANGE[rangeOf(state)])}`;
     return (state === "Public visitor" ? C.banner("public") : "") + top + body(state, true) + (state === "Picking a dashboard" ? dashboards() : "");
   }
 

@@ -9,7 +9,7 @@
 //            frame: sign-in, a page before the app)
 //   project  optional: the project the frame names, when not DATA.project (an onboarding project)
 //   tab      the tab it sits under: a project's (Home, Inbox, Chats, Tasks, Runs, Insights, Improve, Settings) or Home's
-//            (Overview, Inbox, Chats)
+//            (Overview, Inbox, Chats, Insights)
 //   states   the states it can be in, by name; the first is shown first. Every state a person can meet is one: empty,
 //            loading, error, each status, a dialog or a sheet open, a viewer without the right, a public visitor
 //   desktop  state => the HTML under the header, from 1024 px: usually one page(...)
@@ -33,7 +33,7 @@ const screen = (definition) => SCREENS.push({ frame: "project", states: ["Defaul
 const addIcons = (more) => Object.assign(ICONS, more);
 
 const PROJECT_TABS = [["Home", "home", "project-home"], ["Inbox", "inbox", "inbox"], ["Chats", "ai", "chats"], ["Tasks", "tasks", "tasks"], ["Runs", "runs", "runs"], ["Insights", "insights", "insights"], ["Improve", "improve", "improve"], ["Settings", "settings", "settings"]];
-const HOME_TABS = [["Overview", "home", "home"], ["Inbox", "inbox", "home-inbox"], ["Chats", "ai", "home-chats"]];
+const HOME_TABS = [["Overview", "home", "home"], ["Inbox", "inbox", "home-inbox"], ["Chats", "ai", "home-chats"], ["Insights", "insights", "home-insights"]];
 const BAR_TABS = ["Home", "Inbox", "Chats", "Tasks"];
 // What waits on you in the project (its Inbox and Chats tabs), and in every project (the header's inbox and
 // chats icons, Home's tabs).

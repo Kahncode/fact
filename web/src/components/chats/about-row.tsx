@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { IconName } from "@/lib/icons";
 import type { AboutRef } from "@/lib/page-about";
 
-// What a chat opened over a page is about (docs/design/components-product.md, ChatPopup): a row over its conversation, in
+// What a chat opened over a page is about (docs/design/components-chats.md, ChatPopup): a row over its conversation, in
 // the popup and on its page alike. Its first message sets it: until then × removes it, and from then on it is a link.
 
 type About = Schemas["ChatAbout"];

@@ -26,4 +26,5 @@ illustration:
   }
 ---
 
-The workflows, prompts, checks, schedules and experiments live in your repository, reviewed and versioned like everything else. Your agent can write them. Merge a change and the factory picks it up.
+The workflows, prompts, checks, schedules and experiments live in your repository, reviewed and versioned like
+everything else. Your agent can write them. Merge a change and the factory picks it up.

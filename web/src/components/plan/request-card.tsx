@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useNarrow } from "@/lib/narrow";
 
 // What the agent needs allowed before it acts in fact, on top of the message field of every chat and before any question
-// (docs/spec/ui-chats.md, A request to act; docs/design/components-product.md, Composer): one request at a time, the
+// (docs/spec/ui-chats.md, A request to act; docs/design/components-chats.md, Composer): one request at a time, the
 // oldest first. Only the person it acts as answers it; the others read whom the chat waits for.
 
 type ChatRequest = Schemas["ChatRequestOut"];

@@ -29,7 +29,8 @@
     empty: { running: [], next: [] },
     noRunner: { running: [], next: [["#233"], ["#226"]] },
     paused: { running: [["#231", "running", "Implement", "6m"]], next: [] },
-    runsPaused: { running: [], paused: [["#231", "paused", "until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve", "2h"], ["#226", "paused", "runner build-01 is disconnected", "3h"]], next: [] },
+    runsPaused: { running: [], paused: [["#231", "paused", "until Dec 24, 2026, 4:01 AM: Claude Code reached its usage limit on pool linux", "2h"], ["#226", "paused", "runner build-01 is disconnected", "3h"]], next: [] },
+    budgetPaused: { running: [], paused: [["#231", "paused", "until Dec 25, 2026, 1:00 AM: the daily budget is spent", "2h"]], next: [] },
     pausedQuiet: { running: [], next: [] },
   };
   function queue(q) {

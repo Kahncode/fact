@@ -1,12 +1,16 @@
 # Design foundations
 
-Every token of the design system and how it is used. The values come from `web/design/tokens.json`, which wins if this page ever differs; [README](README.md) says how to change one.
+Every token of the design system and how it is used. The values come from `web/design/tokens.json`, which wins if this
+page ever differs; [README](README.md) says how to change one.
 
-Tokens are CSS variables declared for `:root` (light) and `[data-theme="dark"]`, exposed to Tailwind through `@theme inline` (`bg-field`, `bg-badge-fill`, `text-destructive-foreground`, `shadow-popover`).
+Tokens are CSS variables declared for `:root` (light) and `[data-theme="dark"]`, exposed to Tailwind through `@theme
+inline` (`bg-field`, `bg-badge-fill`, `text-destructive-foreground`, `shadow-popover`).
 
 ## Colour
 
-Components use the **semantic** names (`bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`), or the **brand** names where they read better (`bg-paper-sunken`, `text-ink-muted`, `text-sage-ink`). Never a raw hex, never a Tailwind palette colour.
+Components use the **semantic** names (`bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`), or the
+**brand** names where they read better (`bg-paper-sunken`, `text-ink-muted`, `text-sage-ink`). Never a raw hex, never a
+Tailwind palette colour.
 
 ### Brand colours
 
@@ -24,7 +28,8 @@ Components use the **semantic** names (`bg-card`, `text-muted-foreground`, `bord
 
 `sage` and `sage-ink` are close in lightness and told apart by use: one is a fill, the other a text colour.
 
-`sage` is dark enough that text on the primary button reads at 4.68:1. `ink-muted` reads at 4.64:1 on the sunken paper and 5.61:1 on a card.
+`sage` is dark enough that text on the primary button reads at 4.68:1. `ink-muted` reads at 4.64:1 on the sunken paper
+and 5.61:1 on a card.
 
 ### Semantic colours
 
@@ -45,7 +50,8 @@ Components use the **semantic** names (`bg-card`, `text-muted-foreground`, `bord
 
 ### Status
 
-A status colours a run, step, task or project. The typed `Status` of `web/src/lib/status.ts` names it; a component takes a status, never a `bg-status-*` class string.
+A status colours a run, step, task or project. The typed `Status` of `web/src/lib/status.ts` names it; a component takes
+a status, never a `bg-status-*` class string.
 
 | Token | Light | Dark | Means |
 | --- | --- | --- | --- |
@@ -55,7 +61,8 @@ A status colours a run, step, task or project. The typed `Status` of `web/src/li
 | `status-passed` | `oklch(0.5 0.08 150)` | `oklch(0.72 0.11 150)` | Passed, succeeded. |
 | `status-failed` | `oklch(0.42 0.14 28)` | `oklch(0.68 0.15 28)` | Failed, errors, destructive. |
 
-Each status differs in lightness as well as hue, so a run reads without colour. In dark the lightness spread is narrower, so the hue and the word carry it.
+Each status differs in lightness as well as hue, so a run reads without colour. In dark the lightness spread is
+narrower, so the hue and the word carry it.
 
 A status dot is never the only carrier: pair it with its word or a tooltip.
 
@@ -73,26 +80,38 @@ A status dot is never the only carrier: pair it with its word or a tooltip.
 | `chart-failed` | `oklch(0.46 0.16 28)` | `oklch(0.64 0.16 28)` | Failed runs. |
 | `chart-opened` | `oklch(0.647 0.119 57)` | `oklch(0.76 0.12 57)` | Human actions opened. |
 | `chart-resolved` | `oklch(0.528 0.104 251)` | `oklch(0.72 0.1 251)` | Human actions resolved. |
+| `chart-project-1` | `#3b73c4` | `#5a92dd` | Insights across projects: a project, by its cost rank. |
+| `chart-project-2` | `#d9713a` | `#d9713a` | Insights across projects: a project, by its cost rank. |
+| `chart-project-3` | `#0f9f8a` | `#14a08c` | Insights across projects: a project, by its cost rank. |
+| `chart-project-4` | `#cf9412` | `#c08a1a` | Insights across projects: a project, by its cost rank. |
+| `chart-project-5` | `#cf6a98` | `#cf5f92` | Insights across projects: a project, by its cost rank. |
+| `chart-project-6` | `#3d7f2e` | `#4c9a3c` | Insights across projects: a project, by its cost rank. |
 | `graph-dot` | `#c8bea9` | `#3a382f` | The run graph canvas's dots; the canvas is `paper-raised`. |
 | `graph-taken` | `sage-ink` | `sage-ink` | Edges a run took. |
 | `graph-untaken` | `#a49d8e` | `#6e695d` | Edges a run did not take, dashed; the scrollbars' thumb. |
 
-Logs and transcripts use 16 ANSI colours, `--ansi-0` to `--ansi-15` (`color.ansi` in `tokens.json`: 0 to 7 normal, 8 to 15 bright), each with a light and a dark value.
+Logs and transcripts use 16 ANSI colours, `--ansi-0` to `--ansi-15` (`color.ansi` in `tokens.json`: 0 to 7 normal, 8 to
+15 bright), each with a light and a dark value.
 
-- Light, 0 to 7: `#2f2e2b` `#a33a2a` `#4f7a4f` `#8a6a12` `#33609a` `#7f4a8a` `#2b7a7a` `#6b6760`. Light, 8 to 15: `#57544e` `#c0503d` `#5f9460` `#a8832a` `#4a7cc0` `#9a62a6` `#3a9494` `#8c877d`.
-- Dark, 0 to 7: `#7a7467` `#e36558` `#69b27a` `#e0b255` `#6ea4e4` `#c08ccb` `#5fc0c0` `#ece7da`. Dark, 8 to 15: `#a49e91` `#f0877b` `#8ccb9a` `#f2c97a` `#8fbcf0` `#d7a9e0` `#85d6d6` `#fffaf0`.
+- Light, 0 to 7: `#2f2e2b` `#a33a2a` `#4f7a4f` `#8a6a12` `#33609a` `#7f4a8a` `#2b7a7a` `#6b6760`. Light, 8 to 15:
+  `#57544e` `#c0503d` `#5f9460` `#a8832a` `#4a7cc0` `#9a62a6` `#3a9494` `#8c877d`.
+- Dark, 0 to 7: `#7a7467` `#e36558` `#69b27a` `#e0b255` `#6ea4e4` `#c08ccb` `#5fc0c0` `#ece7da`. Dark, 8 to 15:
+  `#a49e91` `#f0877b` `#8ccb9a` `#f2c97a` `#8fbcf0` `#d7a9e0` `#85d6d6` `#fffaf0`.
 
 ### Tints
 
-A callout's fill is its status colour at 10 to 15% over the surface (`bg-status-waiting/15`), its border the same colour at 40 to 50%. The formula is the same in both themes.
+A callout's fill is its status colour at 10 to 15% over the surface (`bg-status-waiting/15`), its border the same colour
+at 40 to 50%. The formula is the same in both themes.
 
 ### Contrast
 
-Text needs 4.5:1; large text and meaningful UI marks need 3:1. Every pair must pass in both themes. `web/design/index.html` computes the ratios from the live tokens.
+Text needs 4.5:1; large text and meaningful UI marks need 3:1. Every pair must pass in both themes.
+`web/design/index.html` computes the ratios from the live tokens.
 
 ## Typography
 
-Fraunces sets headings, DM Sans text, and JetBrains Mono keys, ids, SHAs, numbers, tags and logs. All three are self-hosted variable fonts.
+Fraunces sets headings, DM Sans text, and JetBrains Mono keys, ids, SHAs, numbers, tags and logs. All three are
+self-hosted variable fonts.
 
 | Style | Size / line | Font, weight | Tailwind | Use |
 | --- | --- | --- | --- | --- |
@@ -105,15 +124,19 @@ Fraunces sets headings, DM Sans text, and JetBrains Mono keys, ids, SHAs, number
 | Stat | 24 / 32 | JetBrains Mono 700 | `font-mono text-2xl font-bold` | A headline number (Insights' stat tiles). |
 | Mono | 12 to 14 | JetBrains Mono 400, 700 for numbers | `font-mono` | Keys, ids, SHAs, counts, tags, logs. |
 
-A heading is a **level**, not a size: use the level's component ([Heading](components.md#heading)). Never put `text-xl` or `font-heading text-lg` on an `h2` by hand.
+A heading is a **level**, not a size: use the level's component ([Heading](components.md#heading)). Never put `text-xl`
+or `font-heading text-lg` on an `h2` by hand.
 
 A section's count is mono bold beside its title (`Needs you 3`). Prose is capped at 72 characters a line (`.reading`).
 
 ## Shape
 
-One radius, 6 px (`rounded-md`; `sm`, `lg` and `xl` map to the same). A mark inside a control takes 4 px (`rounded-xs`, token `radius.mark`): a checkbox, a switch and its knob, a key cap, the segmented control's chosen segment. No `rounded`, no `rounded-[…]`.
+One radius, 6 px (`rounded-md`; `sm`, `lg` and `xl` map to the same). A mark inside a control takes 4 px (`rounded-xs`,
+token `radius.mark`): a checkbox, a switch and its knob, a key cap, the segmented control's chosen segment. No
+`rounded`, no `rounded-[…]`.
 
-**No pills.** Every chip, badge, count, filter chip and switch is square-cornered. Nothing is `rounded-full` but a status dot, an avatar, a radio button and the ring of a loading spinner.
+**No pills.** Every chip, badge, count, filter chip and switch is square-cornered. Nothing is `rounded-full` but a
+status dot, an avatar, a radio button and the ring of a loading spinner.
 
 ## Elevation
 
@@ -129,7 +152,8 @@ Tailwind's other shadows are switched off (`--shadow-*: initial`). Never write a
 
 ## Space
 
-The scale has a 4 px base: `0.5 1 1.5 2 3 4 6 8` (2, 4, 6, 8, 12, 16, 24, 32 px). Steps `5`, `7` and `10` and up are off the scale.
+The scale has a 4 px base: `0.5 1 1.5 2 3 4 6 8` (2, 4, 6, 8, 12, 16, 24, 32 px). Steps `5`, `7` and `10` and up are off
+the scale.
 
 | Where | Space |
 | --- | --- |
@@ -139,13 +163,18 @@ The scale has a 4 px base: `0.5 1 1.5 2 3 4 6 8` (2, 4, 6, 8, 12, 16, 24, 32 px)
 | Surface padding | compact `p-3`, default `px-4 py-3`, dialog `p-6` |
 | Page padding | `px-4 sm:px-6`, `py-6 sm:py-8` |
 
-Control heights are 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`: a form's field, a button) and 40 px (`h-10`: a page's one big action).
+Control heights are 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`: a form's field, a button) and 40 px
+(`h-10`: a page's one big action).
 
 ## Icons
 
-Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. Brand marks Lucide does not draw are components of `web/src/components/icons.tsx`: `GitHubMark`, and the harnesses' (`ClaudeMark`, `OpenAIMark`, from T3 Code, MIT) through `HarnessMark`, with the `agent` icon for a harness without one. They sit next to labels across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
+Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. Brand marks Lucide does not
+draw are components of `web/src/components/icons.tsx`: `GitHubMark`, and the harnesses' (`ClaudeMark`, `OpenAIMark`,
+from T3 Code, MIT) through `HarnessMark`, with the `agent` icon for a harness without one. They sit next to labels
+across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
 
-Every call to action has its icon, one per meaning, before its label; `external` comes after it, on a link that leaves fact. Cancel has none, nor do Skip and Next on the agent's question, which only move through the card.
+Every call to action has its icon, one per meaning, before its label; `external` comes after it, on a link that leaves
+fact. Cancel has none, nor do Skip and Next on the agent's question, which only move through the card.
 
 | Name | Lucide icon | Meaning |
 | --- | --- | --- |
@@ -182,15 +211,19 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |
 | `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout), and that sheet's Show results. |
 
-`needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a button.
+`needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a
+button.
 
-Icon buttons are borderless in headers and the page's chrome. Only a control floating over a canvas (the graph's zoom and follow) takes a border and a shadow, to stand off what is drawn under it.
+Icon buttons are borderless in headers and the page's chrome. Only a control floating over a canvas (the graph's zoom
+and follow) takes a border and a shadow, to stand off what is drawn under it.
 
 ## Motion
 
 - Colour changes take 150 ms ease (`transition-colors`).
-- The step panel opens in 280 ms, `cubic-bezier(0.22, 1, 0.36, 1)`, and closes in 220 ms, `cubic-bezier(0.64, 0, 0.78, 0)`.
-- Nothing else animates but the spinner (a button's pending icon, the `Loading` ring) and a status dot's pulse for something going on now.
+- The step panel opens in 280 ms, `cubic-bezier(0.22, 1, 0.36, 1)`, and closes in 220 ms, `cubic-bezier(0.64, 0, 0.78,
+  0)`.
+- Nothing else animates but the spinner (a button's pending icon, the `Loading` ring) and a status dot's pulse for
+  something going on now.
 - `prefers-reduced-motion` turns all of it off.
 
 ## Layers
@@ -199,54 +232,77 @@ The z-index layers are sticky 20, dropdown 30, side panel 40, modal 50, tooltip 
 
 ## Layout
 
-A page sits in `Page` (`web/src/components/page.tsx`), centred: `wide` is 1280 px (`max-w-7xl`: data pages, pane layouts), `narrow` 896 px (`max-w-4xl`: a page with little to show).
+A page sits in `Page` (`web/src/components/page.tsx`), centred: `wide` is 1280 px (`max-w-7xl`: data pages, pane
+layouts), `narrow` 896 px (`max-w-4xl`: a page with little to show).
 
-Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. One table per page fills its column, so tables line up. Two sections side by side stretch their cards to the taller one.
+Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer
+lines. One table per page fills its column, so tables line up. Two sections side by side stretch their cards to the
+taller one.
 
-A tab's left sidebar ([SideNav](components.md#sidenav)) takes its 13rem beside the title and content from `lg`, inside the 1280 px, and sits above them below `lg`. From a window of 108rem it hangs in the left margin, outside the 1280 px, so the content stays where it would be without a sidebar. The graph and the step panel share what remains.
+A tab's left sidebar ([SideNav](components.md#sidenav)) takes its 13rem beside the title and content from `lg`, inside
+the 1280 px, and sits above them below `lg`. From a window of 108rem it hangs in the left margin, outside the 1280 px,
+so the content stays where it would be without a sidebar. The graph and the step panel share what remains.
 
 Below 1280 px a page's right sidebar moves under its main column and the step panel becomes a sheet.
 
-The Inbox, a project's and Home's, is one grid: its sidebar (13rem), a clamped list column and the item pane, with the sidebar and the pane sticky.
+The Inbox, a project's and Home's, is one grid: its sidebar (13rem), a clamped list column and the item pane, with the
+sidebar and the pane sticky.
 
 Below `lg` (1024 px) every page takes the [narrow layout](patterns.md#the-narrow-layout).
 
 ### Full-window pages
 
-The Chats tab (a project's, and Home's at `/chats`) takes the whole window under the header (`FillMain`, `web/src/components/fill-main.tsx`), past the 1280 px page. Each pane is as tall as the rest of the window (`--fill`) and scrolls on its own.
+The Chats tab (a project's, and Home's at `/chats`) takes the whole window under the header (`FillMain`,
+`web/src/components/fill-main.tsx`), past the 1280 px page. Each pane is as tall as the rest of the window (`--fill`)
+and scrolls on its own.
 
 - The chat list is the left sidebar: 18% of the window until dragged, from 240 px to 25%.
-- The opened chat is the session page: its header, conversation and docked composer centred in their room, 1280 px wide at most.
+- The opened chat is the session page: its header, conversation and docked composer centred in their room, 1280 px wide
+  at most.
 - The plan is the right sidebar, on `card`: 28% until dragged, from 320 px to 45%.
 
 Both sidebars are always open and resized with their [PanelHandle](components.md#panelhandle).
 
 With no chat opened, the pane is the `cups` empty state at the page size, hidden below `lg` while there are chats.
 
-From `lg` to 1280 px the plan sits under the conversation. Below `lg` the list, the conversation and the plan each take the whole window, one at a time.
+From `lg` to 1280 px the plan sits under the conversation. Below `lg` the list, the conversation and the plan each take
+the whole window, one at a time.
 
 ## Scrollbars
 
-One scrollbar everywhere, from the base layer of `web/src/styles/index.css`: no track, a rounded 4 px thumb in `graph-untaken`, 6 px and `sage` under the pointer, in 10 px of room. Firefox, which shapes its own, draws its thin one in the same colour. A touch screen keeps its own.
+One scrollbar everywhere, from the base layer of `web/src/styles/index.css`: no track, a rounded 4 px thumb in
+`graph-untaken`, 6 px and `sage` under the pointer, in 10 px of room. Firefox, which shapes its own, draws its thin one
+in the same colour. A touch screen keeps its own.
 
 ## Dark theme
 
-The dark theme is the light theme's tokens re-derived: lightness inverted, hue and low chroma kept. These rules are more than swapping variables.
+The dark theme is the light theme's tokens re-derived: lightness inverted, hue and low chroma kept. These rules are more
+than swapping variables.
 
-**Choosing it.** `data-theme="dark"` on `<html>` activates it. The inline script in `web/index.html` sets it before first paint from the saved choice, else light, so a page never flashes the other theme.
+**Choosing it.** `data-theme="dark"` on `<html>` activates it. The inline script in `web/index.html` sets it before
+first paint from the saved choice, else light, so a page never flashes the other theme.
 
-The user menu offers Light, Dark or System (`web/src/lib/theme.ts`). The choice is saved in `localStorage` as `fact-theme`, and System follows `prefers-color-scheme` live.
+The user menu offers Light, Dark or System (`web/src/lib/theme.ts`). The choice is saved in `localStorage` as
+`fact-theme`, and System follows `prefers-color-scheme` live.
 
-**Where tokens are declared.** Semantic tokens are declared inside each theme's block: a `var()` declared on `:root` alone would resolve once, in light.
+**Where tokens are declared.** Semantic tokens are declared inside each theme's block: a `var()` declared on `:root`
+alone would resolve once, in light.
 
-`color-scheme` is set per theme, so form controls follow. React Flow inherits it, and its `--xy-*` variables are set from the tokens in `index.css`.
+`color-scheme` is set per theme, so form controls follow. React Flow inherits it, and its `--xy-*` variables are set
+from the tokens in `index.css`.
 
-**Lift with paper, not shadow.** A raised surface is `paper-raised`, lighter than the page. Shadows stay for floating things only, and are deeper.
+**Lift with paper, not shadow.** A raised surface is `paper-raised`, lighter than the page. Shadows stay for floating
+things only, and are deeper.
 
-**Text on fills.** The inbox badge uses `badge-fill` with ordinary `ink` for its number. Destructive button text is `destructive-foreground`. Check text on any other full `status-*` fill in dark.
+**Text on fills.** The inbox badge uses `badge-fill` with ordinary `ink` for its number. Destructive button text is
+`destructive-foreground`. Check text on any other full `status-*` fill in dark.
 
-**Third-party palettes need a dark pair.** This holds for the ANSI colours (`web/src/lib/ansi.ts` reads the variables; black on dark would be invisible), markdown code blocks (sunken paper) and the graph canvas (`paper-raised` with `graph-dot`).
+**Third-party palettes need a dark pair.** This holds for the ANSI colours (`web/src/lib/ansi.ts` reads the variables;
+black on dark would be invisible), markdown code blocks (sunken paper) and the graph canvas (`paper-raised` with
+`graph-dot`).
 
-**Pencil images** are two masks filled with `ink` and `sage`, so in dark they read as light pencil on dark paper, with no separate dark version and no pale tile ([pencil images](pencil-images.md)).
+**Pencil images** are two masks filled with `ink` and `sage`, so in dark they read as light pencil on dark paper, with
+no separate dark version and no pale tile ([pencil images](pencil-images.md)).
 
-**Chart series** are lifted by the same rule as light, and a dark series still needs the dataviz validator's run when it is built.
+**Chart series** are lifted by the same rule as light, and a dark series still needs the dataviz validator's run when it
+is built.

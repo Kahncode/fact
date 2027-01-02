@@ -11,4 +11,5 @@ fact's brand: who it is for, what it believes, how it looks and how it talks to 
 | [research/](research/) | Competitor copy and other inputs, dated |
 | [state.json](state.json) | Where the discovery interview stands (the `kahnclaude:brand-discovery` skill resumes from it) |
 
-A brand decision made in a later session goes into the module it belongs to (its Raw quote and its Synthesis), then into `90_SYNTHESIS.md` and, when it changes how fact writes, `voice.md`.
+A brand decision made in a later session goes into the module it belongs to (its Raw quote and its Synthesis), then into
+`90_SYNTHESIS.md` and, when it changes how fact writes, `voice.md`.

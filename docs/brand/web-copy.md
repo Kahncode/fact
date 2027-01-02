@@ -1,15 +1,24 @@
 # App copy
 
-The glossary and patterns every human-facing text in the app draws from (`web/src`, and the texts the API and worker write that the Inbox and GitHub show), and the record of the 1 Dec 2026 review against [voice.md](voice.md). New copy follows sections 1 to 3.
+The glossary and patterns every human-facing text in the app draws from (`web/src`, and the texts the API and worker
+write that the Inbox and GitHub show), and the record of the 1 Dec 2026 review against [voice.md](voice.md). New copy
+follows sections 1 to 3.
 
 ## 1. Rules
 
-- The app is the instrument: **state, cause, action**, recommended action first, machine detail beside it, no jokes on technical context.
-- **"you" is the person the app is talking to; "human" is the role.** Statuses, holds, cards and notifications that ask someone to act say **Needs you**, even on a task that is blocked on a person. Metrics and charts, which count what happened whether or not it was you, say **human** ("Needed a human", "No human action").
+- The app is the instrument: **state, cause, action**, recommended action first, machine detail beside it, no jokes on
+  technical context.
+- **"you" is the person the app is talking to; "human" is the role.** Statuses, holds, cards and notifications that ask
+  someone to act say **Needs you**, even on a task that is blocked on a person. Metrics and charts, which count what
+  happened whether or not it was you, say **human** ("Needed a human", "No human action").
 - "fact" is lowercase everywhere. fact never says "I" or "we" in the app.
-- American spelling everywhere: UI, code, comments, docs, prompts, tests. Identifiers a library or GitHub defines stay as they are (`CancelledError`, GitHub's `cancelled` conclusion, `aria-labelledby`).
-- Sentence case for labels, headings and columns. Anything with a period is a full sentence that starts with a capital: no lowercase fragments after a label or colon ("Needs you. The run was stopped.", never "Needs you: the run was stopped."). Buttons are verbs, with no article.
-- Dates and times follow the browser's locale (`Intl` with the default locale); the app never pins a format. Server texts that must carry a time say it in UTC ("until 2026-12-01 18:01 UTC").
+- American spelling everywhere: UI, code, comments, docs, prompts, tests. Identifiers a library or GitHub defines stay
+  as they are (`CancelledError`, GitHub's `cancelled` conclusion, `aria-labelledby`).
+- Sentence case for labels, headings and columns. Anything with a period is a full sentence that starts with a capital:
+  no lowercase fragments after a label or colon ("Needs you. The run was stopped.", never "Needs you: the run was
+  stopped."). Buttons are verbs, with no article.
+- Dates and times follow the browser's locale (`Intl` with the default locale); the app never pins a format. Server
+  texts that must carry a time say it in UTC ("until 2026-12-01 18:01 UTC").
 
 ## 2. Glossary
 
@@ -46,7 +55,8 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 
 ## 4. Where the Needs you reasons appear, and the call on each
 
-The card reads "Needs you." then the sentences below, with its actions beside it (`components/needs-you/`). One card, shown in the inbox's opened item, at the top of the task's page, the run's page and the panel of the step that waits.
+The card reads "Needs you." then the sentences below, with its actions beside it (`components/needs-you/`). One card,
+shown in the inbox's opened item, at the top of the task's page, the run's page and the panel of the step that waits.
 
 | Where | Shown when | Was | Now |
 | --- | --- | --- | --- |
@@ -63,22 +73,38 @@ The card reads "Needs you." then the sentences below, with its actions beside it
 
 Commits on `docs/web-copy-review`:
 
-1. **American spelling** in `web/src` (the only British string in the UI was "Centre the view"; the rest were identifiers, comments and tests), then in code comments, docs, prompts and tests across the repository.
+1. **American spelling** in `web/src` (the only British string in the UI was "Centre the view"; the rest were
+   identifiers, comments and tests), then in code comments, docs, prompts and tests across the repository.
 2. **Web copy**:
-   - Needs you everywhere a person is asked to act: run and step outcomes, holds, the task state filter ("needs you"), task status details, inbox rows, the Run now refusal. Metrics keep "human" in sentence case ("Needed a human", "Human review", "No human action", "Human action"); the merge buckets read "Auto merged" and "Human review", by classification, not by who merged (`docs/spec/ui-insights.md`, Names).
-   - Waiting for a person or event, waiting on another task: "Waiting for you", "Waiting on", "Waiting on parent", "Waiting on other tasks".
-   - A parent whose only open dependencies are its own sub-issues reads **Parent** with "n open sub-issues" and is grouped under "Parents with open sub-issues", not "Waits on #12, #13". The state filter's "blocked" now reads "waiting".
+   - Needs you everywhere a person is asked to act: run and step outcomes, holds, the task state filter ("needs you"),
+     task status details, inbox rows, the Run now refusal. Metrics keep "human" in sentence case ("Needed a human",
+     "Human review", "No human action", "Human action"); the merge buckets read "Auto merged" and "Human review", by
+     classification, not by who merged (`docs/spec/ui-insights.md`, Names).
+   - Waiting for a person or event, waiting on another task: "Waiting for you", "Waiting on", "Waiting on parent",
+     "Waiting on other tasks".
+   - A parent whose only open dependencies are its own sub-issues reads **Parent** with "n open sub-issues" and is
+     grouped under "Parents with open sub-issues", not "Waits on #12, #13". The state filter's "blocked" now reads
+     "waiting".
    - The inbox is the inbox: Home loads "the inbox", the Inbox page too, the pane is an "Inbox item".
    - Loading messages always `Loading the <thing>…`; action errors name the thing and the action.
-   - Messages with state, cause and action: the Paused banner, the Danger zone's pause and delete rows, "Terminate at once".
-   - New project's button says what it does, **Create project**; "Average" is spelled out in Insights; "No cost reported" is one label.
+   - Messages with state, cause and action: the Paused banner, the Danger zone's pause and delete rows, "Terminate at
+     once".
+   - New project's button says what it does, **Create project**; "Average" is spelled out in Insights; "No cost
+     reported" is one label.
    - Dates follow the browser, the chart axis too (tests pin one locale so they read the same anywhere).
-3. **Server texts**: the held reason "the run needs you", the run-less held title "<task> waits for you", a script step's "needs you (exit code 2)", and a run's notification titles name the task by its title, then what it needs ("Export runs needs your answer", "Export runs: PR #7 is ready for your review"), never a gate's id or a stage (`fact.core.notification_titles`).
+3. **Server texts**: the held reason "the run needs you", the run-less held title "<task> waits for you", a script
+   step's "needs you (exit code 2)", and a run's notification titles name the task by its title, then what it needs
+   ("Export runs needs your answer", "Export runs: PR #7 is ready for your review"), never a gate's id or a stage
+   (`fact.core.notification_titles`).
 
 ## 6. Left alone, and open
 
 - **Classification panel** (Route, Risk, Door): it is going away.
-- **Empty states with no next step** ("No runs match", "No project matches", "No open tasks"): worth a line with the action, once the filters and planning views settle.
-- **The Projects table and project switcher say "Needs you"** for the count of inbox items waiting on a person: a state, so it stays. Say if you want "Inbox" there.
-- **fact[bot]'s comments** (the steering reply, the question prompt) already read in the instrument voice and are unchanged.
-- **Playwright scenarios** were updated by string only and not run here (they need a browser install and the seeded API).
+- **Empty states with no next step** ("No runs match", "No project matches", "No open tasks"): worth a line with the
+  action, once the filters and planning views settle.
+- **The Projects table and project switcher say "Needs you"** for the count of inbox items waiting on a person: a state,
+  so it stays. Say if you want "Inbox" there.
+- **fact[bot]'s comments** (the steering reply, the question prompt) already read in the instrument voice and are
+  unchanged.
+- **Playwright scenarios** were updated by string only and not run here (they need a browser install and the seeded
+  API).

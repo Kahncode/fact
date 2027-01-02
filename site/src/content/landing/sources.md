@@ -13,6 +13,7 @@ change: { chip: PR, title: "Retry the payment call once", note: opened 02:41 }
 note: Incident reported at 2am. I wake up to a fix PR waiting in the morning!
 ---
 
-Issues, error reports, incident alerts, user feedback, a message in Slack: wherever work shows up, fact can pick it up, fix it and ship it. You stay in control of how that happens.
+Issues, error reports, incident alerts, user feedback, a message in Slack: wherever work shows up, fact can pick it up,
+fix it and ship it. You stay in control of how that happens.
 
 We will build the common integrations, and our API makes it easy to add your own.

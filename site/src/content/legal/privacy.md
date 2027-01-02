@@ -11,20 +11,26 @@ This page covers sofact.dev and its "Keep me posted" list. The app at app.sofact
 
 ## What we keep
 
-Only if you sign up for "Keep me posted": your email address, and when you confirmed it. Nothing else: no name, no profile, no tracking of what you open or click.
+Only if you sign up for "Keep me posted": your email address, and when you confirmed it. Nothing else: no name, no
+profile, no tracking of what you open or click.
 
-If you sign up and never click the confirmation link, your address is not added to the list. The link works for 48 hours. Resend, which sends the confirmation mail, keeps a record of each mail it sends (the address and the mail) for a limited time, as every mail service does, and then deletes it.
+If you sign up and never click the confirmation link, your address is not added to the list. The link works for 48
+hours. Resend, which sends the confirmation mail, keeps a record of each mail it sends (the address and the mail) for a
+limited time, as every mail service does, and then deletes it.
 
 ## Who holds it
 
-- **Resend** sends the confirmation mail and the news, and holds the list: your address and when you confirmed. It also keeps a record of each mail it sends, for a limited time.
-- **Cloudflare** serves this site and runs the small function that handles the signup. Your address passes through it on its way to Resend; it is not stored there.
+- **Resend** sends the confirmation mail and the news, and holds the list: your address and when you confirmed. It also
+  keeps a record of each mail it sends, for a limited time.
+- **Cloudflare** serves this site and runs the small function that handles the signup. Your address passes through it on
+  its way to Resend; it is not stored there.
 
 Both are service providers acting on our behalf, and may process your address outside your country.
 
 ## What for
 
-News of fact: releases and the odd blog post. When sign-ups for the hosted service open, the list hears first and gets access before anyone else. Nothing else.
+News of fact: releases and the odd blog post. When sign-ups for the hosted service open, the list hears first and gets
+access before anyone else. Nothing else.
 
 ## How long
 
@@ -32,7 +38,8 @@ Until you leave the list.
 
 ## How to leave
 
-Every mail from the list has an unsubscribe link: one click and you are off. To have your address deleted entirely, or to ask what we hold about you, write to the contact address above.
+Every mail from the list has an unsubscribe link: one click and you are off. To have your address deleted entirely, or
+to ask what we hold about you, write to the contact address above.
 
 ## What we never do
 
@@ -40,6 +47,8 @@ We never sell your address or share it with anyone beyond the two providers abov
 
 ## Cookies and analytics
 
-This site sets no cookies and runs no analytics or tracking scripts. Like any web host, Cloudflare sees your IP address when it serves a page; we keep no logs of it.
+This site sets no cookies and runs no analytics or tracking scripts. Like any web host, Cloudflare sees your IP address
+when it serves a page; we keep no logs of it.
 
-The landing page asks GitHub how many commits fact has, straight from your browser, so GitHub sees your IP address too. We send it nothing else about you.
+The landing page asks GitHub how many commits fact has, straight from your browser, so GitHub sees your IP address too.
+We send it nothing else about you.

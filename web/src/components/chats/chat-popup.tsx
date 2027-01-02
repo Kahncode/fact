@@ -23,7 +23,7 @@ import {
 } from "@/lib/chat-popup";
 import { InPopupContext, useNarrow } from "@/lib/narrow";
 
-// A chat over the page, from 1024 px (docs/spec/ui-chats.md, A chat over any page; docs/design/components-product.md,
+// A chat over the page, from 1024 px (docs/spec/ui-chats.md, A chat over any page; docs/design/components-chats.md,
 // ChatPopup): the chat of a narrow window (`OpenChat`, laid out by `useNarrowChat`), under a header of its own. The
 // shell holds it, so going from page to page never mounts it again. Closed, on the Chats pages and on a narrow window it
 // is an `Activity` hidden: what was typed stays, and it reads nothing and has nothing in view.
