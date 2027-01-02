@@ -388,7 +388,7 @@ A card holds:
 
 - its name, a mono subsection, then its priority and its cap when set (small, muted: `Priority 10 · 3 runs at most`);
 - its status line in small `StatusChip`s: slots free, or No runner connected `failed`; a pause `waiting`, with who set it;
-- **Pause** (secondary, `held`, opening an inline reason whose own Pause is destructive) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
+- **Pause** (secondary, `held`, opening an inline reason whose own Pause is destructive) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`). A refused Resume says why in an [`ActionError`](components.md#actionerror) on a row of its own under them;
 - a row per runner, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
 A runner's row has its machine id over its free slots (small, muted: `1 of 2 slots free`) and the runs it holds as links, a small `waiting` chip for a harness that cannot sign in (`Codex: missing`), its state chip (Connected, On hold, Failed to load…), **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`) and a chevron. The chevron opens its name, Runs as (Docker or Local), its sign-ins, version and last seen, under a rule at the left. Why a runner is on hold, failed to load or stopped is a `Callout` under its row, `attention` or `error`, the reason whole: a chip holds a few words. A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way).

@@ -137,7 +137,7 @@ Every worker and CLI call to the API retries while the API is away, so an upgrad
 
 The wait starts at 0.25 s and doubles up to 5 s.
 
-A connection error is safe to resend whatever the method, because the request never reached the API. A 502 or 503 is not: the API also answers one after doing work (`POST /runs` records a failed start when Temporal refuses), so the CLI never resends a `POST`. The worker's calls are reports, safe to send twice.
+A connection error is safe to resend whatever the method, because the request never reached the API. A 502 or 503 is not: the API also answers one after doing work (`POST /runs` records a failed start when Temporal refuses), so the CLI never resends a `POST`. The worker's calls are reports, safe to send twice, but for the dispatch of a GitHub job: the API answers 500 when its outcome is unknown, so it is not sent again ([one dispatch per run](github-runners.md#one-dispatch-per-run)).
 
 A status is retried only for a body that can be sent again. A streamed upload is not, so `StepReporter` sends it again with a fresh stream, for the same 60 s.
 

@@ -92,6 +92,12 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - The factory stores no usage window, Claude's or Codex's, and never reads, stores or hands out a Claude credential. What it stores is one pause per runner pool.
 - The API never imports a project's code: it reads the syntax tree.
 
+### Calls to GitHub
+
+- A GitHub that refuses is a `GitHubError`, one that cannot be reached an `httpx.HTTPError`: a route handles both. `fact.api.github_errors.github_or_502(what)` answers either with a 502 reading `<what>: <reason>`; a status with a meaning of its own is caught inside it.
+- A message built from an exception that may be an `httpx` error takes its text from `github_errors.reason_of`, since a timeout often has none.
+- A call a runner makes that must not happen twice never answers 502, 503 or 504 when its outcome is unknown, because the worker's client sends those again ([one dispatch per run](../docs/as-built/github-runners.md#one-dispatch-per-run)).
+
 ### Scheduling and webhooks
 
 - Nothing ticks: the scheduler runs when an event calls it, and the API has no timers.
