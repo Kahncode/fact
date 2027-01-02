@@ -17,6 +17,7 @@ from fact.api.sync.budget import Deadline
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import ProjectStatus
+from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
@@ -63,7 +64,7 @@ async def temporal() -> AsyncIterator[Client]:
 
 async def _sync(app: FastAPI, client: Client) -> None:
     connection = LocalTemporal(client)
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60), connection)
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60), connection)
 
 
 async def _fact_schedules(client: Client) -> list[str]:
@@ -170,7 +171,7 @@ async def test_a_fire_marks_the_task_due_and_a_second_one_coalesces(
     app: FastAPI, client: AsyncClient, checkout: Path
 ) -> None:
     write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60))
 
     runner = await runner_headers(app, f"{PROJECT}/local")
     code, first = await _fire(client, KEY, runner)
@@ -247,7 +248,7 @@ async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_r
 
 async def test_a_runner_fires_only_its_own_projects_tasks(app: FastAPI, client: AsyncClient, checkout: Path) -> None:
     write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60))
 
     code, _ = await _fire(client, KEY, await runner_headers(app, "elsewhere/local"))
 

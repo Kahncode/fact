@@ -22,7 +22,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from sqlalchemy.exc import DBAPIError
 from starlette.datastructures import State
@@ -30,10 +30,8 @@ from starlette.datastructures import State
 log = get_logger(__name__)
 
 
-def _app(settings: Settings, ref: ProjectRef) -> GitHubApp | None:
-    """Return the App to read the home with; None for a project with a checkout, or when the App is not configured."""
-    if project_path(ref) is not None:
-        return None
+def _app(settings: Settings) -> GitHubApp | None:
+    """Return the App to read the home with; None when the App is not configured."""
     try:
         return github_app.shared_app(settings)
     except GitHubAppConfigError:
@@ -45,7 +43,7 @@ async def read_now(state: State, ref: ProjectRef) -> None:
     settings = state.settings
     async with state.sessions() as session:
         try:
-            app = _app(settings, ref)
+            app = _app(settings)
             await committed(session, lambda: read_schedules_into_mirror(session, settings, ref, app))
             done = await sync_schedules(session, state.temporal, ref.name)
         except (DBAPIError, GitHubError, httpx.HTTPError) as exc:

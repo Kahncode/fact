@@ -24,11 +24,11 @@ from fact.worker.generation import Served, make_current
 from fact.worker.loader import ProjectWorkflows, load_project
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import version_ops
-from fact.worker.registry import StaticRegistry
 from fact.worker.runner_config import checked_settings
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HOME, HomeRepo
+from static_registry import StaticRegistry
 from temporalio.contrib.pydantic import pydantic_data_converter
 from test_pinned_run import Build
 

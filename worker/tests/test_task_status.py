@@ -11,13 +11,11 @@ from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
 from fact.core.github.client import error_for
 from fact.core.settings import Settings
-from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
 from fact.core.tasks.events import NEEDS_HUMAN, report
 from fact.core.types import PRRef
 from fact.worker.activities import task_status
 from fact.worker.activities.task_status import TaskStatusActivities
-from fact.worker.registry import StaticRegistry
 from temporalio.exceptions import ApplicationError
 
 KEY = "gh:acme/widget#199"
@@ -100,38 +98,32 @@ async def test_event_reaches_the_source(event: TaskEvent, kw: dict[str, Any], ex
             assert "r1" in text or kw.get("detail", "") in text or kw.get("run_url", "") in text
 
 
-def _project(tmp_path: Path, *, github: bool = True) -> StaticRegistry:
-    """Register project `acme`, its checkout in `tmp_path`; its tasks are acme/widget's issues, or it names none."""
+def _project(tmp_path: Path, *, github: bool = True) -> dict[str, Path]:
+    """Write project `acme`'s checkout, as `checkouts` takes it, in `tmp_path`; its tasks are acme/widget's issues, or it names none."""
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
     source = "task_source:\n  type: github\n  repo: acme/widget\n" if github else ""
     (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(source=source), encoding="utf-8")
-    return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
+    return {"acme": repo}
 
 
 @pytest.mark.parametrize("case", ["no_task_source", "github_without_app", "no_checkout"])
 async def test_activity_is_best_effort_where_nothing_can_be_written(tmp_path: Path, case: str) -> None:
     """A task a source cannot write to, or no source at all, never fails the run's step."""
-    if case == "no_checkout":
-        registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
-    else:
-        registry = _project(tmp_path, github=case != "no_task_source")
+    checkouts = {} if case == "no_checkout" else _project(tmp_path, github=case != "no_task_source")
     settings = Settings(github_app_id=None, github_app_private_key_path=None)
-    await TaskStatusActivities(settings, registry=registry).report_status(_spec("merged"))
+    await TaskStatusActivities(settings, checkouts=checkouts).report_status(_spec("merged"))
 
 
 async def test_activity_refuses_a_broken_project_config(tmp_path: Path) -> None:
-    registry = _project(tmp_path)
+    checkouts = _project(tmp_path)
     (tmp_path / "widget" / ".fact" / "project.yaml").write_text("name: [", encoding="utf-8")
     with pytest.raises(ApplicationError) as err:
-        await TaskStatusActivities(Settings(), registry=registry).report_status(_spec("run_started"))
+        await TaskStatusActivities(Settings(), checkouts=checkouts).report_status(_spec("run_started"))
     assert err.value.non_retryable
 
 
-async def test_a_project_registered_without_a_path_reports_through_the_served_checkout(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _project(tmp_path)  # writes the checkout's config; the registry below has no path
+async def test_a_run_reports_through_the_served_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     reported = []
 
     async def record(_source: object, spec: object) -> None:
@@ -139,8 +131,7 @@ async def test_a_project_registered_without_a_path_reports_through_the_served_ch
 
     monkeypatch.setattr(task_status, "report", record)
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
-    registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
-    activities = TaskStatusActivities(Settings(), registry=registry, checkouts={"acme": tmp_path / "widget"})
+    activities = TaskStatusActivities(Settings(), checkouts=_project(tmp_path))
 
     await activities.report_status(_spec("run_started"))
 
@@ -162,7 +153,7 @@ async def test_a_rate_limited_attempt_waits_at_least_retry_after(
     monkeypatch.setattr(task_status, "report", limited)
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     with pytest.raises(ApplicationError) as err:
-        await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
+        await TaskStatusActivities(Settings(), checkouts=_project(tmp_path)).report_status(_spec("run_started"))
     assert not err.value.non_retryable
     assert err.value.next_retry_delay == timedelta(seconds=90)
 
@@ -176,7 +167,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(task_status, "report", refused)
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     with pytest.raises((ApplicationError, GitHubError)) as err:
-        await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
+        await TaskStatusActivities(Settings(), checkouts=_project(tmp_path)).report_status(_spec("run_started"))
     assert isinstance(err.value, ApplicationError) == (status == httpx.codes.NOT_FOUND)
     if isinstance(err.value, ApplicationError):
         assert err.value.non_retryable
@@ -202,7 +193,7 @@ async def test_an_internal_task_is_written_through_the_api(
 
     settings = Settings(api_url="http://api")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = TaskStatusActivities(settings, http_client=http, registry=_project(tmp_path))
+        activities = TaskStatusActivities(settings, http_client=http, checkouts=_project(tmp_path))
         spec = ReportStatusInput(run_id="r1", project="acme", task_key="fact:acme/nightly", event=event)
         await activities.report_status(spec)
 
@@ -224,7 +215,9 @@ async def test_a_closing_event_hydrates_the_issue_after_closing_it(
 
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: source)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = TaskStatusActivities(Settings(api_url="http://api"), http_client=http, registry=_project(tmp_path))
+        activities = TaskStatusActivities(
+            Settings(api_url="http://api"), http_client=http, checkouts=_project(tmp_path)
+        )
         await activities.report_status(_spec("completed", detail="gh:acme/widget#570"))
 
     assert ("close", KEY) in source.calls

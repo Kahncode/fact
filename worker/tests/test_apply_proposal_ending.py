@@ -6,7 +6,7 @@ from urllib.parse import quote, unquote
 
 import httpx
 import pytest
-from apply_proposal_env import EDITED, NumberingWriter, _registry
+from apply_proposal_env import EDITED, NumberingWriter, _checkouts
 from fact.core.gates import ProposedAnswer
 from fact.core.plan_closes import TaskClose
 from fact.core.plan_subjects import TaskAnswer
@@ -55,7 +55,7 @@ async def test_the_api_ends_the_sessions_task_once_the_tasks_are_written(  # noq
 
     spec = ApplyProposalInput(run_id="r1", project="acme", proposal=proposal, task_key=key, gate=gate)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         await activities.apply_proposal(spec)
 
     path = f"/api/v1/projects/acme/tasks/{quote(key, safe='')}/plan-ending"
@@ -106,7 +106,7 @@ async def _close(
 
     spec = ApplyProposalInput(run_id="r1", project="acme", proposal=CLOSED, task_key=SESSION, author="ada")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         return posted, await activities.apply_proposal(spec)
 
 

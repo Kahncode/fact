@@ -5,7 +5,7 @@ A project's tasks are its ready rows (an open issue labeled `fact:ready`, or a d
 waits, if it does: PAUSED (its project is paused, `projects.paused`), BUDGET (it spent the daily budget,
 `fact.api.budgets`), FACTORY (a factory problem refuses it: its `fact`
 range only allows newer versions), INCOMPATIBLE (its
-`fact` range excludes this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's
+`fact` range excludes this version, from its `.fact/project.yaml` or the newest worker generation's
 record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on` and `waits_on_hidden`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress and holds a failure-capped one

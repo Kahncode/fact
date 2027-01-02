@@ -10,13 +10,14 @@ from datetime import UTC, datetime, timedelta
 from fact.api.auth import pool_tokens
 from fact.core.github import BotIdentity, GitHubError, Installation, InstallationToken
 from fastapi import FastAPI
+from project_homes import HomesApp
 
 REPO = "Kahncode/fact"
 TOKEN = "ghs_" + "api_minted_31"
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-class FakeApp:
+class FakeApp(HomesApp):
     def __init__(self, ungranted: frozenset[str] = frozenset()) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
         self.fresh: list[bool] = []

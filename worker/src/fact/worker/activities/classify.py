@@ -8,7 +8,7 @@
 - `task_closed`: the task's source says the task was closed while the run went on.
 
 The globs come with the input, from the workflow code the run runs (its version's, never the run's branch), and the
-task source from the project's registered checkout, so a change cannot loosen the rules it is judged by. The changed
+task source from the checkout of the version this worker serves, so a change cannot loosen the rules it is judged by. The changed
 paths are each PR's files as GitHub lists them (a rename as its two paths), and an API file is read from GitHub at the
 PR's head and at its merge base with the base branch: this is the control zone, and nothing is read from the run's
 workspace, where the agent controls git itself (`docs/spec/security.md`, Security strategy).
@@ -29,12 +29,11 @@ from fact.core.config_files import ConfigError
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ProjectConfig, load_project_config
-from fact.core.settings import Settings, get_settings, project_path
+from fact.core.settings import Settings, get_settings
 from fact.core.tasks import source_for
 from fact.core.types import PRRef
 from fact.worker.github_errors import raise_for_github
 from fact.worker.pull_requests import PRFilesError, pr_files
-from fact.worker.registry import Registry, StaticRegistry
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -131,17 +130,14 @@ class ClassifyActivities:
         self,
         github: GitHubAccess | None,
         settings: Settings | None = None,
-        registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
     ) -> None:
         self._github = github
         self._settings = settings
-        self._registry = registry or StaticRegistry()
         self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
 
     async def _project(self, name: str) -> ProjectConfig:
-        ref = await self._registry.get(name)
-        path = (project_path(ref) if ref else None) or self._checkouts.get(name)
+        path = self._checkouts.get(name)
         if path is None:
             msg = f"project {name!r} has no checkout to read its repositories and task source from"
             raise _non_retryable(msg)

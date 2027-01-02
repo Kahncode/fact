@@ -17,6 +17,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
 from httpx import AsyncClient
 from issues_env import PROJECT, FakeApp, FakeIssues, write_issues_config
+from project_homes import declared_refs
 from scheduler_env import FakeTemporal
 
 HELD, READY, NEEDS_HUMAN = "gh:acme/app#14", "fact:ready", "fact:needs-human"
@@ -59,7 +60,7 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
 
 async def test_find_an_issue_and_build_its_run_input(app: FastAPI, settings: Settings) -> None:
     async with app.state.sessions() as session:
-        found = await find_task(settings, session, list(settings.projects), "gh:acme/app#12", None)
+        found = await find_task(settings, session, declared_refs(), "gh:acme/app#12", None)
     assert found.check.missing_deps == []
     assert found.check.task.type == "bug"
     spec = run_input(

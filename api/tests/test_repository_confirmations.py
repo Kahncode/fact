@@ -15,7 +15,7 @@ import httpx
 import pytest
 from fact.api.branch_checks import registering
 from fact.api.onboarding_activation import activate_waiting
-from fact.api.repository_confirmations import project_repositories
+from fact.api.repository_confirmations import project_repositories, waiting
 from fact.api.run_start import FoundTask, admitted_workspace
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import ProjectStatus
@@ -209,9 +209,9 @@ async def test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it(
 
 
 async def test_a_runs_workspace_holds_only_the_confirmed_repositories(app: FastAPI) -> None:
-    """Its config names three: the home, a confirmed one, and one recorded but waiting."""
+    """Its config names three: the home, a confirmed one, and one recorded but waiting, on a local factory too."""
     async with app.state.sessions() as session:
-        project = Project(name=NAME, home_repo=HOME, status=ProjectStatus.ACTIVE)
+        project = Project(name=NAME, home_repo=HOME, status=ProjectStatus.ACTIVE, internal=True)
         session.add(project)
         await session.flush()
         session.add(Repository(project_id=project.id, full_name=LIB, confirmed_at=project.created_at))
@@ -222,5 +222,7 @@ async def test_a_runs_workspace_holds_only_the_confirmed_repositories(app: FastA
         found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)
 
         workspace = await admitted_workspace(session, found)
+        left = [r.full_name for r in await waiting(session, project)]
 
     assert [r.full_name for r in workspace.config.repositories] == [HOME, LIB]
+    assert left == ["other/repo"]

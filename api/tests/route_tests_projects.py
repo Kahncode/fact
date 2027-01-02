@@ -8,9 +8,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_a_new_project_starts_no_run_and_its_page_gives_what_the_prompt_is_written_from",
         "test_projects.test_creating_a_project_whose_home_the_app_cannot_reach_registers_nothing",
     ],
-    ("/api/v1/projects/{project}", "GET"): [
-        "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
-    ],
+    ("/api/v1/projects/{project}", "GET"): ["test_projects.test_a_project_reads_its_settings_from_github"],
     ("/api/v1/projects/{project}", "DELETE"): [
         "test_project_delete.test_a_delete_removes_the_projects_rows_and_files_and_no_others",
         "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_and_an_open_run",

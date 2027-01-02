@@ -22,7 +22,7 @@ from scheduler_env import FakeTemporal
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     """No project: `start_next` reads nothing and starts nothing."""
     config = tmp_path / "fact.yaml"
-    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\nprojects: []\n", encoding="utf-8")
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()

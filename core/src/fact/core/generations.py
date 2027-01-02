@@ -124,7 +124,7 @@ def refused_incompatible(data_dir: Path, project: str) -> str:
     """
     Return why the newest generation's worker refused the project as incompatible; "" when it did not (or none ran).
 
-    The worker decides from the `.fact/project.yaml` at the SHA it loaded, which may differ from the API's checkout.
+    The worker decides from the `.fact/project.yaml` at the SHA it loaded, which may differ from the one the API reads.
     """
     latest = newest(generations_dir(data_dir))
     return "" if latest is None else latest.incompatible.get(project, "")

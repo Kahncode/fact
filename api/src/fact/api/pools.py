@@ -1,11 +1,11 @@
 """
 The runner pools as the scheduler sees them: each registered project, and the pools it declares.
 
-A pool belongs to one project: declared in its `.fact/project.yaml` (read from its checkout or its home on GitHub),
+A pool belongs to one project: declared in its `.fact/project.yaml` (read from its home on GitHub),
 whose runs use all of them, by priority (`fact.core.pool_choice`, `fact.core.pools`). Every pool is keyed
 `<project>/<pool>`, so no pool serves two projects. What each pool holds, against its cap, is `fact.api.pool_loads`.
 
-A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
+A project's config is read from GitHub, so it is kept for `HOME_TTL` seconds: the scheduler reads
 the members on every pass, and each event (hydrate, run end, sync) runs several. A project whose config cannot be read
 keeps the pools it last declared, its runs counted there and its tasks held; one never read declares none. A file that does not parse or validate is the project's to fix
 (`Member.config_error`, Project problems' Config refused); a read that failed for another reason (GitHub unreachable,
@@ -25,7 +25,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import ProjectConfig, incompatible, project_pools
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,9 +60,7 @@ class Member:
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
-    """Read the project's config: from its checkout each time, from its home at most once per `HOME_TTL`."""
-    if project_path(ref) is not None:
-        return await project_settings(settings, ref)
+    """Read the project's config from its home, at most once per `HOME_TTL`."""
     key, now = (ref.name, ref.home), time.monotonic()
     cached = _home_configs.get(key)
     if cached is not None and now - cached[0] < HOME_TTL:

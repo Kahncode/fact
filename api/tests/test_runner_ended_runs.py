@@ -14,18 +14,19 @@ from fact.core.enums import RunStatus
 from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import declare_home
 from task_repo import PROJECT_YAML, write
 
 ENDED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 URL = "/api/v1/runner/ended-runs"
 
 
-@pytest.fixture
-def more_projects(tmp_path: Path) -> str:
+@pytest.fixture(autouse=True)
+def _acme(tmp_path: Path) -> None:
     """Project `acme`, on a pool of its own."""
     acme = tmp_path / "acme"
     write(acme, {".fact/project.yaml": PROJECT_YAML})
-    return f"  - name: acme\n    home: acme/home\n    path: {acme.as_posix()}\n"
+    declare_home("acme", "acme/home", acme)
 
 
 async def _runner(app: FastAPI, pool: str) -> dict[str, str]:

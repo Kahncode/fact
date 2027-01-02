@@ -2,12 +2,10 @@
 Read a project's `.fact/project.yaml` from its home repository on GitHub, through the GitHub App.
 
 New project asks whether a repository's default branch has the file (`has_project_file`, through
-`GET /api/v1/github/repositories/{owner}/{name}/config`), to hide the template's options for one that has. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
-checkout (`project_settings`). Its workflow files, with those of the
-base it extends, are `fact.api.workflow_files`'s.
+`GET /api/v1/github/repositories/{owner}/{name}/config`), to hide the template's options for one that has.
+`GET /api/v1/projects/{project}` reads the project-wide settings the same way (`project_settings`). Its workflow files,
+with those of the base it extends, are `fact.api.workflow_files`'s.
 """
-
-import asyncio
 
 import httpx
 from fact.api.github_errors import reason_of
@@ -15,7 +13,7 @@ from fact.core.config_files import ConfigError
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig, parse_project_config
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 
 RAW = "application/vnd.github.raw+json"
@@ -31,7 +29,7 @@ class HomeAccessError(HomeError):
 
 
 class HomeConfigError(HomeError):
-    """The home (or the checkout) is read, but its `.fact/project.yaml` is missing or invalid: the project's to fix."""
+    """The home is read, but its `.fact/project.yaml` is missing or invalid: the project's to fix."""
 
 
 class HomeNoConfigError(HomeConfigError):
@@ -87,21 +85,5 @@ async def has_project_file(settings: Settings, home: str, app: GitHubApp | None 
 
 
 async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:
-    """Read the project-wide settings: from its local checkout when it has one, else its home's default branch."""
-    path = project_path(ref)
-    if path is None:
-        text = await _home_text(settings, ref.home, app)
-        return _parse_home(text, ref.home)
-    file = path / FACT_DIR / PROJECT_FILE
-    try:
-        text = await asyncio.to_thread(file.read_text, "utf-8")
-    except FileNotFoundError as exc:
-        msg = f"{file}: no such file"
-        raise HomeConfigError(msg) from exc
-    except OSError as exc:
-        msg = f"{file}: cannot read file: {exc}"
-        raise HomeError(msg) from exc
-    try:
-        return parse_project_config(text, str(file))
-    except ConfigError as exc:
-        raise HomeConfigError(str(exc)) from exc
+    """Read the project-wide settings from its home's default branch."""
+    return _parse_home(await _home_text(settings, ref.home, app), ref.home)

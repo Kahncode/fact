@@ -10,7 +10,7 @@ from fact.api.app import create_app
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.runner_settings import RunnerPool, RunnerSettings
-from fact.core.settings import CONFIG_VAR, ENV_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, ENV_VAR, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from starlette.datastructures import State
@@ -106,7 +106,7 @@ async def app(settings: Settings, migrated_db: Path, monkeypatch: pytest.MonkeyP
     async with application.router.lifespan_context(application):
         application.state.temporal = NoTemporal()
         async with application.state.sessions() as session, session.begin():  # the registry: project `fact`
-            session.add(Project(name="fact", home_repo="Kahncode/fact", path=REPO_ROOT.as_posix()))
+            session.add(Project(name="fact", home_repo="Kahncode/fact"))
         yield application
 
 

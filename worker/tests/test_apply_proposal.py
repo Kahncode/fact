@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from apply_proposal_env import EDITED, FakeWriter, NumberingWriter, _registry
+from apply_proposal_env import EDITED, FakeWriter, NumberingWriter, _checkouts
 from fact.core.github import github_client
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.core.proposal_writes import ApplyProposalInput
@@ -35,7 +35,7 @@ async def test_it_writes_the_proposal_and_hydrates_each_task_written(
         return httpx.Response(200, json={"runs": []})  # no task started
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         result = await activities.apply_proposal(SPEC)
 
     assert result.created == {"a": "gh:acme/widget#2"}
@@ -61,7 +61,7 @@ async def test_a_proposal_editing_a_task_a_run_started_meanwhile_writes_nothing(
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         with pytest.raises(ApplicationError) as err:
             await activities.apply_proposal(SPEC)
 
@@ -73,7 +73,7 @@ async def test_a_proposal_editing_a_task_a_run_started_meanwhile_writes_nothing(
 
 
 async def test_a_source_that_cannot_create_tasks_is_refused(tmp_path: Path) -> None:
-    activities = ApplyProposalActivities(Settings(), registry=_registry(tmp_path, "files"))
+    activities = ApplyProposalActivities(Settings(), checkouts=_checkouts(tmp_path, "files"))
     with pytest.raises(ApplicationError) as err:
         await activities.apply_proposal(SPEC)
     assert err.value.non_retryable
@@ -97,7 +97,7 @@ async def test_an_apply_tells_no_one_what_it_filed(tmp_path: Path, monkeypatch: 
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         await activities.apply_proposal(ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED))
 
     assert not [path for path in posted if path.endswith("/notifications")]  # whoever committed knows; `report` says it
@@ -141,7 +141,7 @@ async def test_a_secret_scrubbed_from_an_issue_it_files_notifies_the_project_onc
         run_id="r1", project="acme", proposal=Proposal(create=[ProposedTask(ref="a", title="A", body=GITHUB_TOKEN)])
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         await activities.apply_proposal(spec)
         await activities.apply_proposal(spec)  # a retried Apply: finds its issue, posts nothing, sends nothing
 

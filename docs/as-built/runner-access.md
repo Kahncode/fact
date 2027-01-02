@@ -114,7 +114,9 @@ Who wrote is what the API recorded itself: who started the run, or a `chat_write
 
 `workflows` comes with `contents: write` because GitHub refuses an App's push that touches `.github/workflows/` without it.
 
-Each named repository must be listed by the project's config and [confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the project's task repository, once confirmed. A project on a local checkout is not filtered.
+Each named repository must be listed by the project's config and
+[confirmed](projects.md#a-repository-is-confirmed-once), 403 otherwise. `control` and `merge` may also name the
+project's task repository, once confirmed.
 
 When a project's `.fact/project.yaml` is missing or invalid, its [built-in](builtin-workflows.md) runs get tokens for its home alone. The home is already registered, so it needs no config to trust. The project's other runs get 503, and so does any run when GitHub cannot be read: the runner tries again.
 

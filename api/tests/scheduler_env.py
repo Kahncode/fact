@@ -17,6 +17,7 @@ from fact.core.types import RunResult
 from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import declare_home
 from pydantic import BaseModel
 from routing_env import FakeRoute, pin_of
 from starlette.datastructures import State
@@ -62,7 +63,7 @@ def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int | None = 3, be
     """
     `acme` (its issues: #4, #5, #6 ready, #7 waiting on #6); `broken` (an invalid config) is skipped.
 
-    `remote` has no checkout and GitHub serves no home: it offers nothing. `acme` runs on its own pool `acme/local`,
+    GitHub serves nothing of `remote`'s home: it offers nothing. `acme` runs on its own pool `acme/local`,
     whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), `beta` on its own `beta/local`,
     capped the same: the two never share slots.
     """
@@ -72,14 +73,12 @@ def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int | None = 3, be
         if project is not None:
             own_pool(project, pool_cap)
     config = tmp_path / "fact.yaml"
-    listed = f"  - name: {BETA}\n    home: acme/beta\n    path: {beta.as_posix()}\n" if beta else ""
-    config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
-        f"  - name: remote\n    home: acme/remote\n  - name: broken\n    home: acme/b\n    path: {broken.as_posix()}\n"
-        + listed,
-        encoding="utf-8",
-    )
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
+    declare_home(PROJECT, "acme/home", checkout)
+    declare_home("remote", "acme/remote")
+    declare_home("broken", "acme/b", broken)
+    if beta is not None:
+        declare_home(BETA, "acme/beta", beta)
     return config
 
 

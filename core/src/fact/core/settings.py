@@ -29,7 +29,6 @@ from fact.core.settings_sections import (
     GitHubRunnersSettings,
     InteractiveSettings,
     PostHogSettings,
-    ProjectRef,
     SentrySettings,
     SupabaseSettings,
     TaskSyncSettings,
@@ -97,14 +96,6 @@ def reads_runner_home() -> bool:
 def _default_data_dir() -> Path:
     """`~/.fact` from a checkout; installed, the runner home, which holds the versions too."""
     return Path("~/.fact") if runs_from_checkout() else runner_home()
-
-
-def project_path(ref: ProjectRef) -> Path | None:
-    """Return the checkout path of a project; a relative path is relative to the folder of fact.yaml."""
-    if ref.path is None:
-        return None
-    path = ref.path.expanduser()
-    return path if path.is_absolute() else (config_file().resolve().parent / path).resolve()
 
 
 def _dotenv_path() -> Path:
@@ -191,7 +182,6 @@ class Settings(BaseSettings):
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     sentry: SentrySettings = Field(default_factory=SentrySettings)
     posthog: PostHogSettings = Field(default_factory=PostHogSettings)
-    projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
 
     @field_validator("log_level", mode="before")
     @classmethod

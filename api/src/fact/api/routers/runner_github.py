@@ -133,7 +133,7 @@ async def _project_repositories(
         names.add(config.task_source.repo.lower())
     # only what the API admitted: a version the runner refused grants nothing, whatever its home lists
     known = await confirmed_names(session, ref)
-    return names if known is None else names & known
+    return names & known
 
 
 def refuse_dry(request: Request, run: Run, access: Access) -> None:

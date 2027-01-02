@@ -26,6 +26,7 @@ from analytics_stub import StubPostHog
 from fact.api import analytics
 from fact.core.github import app as github_app
 from mirror_github import FakeApp, MirrorGitHub
+from project_homes import HomesApp, declare_home, forget_homes, register_homes
 from task_repo import copy_checkout, make_checkout
 
 DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
@@ -41,6 +42,15 @@ def _forget_configs() -> Iterator[None]:
     forget_configs()
     forget_workflows()
     MAINTAINERS.clear()
+
+
+@pytest.fixture(autouse=True)
+def _homes(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Start from no declared project, GitHub serving the homes the test declares (`project_homes`)."""
+    forget_homes()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: HomesApp())
+    yield
+    forget_homes()
 
 
 @pytest.fixture(scope="session")
@@ -77,28 +87,16 @@ def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
-def more_projects() -> str:
-    """More of the test settings' `projects` entries, YAML (a module overrides it): none by default."""
-    return ""
-
-
-@pytest.fixture
 def settings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     migrated_postgres: str | None,
     sqlite_template: Path,
-    more_projects: str,
 ) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
-    config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        "projects:\n"
-        "  - name: fact\n    home: Kahncode/fact\n"
-        f"    path: {REPO_ROOT.as_posix()}\n"
-        "  - name: remote\n    home: Kahncode/remote\n" + more_projects,
-        encoding="utf-8",
-    )
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
+    declare_home("fact", "Kahncode/fact", REPO_ROOT)
+    declare_home("remote", "Kahncode/remote")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     monkeypatch.setenv(ENV_VAR, AppEnv.TEST.value)  # its logging: tracebacks cheap enough for a workflow
     reset_settings()
@@ -139,6 +137,7 @@ async def app(settings: Settings, sqlite_template: Path, monkeypatch: pytest.Mon
     # No built UI, as in CI: a checkout's own `web/dist` would answer `index.html` where a test expects a 404.
     application = create_app(settings, ui_dist=settings.data_dir / "no-ui")
     async with application.router.lifespan_context(application):
+        await register_homes(settings, application.state.sessions)
         # A run ending starts the next task in the background: it must not reach a real Temporal.
         application.state.temporal = NoTemporal()
         yield application

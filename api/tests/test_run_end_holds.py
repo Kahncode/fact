@@ -27,7 +27,6 @@ from fact.sdk import Workflow, workflow
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.task_status import TaskStatusActivities
-from fact.worker.registry import StaticRegistry
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
@@ -105,7 +104,7 @@ def refused_labels(acme_github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch) -
 def reports(client: AsyncClient, acme_app: FakeApp, checkout: Path) -> TaskStatusActivities:
     """Build it as a runner does: the project is the checkout of the version it serves, never read from the API."""
     github: Any = acme_app
-    return TaskStatusActivities(None, client, StaticRegistry(), {PROJECT: checkout}, github=github)
+    return TaskStatusActivities(None, client, {PROJECT: checkout}, github=github)
 
 
 async def _end(

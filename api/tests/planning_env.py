@@ -24,6 +24,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
+from project_homes import home_contents, register_homes
 from routing_env import FakeRoute
 from run_start_env import Connection, write_config
 from task_repo import NEXT, PROJECT, PROJECT_YAML, TASK_REPO, write
@@ -120,6 +121,8 @@ class FakeGitHub:
         return github_client(token, api_url="https://api.github.test", transport=httpx.MockTransport(self._answer))
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
+        if (served := home_contents(request)) is not None:
+            return served
         if request.method == self.timing_out:
             msg = ""
             raise httpx.ReadTimeout(msg, request=request)
@@ -154,6 +157,7 @@ async def planning_app(settings: Settings, temporal: FakeTemporal) -> AsyncItera
     """Run the API with `temporal` as its Temporal client."""
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        await register_homes(settings, application.state.sessions)
         application.state.temporal = Connection(temporal)
         yield application
 

@@ -16,6 +16,7 @@ from fact.core.types import StageSettings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
+from project_homes import register_homes
 from routing_env import BUILD_ID, route_raises
 from run_start_env import Connection, FailingClient, start, write_config
 from sqlalchemy import select
@@ -37,6 +38,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        await register_homes(settings, application.state.sessions)
         application.state.temporal = Connection(None)
         yield application
 

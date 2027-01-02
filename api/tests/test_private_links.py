@@ -24,6 +24,7 @@ from linked_github import LinkedGitHub
 from mirror_github import REPO, FakeApp
 from mirror_rows import ask_comparison, changed_since
 from pass_env import id_of, sync_pass
+from project_homes import declare_home, declared_refs
 from task_repo import write
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
@@ -42,8 +43,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LinkedGitHub:
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config, home = write_issues_config(tmp_path), tmp_path / "lib"
     write(home, {".fact/project.yaml": PROJECT_YAML.replace("name: issues", "name: lib").replace("acme/app", LIB)})
-    with config.open("a", encoding="utf-8") as file:
-        file.write(f"  - name: lib\n    home: {LIB}\n    path: {home.as_posix()}\n")
+    declare_home("lib", LIB, home)
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()
@@ -66,7 +66,7 @@ async def _seen(app: FastAPI) -> tuple[ReadyTask, TaskCheck]:
     settings: Settings = app.state.settings
     async with app.state.sessions() as session:
         ready = await ready_tasks(settings, session)
-        found = await find_task(settings, session, list(settings.projects), TASK, "issues")
+        found = await find_task(settings, session, declared_refs(), TASK, "issues")
     return next(t for t in ready.tasks if t.task_key == TASK), found.check
 
 

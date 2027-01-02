@@ -1,9 +1,8 @@
 """
 `report_status`: tell the task's source about a run event (labels, comments, PR links, closing).
 
-The source is the one the project's `.fact/project.yaml` names, read from the project's local checkout (its path in the
-project registry, `fact.worker.registry`), else from the checkout of the version this worker serves (`checkouts`).
-Reporting is bookkeeping: a project with neither, or whose source cannot be written yet, is skipped with a log line.
+The source is the one the project's `.fact/project.yaml` names, read from the checkout of the version this worker
+serves (`checkouts`). Reporting is bookkeeping: a project without one, or whose source cannot be written yet, is skipped with a log line.
 
 An internal task (`fact:<project>/<name>`: a scheduled task, or one fact created) has no tracker: its source is its row
 in the task mirror, so its labels and its closing are written through the API (`POST /api/v1/tasks/{key}/labels` and
@@ -35,12 +34,11 @@ from fact.core.config_files import ConfigError
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import load_project_config
-from fact.core.settings import Settings, get_settings, project_path
+from fact.core.settings import Settings, get_settings
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskSource, is_internal, is_issue, source_for
 from fact.core.tasks.events import report
 from fact.worker.factory_api import accepted
 from fact.worker.github_errors import permanent
-from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
 from fact.worker.scrubbed_posts import notify_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -82,7 +80,6 @@ class TaskStatusActivities:
         self,
         settings: Settings | None = None,
         http_client: httpx.AsyncClient | None = None,
-        registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
         *,
         github: GitHubAccess | None = None,
@@ -92,10 +89,6 @@ class TaskStatusActivities:
         self._settings = settings
         self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
         self._http = http_client  # None: no write-through (tests without an API)
-        if registry is None:  # the API's, once there is one; else no project is known
-            api_url = (settings or get_settings()).api_url
-            registry = ApiRegistry(http_client, api_url) if http_client is not None else StaticRegistry()
-        self._registry = registry
 
     async def _hydrate(self, key: str) -> None:
         """Ask the API to re-read the task into the mirror; best effort."""
@@ -118,9 +111,7 @@ class TaskStatusActivities:
 
     async def _project_source(self, project: str) -> TaskSource | None:
         """Return the task source the project's `.fact/project.yaml` names; None when it cannot be written from here."""
-        settings = self._settings or get_settings()
-        ref = await self._registry.get(project)
-        path = (project_path(ref) if ref else None) or self._checkouts.get(project)
+        path = self._checkouts.get(project)
         if path is None:
             return None
         try:
@@ -128,7 +119,7 @@ class TaskStatusActivities:
         except ConfigError as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
         try:
-            return source_for(config, settings, app=self._github)
+            return source_for(config, self._settings or get_settings(), app=self._github)
         except GitHubAppConfigError as exc:  # reporting is bookkeeping: skip it rather than retry forever
             log.warning("task_source_unavailable", project=project, error=str(exc))
             return None

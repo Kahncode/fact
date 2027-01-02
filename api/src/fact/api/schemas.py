@@ -43,7 +43,6 @@ class ProjectOut(BaseModel):
     id: int
     name: str
     home_repo: str
-    path: str | None = None  # its local checkout, absolute; None without one
     repositories: list[RepositoryOut]
     # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the foreman skip it) or `active`
     status: Literal["onboarding", "active"] = "active"

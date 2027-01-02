@@ -134,7 +134,7 @@ class ClassifySignalsInput(_Input):
     """The change set to classify: the files of each of its PRs, as GitHub lists them."""
 
     run_id: str
-    project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the task source
+    project: str  # the project whose `.fact/project.yaml` holds the task source
     task_key: str
     prs: list[PRRef]
     # the `ChangeSet` step's `classify` globs (`fact.core.classification.ClassifyRules`)

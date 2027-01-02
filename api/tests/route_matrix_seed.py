@@ -18,8 +18,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NoReturn
 from urllib.parse import quote
 
+from fact.api import organizations
 from fact.api.app import create_app
 from fact.api.auth import api_tokens, pool_tokens
 from fact.api.auth.session import Identity
@@ -33,6 +35,7 @@ from fact.core.pools import pool_key
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
+from project_homes import HomesApp, declare_home
 from pydantic import SecretStr
 from sqlalchemy import select
 from task_repo import write
@@ -148,17 +151,13 @@ class _Client:
         return _accepted
 
 
-async def _unreachable(*_args: object, **_kwargs: object) -> None:
-    msg = "GitHub is out of reach in the route matrix"
-    raise GitHubError(msg, 503)
+class UnreachableGitHub(HomesApp):
+    """A GitHub App every call of which but a home's reads fails as GitHub does: never with a 500's traceback."""
 
-
-class UnreachableGitHub:
-    """A GitHub App every call of which fails as GitHub does: a route answers it, never with a 500's traceback."""
-
-    def __getattr__(self, _name: str) -> object:
-        """Return any method of the App: each fails."""
-        return _unreachable
+    @staticmethod
+    def refuse() -> NoReturn:
+        msg = "GitHub is out of reach in the route matrix"
+        raise GitHubError(msg, 503)
 
 
 class FakeTemporal:
@@ -184,17 +183,19 @@ async def seeded_app(settings: Settings, homes: Path) -> AsyncIterator[Seeded]:
         now = datetime.now(UTC)
         for name, (visibility, internal) in PROJECTS.items():
             write(homes / name, {".fact/project.yaml": PROJECT_YAML.format(name=name)})
-            seeded.owned[name] = await _seed_project(app, name, visibility, internal=internal, home=homes / name)
+            declare_home(name, f"o/{name}", homes / name)
+            seeded.owned[name] = await _seed_project(app, name, visibility, internal=internal)
             app.state.artifacts.put_bytes(seeded.owned[name]["artifact_key"], f"{name} log line\n".encode())
         await _seed_shared(seeded, now)
         await _seed_people(seeded, now)
         yield seeded
 
 
-async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: bool, home: Path) -> dict[str, str]:
+async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: bool) -> dict[str, str]:
     now, run_id = datetime.now(UTC), f"r-{name}"
     async with app.state.sessions() as session, session.begin():
-        row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, internal=internal, path=str(home))
+        row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, internal=internal)
+        row.organization = await organizations.ensure(session)
         session.add(row)
         await session.flush()
         session.add(

@@ -38,7 +38,7 @@ A cron that can never fire, such as `0 6 31 2 *`, passes the check: only its syn
 
 ### Reading the files
 
-A project's schedule folder is read from its checkout, else from its home's default branch on GitHub, at three moments:
+A project's schedule folder is read from its home's default branch on GitHub, at three moments:
 
 1. Each sync pass reads its project's folder, once the project is active: the safety net for a lost delivery or a failed read. A quiet project's is read as it is caught up.
 2. A project going live reads its own at once, whatever its task tracker: from New project, from a push, or from the foreman's pass (`api/src/fact/api/onboarding_activation.py`).
@@ -56,7 +56,7 @@ Each file becomes one row. The file gives every field but the labels and `due_si
 | has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`, `results-<subject>.<name>.<n>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
 | has the name of a task fact created | is not made (`task_sync_schedule_name_taken`) until the file is renamed, since the created task's body is in no file |
 
-A folder that cannot be read changes nothing. Nor does a home without a checkout while the App is not configured or its rate budget is low.
+A folder that cannot be read changes nothing. Nor does a home while the App is not configured or its rate budget is low.
 
 ### Firing
 

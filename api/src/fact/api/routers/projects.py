@@ -55,7 +55,7 @@ from fact.core.enums import ProjectStatus, ProjectVisibility
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pools
-from fact.core.settings import Settings, project_path
+from fact.core.settings import Settings
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -91,12 +91,10 @@ async def projects_out(
 
 
 def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Viewer, settings: Settings) -> ProjectOut:
-    path = project_path(ref_of(project))
     return ProjectOut(
         id=project.id,
         name=project.name,
         home_repo=project.home_repo,
-        path=path.as_posix() if path else None,
         repositories=repos,
         status=ProjectStatus(project.status).value,
         paused=project.paused,

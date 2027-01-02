@@ -11,6 +11,7 @@ from fact.api.project_schedules import read_schedules
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.core.enums import NotificationType
+from fact.core.github import app as github_app
 from fact.core.models import Notification, Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import ProjectRef
@@ -41,7 +42,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 async def _row(app: FastAPI) -> MirroredTask | None:
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60))
     async with app.state.sessions() as session:
         return await store.find(session, KEY)
 
@@ -189,7 +190,7 @@ class HomeSchedules(MirrorGitHub):
 REMOTE = ProjectRef(name="remote", home="acme/remote")
 
 
-async def test_a_project_without_a_checkout_reads_its_home() -> None:
+async def test_a_project_reads_its_schedules_from_its_home() -> None:
     github = HomeSchedules()
     github.files = {"a.yaml": SCHEDULE, "notes.md": "not a schedule"}
 
