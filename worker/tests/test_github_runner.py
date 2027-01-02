@@ -12,6 +12,7 @@ from datetime import timedelta
 import httpx
 import pytest
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
+from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.worker.activities.github_runner import DISPATCHED, ApiGitHubJobs, GitHubRunnerActivities
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
@@ -33,6 +34,7 @@ class FakeGitHub:
         self.dispatches: list[dict] = []
         self.cancelled: list[int] = []
         self.completed = False
+        self.dispatch_status = 204  # what a dispatch answers; GitHub took it either way
         self.credentials: set[str | None] = set()
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -47,7 +49,7 @@ class FakeGitHub:
             return httpx.Response(200, json={"actions_run_id": next((n for n in listed if n > after), None)})
         if action == "dispatch":
             self.dispatches.append(body)
-            return httpx.Response(204)
+            return httpx.Response(self.dispatch_status)
         assert action == "cancel"
         self.cancelled.append(body["actions_run_id"])
         return httpx.Response(200, json={"cancelled": not self.completed})
@@ -119,6 +121,24 @@ async def test_a_dispatch_not_yet_listed_is_never_dispatched_again_on_retry(*, l
         assert gave_up.value.non_retryable
     assert len(github.dispatches) == 1
     assert DISPATCHED in beats[-1]
+
+
+async def test_a_dispatch_answered_500_is_sent_once_and_the_next_attempt_looks_for_its_job() -> None:
+    github = FakeGitHub()
+    github.dispatch_status = 500  # its outcome is unknown: the API's answer, which the client does not send again
+    http = httpx.AsyncClient(transport=AsyncRetryTransport(WORKER_POLICY, httpx.MockTransport(github.handle)))
+    jobs = ApiGitHubJobs("http://api", http)
+    activities = GitHubRunnerActivities(jobs, HOME_SHA, _factory_sha, interval=timedelta(0))
+    with pytest.raises(httpx.HTTPStatusError):
+        await ActivityEnvironment().run(activities.dispatch_github_runner, SPEC)
+    assert len(github.dispatches) == 1
+    github.lag = 2  # listed a moment late: the retry waits for it rather than dispatch again
+    retry = ActivityEnvironment()
+    retry.info = dataclasses.replace(retry.info, attempt=2)
+
+    found = await retry.run(activities.dispatch_github_runner, SPEC)
+
+    assert (found, len(github.dispatches)) == (FIRST_RUN, 1)
 
 
 @pytest.mark.parametrize("completed", [False, True])

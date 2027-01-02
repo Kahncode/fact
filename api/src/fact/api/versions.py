@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from enum import StrEnum
 
+from fact.api.github_errors import reason_of
 from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
@@ -184,7 +185,7 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
     try:
         states = await drainage([v for g in found for v in g.versions()])
     except (RPCError, RuntimeError, OSError, TimeoutError) as exc:
-        states, temporal_error = None, f"cannot ask Temporal: {exc or type(exc).__name__}"
+        states, temporal_error = None, f"cannot ask Temporal: {reason_of(exc)}"
     out: list[GenerationOut] = []
     for generation in reversed(found):
         projects = []

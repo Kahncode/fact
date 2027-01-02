@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -234,4 +235,33 @@ test("a reached daily budget is a warning, and an admin's Lift for today lifts i
   await waitFor(() => {
     expect(lifted).toEqual(["acme"]);
   });
+});
+
+test.each([
+  { problem: PAUSED, button: "Resume", path: "resume", says: "Could not resume: acme is removed" },
+  {
+    problem: projectProblem({
+      case: "budget_reached",
+      severity: "warning",
+      title: "Daily budget reached",
+      reason: "",
+      detail: "",
+    }),
+    button: "Lift for today",
+    path: "budget/lift",
+    says: "Could not lift it: acme is removed",
+  },
+] as const)("a refused $button says why beside it", async ({ problem, button, path, says }) => {
+  serve([problem]);
+  server.use(
+    http.untyped.post(`/api/v1/projects/:project/${path}`, () =>
+      HttpResponse.json({ detail: "acme is removed" }, { status: 409 }),
+    ),
+  );
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  fireEvent.click(within(banner).getByRole("button", { name: button }));
+
+  expect(await within(banner).findByRole("alert")).toHaveTextContent(says);
 });

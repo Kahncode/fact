@@ -49,9 +49,10 @@ from fact.api.benchmark_tasks import (
 )
 from fact.api.comparison_reads import using
 from fact.api.deps import get_session
+from fact.api.github_errors import github_or_502
 from fact.api.lookups import project_or_404
 from fact.api.scheduler import start_ready
-from fact.core.github import GitHubAppConfigError, GitHubError
+from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.settings import Settings
@@ -59,6 +60,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
+BASES_FAILED = "cannot read the task's base commits"
 RECENT_POINTS = 12  # of each task of the list: its latest, and the line of each measure
 
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -83,9 +85,10 @@ async def _copy(request: Request, session: AsyncSession, project: Project, body:
         )
     try:
         app = github_app.shared_app(settings)
-        copy = await copy_task(settings, session, project, config=config, key=body.task_key, app=app)
-    except (GitHubAppConfigError, GitHubError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read the task's base commits: {exc}") from exc
+        with github_or_502(BASES_FAILED):
+            copy = await copy_task(settings, session, project, config=config, key=body.task_key, app=app)
+    except GitHubAppConfigError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{BASES_FAILED}: {exc}") from exc
     bases = {**copy.base_sha, **body.base_sha}
     return replace(copy, base_sha=check_bases(config, bases))
 

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from fact.api.github_errors import reason_of
 from fact.api.project_home import RAW, HomeError
 from fact.core.config_files import ConfigError, parse_config
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
@@ -85,7 +86,7 @@ async def read_schedules(ref: ProjectRef, app: GitHubApp | None) -> list[Schedul
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeError(msg) from exc
     except (GitHubError, httpx.HTTPError, OSError) as exc:
-        msg = f"cannot read the schedule files of {path or ref.home}: {exc}"
+        msg = f"cannot read the schedule files of {path or ref.home}: {reason_of(exc)}"
         raise HomeError(msg) from exc
 
 
@@ -110,5 +111,5 @@ async def read_prompt(ref: ProjectRef, app: GitHubApp | None, name: str) -> str:
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeError(msg) from exc
     except (GitHubError, httpx.HTTPError, OSError) as exc:
-        msg = f"cannot read {rel} of {path or ref.home}: {exc}"
+        msg = f"cannot read {rel} of {path or ref.home}: {reason_of(exc)}"
         raise HomeError(msg) from exc

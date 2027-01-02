@@ -108,7 +108,10 @@ export function BannerLine({
         >
           {actions}
           {second && (
-            <span ref={secondAction} className={cn("flex", !whole && "max-sm:hidden")}>
+            <span
+              ref={secondAction}
+              className={cn("flex items-center gap-2", !whole && "max-sm:hidden")}
+            >
               {second}
             </span>
           )}

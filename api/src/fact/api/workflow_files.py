@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
+from fact.api.github_errors import reason_of
 from fact.api.project_home import RAW, HomeConfigError, HomeError, project_settings
 from fact.api.workflow_steps import SOURCE_SUFFIX
 from fact.core.config_files import ConfigError, parse_config
@@ -164,7 +165,7 @@ async def workflow_files(settings: Settings, ref: ProjectRef, config: ProjectCon
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeError(msg) from exc
     except (GitHubError, httpx.HTTPError, OSError) as exc:
-        msg = f"cannot read the workflow files of {where}: {exc}"
+        msg = f"cannot read the workflow files of {where}: {reason_of(exc)}"
         raise HomeError(msg) from exc
     texts = {**given, **own}  # a project file replaces the base's of the same name whole
     return WorkflowFiles(

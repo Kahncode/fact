@@ -12,6 +12,7 @@
 .fx-pline > .fx-icon { flex-shrink: 0; }
 .fx-pline > .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-pline > .acts { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; }
+.fx-pline .fx-action-error { max-width: 320px; } .mk-phone .fx-pline .fx-action-error { max-width: 160px; }
 .fx-pline.whole { align-items: flex-start; } .fx-pline.whole > .t { padding: 6px 0; white-space: normal; overflow-wrap: anywhere; } .fx-pline.whole > .fx-icon { margin-top: 8px; }
 .fx-pline [aria-expanded="true"] > .fx-icon { transform: rotate(180deg); }
 .mk-phone .fx-callout.fx-problems { padding: 0 16px; }

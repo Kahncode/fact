@@ -9,10 +9,11 @@ import asyncio
 
 from fact.api.draft_branches import delete_branches, open_prs
 from fact.api.events import ChangeType, changed
+from fact.api.github_errors import github_or_502
 from fact.api.notification_resolve import draft_resolved
 from fact.api.temporal import rpc_error, run_client
 from fact.core.enums import OPEN_RUN_STATUSES, OutputType
-from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
+from fact.core.github import GitHubApp, GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -30,6 +31,7 @@ from temporalio.service import RPCError
 log = get_logger(__name__)
 
 STOP_WAIT = 120.0  # seconds a Discard waits for the cancelled run to end (its checkpoint push to settle)
+CLEANUP_FAILED = "cannot clean up the work branch on GitHub"
 
 
 class DraftDiscarded(BaseModel):
@@ -55,16 +57,10 @@ def _app(request: Request) -> GitHubApp:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"The GitHub App is not configured: {exc}") from exc
 
 
-def _github_failed(exc: GitHubError) -> HTTPException:
-    return HTTPException(status.HTTP_502_BAD_GATEWAY, f"GitHub refused the work branch's cleanup: {exc}")
-
-
 async def _refuse_open_pr(app: GitHubApp, repos: list[str], branch: str) -> None:
     """Refuse (409) while `branch` has an open PR in one of `repos`."""
-    try:
+    with github_or_502(CLEANUP_FAILED):
         found = await open_prs(app, repos, branch)
-    except GitHubError as exc:
-        raise _github_failed(exc) from exc
     if found:
         detail = (
             f"The work branch {branch} has an open PR ({', '.join(found)}): the plan is being committed, or close it"
@@ -107,10 +103,8 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     cancelled = run.status in OPEN_RUN_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it
         await cancel_run(request.app.state, session, run, state)
-    try:
+    with github_or_502(CLEANUP_FAILED):
         deleted = await delete_branches(app, repos, branch)
-    except GitHubError as exc:
-        raise _github_failed(exc) from exc
     await mark_proposal(session, run.id, state)
     changed(session, ChangeType.RUN, [run.id], run.project_id)  # its chat is settled: the open lists and counts drop it
     await draft_resolved(session, key)

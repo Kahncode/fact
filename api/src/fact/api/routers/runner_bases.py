@@ -16,6 +16,7 @@ from typing import Annotated
 from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
+from fact.api.github_errors import github_or_502
 from fact.api.lookups import ref_or_404
 from fact.api.routers.runner_projects import own_project
 from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError
@@ -67,19 +68,19 @@ async def base_token(project: str, body: BaseTokenIn, request: Request, session:
         app = github_app.shared_app(request.app.state.settings)
     except GitHubAppConfigError as exc:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, str(exc)) from exc
-    try:
-        home, base = await app.installation(ref.home), await app.installation(body.repository)
-    except GitHubNotFoundError as exc:
-        raise _refused(ref.home, body.repository) from exc
-    except GitHubError as exc:
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"cannot read the App's installations: {exc}") from exc
+    with github_or_502("cannot read the App's installations"):
+        try:
+            home, base = await app.installation(ref.home), await app.installation(body.repository)
+        except GitHubNotFoundError as exc:
+            raise _refused(ref.home, body.repository) from exc
     if base.id != home.id:
         log.warning("base_token_refused", project=project, base=body.repository, account=base.account)
         raise _refused(ref.home, body.repository)
-    try:
-        token = await app.repositories_token([body.repository], PERMISSIONS["read"])
-    except GitHubError as exc:
-        if exc.status_code in REFUSED and not exc.rate_limited:  # out of its reach by now, or the App suspended
-            raise _refused(ref.home, body.repository) from exc
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the token: {exc}") from exc
+    with github_or_502("cannot mint the token"):
+        try:
+            token = await app.repositories_token([body.repository], PERMISSIONS["read"])
+        except GitHubError as exc:
+            if exc.status_code in REFUSED and not exc.rate_limited:  # out of its reach by now, or the App suspended
+                raise _refused(ref.home, body.repository) from exc
+            raise
     return BaseTokenOut(token=token.token, expires_at=token.expires_at, repository=body.repository)

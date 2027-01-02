@@ -97,6 +97,17 @@ async def test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_
     assert (await task_row(app, stopped["key"]))[:2] == ("open", None)
 
 
+@pytest.mark.parametrize("method", ["GET", "DELETE"])  # reading the open PRs, deleting the work branch
+async def test_discard_says_why_when_github_times_out(client: AsyncClient, github: FakeGitHub, method: str) -> None:
+    draft = await new_task(client)
+    github.timing_out = method
+
+    refused = await discard(client, draft["key"])
+
+    assert refused.status_code == HTTPStatus.BAD_GATEWAY, refused.text
+    assert refused.json()["detail"] == "cannot clean up the work branch on GitHub: ReadTimeout"
+
+
 async def test_discard_deletes_the_work_branch_only_once_the_cancelled_run_has_ended(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, github: FakeGitHub
 ) -> None:

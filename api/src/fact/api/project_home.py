@@ -10,6 +10,7 @@ base it extends, are `fact.api.workflow_files`'s.
 import asyncio
 
 import httpx
+from fact.api.github_errors import reason_of
 from fact.core.config_files import ConfigError
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
@@ -59,7 +60,7 @@ async def _home_text(settings: Settings, home: str, app: GitHubApp | None) -> st
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeAccessError(msg) from exc
     except (GitHubError, httpx.HTTPError) as exc:
-        msg = f"cannot read {PROJECT_YAML} of {home}: {exc}"
+        msg = f"cannot read {PROJECT_YAML} of {home}: {reason_of(exc)}"
         raise HomeAccessError(msg) from exc
 
 

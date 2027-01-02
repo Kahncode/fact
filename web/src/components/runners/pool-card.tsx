@@ -127,18 +127,26 @@ function PauseButton({
     );
   }
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      writes
-      pending={resume.isPending}
-      onClick={() => {
-        resume.mutate();
-      }}
-    >
-      <Icon name="start" />
-      Resume
-    </Button>
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        writes
+        pending={resume.isPending}
+        onClick={() => {
+          resume.mutate();
+        }}
+      >
+        <Icon name="start" />
+        Resume
+      </Button>
+      {/* on a row of its own under the card's top row, whatever follows the button there */}
+      <ActionError
+        error={resume.error}
+        what="resume it"
+        className="order-last basis-full sm:text-right"
+      />
+    </>
   );
 }
 

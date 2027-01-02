@@ -18,14 +18,17 @@ Each takes only the run's project's runner workflows (`.github/workflows/<file>`
 `fact.api.github_jobs.runner_workflows`; 422 for another) in a confirmed repository (403 for another) of the run's project, for the caller's own run
 (`runner(run=True)`: a run token for its run alone, a pool token for its pool's runs); find and cancel also within
 `run_tokens.ENDED_GRACE` after the run ended, for its end. 503 while the API has no GitHub App, 502 when GitHub fails.
+A dispatch GitHub did not answer, or answered with a server error, is a 500: its outcome is unknown.
 """
 
 from http import HTTPStatus
 from typing import Annotated
 
+import httpx
 from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
+from fact.api.github_errors import github_or_502, reason_of
 from fact.api.github_jobs import WORKFLOWS_DIR, DispatchConflictError, record_dispatch, runner_workflows
 from fact.api.lookups import run_or_404
 from fact.api.pools import run_pools
@@ -33,7 +36,7 @@ from fact.api.routers.runner_github import _app, _run_repositories
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubError
 from fact.core.github.actions import cancel_run, dispatch_inputs, dispatch_workflow, find_run
-from fact.core.logging import get_logger
+from fact.core.logging import bind_run, get_logger
 from fact.core.models import Run
 from fact.core.runner_models import GitHubDispatch
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -99,13 +102,10 @@ async def find_github_job(run_id: str, body: GitHubJobFindIn, request: Request, 
     """Return the Actions run the run's job was dispatched as, recorded once found; null while there is none."""
     await _job(request, session, run_id, body)
     app = _app(request)
-    try:
+    with bind_run(run_id), github_or_502("cannot find the job on GitHub"):
         token = await app.installation_token(body.repository)
         async with app.api_client(token.token) as client:
             found = await find_run(client, body.repository, body.workflow, run_id, body.after)
-    except GitHubError as exc:
-        log.warning("github_job_find_failed", run_id=run_id, error=str(exc))
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused: {exc}") from exc
     if found is not None:
         try:
             await record_dispatch(session, run_id, body.repository, found)
@@ -127,13 +127,20 @@ async def dispatch_github_job(run_id: str, body: GitHubJobDispatchIn, request: R
         raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: no job is dispatched for it")
     app = _app(request)
     inputs = dispatch_inputs(run_id, body.factory_sha, body.home_sha)
-    try:
+    with bind_run(run_id), github_or_502("cannot dispatch the job"):
         token = await app.installation_token(body.repository)
+    try:
         async with app.api_client(token.token) as client:
             await dispatch_workflow(client, body.repository, body.workflow, body.ref, inputs)
-    except GitHubError as exc:
-        log.warning("github_job_dispatch_failed", run_id=run_id, error=str(exc))
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the dispatch: {exc}") from exc
+    except (GitHubError, httpx.HTTPError) as exc:
+        log.warning("github_job_dispatch_failed", run_id=run_id, error=reason_of(exc))
+        # No answer, or a server error: GitHub may have taken the dispatch. The worker's client sends a 502 again
+        # (`fact.core.http_retry`), which could start a second job; a 500 it does not, and the activity's next attempt
+        # looks for the job before it dispatches.
+        if isinstance(exc, httpx.HTTPError) or (exc.status_code or 0) >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            detail = f"GitHub may or may not have taken the dispatch: {reason_of(exc)}"
+            raise HTTPException(HTTPStatus.INTERNAL_SERVER_ERROR, detail) from exc
+        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the dispatch: {reason_of(exc)}") from exc
     log.info("github_job_dispatched", run_id=run_id, repository=body.repository, workflow=body.workflow)
 
 
@@ -149,11 +156,8 @@ async def cancel_github_job(
     if recorded is None or recorded.run_id != run_id or recorded.repository.lower() != body.repository.lower():
         raise HTTPException(HTTPStatus.CONFLICT, f"Actions run {body.actions_run_id} is not run {run_id}'s job")
     app = _app(request)
-    try:
+    with bind_run(run_id), github_or_502("cannot cancel the job on GitHub"):
         token = await app.installation_token(body.repository)
         async with app.api_client(token.token) as client:
             cancelled = await cancel_run(client, body.repository, body.actions_run_id)
-    except GitHubError as exc:
-        log.warning("github_job_cancel_failed", run_id=run_id, error=str(exc))
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the cancel: {exc}") from exc
     return GitHubJobCancelled(cancelled=cancelled)

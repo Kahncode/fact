@@ -7,6 +7,7 @@ Project `fact` of the test settings has its home `Kahncode/fact` and pool `docke
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
+import httpx
 import pytest
 from fact.api.auth import pool_tokens
 from fact.core.github import GitHubError, GitHubNotFoundError, Installation, InstallationToken
@@ -98,3 +99,19 @@ async def test_a_runner_of_another_projects_pool_gets_nothing(app: FastAPI, clie
 
     assert response.status_code == HTTPStatus.FORBIDDEN
     assert fake.minted == []
+
+
+@pytest.mark.parametrize("call", ["installation", "repositories_token"])
+async def test_github_timing_out_on_a_base_token_is_a_502_that_says_why(
+    app: FastAPI, client: AsyncClient, fake: FakeApp, monkeypatch: pytest.MonkeyPatch, call: str
+) -> None:
+    async def timed_out(*_args: object, **_kwargs: object) -> None:
+        msg = ""
+        raise httpx.ReadTimeout(msg)
+
+    monkeypatch.setattr(fake, call, timed_out)
+
+    response = await client.post(URL, json={"repository": "Kahncode/fact"}, headers=await _runner(app, "fact/docker"))
+
+    assert response.status_code == HTTPStatus.BAD_GATEWAY, response.text
+    assert response.json()["detail"].endswith(": ReadTimeout")

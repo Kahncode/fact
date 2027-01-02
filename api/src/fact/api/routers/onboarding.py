@@ -15,6 +15,7 @@ import httpx
 from fact.api.auth import USER
 from fact.api.auth.policy import home_admin
 from fact.api.deps import get_session
+from fact.api.github_errors import reason_of
 from fact.api.home_admin import admin_homes
 from fact.api.project_home import HomeError, has_project_file
 from fact.api.projects import projects_by_home
@@ -59,7 +60,7 @@ async def reachable_repositories(request: Request, session: Session) -> Reachabl
     except GitHubAppConfigError as exc:
         return ReachableRepositories(error=f"the GitHub App is not configured: {exc}")
     except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
-        return ReachableRepositories(error=f"cannot list the App's repositories: {exc}")
+        return ReachableRepositories(error=f"cannot list the App's repositories: {reason_of(exc)}")
     names = await admin_homes(session, app, request.state.viewer, names)
     homes = await projects_by_home(session)
     return ReachableRepositories(
