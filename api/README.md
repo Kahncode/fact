@@ -78,7 +78,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - A route finds its run or project, or answers its 404, with `fact.api.lookups` (`run_or_404`, `project_or_404`, `project_id_or_404`, `ref_or_404`).
 - The PRs of a stored output are read with `fact.core.change_set_data.change_set_prs`, never from its `data`: a runner may have stored anything there.
 - An open run is `fact.core.enums.OPEN_RUN_STATUSES`. Which of a task's runs count is one of the two rules of `fact.api.counted_runs`: a run stopped before it started counts for the scheduler, not for a chat.
-- A new table keyed to a project or its runs is added to `project_delete.delete_rows`.
+- A new table that holds a project, its runs, its pools' keys or its tasks' keys, with or without a foreign key, is added to `project_delete.delete_rows`.
 - A mirror row is deleted only through `mirror.store.delete` or `store.remove`. Nothing sets `runs.task_id` to NULL.
 - fact closes or reopens a mirrored task's row with `row.close(reason, now)` or `row.reopen()`, never field by field: a list of closed tasks orders and filters by `closed_at`, which must move with the state. An issue read from GitHub brings GitHub's own three values (`mirror_writes.save`).
 - A write to a mirrored task's state, labels or links ends with `mirror.derived.refresh` before the commit, given its key and, when its links change or it is deleted, the keys it named (`mirror.links.references`); issues read from GitHub go through `mirror_writes.save.save_issues`, which does it. Nothing recomputes the mirror later, so a write without it leaves other tasks waiting ([task mirror](../docs/as-built/task-mirror.md#what-is-computed)).
