@@ -143,7 +143,7 @@ class FactWorkflow(WorkflowNotices):
 
         For a run that files tasks on its own, such as `report` (a planning session commits instead: `commit_plan`).
         The tasks it creates are marked with this run, so applying again updates them instead of creating them twice.
-        What every Apply wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
+        What every call wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
         `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step. It tells no one:
         a run nobody watches says what it filed with `self.notify`.
         """
@@ -202,7 +202,7 @@ class FactWorkflow(WorkflowNotices):
 
     @workflow.update(name=SEND_MESSAGE)
     def send_message(self, action: SessionAction) -> SessionAck:
-        """Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`)."""
+        """Act in the interactive step the run is in: send, edit, commit or pause (`fact.sdk.interactive`)."""
         return self.fact_run.interactive.act(action)
 
     @send_message.validator

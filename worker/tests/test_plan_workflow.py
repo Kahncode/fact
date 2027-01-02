@@ -63,10 +63,7 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
                 await _act(handle, SessionActionType.COMMIT)
             await _act(handle, SessionActionType.SEND, "Postgres")
             complete = await _waiting(handle, 2)
-            assert (complete.plan_complete, complete.can_commit, complete.can_apply) == (True, True, False)
-            for refused in (SessionActionType.APPLY, SessionActionType.FINISH):  # a planning session only commits
-                with pytest.raises(WorkflowUpdateFailedError):
-                    await _act(handle, refused)
+            assert (complete.plan_complete, complete.can_commit) == (True, True)
             await _act(handle, SessionActionType.EDIT, output=EDITED)
             edited = EDITED["create"][0]["title"]
             await until_status(
@@ -194,7 +191,9 @@ async def test_a_commit_editing_a_started_task_lands_nothing_and_one_started_mea
     run = StartedRun(
         task_key=STARTED, run_id="impl-1", url=url, open=False, created_at=datetime(2026, 1, 1, tzinfo=UTC)
     )
-    planner.started = [StartedTasks(runs=[run])]  # the first commit's check; then no task is started, until Apply's
+    planner.started = [
+        StartedTasks(runs=[run])
+    ]  # the first commit's check; then no task is started, until `apply_proposal`'s
     planner.apply_errors = [ApplicationError(f"{STARTED} has started", 1, type=STARTED_TASK_ERROR, non_retryable=True)]
     env = await time_skipping_env()
     async with workers(env.client, fakes, Chat, real=planner.real()):

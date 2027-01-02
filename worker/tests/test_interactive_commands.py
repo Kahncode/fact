@@ -11,10 +11,11 @@ from typing import Any
 from fact.core.activity_contract import AGENT_STEP, RECORD_MESSAGE
 from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
 from fact.core.enums import StepOutcome
-from fact.core.gates import SessionActionType
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType
 from fact.core.harness_protocol import SESSION_END_OUTPUT
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
+from gate_harness import until_status
 from interactive_env import _act, _waiting
 from interactive_workflows import Planning
 from standard_env import WORKFLOW_QUEUE
@@ -25,6 +26,8 @@ from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 
 ASKED = [{"text": "In which order?"}]
+EDITED = {"tasks": ["a", "z"]}
+NOTE = "The person edited your output"  # what the edit leaves for the agent
 COMMAND_AT = 3  # the third turn is the /compact
 NOTICE = "Context compacted · 182K → 2.7K tokens"
 COMMAND_TURN = StepResult(
@@ -71,8 +74,11 @@ async def test_a_command_goes_alone_and_compact_is_a_notice_that_keeps_the_plan(
             await _waiting(handle, 1)
             await _act(handle, SessionActionType.SEND, "Split it")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionType.APPLY)  # a note for the agent's next turn
-            await _waiting(handle, 2)
+            edit = SessionAction(action=SessionActionType.EDIT, output=EDITED, author="Ada")
+            await handle.execute_update(SEND_MESSAGE, edit)  # a note for the agent's next turn
+            await until_status(
+                handle, lambda s: s.session is not None and s.session.output == EDITED, idle=True, timer=True
+            )
             await _act(handle, SessionActionType.SEND, "/compact keep the tasks")
             after = await _waiting(handle, 3)
             await _act(handle, SessionActionType.SEND, "Go on")
@@ -80,12 +86,12 @@ async def test_a_command_goes_alone_and_compact_is_a_notice_that_keeps_the_plan(
         finally:
             await terminate_if_running(handle)
 
-    assert (after.output, after.plan_complete) == ({"tasks": ["a", "b"]}, True)
+    assert (after.output, after.plan_complete) == (EDITED, True)
     assert [q.text for q in after.questions] == ["In which order?"]  # still open
     command = turns.specs[2]
     assert command.context == "/compact keep the tasks"  # the command starts the prompt: the note is not before it
-    assert "created a, b" in (command.instructions_context or "")
-    assert "created a, b" not in (turns.specs[1].instructions_context or "")
+    assert NOTE in (command.instructions_context or "")
+    assert NOTE not in (turns.specs[1].instructions_context or "")
     notice = [m for m in turns.messages if m.source == MessageSource.COMMAND]
     assert [(m.author_type, m.body) for m in notice] == [(AuthorType.FACT, NOTICE)]
-    assert "created a, b" in turns.specs[3].context  # no model read the command turn's notes: the next message has them
+    assert NOTE in turns.specs[3].context  # no model read the command turn's notes: the next message has them

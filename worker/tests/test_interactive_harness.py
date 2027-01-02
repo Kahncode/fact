@@ -15,7 +15,7 @@ from fact.core.gates import SessionActionType
 from fact.core.saved_sessions import SavedSession
 from fact.core.types import RunInput
 from harness_machines import BOTH, CLAUDE, CODEX_ALONE, Machines
-from interactive_workflows import DraftEither
+from interactive_workflows import PreparedEither
 from plan_env import Planner, _act, _waiting
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
@@ -23,7 +23,7 @@ from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 
-CONTEXT = "an idea"  # the step's own (`DraftEither`)
+CONTEXT = "an idea"  # the step's own (`PreparedEither`)
 FIRST = "Do we need Opus for it?"  # the message that started the run
 
 
@@ -38,8 +38,10 @@ async def _chat(
     """Run the chat's first turn, one on `says`, then pause it."""
     machines = Machines(usable)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, DraftEither, real=[*planner.real(), machines.can_use_harness]):
-        handle = await env.client.start_workflow(DraftEither.run, run, id="run-chat-harness", task_queue=WORKFLOW_QUEUE)
+    async with workers(env.client, fakes, PreparedEither, real=[*planner.real(), machines.can_use_harness]):
+        handle = await env.client.start_workflow(
+            PreparedEither.run, run, id="run-chat-harness", task_queue=WORKFLOW_QUEUE
+        )
         try:
             await _waiting(handle, 1)
             if says is not None:
@@ -91,9 +93,9 @@ async def test_a_chat_that_moves_to_the_other_harness_tells_the_new_agent_where_
     planner, fakes = Planner([{"reply": "Yes, an app."}, {"reply": "Because."}], []), FakeActivities()
     machines = Machines(BOTH)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, DraftEither, real=[*planner.real(), machines.can_use_harness]):
+    async with workers(env.client, fakes, PreparedEither, real=[*planner.real(), machines.can_use_harness]):
         handle = await env.client.start_workflow(
-            DraftEither.run, _input(), id="run-chat-moves", task_queue=WORKFLOW_QUEUE
+            PreparedEither.run, _input(), id="run-chat-moves", task_queue=WORKFLOW_QUEUE
         )
         try:
             await _waiting(handle, 1)

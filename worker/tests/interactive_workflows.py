@@ -1,5 +1,5 @@
 """
-Workflows with an `Interactive` step whose Apply says what it would create; `LightPlanning`'s workspace is light.
+Workflows with an `Interactive` step whose commit says what it would create; `LightPlanning`'s workspace is light.
 
 `OwnHarnessPlanning`'s harness resumes but does not keep a session alive (no `live_session`).
 """
@@ -19,7 +19,7 @@ class Planning(Workflow):
     plan = Interactive("Plan", prompt="plan", output=Proposal)
 
     async def steps(self) -> RunResult:
-        proposal = await self.plan("an idea", apply=self.create)
+        proposal = await self.plan("an idea", commit=self.create)
         return RunResult(outcome=RunOutcome.SUCCEEDED, summary=",".join(proposal.tasks) if proposal else "none")
 
     async def create(self, proposal: Proposal) -> str:
@@ -27,13 +27,8 @@ class Planning(Workflow):
 
 
 @workflow("light-planning")
-class LightPlanning(Workflow):
+class LightPlanning(Planning):
     light_workspace = True
-
-    plan = Interactive("Plan", prompt="plan", output=Proposal)
-
-    async def steps(self) -> None:
-        await self.plan("an idea")
 
 
 @workflow("own-harness-planning")
@@ -53,24 +48,6 @@ class PreparedPlanning(LightPlanning):
 @workflow("prepared-either")
 class PreparedEither(PreparedPlanning):
     """`PreparedPlanning` on Claude Code or Codex, whichever its machine has."""
-
-    harness = first_usable([claude_code(), codex()])
-
-
-@workflow("draft-planning")
-class DraftPlanning(PreparedPlanning):
-    """A planning session: it ends with its commit, and restores a draft's own agent session."""
-
-    async def steps(self) -> None:
-        await self.plan("an idea", commit=self.commit)
-
-    async def commit(self, proposal: Proposal) -> str:
-        return f"committed {', '.join(proposal.tasks)}"
-
-
-@workflow("draft-either")
-class DraftEither(DraftPlanning):
-    """`DraftPlanning` on Claude Code or Codex, whichever its machine has."""
 
     harness = first_usable([claude_code(), codex()])
 

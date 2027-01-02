@@ -17,19 +17,14 @@ import type { useRunNow } from "@/components/tasks/use-run-now";
 import { ActionError } from "@/components/ui/action-error";
 import { hasDraft } from "@/lib/planning-draft";
 import { isHumanTask } from "@/lib/task-labels";
-import type { TaskStatusName } from "@/lib/task-states";
-import { taskStatus } from "@/lib/task-status";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
 
-/** The states of a task worked on with nobody asked anything: its chat is beside where its run is followed. */
-const WORKING: ReadonlySet<TaskStatusName> = new Set(["running", "paused"]);
-
 /**
  * A task page's actions, for its header (`DetailHeader`): `actions` the main one, Run now (or where its run going is
- * followed, else its chat going), else Plan; `second` the one other in view, Plan or Chat (Run now beside a chat going
- * on a task that can start, else that chat's run), else Mark ready; `more` the rest, behind `⋯`: Mark ready (a
+ * followed, else its chat going), else Plan; `second` the one other in view, Plan or Chat (none beside a work run going:
+ * the header's chats icon opens a chat about the task; a chat going has its run), else Mark ready; `more` the rest, behind `⋯`: Mark ready (a
  * scheduled task switched off too; Mark planned is the sidebar's Ready switch, as an issue's is), Add to benchmarks (when
  * the task's read says it can), Discard draft (confirmed) and Drop last (on an idea, a planned or a ready task, `canDrop`).
  * Each is `null` when there is none. The key above its title opens it in its tracker. `runNow` is the page's (`useRunNow`):
@@ -55,7 +50,6 @@ export function useTaskPageActions({
   // human task never runs: no Run now, its Needs you card closes it, and Plan is its first action.
   const planned = (task.state === "planned" || task.state === "idea") && !task.schedule;
   const runs = !planned && !isHumanTask(task);
-  const canStart = runs && task.state !== "needs_human" && task.state !== "closed";
   const plans = quiet && task.state !== "closed";
   const planFirst = plans && (planned || isHumanTask(task));
   const draft = plans && hasDraft(task);
@@ -67,14 +61,8 @@ export function useTaskPageActions({
   };
   const markReady = canMarkReady(task) && <MarkReadyButton project={project} taskKey={task.key} />;
   const second = () => {
-    // at a gate, its card has the chat; in review, the PR has the person
-    if (going) return WORKING.has(taskStatus(task).state) ? plan(false) : null;
-    if (chatRun)
-      return canStart ? (
-        <RunNowButton runNow={runNow} variant="secondary" />
-      ) : (
-        <OpenRun project={project} run={chatRun} variant="secondary" />
-      );
+    if (going) return null;
+    if (chatRun) return <OpenRun project={project} run={chatRun} variant="secondary" />;
     return plans && !planFirst ? plan(draft) : markReady;
   };
   const actions = (

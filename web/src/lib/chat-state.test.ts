@@ -18,7 +18,7 @@ type Session = Exclude<ChatReads["session"], undefined>;
 function run(over: Partial<Run> = {}): Run {
   return { id: "r2", task_key: "gh:acme/app#4", status: "running", outcome: null, ...over };
 }
-function doing(state: "thinking" | "applying" | "committing" | "waiting" | "stopping", can = true) {
+function doing(state: "thinking" | "committing" | "waiting" | "stopping", can = true) {
   return { state, can_commit: can };
 }
 const says = (author_type: "agent" | "person" | "fact", run_id = "r2") => [{ run_id, author_type }];
@@ -36,7 +36,6 @@ test.each<[string, Partial<Run>, Session | undefined, ChatReads["messages"], str
   ["spoke in an earlier run alone", {}, doing("waiting"), says("agent", "r1"), "answering"],
   ["asked", {}, doing("waiting"), says("person"), "answering"],
   ["thinks by itself", {}, doing("thinking"), says("agent"), "answering"],
-  ["applies", {}, doing("applying"), says("agent"), "answering"],
   ["commits", {}, doing("committing"), says("agent"), "committing_plan"],
   [
     "commits a results chat's plan",

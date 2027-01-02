@@ -1,4 +1,4 @@
-"""The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
+"""The interactive step's helpers: a turn's schema, a commit's text, the `proposal` output and its resumption, refusals."""
 
 import json
 from datetime import timedelta
@@ -78,7 +78,7 @@ def turn_reply(final_message: str, outputs: dict[str, Any]) -> str:
 
 
 def applied_text(result: object) -> str:
-    """Say what an Apply did, for the conversation: its text, its model as JSON, or that it is done."""
+    """Say what a commit did, for the conversation: its text, its model as JSON, or that it is done."""
     if result is None:
         return "Applied."
     if isinstance(result, BaseModel):
@@ -87,12 +87,12 @@ def applied_text(result: object) -> str:
 
 
 def applied_problem(result: object) -> str | None:
-    """Say what an Apply did not write, for the conversation: a proposal's dropped labels; None when nothing."""
+    """Say what a commit did not write, for the conversation: a proposal's dropped labels; None when nothing."""
     return result.dropped_text() if isinstance(result, ApplyResult) else None
 
 
 def proposal_output(output: BaseModel) -> RunOutput:
-    """Return a planning session's current proposal as the run's `proposal` output."""
+    """Return a planning session's current output as the run's `proposal` output."""
     return RunOutput(output_type=OutputType.PROPOSAL, key=PROPOSAL_KEY, data=output.model_dump(mode="json"))
 
 

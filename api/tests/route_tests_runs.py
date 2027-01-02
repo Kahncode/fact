@@ -3,28 +3,22 @@
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/cancel", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
-    ],
-    ("/api/v1/runs/{run_id}/session/apply", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/output", "PUT"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/commit", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/pause", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
-    ],
-    ("/api/v1/runs/{run_id}/session/finish", "POST"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session", "GET"): [
-        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state",
+        "test_interactive.test_send_edit_commit_pause_and_the_sessions_state",
         "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
     ],
     ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [

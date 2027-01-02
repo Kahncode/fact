@@ -13,7 +13,7 @@ export function useOpenChat(
   // the live session's proposal, else the one stored on the run (an ended session reopens where it stopped)
   const output = live?.output ?? outputData(run, "proposal");
   const proposal = asProposal(output);
-  const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
+  const written = asApplied(outputData(run, "tasks"));
   const { about } = source;
   return {
     about,

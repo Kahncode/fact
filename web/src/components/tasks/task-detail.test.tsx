@@ -218,11 +218,11 @@ const PAUSED = {
 const AT_GATE = { ...WORKING, waiting_for: "gate" };
 
 test.each<[string, string[], Schemas["TaskState"], object[]]>([
-  ["a run going", ["Open the run", "Chat"], "running", [WORKING]],
-  ["a paused run", ["Open the run", "Chat"], "running", [PAUSED]],
-  ["a run and a chat going", ["Open the run", "Open chat"], "running", [WORKING, CHATTING]],
+  ["a run going", ["Open the run"], "running", [WORKING]],
+  ["a paused run", ["Open the run"], "running", [PAUSED]],
+  ["a run and a chat going", ["Open the run"], "running", [WORKING, CHATTING]],
   ["a run at a gate", ["Open the run"], "running", [AT_GATE]],
-  ["a chat going on a ready task", ["Open chat", "Run now"], "ready", [CHATTING]],
+  ["a chat going on a ready task", ["Open chat", "Open the run"], "ready", [CHATTING]],
   ["a chat going on a planned task", ["Open chat", "Open the run"], "planned", [CHATTING]],
 ])("a task with %s offers %j", async (_case, names, state, going) => {
   server.use(

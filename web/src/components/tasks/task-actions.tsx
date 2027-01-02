@@ -20,22 +20,10 @@ type RunNow = ReturnType<typeof useRunNow>;
 // none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
 
 /** The Run now button, off with why in its tooltip while the task cannot start; it opens Run now's form. */
-export function RunNowButton({
-  runNow,
-  variant = "default",
-}: {
-  runNow: RunNow;
-  variant?: "default" | "secondary";
-}) {
+export function RunNowButton({ runNow }: { runNow: RunNow }) {
   const { hint, start } = runNow;
   const button = (
-    <Button
-      writes
-      variant={variant}
-      disabled={hint !== undefined}
-      pending={start.isPending}
-      onClick={runNow.runNow}
-    >
+    <Button writes disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
       <Icon name="start" />
       Run now
     </Button>

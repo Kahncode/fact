@@ -1154,13 +1154,6 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/runs/{run_id}/session/apply",
-    "class": "user",
-    "policy": "project(write, by_run(run_id))",
-    "chat": "consequences"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/cancel",
     "class": "user",
     "policy": "project(write, by_run(run_id))",
@@ -1169,13 +1162,6 @@
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/commit",
-    "class": "user",
-    "policy": "project(write, by_run(run_id))",
-    "chat": "consequences"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runs/{run_id}/session/finish",
     "class": "user",
     "policy": "project(write, by_run(run_id))",
     "chat": "consequences"

@@ -1,7 +1,7 @@
 """
-What an `Interactive` step writes when the person says so (`fact.sdk.interactive`): its commit, or an Apply.
+What an `Interactive` step writes when the person says so (`fact.sdk.interactive`): its commit.
 
-A failure of either is said in the conversation and leaves the session open, to try again.
+A failure is said in the conversation and leaves the session open, to try again.
 """
 
 from pydantic import BaseModel
@@ -20,11 +20,11 @@ with workflow.unsafe.imports_passed_through():
 
 
 class InteractiveCommitSteps(InteractiveActionSteps):
-    """The commit and the Apply of the interactive step the run is in."""
+    """The commit of the interactive step the run is in."""
 
     async def _commit(self, session: Session) -> bool:
         """Run the commit on the current output; whether it finished. A failure is said and leaves the session open."""
-        if session.commit is None or session.output is None:  # refused by `_refusal`
+        if session.output is None:  # refused by `_refusal`
             return False
         session.state = SessionState.COMMITTING
         label = session.step.commit_label
@@ -56,23 +56,3 @@ class InteractiveCommitSteps(InteractiveActionSteps):
                 plan.left, session.output, session.spec_changed = None, left, False
                 session.notes.append(PLAN_WRITTEN)
                 await self._store_proposal(session)
-
-    async def _apply(self, session: Session) -> None:
-        """Run the apply callable on the current output; say what it did, to the person and to the agent."""
-        if session.apply is None or session.output is None:  # refused by `_refusal`
-            return
-        session.state = SessionState.APPLYING
-        problem = None
-        try:
-            result = await session.apply(session.output)
-            text, problem = turns.applied_text(result), turns.applied_problem(result)
-            if isinstance(result, BaseModel):
-                session.applied = result.model_dump(mode="json")
-        except ActivityError as exc:
-            self.run.raise_if_stopped()
-            text = f"Apply failed: {exc.cause or exc}"
-        session.notes.append(f"## The person applied your output\n\n{text}")
-        await self._message(session, AuthorType.FACT, "fact", text)
-        if problem is not None:  # such as labels fact does not define: said as a checkpoint that pushed nothing is
-            session.notes.append(problem)
-            await self._message(session, AuthorType.FACT, "fact", problem)

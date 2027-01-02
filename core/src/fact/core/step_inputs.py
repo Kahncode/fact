@@ -178,7 +178,7 @@ class StepOutcomeInput(_Input):
     """
     The workflow corrects what a step activity reported, after the step ended.
 
-    A `Script` whose result does not match its output, or the tasks an Apply filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.step_id`); `outputs` replace the row's, `error` saying why.
+    A `Script` whose result does not match its output, or the tasks applying a proposal filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.step_id`); `outputs` replace the row's, `error` saying why.
     Without `outcome` the row keeps its own. An interactive turn's `timings` join the outputs (`outputs.timings`) and
     are logged as one `interactive_turn_timing` event with the run's `project` (`fact.core.turn_timings`).
     `changes_ref`: a writing step's `changes.json`, what its commits changed (`fact.sdk.checkpoints`), its outputs then

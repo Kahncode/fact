@@ -36,7 +36,7 @@ class ApplyProposalInput(BaseModel):
 
 class ApplyResult(BaseModel):
     """
-    What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
+    What applying a proposal wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
 
     `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
     a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its

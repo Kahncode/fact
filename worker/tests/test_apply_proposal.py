@@ -143,7 +143,7 @@ async def test_a_secret_scrubbed_from_an_issue_it_files_notifies_the_project_onc
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = ApplyProposalActivities(Settings(), http, checkouts=_checkouts(tmp_path, "github"))
         await activities.apply_proposal(spec)
-        await activities.apply_proposal(spec)  # a retried Apply: finds its issue, posts nothing, sends nothing
+        await activities.apply_proposal(spec)  # a retry: finds its issue, posts nothing, sends nothing
 
     (posted,) = writer.posted
     assert GITHUB_TOKEN.encode() not in posted

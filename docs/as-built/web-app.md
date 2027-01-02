@@ -174,7 +174,7 @@ What no hint tells is polled, never in a hidden tab:
 
 | What | Every |
 | --- | --- |
-| A session's phase, while a turn, an Apply or a commit runs | 2 s |
+| A session's phase, while a turn or a commit runs | 2 s |
 | A going run's live status: an instruction's delivery, why it waits | 5 s |
 | A running step's input file, until it is uploaded | 5 s |
 | What a runner's heartbeat says: the pools, a project's problems, and what shows an open run (its page, its task's, the lists of runs and tasks), as its machine going silent pauses it | 30 s |
