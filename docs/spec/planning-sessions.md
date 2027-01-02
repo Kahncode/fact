@@ -189,7 +189,9 @@ Commit plan is one operation, in this order:
 2. It writes the tasks through the [task source](task-tracker.md), parents first, with their [status](task-tracker.md#issue-status). This is a control activity, idempotent by a marker.
 3. It ends the session: the run ends `succeeded` with the `tasks` output. A session task is closed as completed and points at the tasks it created.
 
-A commit that fails is retried by pressing it again. There is no Apply before it and no Finish after it.
+A commit that fails is retried by pressing it again.
+
+Nothing else writes what a session proposes, in a project's own chat workflow too: there is no action that writes a part of it while the conversation goes on. A chat does not have to commit: one that led to nothing to write is left as its [draft](#drafts) or [discarded](#discard).
 
 Why one commit: writing in the middle of a session could leave half a plan in the tracker, and nothing a person has not agreed to may land.
 
