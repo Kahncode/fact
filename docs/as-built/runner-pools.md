@@ -16,9 +16,8 @@ with no change to the repository. To move a project's work to another pool, chan
 them. A pool served by GitHub runners says `type: github` with its workflow, and must state its cap. How a machine runs
 a pool, `docker` or `local`, is that runner's own setting, never the project's.
 
-The API reads `.fact/project.yaml` from the project's checkout, else from its home on GitHub, at most every 30 seconds.
-While it cannot be read, the project keeps the pools it last declared, with its active runs counted there and its tasks
-held.
+The API reads `.fact/project.yaml` from the project's home on GitHub, at most every 30 seconds. While it cannot be read,
+the project keeps the pools it last declared, with its active runs counted there and its tasks held.
 
 A project's admin reads its pools at `GET /pools/{project}`, a factory admin every pool at `GET /pools`. Each shows the
 priority, the cap, slots held, pause, every runner with a token (connected or not) and the tokens no runner has used.

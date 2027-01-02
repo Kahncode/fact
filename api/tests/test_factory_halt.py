@@ -1,7 +1,7 @@
 """
 The kill switch's halt: while halted, `start_next` starts no task and grants no slot, and every start is refused (409).
 
-acme's checkout declares `nightly`, which a test marks due as a fire would; Temporal is a fake that records each start
+acme's home declares `nightly`, which a test marks due as a fire would; Temporal is a fake that records each start
 and signal. The client sends `fact dev`'s token, the service, which the admin routes take as a factory admin's.
 """
 
@@ -36,9 +36,9 @@ def cap() -> int:
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, cap: int, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE, ".fact/prompts/nightly.md": "Tidy.\n"})
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=cap)))
+def settings(tmp_path: Path, acme_home: Path, cap: int, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE, ".fact/prompts/nightly.md": "Tidy.\n"})
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home, pool_cap=cap)))
     reset_settings()
     yield Settings()
     reset_settings()

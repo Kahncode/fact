@@ -4,7 +4,7 @@ GitHub as the seeded API's GitHub App sees it (`scripts/seeded_api.py`): a few r
 The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`, so onboarding runs the API's own
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
 `.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home and
-`example/empty` the home of `empty`, which has nothing in it.
+`example/empty` the home of `empty`, which has nothing in it. Their `.fact/` files are `seeded_homes.py`'s.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned, #4
 a human task, due (`fact.api.human_tasks`), #5 done by a run of the history (`seeded_history.py`); their reads are the REST ones a task's page and a start make, and adding or
@@ -21,7 +21,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import httpx
-import seeded_roles
+import seeded_homes
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.human_tasks import notify_due
@@ -31,32 +31,11 @@ from fact.core.github import app as github_app
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import priority, work_type
 from seeded_graphql import MAINTAINER, graphql_answer
+from seeded_homes import HOMES, OWNER
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-OWNER = "example"
 INSTALLATION = {"id": 1, "account": {"login": OWNER}, "permissions": {"contents": "write", "pull_requests": "write"}}
 APP = {"id": 1, "slug": "fact-seeded", "name": "fact (seeded)"}
-SHOP_YAML = f"""name: shop
-fact: ">=0.0.0"
-repositories:
-  - full_name: {OWNER}/shop
-    role: app
-task_source:
-  type: github
-  repo: {OWNER}/shop
-"""
-
-# `empty`, a project with nothing in it, for its tabs' empty states (`seeded_api.py`)
-EMPTY_YAML = f"""name: empty
-fact: ">=0.0.0"
-repositories:
-  - full_name: {OWNER}/empty
-    role: app
-task_source:
-  type: github
-  repo: {OWNER}/empty
-"""
-
 TASKS_REPO = f"{OWNER}/demo"
 DONE_ISSUE = 5  # closed as completed, the only one: `seeded_history.py` has its run
 HEAD_SHA = "5f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3921"  # every repository's default branch head and merge base
@@ -177,19 +156,6 @@ def _trust_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> 
     return None
 
 
-def _project_files(demo_yaml: str) -> dict[str, str | None]:
-    """Each repository the App reaches, with its `.fact/project.yaml` (None: it has none)."""
-    return {
-        f"{OWNER}/demo": demo_yaml,
-        f"{OWNER}/shop": SHOP_YAML,
-        f"{OWNER}/no-config": None,
-        f"{OWNER}/broken": "name: [broken\n",
-        f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
-        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)
-        seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
-    }
-
-
 @cache
 def _private_key() -> str:
     """Return the App's key, made once: it takes a tenth of a second, and each reset installs the App again."""
@@ -202,14 +168,14 @@ def _not_found() -> httpx.Response:
     return httpx.Response(404, json={"message": "Not Found"})
 
 
-def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | None:
+def _app_answer(path: str) -> httpx.Response | None:
     """Answer the App-level routes: the App, its installation, a token, the repositories it reaches."""
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     answers = {
         "/app": (200, APP),
         "/app/installations": (200, [INSTALLATION]),
         "/app/installations/1/access_tokens": (201, {"token": "seeded-token", "expires_at": expires}),
-        "/installation/repositories": (200, {"repositories": [{"full_name": name} for name in files]}),
+        "/installation/repositories": (200, {"repositories": [{"full_name": name} for name in HOMES]}),
     }
     if path not in answers:
         return None
@@ -217,8 +183,8 @@ def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | Non
     return httpx.Response(status, json=body)
 
 
-def _repo_answer(path: str, repo: str, files: dict[str, str | None]) -> httpx.Response:
-    """Answer a route under one repository: its installation, its open PRs (none), a commit, `.fact/project.yaml`."""
+def _repo_answer(path: str, repo: str) -> httpx.Response:
+    """Answer a route under one repository: its installation, its open PRs (none), a commit, its files."""
     if path == f"/repos/{repo}/installation":
         return httpx.Response(200, json=INSTALLATION)
     if path == f"/repos/{repo}/pulls":  # a planning draft's Discard: no work branch has an open PR
@@ -227,35 +193,34 @@ def _repo_answer(path: str, repo: str, files: dict[str, str | None]) -> httpx.Re
         return httpx.Response(200, json={"sha": HEAD_SHA})
     if path.startswith(f"/repos/{repo}/compare/"):  # or its PR head's merge base with the default branch
         return httpx.Response(200, json={"merge_base_commit": {"sha": HEAD_SHA}})
-    text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
-    return _not_found() if text is None else httpx.Response(200, text=text)
+    contents = f"/repos/{repo}/contents/"
+    found = seeded_homes.answer(repo, path.removeprefix(contents)) if path.startswith(contents) else None
+    return found or _not_found()
 
 
-def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
+def _handler() -> httpx.MockTransport:
     issues = _issues()
 
     def handle(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if (answer := _app_answer(path, files) or _trust_answer(request, issues)) is not None:
+        if (answer := _app_answer(path) or _trust_answer(request, issues)) is not None:
             return answer
         if path == f"/repos/{TASKS_REPO}/issues" or path.startswith(f"/repos/{TASKS_REPO}/issues/"):
             return _issue_answer(request, issues)
-        if path in {f"/repos/{name}" for name in files}:  # a home's metadata, as New project and Make public read it
+        if path in {f"/repos/{name}" for name in HOMES}:  # a home's metadata, as New project and Make public read it
             meta = {"full_name": path.removeprefix("/repos/"), "default_branch": "main", "private": False}
             return httpx.Response(200, json=meta)
-        repo = next((name for name in files if path.startswith(f"/repos/{name}/")), None)
+        repo = next((name for name in HOMES if path.startswith(f"/repos/{name}/")), None)
         if repo is None:
             return _not_found()
-        return _repo_answer(path, repo, files)
+        return _repo_answer(path, repo)
 
     return httpx.MockTransport(handle)
 
 
-def install(demo_yaml: str) -> None:
+def install() -> None:
     """Make every `github_app.shared_app(...)` of this process the seeded App."""
-    app = GitHubApp(
-        APP["id"], _private_key(), api_url="https://github.seeded", transport=_handler(_project_files(demo_yaml))
-    )
+    app = GitHubApp(APP["id"], _private_key(), api_url="https://github.seeded", transport=_handler())
     github_app.shared_app = lambda _settings=None: app
 
 

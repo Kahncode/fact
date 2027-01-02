@@ -97,7 +97,7 @@ async def test_unknown_task_and_project(client: AsyncClient) -> None:
     assert response.status_code == HTTPStatus.NOT_FOUND, response.text
     response = await start(client, task_key="gh:acme/app#6", project="nope")
     assert response.status_code == HTTPStatus.NOT_FOUND
-    response = await start(client, task_key="gh:acme/app#6", project="remote")  # no checkout: its home, on GitHub
+    response = await start(client, task_key="gh:acme/app#6", project="remote")  # GitHub serves nothing of its home
     assert response.status_code == HTTPStatus.BAD_GATEWAY
     assert "has no .fact/project.yaml" in response.json()["detail"]
     response = await start(client, task_key="gh:acme/app#6", project="broken")  # not an issue of its repository

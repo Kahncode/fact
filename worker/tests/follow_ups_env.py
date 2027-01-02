@@ -12,10 +12,8 @@ from fact.core.activity_contract import FILE_FOLLOW_UPS
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from fact.core.proposal import Proposal, ProposedTask
 from fact.core.settings import Settings
-from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
 from fact.worker.activities.follow_ups import FollowUpActivities
-from fact.worker.registry import StaticRegistry
 from fact.worker.reporting import StepReporter
 from temporalio import activity
 
@@ -78,9 +76,8 @@ def _activities(tmp_path: Path, client: httpx.AsyncClient, http: httpx.AsyncClie
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
     (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE, encoding="utf-8")
-    registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
-    return FollowUpActivities(reporter, Settings(), http, registry=registry)
+    return FollowUpActivities(reporter, Settings(), http, checkouts={"acme": repo})
 
 
 def _spec(run_id: str, proposal: Proposal | None = IDEA, **extra: list) -> FileFollowUpsInput:

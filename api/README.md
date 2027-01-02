@@ -28,6 +28,10 @@ uv run pytest api/tests/test_auth.py::<test name>
 Read the [testing guide](../docs/guides/testing.md) before writing a test. Shared fixtures are in `tests/conftest.py`,
 with helpers beside it.
 
+A test declares its projects with `declare_home` (`tests/project_homes.py`) before the `app` fixture starts: each is
+registered as a row, and the fake GitHub serves its `.fact/` from the folder given. A test that changes a file between
+two reads calls `forget_configs` or `forget_workflows`, since the API caches what it read.
+
 Tests read a stream event by event with `tests/sse_stream.py`, since httpx's ASGI transport buffers whole responses.
 Analytics tests use the `posthog` fixture (`tests/analytics_stub.py`), which refuses an event outside the catalog.
 
@@ -101,7 +105,8 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - Starting a run or a chat, `save_output` and `write_through` may roll back inside. A caller that reads a row it loaded
   before refreshes it after the call, or takes the value it needs before. Its own rollback goes through
   [`roll_back`](../core/README.md#models).
-- Read projects through `fact.api.projects`, never `Settings.projects`.
+- Read which projects exist through `fact.api.projects`, and a project's `.fact/` from its home on GitHub, never from a
+  folder on the API's machine.
 - A route finds its run or project, or answers its 404, with `fact.api.lookups` (`run_or_404`, `project_or_404`,
   `project_id_or_404`, `ref_or_404`).
 - The PRs of a stored output are read with `fact.core.change_set_data.change_set_prs`, never from its `data`: a runner

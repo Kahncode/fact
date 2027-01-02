@@ -32,13 +32,13 @@ POOLS = [setup("default", FRIEND), setup("default", MINE)]
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    project = checkout / ".fact" / "project.yaml"
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    project = acme_home / ".fact" / "project.yaml"
     project.write_text(project.read_text(encoding="utf-8") + BENCHMARKS, encoding="utf-8")
     declare_pools(
-        checkout, "{name: mine, max_concurrent_runs: 3}", "{name: friend, priority: 10, max_concurrent_runs: 3}"
+        acme_home, "{name: mine, max_concurrent_runs: 3}", "{name: friend, priority: 10, max_concurrent_runs: 3}"
     )
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -89,9 +89,9 @@ async def test_the_default_on_two_pools_is_compared_with_no_experiment_each_run_
 
 
 async def test_two_variants_are_compared_without_the_default_one_of_them_the_reference(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, checkout: Path
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, acme_home: Path
 ) -> None:
-    project = checkout / ".fact" / "project.yaml"
+    project = acme_home / ".fact" / "project.yaml"
     one = '      "on": {probability: 0.000000000001}\n'
     text = project.read_text(encoding="utf-8")
     assert one in text

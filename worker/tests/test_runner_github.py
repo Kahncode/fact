@@ -24,6 +24,7 @@ from fact.worker.activity_workers import by_zone
 from fact.worker.run_github import ApiGitHub, api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.version_workers import factory_activities
+from home_app import HomeApp
 from standard_env import OPTIONS
 from temporal_env import time_skipping_env
 from temporalio import workflow
@@ -39,8 +40,8 @@ QUEUE = "runner-docker-m1"
 STEP = timedelta(seconds=60)
 
 
-class FakeApp:
-    """The API's GitHub App: records each token it mints."""
+class FakeApp(HomeApp):
+    """The API's GitHub App: records each token it mints for a run."""
 
     def __init__(self) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []

@@ -167,7 +167,7 @@ project.
 | `GET /api/v1/projects/{project}/tasks` | read | List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run. |
 | `GET /api/v1/projects/{project}/tracker` | read | Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters. |
 | `PUT /api/v1/projects/{project}/visibility` | admin | Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private. |
-| `GET /api/v1/projects/{project}/workflows` | read | List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time). |
+| `GET /api/v1/projects/{project}/workflows` | read | List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL`. |
 | `GET /api/v1/projects/{project}/workflows/{workflow_type}/insights` | read | One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest. |
 | `GET /api/v1/runs` | read | Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`. |
 | `POST /api/v1/runs` | write | Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`). |

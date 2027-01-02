@@ -35,11 +35,3 @@ def test_fact_s_own_tasks_name_no_task_source() -> None:
     files = starter_files(SPEC.model_copy(update={"choices": choices}))
 
     assert "task_source" not in yaml.safe_load(files["project.yaml"])  # fact's own tasks
-
-
-def test_stored_choices_new_project_no_longer_asks_are_ignored() -> None:
-    stored = {"task_source": "internal", "merging": "merge", "harness": "codex", "runner_pool": "local"}
-
-    choices = OnboardingChoices.stored(stored)  # New project's request is refused them (`extra="forbid"`)
-
-    assert choices.model_dump() == {"task_source": "internal"}

@@ -222,8 +222,7 @@ class PostHogSettings(_Section):
 
 
 class ProjectRef(_Section):
-    """A registered project: a row of the project registry (`fact.api.projects`), or a deprecated `fact.yaml` entry."""
+    """A registered project: a row of the project registry (`fact.api.projects`)."""
 
     name: str
     home: str  # GitHub "owner/repo" holding the project's .fact/ folder
-    path: Path | None = None  # optional local checkout

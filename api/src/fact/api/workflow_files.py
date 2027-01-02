@@ -1,8 +1,8 @@
 """
 A project's workflow files as its runs use them: its own `.fact/workflows/` laid over those of the base it extends.
 
-`workflow_files` reads `*.yaml` (settings) and `*.py` (code) from the project's local checkout when there is one, else
-its home's default branch (one listing, then every file in parallel). With `extends` in its `.fact/project.yaml`
+`workflow_files` reads `*.yaml` (settings) and `*.py` (code) from the default branch of the project's home
+(one listing, then every file in parallel). With `extends` in its `.fact/project.yaml`
 (`fact.core.project_extends`) the base's files come first and a project file of the same name replaces one whole, as the
 worker combines them (`fact.sdk.extends`), so they are known with no runner connected:
 
@@ -32,7 +32,7 @@ from fact.core.github.run_access import PERMISSIONS
 from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.core.project_extends import STOCK, Extends, ExtendsConfig
-from fact.core.settings import REPO_ROOT, Settings, project_path
+from fact.core.settings import REPO_ROOT, Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig
 from pydantic import BaseModel
@@ -54,7 +54,7 @@ class WorkflowBase(BaseModel):
 class WorkflowFiles:
     """The text of each workflow's settings (`*.yaml`) and code (`*.py`), by name, and the base those not its own are of."""
 
-    where: str  # the home (`owner/repo`) or the checkout they were read from, naming them in errors
+    where: str  # the home (`owner/repo`) they were read from, naming them in errors
     configs: dict[str, str]
     sources: dict[str, str]
     base: WorkflowBase | None = None
@@ -94,9 +94,6 @@ def _local_texts(folder: Path) -> dict[str, str]:
 
 
 async def _own_texts(settings: Settings, ref: ProjectRef) -> dict[str, str]:
-    path = project_path(ref)
-    if path is not None:
-        return await asyncio.to_thread(_local_texts, path / WORKFLOWS_FOLDER)
     app = github_app.shared_app(settings)
     async with app.api_client((await app.installation_token(ref.home)).token) as client:
         return await _remote_texts(client, ref.home, WORKFLOWS_FOLDER)
@@ -155,8 +152,6 @@ def _split(texts: Mapping[str, str], suffix: str) -> dict[str, str]:
 
 async def workflow_files(settings: Settings, ref: ProjectRef, config: ProjectConfig | None = None) -> WorkflowFiles:
     """Read the project's workflow files over its base's; `config`: its `.fact/project.yaml` when already read."""
-    path = project_path(ref)
-    where = str(path or ref.home)
     try:
         extends = config.extends if config is not None else await _extends(settings, ref)
         own = await _own_texts(settings, ref)
@@ -165,11 +160,11 @@ async def workflow_files(settings: Settings, ref: ProjectRef, config: ProjectCon
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeError(msg) from exc
     except (GitHubError, httpx.HTTPError, OSError) as exc:
-        msg = f"cannot read the workflow files of {where}: {reason_of(exc)}"
+        msg = f"cannot read the workflow files of {ref.home}: {reason_of(exc)}"
         raise HomeError(msg) from exc
     texts = {**given, **own}  # a project file replaces the base's of the same name whole
     return WorkflowFiles(
-        where=where,
+        where=ref.home,
         configs=_split(texts, WORKFLOW_SUFFIX),
         sources=_split(texts, SOURCE_SUFFIX),
         base=base,

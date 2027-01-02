@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fact.api import organizations
 from fact.api.foreman.project_pass import pass_project
 from fact.api.mirror.repos import project_repos
 from fact.api.projects import ref_of
@@ -18,6 +19,7 @@ from fastapi import FastAPI
 from issues_env import PROJECT, PROJECT_YAML, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from pass_env import id_of
+from project_homes import declare_home
 from scheduler_env import FakeTemporal
 from sqlalchemy import event, func, select, update
 from task_repo import write
@@ -38,8 +40,11 @@ async def _add_project(app: FastAPI, name: str, path: Path, repo: str, **values:
     """Register an active project whose task repository, read before unless `task_repo` is None, is `repo`."""
     yaml = PROJECT_YAML.replace("name: issues", f"name: {name}").replace("acme/app", repo)
     write(path, {".fact/project.yaml": yaml})
+    declare_home(name, repo, path)
     async with app.state.sessions() as session:
-        session.add(Project(name=name, home_repo=repo, path=str(path), **({"task_repo": repo} | values)))
+        organization = await organizations.ensure(session)
+        row = Project(name=name, home_repo=repo, organization=organization, **({"task_repo": repo} | values))
+        session.add(row)
         await session.commit()
 
 

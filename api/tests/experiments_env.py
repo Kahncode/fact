@@ -17,9 +17,9 @@ BASE = f"/api/v1/projects/{PROJECT}/experiments"
 ENDED = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
-def experiment_settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
-    configured = planner_settings(tmp_path, checkout, monkeypatch)
-    yaml = checkout / ".fact" / "project.yaml"
+def experiment_settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    configured = planner_settings(tmp_path, acme_home, monkeypatch)
+    yaml = acme_home / ".fact" / "project.yaml"
     described = "  always:\n    description: Try the on path.\n    scorers: [judge]\n"
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", described, 1), encoding="utf-8")
     return configured

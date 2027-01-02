@@ -22,6 +22,7 @@ from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import declare_home
 from sqlalchemy import select
 from task_repo import PROJECT_YAML, write
 
@@ -31,13 +32,13 @@ STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at":
 FACT_POOL, ACME_POOL = "fact/docker", "acme/docker"
 
 
-@pytest.fixture
-def more_projects(tmp_path: Path) -> str:
+@pytest.fixture(autouse=True)
+def _acme(tmp_path: Path) -> None:
     """Project `acme`, with a pool `docker` of its own: the same name as fact's, another owner."""
     acme = tmp_path / "acme"
     pools = "pools: [{name: docker}]\n"
     write(acme, {".fact/project.yaml": PROJECT_YAML.replace("pools: [{name: local}]\n", pools)})
-    return f"  - name: acme\n    home: acme/home\n    path: {acme.as_posix()}\n"
+    declare_home("acme", "acme/home", acme)
 
 
 def _as_runner(*tokens: str) -> dict[str, str]:

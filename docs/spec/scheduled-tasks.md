@@ -84,7 +84,7 @@ a project](scheduling.md#pausing-a-project)).
 ## Runs
 
 Each run cuts a fresh branch from the default branch, `fact/<safe key>-<run number>`, and gets no handoff note from the
-previous run: each fire is new work. A task still has at most one active run.
+previous run: each fire is new work. A task still has at most one active work run.
 
 A fire is a run of one lasting task, not a new issue, which would be noise in the tracker, and not a run without a task,
 since every run has one.

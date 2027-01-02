@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 from fact.api.events import Topic
+from fact.api.onboarding import register
 from fact.api.pool_pauses import effective_pauses, set_pause
-from fact.api.projects import sync_projects
 from fact.core.access_models import User
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, run_prefix
@@ -18,6 +18,7 @@ from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import ChatRead, PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.onboarding import OnboardingChoices
 from fact.core.pools import RunnerPoolSettings, keyed, pool_key
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.runner_models import PoolPause
@@ -29,7 +30,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import Select, func, select
 
-GONE, KEPT = "remote", "fact"  # the two projects the test fact.yaml lists
+GONE, KEPT = "remote", "fact"  # the two projects of the test factory
 LONGER = f"{GONE}-b"  # a name starting with the deleted one's
 
 
@@ -239,7 +240,9 @@ async def test_a_project_created_again_does_not_start_with_its_old_pools_paused(
         await set_pause(session, pool.name, None, "r", "person ada", only_later=False)
 
     assert (await _delete(client, GONE)).status_code == HTTPStatus.NO_CONTENT
-    await sync_projects(settings, app.state.sessions)  # fact.yaml still lists it
+    async with app.state.sessions() as session:
+        await register(session, settings, GONE, f"Kahncode/{GONE}", "main", choices=OnboardingChoices())
+        await session.commit()
 
     assert (await client.get(f"/api/v1/projects/{GONE}")).status_code == HTTPStatus.OK
     async with app.state.sessions() as session:

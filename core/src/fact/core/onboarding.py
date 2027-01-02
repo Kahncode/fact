@@ -18,9 +18,6 @@ class _Model(BaseModel):
 
 
 TaskSourceChoice = Literal["github", "internal"]  # the home's GitHub issues, or fact's own tasks
-# choices New project no longer asks, which a task's stored choices may still hold: how the project merges and which
-# agent it runs are the stock workflows' (13 Dec 2026); how a machine runs the pool is asked by `fact runner join`
-RETIRED_CHOICES = frozenset({"merging", "harness", "runner_pool"})
 SCAFFOLD_POOL = "default"  # the one pool the starter declares, which onboarding connects a runner to
 
 
@@ -38,8 +35,8 @@ class OnboardingChoices(_Model):
 
     @classmethod
     def stored(cls, data: Mapping[str, Any] | None) -> OnboardingChoices:
-        """Return the choices stored on an onboarding project, those it no longer has (`RETIRED_CHOICES`) ignored."""
-        return cls.model_validate({k: v for k, v in (data or {}).items() if k not in RETIRED_CHOICES})
+        """Return the choices stored on an onboarding project, the defaults when it stored none."""
+        return cls.model_validate(data or {})
 
     def task_repository(self, home: str) -> str | None:
         """Return the repository whose issues are the project's tasks: the home's with `github`, else None."""

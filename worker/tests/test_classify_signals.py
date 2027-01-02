@@ -16,11 +16,9 @@ from fact.core.change_set_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.github import GitHubApp
 from fact.core.settings import Settings
-from fact.core.settings_sections import ProjectRef
 from fact.core.types import PRRef
 from fact.worker.activities import classify
 from fact.worker.activities.classify import ClassifyActivities, matches, removes_or_changes
-from fact.worker.registry import StaticRegistry
 from temporalio.exceptions import ApplicationError
 
 REPO = "acme/widget"
@@ -83,7 +81,7 @@ def private_key() -> str:
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    """Make the project's registered checkout: its config, naming no task source (the task is never closed)."""
+    """Make the project's checkout: its config, naming no task source (the task is never closed)."""
     root = tmp_path / "project"
     (root / ".fact").mkdir(parents=True)
     (root / ".fact" / "project.yaml").write_text(PROJECT_FILE, encoding="utf-8")
@@ -98,10 +96,9 @@ async def _classify(
     project: Path, fake: FakeGitHub, key: str, globs: dict[str, list[str]] = GLOBS
 ) -> list[ClassifySignal]:
     settings = Settings()
-    registry = StaticRegistry([ProjectRef(name="acme", home=REPO, path=project)])
     github = GitHubApp(1, key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
     spec = ClassifySignalsInput(run_id="r1", project="acme", task_key=KEY, prs=[PR], **globs)
-    return await ClassifyActivities(github, settings, registry).classify_signals(spec)
+    return await ClassifyActivities(github, settings, {"acme": project}).classify_signals(spec)
 
 
 def _named(signals: list[ClassifySignal]) -> dict[str, list[str]]:

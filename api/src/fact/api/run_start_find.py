@@ -53,7 +53,7 @@ async def find_to_start(
     except TaskReadError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     found = await admitted_workspace(session, found)
-    # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
+    # the worker refuses the project's version (by its home's config, or as its newest generation reported): its run
     # would never start; a built-in workflow's runs on fact's own code, served whatever the project's `.fact/`
     mismatch = None if found.built_in else incompatible(found.config)
     refused = None if found.built_in else refused_incompatible(settings.data_dir, found.ref.name)

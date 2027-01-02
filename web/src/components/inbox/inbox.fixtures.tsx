@@ -76,7 +76,6 @@ export function serve(items: Item[]) {
           name: "demo",
           home_repo: "Kahncode/fact",
           status: "active",
-          path: null,
           paused: false,
           repositories: [],
           held: [],

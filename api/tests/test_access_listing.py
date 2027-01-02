@@ -21,6 +21,7 @@ from fact.core.github import app as github_app
 from fact.core.models import Notification, Project
 from fact.core.pools import pool_key
 from fact.core.settings import Settings
+from project_homes import declare_home
 from route_matrix_client import HOST, Outcome, Who, headers_of, send
 from route_matrix_seed import GATE, INTERNAL, POOL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
 from scheduler_env import connect_runner
@@ -120,8 +121,7 @@ async def test_a_project_gives_its_settings_pools_and_spend_to_the_roles_that_ne
 async def test_a_reader_s_project_read_never_calls_github(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch, who: Who, *, reads: bool
 ) -> None:
-    async with seeded.app.state.sessions() as session, session.begin():  # no checkout: its home is on GitHub alone
-        await session.execute(update(Project).where(Project.name == PUBLIC).values(path=None))
+    declare_home(PUBLIC, f"o/{PUBLIC}")  # GitHub serves nothing of it any more
     asked: list[object] = []
 
     def github(settings: object = None) -> UnreachableGitHub:

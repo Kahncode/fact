@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.candidates import ready_tasks
+from fact.api.pools import forget_configs
 from fact.api.sync.budget import Deadline
 from fact.core import generations
 from fact.core.generations import Generation
@@ -23,8 +24,8 @@ FAILED = {"status": "finished", "outcome": "failed", "ended_at": "2026-11-26T00:
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -138,10 +139,11 @@ async def test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed(clien
 
 
 async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
-    client: AsyncClient, checkout: Path
+    client: AsyncClient, acme_home: Path
 ) -> None:
-    """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: "~0.0"')})
+    """The range is read from the project's home, not the mirror."""
+    write(acme_home, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: "~0.0"')})
+    forget_configs()
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
@@ -151,9 +153,10 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     assert "declares fact '~0.0'" in refused.json()["detail"]
 
 
-async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, checkout: Path) -> None:
+async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, acme_home: Path) -> None:
     """A range only a newer fact satisfies: no change in the project fixes it, so its tasks send the person to Home."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: ">=99.0"')})
+    write(acme_home, {".fact/project.yaml": PROJECT_YAML.replace('fact: ">=0.36"', 'fact: ">=99.0"')})
+    forget_configs()
 
     preview = (await client.get(PREVIEW)).json()
     assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}
@@ -167,7 +170,7 @@ async def test_a_project_the_newest_worker_generation_refused_starts_nothing(app
     reason = f"project {PROJECT} declares fact '~0.0' in .fact/project.yaml, but this is fact {VERSION}"
     directory = generations.generations_dir(app.state.settings.data_dir)
     generations.write(directory, Generation("1-aaaaaaaaaaaa", "a" * 40, incompatible={PROJECT: reason}))
-    # the API's checkout is compatible, but the worker loaded a default-branch SHA that is not
+    # the config the API reads is compatible, but the worker loaded a default-branch SHA that is not
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}

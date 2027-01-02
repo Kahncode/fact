@@ -41,5 +41,3 @@ worker:
 sentry:
   environment: production
   traces_sample_rate: 0.1 # the share of API requests and worker activities traced
-# The project registry is in the database: nothing is imported from fact.yaml's deprecated list
-projects: []

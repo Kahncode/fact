@@ -42,7 +42,6 @@ from fact.core.proposal_apply import TaskWriter, apply
 from fact.core.settings import Settings, get_settings
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.factory_api import accepted
-from fact.worker.registry import Registry
 from fact.worker.reporting import StepReporter
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -72,17 +71,16 @@ def filed_notification(run_id: str, project: str, task: ProposedTask, key: str) 
 class FollowUpActivities(ApplyProposalActivities):
     """`apply_proposal`'s way to the task source, reported as a step of its own."""
 
-    def __init__(  # noqa: PLR0913 - what the activities are built from
+    def __init__(
         self,
         reporter: StepReporter,
         settings: Settings | None = None,
         http_client: httpx.AsyncClient | None = None,
-        registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
         *,
         github: GitHubAccess | None = None,
     ) -> None:
-        super().__init__(settings, http_client, registry, checkouts, github=github)
+        super().__init__(settings, http_client, checkouts, github=github)
         self._reporter = reporter
 
     @activity.defn(name=READ_OPEN_TASKS)

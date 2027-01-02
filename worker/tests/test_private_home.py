@@ -20,10 +20,10 @@ from fact.worker.load_errors import WorkflowLoadError
 from fact.worker.loader import Home, ProjectWorkflows, default_branch_sha
 from fact.worker.process import version_ops
 from fact.worker.read_token import api_read_token
-from fact.worker.registry import StaticRegistry
 from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HELLO, HOME, _git, _project
 from private_home import TOKEN, PrivateHome, serving
+from static_registry import StaticRegistry
 from structlog.testing import capture_logs
 
 pytestmark = pytest.mark.usefixtures("runs_local")

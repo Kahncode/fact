@@ -37,9 +37,9 @@ REASON = "five_hour 91% (reserve 10%)"
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    declare_pools(checkout, "{name: cloud}", "{name: local, max_concurrent_runs: 1}")
-    config = write_config(tmp_path, checkout)
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    declare_pools(acme_home, "{name: cloud}", "{name: local, max_concurrent_runs: 1}")
+    config = write_config(tmp_path, acme_home)
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()

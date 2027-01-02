@@ -1,4 +1,4 @@
-"""The project registry: projects created through the API, checked against a fake GitHub, and fact.yaml's imported once."""
+"""The project registry: projects created through the API, checked against a fake GitHub."""
 
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
@@ -7,13 +7,11 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.api.app import create_app
 from fact.api.onboarding import register
-from fact.api.projects import sync_projects
+from fact.api.projects import sync_registry
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.local_auth import auth_headers
 from fact.core.models import Project, Run
 from fact.core.onboarding import OnboardingChoices
 from fact.core.organization_models import Organization
@@ -23,12 +21,11 @@ from fact.core.project_names import (
 )
 from fact.core.settings import CONFIG_VAR, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from issues_env import AppInfo
 from mirror_github import MirrorGitHub
 from run_start_env import Connection, FailingClient
 from sqlalchemy import select
-from structlog.testing import capture_logs
 from task_repo import PROJECT, PROJECT_YAML, TASK_REPO
 
 HOME = "acme/home"
@@ -88,17 +85,13 @@ def github(monkeypatch: pytest.MonkeyPatch, acme_github: MirrorGitHub) -> FakeHo
     return fake
 
 
-def _settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, projects: str = "") -> Settings:
-    config = tmp_path / "fact.yaml"
-    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n{projects}", encoding="utf-8")
-    monkeypatch.setenv(CONFIG_VAR, str(config))
-    reset_settings()
-    return Settings()
-
-
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    yield _settings(tmp_path, monkeypatch)  # fact.yaml lists no project
+    config = tmp_path / "fact.yaml"
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
+    monkeypatch.setenv(CONFIG_VAR, str(config))
+    reset_settings()
+    yield Settings()
     reset_settings()
 
 
@@ -126,16 +119,13 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     assert [i.task.key for i in temporal.inputs] == ["gh:acme/app#6"]
 
 
-async def test_a_project_without_a_checkout_reads_its_settings_from_github(
-    client: AsyncClient, github: FakeHomes
-) -> None:
+async def test_a_project_reads_its_settings_from_github(client: AsyncClient, github: FakeHomes) -> None:
     await _onboard(client)
     gpu = "pools: [{name: local}, {name: gpu, max_concurrent_runs: 5, priority: 1}]"
     github.files[HOME] = PROJECT_YAML.replace("pools: [{name: local}]", gpu)
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
-    assert detail["path"] is None
     assert detail["pools"] == [f"{PROJECT}/gpu", f"{PROJECT}/local"]  # as on GitHub now, by priority
 
 
@@ -167,32 +157,6 @@ async def test_a_project_name_is_registered_once(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/projects/nope")).status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_fact_yaml_projects_are_imported_once_with_a_warning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, checkout: Path
-) -> None:
-    listed = f"projects:\n  - name: {PROJECT}\n    home: {HOME}\n    path: {checkout.as_posix()}\n"
-    listed += f"  - name: _{PROJECT}\n    home: {HOME}\n"  # a system name: skipped
-    settings = _settings(tmp_path, monkeypatch, listed)
-    for _ in range(2):  # two starts on one database
-        app = create_app(settings)
-        with capture_logs() as logs:
-            async with app.router.lifespan_context(app):
-                async with app.state.sessions() as session:
-                    rows = (await session.scalars(select(Project))).all()
-                    orgs = (await session.scalars(select(Organization.name).order_by(Organization.id))).all()
-                transport = ASGITransport(app=app)
-                headers = auth_headers(settings)
-                async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
-                    names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
-        assert [(r.name, r.home_repo, r.path, r.organization.name, r.internal) for r in rows] == [
-            (PROJECT, HOME, checkout.as_posix(), DEFAULT_ORGANIZATION, True)  # a dev environment's: internal
-        ]
-        assert orgs == [DEFAULT_ORGANIZATION]  # ensured once: the second start adds nothing
-        assert names == [PROJECT]
-        assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
-    reset_settings()
-
-
 @pytest.mark.usefixtures("github")
 async def test_a_deleted_project_can_be_created_again_with_no_history(app: FastAPI, client: AsyncClient) -> None:
     created = await _onboard(client)
@@ -211,19 +175,6 @@ async def test_a_deleted_project_can_be_created_again_with_no_history(app: FastA
         assert (await session.scalars(select(Run).where(Run.project_id == again.json()["id"]))).all() == []
 
 
-async def test_fact_yaml_projects_are_not_imported_outside_a_dev_environment(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, app: FastAPI
-) -> None:
-    listed = f"projects:\n  - name: {PROJECT}\n    home: {HOME}\n"
-    production = _settings(tmp_path, monkeypatch, listed).model_copy(update={"env": AppEnv.PRODUCTION})
-
-    await sync_projects(production, app.state.sessions)
-
-    async with app.state.sessions() as session:
-        assert [p.name for p in await session.scalars(select(Project))] == []
-    reset_settings()
-
-
 @pytest.mark.usefixtures("github")
 async def test_a_project_registered_in_a_dev_environment_is_internal(app: FastAPI, client: AsyncClient) -> None:
     await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
@@ -234,20 +185,19 @@ async def test_a_project_registered_in_a_dev_environment_is_internal(app: FastAP
     assert project.internal
 
 
-async def test_outside_a_dev_environment_no_project_is_internal_and_each_is_the_default_organization_s(
+async def test_a_start_outside_a_dev_environment_leaves_no_project_internal_and_the_default_organization_once(
     app: FastAPI, settings: Settings
 ) -> None:
     production = settings.model_copy(update={"env": AppEnv.PRODUCTION})
     async with app.state.sessions() as session:
-        await register(session, production, PROJECT, HOME, "main", choices=OnboardingChoices())
-        session.add(Project(name="older", home_repo="acme/older"))  # registered before organizations
+        await register(session, settings, PROJECT, HOME, "main", choices=OnboardingChoices())
         await session.commit()
 
-    await sync_projects(production, app.state.sessions)
+    await sync_registry(production, app.state.sessions)
 
     async with app.state.sessions() as session:
-        rows = await session.scalars(select(Project).order_by(Project.name))
-        assert [(p.name, p.organization.name, p.internal) for p in rows if p.organization] == [
-            (PROJECT, DEFAULT_ORGANIZATION, False),
-            ("older", DEFAULT_ORGANIZATION, False),
+        rows = await session.scalars(select(Project))
+        assert [(p.name, p.organization and p.organization.name, p.internal) for p in rows] == [
+            (PROJECT, DEFAULT_ORGANIZATION, False)
         ]
+        assert (await session.scalars(select(Organization.name))).all() == [DEFAULT_ORGANIZATION]

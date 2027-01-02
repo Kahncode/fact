@@ -50,8 +50,9 @@ Nothing ticks. Work starts when capacity or a task becomes available, through on
    still valid.
 
 A candidate is a ready task: an issue labeled `fact:ready` without `fact:needs-human`, or a [due scheduled
-task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no run of it is in progress, no
-[chat is open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), and it has not reached the failure cap.
+task](scheduled-tasks.md) not held. Every ancestor is ready, every dependency is done, no work run of it is in progress,
+no [chat is open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone), and it has not reached the failure
+cap.
 
 Every start, by `start_next` or by hand, re-reads its task and is refused once the task is closed. A stale mirror never
 starts wrong work.
@@ -194,7 +195,7 @@ sends `task_held`.
 | `succeeded`, its change set still open (`pr_opened`) | Held, but an AI edit's: its [chat](ui-chats.md#once-the-pr-is-open) waits for the person |
 | `succeeded`, its PR closed without merging (`closed`) | Held |
 | `failed`, below the cap | Retried, and holds nothing |
-| `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row | Held, once |
+| `failed`, reaching `concurrency.max_failed_runs` (default 3) in a row, its chats not counted | Held, once |
 | `succeeded`, its change set merged | Closed as completed |
 | `succeeded`, no change set but a `tasks` output | Closed as completed, with a comment naming the keys it filed |
 | `nothing_to_do` | Closed as completed with its reason. Its workflow may [tell a person](workflow-sdk.md#a-workflow-tells-a-person), who can then reopen it |

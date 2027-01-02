@@ -45,7 +45,6 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 class RunnerProject(BaseModel):
     name: str
     home_repo: str
-    path: str | None  # the project's checkout on the API's machine, if it has one
     status: Literal["onboarding", "active"] = "active"  # `onboarding`: the runner loads none of it yet
     # the pushes GitHub's webhook recorded for its config, None while webhooks are off (`fact.api.config_pushes`)
     config_pushes: ConfigPushes | None = None
@@ -72,7 +71,6 @@ async def runner_projects(request: Request, session: Session, *, include_quiet: 
         RunnerProject(
             name=r.name,
             home_repo=r.home,
-            path=r.path.as_posix() if r.path else None,
             status=ProjectStatus(rows[r.name].status).value,
             config_pushes=pushes_of(settings, rows[r.name]),
         )

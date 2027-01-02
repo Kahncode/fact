@@ -21,6 +21,7 @@ from fact.core.models import Notification
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from project_homes import home_contents
 from pydantic import SecretStr
 from sqlalchemy import select
 
@@ -45,6 +46,8 @@ class BranchGitHub:
     calls: int = 0
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if (served := home_contents(request)) is not None:
+            return served
         if not request.url.path.startswith(f"/repos/{REPO}"):  # another project's config, which `keep_soon` reads
             return httpx.Response(404, json={"message": "Not Found"})
         self.calls += 1

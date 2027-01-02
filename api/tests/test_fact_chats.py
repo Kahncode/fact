@@ -29,8 +29,8 @@ PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/p
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    yield planner_settings(tmp_path, checkout, monkeypatch)
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, acme_home, monkeypatch)
     reset_settings()
 
 
@@ -74,9 +74,9 @@ async def test_whoever_writes_in_the_project_starts_one_and_a_viewer_does_not(
 
 
 async def test_one_starts_though_a_workflow_file_of_the_newest_fact_does_not_read(
-    client: AsyncClient, temporal: FakeTemporal, checkout: Path
+    client: AsyncClient, temporal: FakeTemporal, acme_home: Path
 ) -> None:
-    workflows = checkout / ".fact" / "workflows"
+    workflows = acme_home / ".fact" / "workflows"
     workflows.mkdir(exist_ok=True)
     (workflows / "standard.yaml").write_text("unknown_key: 1\n", encoding="utf-8")
 

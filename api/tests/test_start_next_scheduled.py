@@ -4,7 +4,7 @@
 It runs on the workflow its file names; one not due, held, paused or with a run in progress is not started and stays
 as it was.
 
-acme's checkout declares `nightly` (a prompt file, the urgent priority so it goes before acme's issues) and the
+acme's home declares `nightly` (a prompt file, the urgent priority so it goes before acme's issues) and the
 task sync mirrors it; a test marks it due as a fire would. Temporal is a fake that records each start.
 """
 
@@ -40,9 +40,9 @@ FIRED = datetime(2026, 11, 30, 3, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE, ".fact/prompts/nightly.md": PROMPT})
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=1)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE, ".fact/prompts/nightly.md": PROMPT})
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home, pool_cap=1)))
     reset_settings()
     yield Settings()
     reset_settings()

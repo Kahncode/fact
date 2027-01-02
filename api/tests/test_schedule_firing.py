@@ -17,6 +17,7 @@ from fact.api.sync.budget import Deadline
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import ProjectStatus
+from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
@@ -36,8 +37,8 @@ SCHEDULE = 'title: Nightly bump\ncron: "{cron}"\nworkflow: standard\nbody: Bump 
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home)))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -63,7 +64,7 @@ async def temporal() -> AsyncIterator[Client]:
 
 async def _sync(app: FastAPI, client: Client) -> None:
     connection = LocalTemporal(client)
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60), connection)
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60), connection)
 
 
 async def _fact_schedules(client: Client) -> list[str]:
@@ -71,9 +72,9 @@ async def _fact_schedules(client: Client) -> list[str]:
 
 
 async def test_a_sync_pass_keeps_one_schedule_per_scheduled_task(
-    app: FastAPI, checkout: Path, temporal: Client
+    app: FastAPI, acme_home: Path, temporal: Client
 ) -> None:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
     await _sync(app, temporal)
 
     described = await temporal.get_schedule_handle(SCHEDULE_ID).describe()
@@ -85,22 +86,22 @@ async def test_a_sync_pass_keeps_one_schedule_per_scheduled_task(
     assert fires
     assert set(fires) == {3}
 
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 5 * * *")})
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 5 * * *")})
     await _sync(app, temporal)
 
     described = await temporal.get_schedule_handle(SCHEDULE_ID).describe()
     assert {t.hour for t in described.info.next_action_times} == {5}
 
-    (checkout / ".fact/schedules/nightly.yaml").unlink()
+    (acme_home / ".fact/schedules/nightly.yaml").unlink()
     await _sync(app, temporal)
 
     assert await _fact_schedules(temporal) == []
 
 
 async def test_pausing_the_project_pauses_its_schedules_through_later_syncs_and_resuming_unpauses_them(
-    app: FastAPI, client: AsyncClient, checkout: Path, temporal: Client
+    app: FastAPI, client: AsyncClient, acme_home: Path, temporal: Client
 ) -> None:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
     await _sync(app, temporal)
     await add_run(client, 1, "gh:acme/app#1", status="running")  # else the project is quiet: the pass skips it
     app.state.temporal = LocalTemporal(temporal)
@@ -110,7 +111,7 @@ async def test_pausing_the_project_pauses_its_schedules_through_later_syncs_and_
 
     await client.post(f"/api/v1/projects/{PROJECT}/pause")
     assert await paused()
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 5 * * *")})
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 5 * * *")})
     await _sync(app, temporal)
     assert await paused()
 
@@ -146,9 +147,9 @@ async def test_a_sync_that_read_the_project_before_its_pause_leaves_its_schedule
 
 
 async def test_the_task_list_reads_the_next_fire_from_the_temporal_schedule(
-    app: FastAPI, client: AsyncClient, checkout: Path, temporal: Client
+    app: FastAPI, client: AsyncClient, acme_home: Path, temporal: Client
 ) -> None:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="17 3 * * *")})
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="17 3 * * *")})
     await _sync(app, temporal)
     app.state.temporal = LocalTemporal(temporal)
 
@@ -167,10 +168,10 @@ async def _fire(client: AsyncClient, key: str, runner: dict[str, str]) -> tuple[
 
 
 async def test_a_fire_marks_the_task_due_and_a_second_one_coalesces(
-    app: FastAPI, client: AsyncClient, checkout: Path
+    app: FastAPI, client: AsyncClient, acme_home: Path
 ) -> None:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60))
 
     runner = await runner_headers(app, f"{PROJECT}/local")
     code, first = await _fire(client, KEY, runner)
@@ -245,9 +246,9 @@ async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_r
     }
 
 
-async def test_a_runner_fires_only_its_own_projects_tasks(app: FastAPI, client: AsyncClient, checkout: Path) -> None:
-    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+async def test_a_runner_fires_only_its_own_projects_tasks(app: FastAPI, client: AsyncClient, acme_home: Path) -> None:
+    write(acme_home, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    await sync_pass(app.state.settings, app.state.sessions, github_app.shared_app(), Deadline(60))
 
     code, _ = await _fire(client, KEY, await runner_headers(app, "elsewhere/local"))
 

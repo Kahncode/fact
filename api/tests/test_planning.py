@@ -36,8 +36,8 @@ from temporalio.service import RPCError, RPCStatusCode
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    yield planner_settings(tmp_path, checkout, monkeypatch)
+def settings(tmp_path: Path, acme_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, acme_home, monkeypatch)
     reset_settings()
 
 

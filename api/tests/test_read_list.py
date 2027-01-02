@@ -9,6 +9,7 @@ import httpx
 import pytest
 from fact.api.foreman.service import Service, look_once
 from fact.api.mirror import to_read as listing
+from fact.api.pools import forget_configs
 from fact.api.sync import read_list
 from fact.api.sync.read_list import ListReader, read_repo
 from fact.core.model_columns import utcnow
@@ -17,7 +18,6 @@ from fact.core.task_mirror_models import MirroredTask, TaskToRead
 from fastapi import FastAPI
 from issues_env import PROJECT
 from mirror_github import REPO, FakeApp, MirrorGitHub
-from mirror_github_home import HomeGitHub
 from mirror_rows import ask_comparison, to_read
 from read_list_env import add, github, key, read, rows, settings, sync  # noqa: F401 - fixtures
 from sqlalchemy import func, select, update
@@ -95,7 +95,8 @@ async def test_a_failed_read_stays_on_the_list_and_waits_unless_it_is_added_agai
     app: FastAPI, github: MirrorGitHub
 ) -> None:
     real = github.handle
-    github.handle = lambda r: httpx.Response(502, json={"message": "Bad gateway"})  # noqa: ARG005
+    bad = httpx.Response(502, json={"message": "Bad gateway"})
+    github.handle = lambda r: real(r) if "/contents/" in r.url.path else bad  # its config reads, its issues do not
     await add(app, 1)
     asked = utcnow()
 
@@ -168,19 +169,16 @@ async def test_a_change_wakes_the_projects_whose_tasks_it_frees(app: FastAPI, gi
     assert (await read(app, github)).woken == {PROJECT, "other"}
 
 
-async def _without_a_config(app: FastAPI, github: MirrorGitHub) -> HomeGitHub:
-    """Have the project's `.fact/project.yaml` be on GitHub, which cannot give it."""
-    async with app.state.sessions() as session:
-        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
-        await session.commit()
-    home = HomeGitHub()
-    home.issues, home.config_status = github.issues, 503
-    return home
+def _without_a_config(github: MirrorGitHub) -> MirrorGitHub:
+    """Have GitHub fail every read of the project's `.fact/project.yaml`, which no cache holds any more."""
+    forget_configs()
+    github.contents_status = 503
+    return github
 
 
 async def test_a_project_whose_config_cannot_be_read_keeps_its_rows(app: FastAPI, github: MirrorGitHub) -> None:
     await sync(app, github)
-    home = await _without_a_config(app, github)
+    home = _without_a_config(github)
     await ask_comparison(app)
     await add(app, 1)
 
@@ -196,7 +194,7 @@ async def test_nothing_is_held_for_an_unsynced_repository_while_a_config_cannot_
 ) -> None:
     await sync(app, github)
     github.issues[1].body = "Depends on other/lib#3\n"
-    home = await _without_a_config(app, github)
+    home = _without_a_config(github)
     await ask_comparison(app)
 
     report = await sync(app, home)

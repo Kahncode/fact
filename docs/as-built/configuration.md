@@ -59,7 +59,6 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `session_secret` | Signs the UI's session cookie outside dev, derives the key pair that signs what [devices](gates-and-notifications.md#on-a-device) are sent, and derives the [tokens of chats](chat-access.md#a-chats-token). |
 | `service_token` | The credential of the hosted foreman. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
-| `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. The committed `fact.yaml` lists none. |
 
 ### Sections
 

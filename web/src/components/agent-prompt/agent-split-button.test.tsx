@@ -18,7 +18,6 @@ const ACME = {
   id: 1,
   name: "acme",
   home_repo: "example/acme",
-  path: null,
   paused: false,
   status: "active",
   repositories: [],

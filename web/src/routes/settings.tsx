@@ -29,8 +29,8 @@ export function SettingsPage({
   onDeleted: (project: string) => void;
 }) {
   const detail = useQuery(projectQuery(project));
-  // Both read the home's `.fact/` (on GitHub for a project without a checkout): ask for the workflows at once rather
-  // than once the project is loaded and its Workflows section renders.
+  // Both read the home's `.fact/` on GitHub: ask for the workflows at once rather than once the project is loaded and its
+  // Workflows section renders.
   usePrefetchQuery(projectWorkflowsQuery(project));
   return (
     <Page

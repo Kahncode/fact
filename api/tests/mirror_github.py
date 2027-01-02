@@ -25,6 +25,7 @@ import httpx
 from fact.core.github import github_client
 from issues_env import BOT, MAINTAINER, AppInfo, history
 from mirror_github_pulls import FakePulls
+from project_homes import HomeFiles
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
@@ -61,7 +62,7 @@ class Fake:
 
 
 @dataclass
-class MirrorGitHub(FakePulls):
+class MirrorGitHub(FakePulls, HomeFiles):
     issues: dict[int, Fake] = field(default_factory=dict)
     page_size: int = 100
     remaining: int = 4000  # the rate budget every answer reports
@@ -247,6 +248,8 @@ class MirrorGitHub(FakePulls):
         return httpx.Response(200, json={"permission": "write" if login in self.maintainers else "read"})
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if "/contents/" in request.url.path:
+            return self.contents(request)
         parts = request.url.path.strip("/").split("/")
         if request.url.path != "/graphql" and (len(parts) < 4 or parts[3] in {"git", "commits"}):  # noqa: PLR2004
             return httpx.Response(404, json={"message": "Not Found"})  # a default branch's checks: none served
@@ -254,8 +257,6 @@ class MirrorGitHub(FakePulls):
             response = self._permission(parts[4])
         elif request.url.path == "/graphql":
             response = self._graphql(request)
-        elif "/contents/" in request.url.path:  # no repository serves files: a home without a checkout is unread
-            response = httpx.Response(404, json={"message": "Not Found"})
         elif parts[3:] == ["labels"]:  # the repository's labels: none yet, each created as asked (activation's sync)
             response = httpx.Response(201, json={}) if request.method == "POST" else httpx.Response(200, json=[])
         else:

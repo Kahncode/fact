@@ -29,10 +29,10 @@ def cap() -> int | None:
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, cap: int | None, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def settings(tmp_path: Path, acme_home: Path, cap: int | None, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     files = {f".fact/schedules/{name}.yaml": SCHEDULE.format(name=name) for name in SCHEDULED}
-    write(checkout, files | {f".fact/prompts/{name}.md": "Do it.\n" for name in SCHEDULED})
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=cap)))
+    write(acme_home, files | {f".fact/prompts/{name}.md": "Do it.\n" for name in SCHEDULED})
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, acme_home, pool_cap=cap)))
     reset_settings()
     yield Settings()
     reset_settings()

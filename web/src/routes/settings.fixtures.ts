@@ -33,7 +33,6 @@ function project(
     name,
     home_repo: "acme/home",
     status: "active",
-    path: null,
     repositories: [
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
     ],

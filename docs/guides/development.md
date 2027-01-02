@@ -61,8 +61,8 @@ A step that needs a secret its runner lacks pauses the pool until you resume it.
 
 ## GitHub App for development
 
-fact reaches GitHub through a GitHub App, a local factory too. Create one under **Settings > Developer settings > GitHub
-Apps**; what fact needs and why is in [GitHub](../spec/github.md).
+fact reaches GitHub through a GitHub App, a local factory too: without one it can read no project. Create one
+under **Settings > Developer settings > GitHub Apps**; what fact needs and why is in [GitHub](../spec/github.md).
 
 | Setting | Value |
 | --- | --- |

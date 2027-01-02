@@ -137,7 +137,7 @@ The factory stores no usage window and no harness credential: both belong to the
 - `left_out_at`: when a runner was first told to stop serving it, as it was quiet; null once one serves it again ([run
   start](run-start.md#a-start-in-a-quiet-project)).
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
-- `path`: an optional local checkout.
+- `path`: unused, and kept because dropping a column is a breaking migration.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base
   ([GitHub](github.md)).
 - `chat_choices`: the choices its chats offer, as its last loaded version declares them ([interactive

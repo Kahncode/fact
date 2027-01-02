@@ -11,7 +11,6 @@ from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes
 from fact.core import generations
 from fact.core.settings import Settings
-from fact.core.settings_sections import ProjectRef
 from follow_fakes import HOME, NEW, NEWER, OLD, Clock, Remote, make_workers, worker_spec
 from follow_fakes import started as _started
 
@@ -24,21 +23,16 @@ class NoApi:
 
 
 @pytest.fixture
-def project_settings(settings: Settings) -> Settings:
-    return settings.model_copy(update={"projects": [ProjectRef(name="acme", home="o/acme")]})
-
-
-@pytest.fixture
-def remote(project_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Remote:
-    fake = Remote(project_settings)
+def remote(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Remote:
+    fake = Remote(settings)
     monkeypatch.setattr(follow, "latest", fake.latest)
     monkeypatch.setattr(follow, "prepare", fake.prepare)
     return fake
 
 
 @pytest.fixture
-def workers(project_settings: Settings, tmp_path: Path) -> Generations:
-    return make_workers(project_settings, tmp_path / "run")
+def workers(settings: Settings, tmp_path: Path) -> Generations:
+    return make_workers(settings, tmp_path / "run")
 
 
 @pytest.fixture
@@ -47,13 +41,13 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def follower(project_settings: Settings, workers: Generations, clock: Clock) -> Follower:
+def follower(settings: Settings, workers: Generations, clock: Clock) -> Follower:
     return Follower(
-        project_settings,
+        settings,
         "main",
         uv="uv",
         workers=workers,
-        breaking=BreakingUpgrade(project_settings, workers=workers, log=lambda _: None, api=NoApi()),
+        breaking=BreakingUpgrade(settings, workers=workers, log=lambda _: None, api=NoApi()),
         log=lambda _: None,
         clock=clock,
     )
@@ -107,17 +101,17 @@ def test_a_failed_check_is_retried_at_the_next(
 
 
 def test_with_on_version_only_a_new_fact_version_at_main_pins_it(
-    project_settings: Settings, workers: Generations, remote: Remote, clock: Clock, monkeypatch: pytest.MonkeyPatch
+    settings: Settings, workers: Generations, remote: Remote, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     versions = {OLD: "0.2.1", NEW: "0.2.1"}
     monkeypatch.setattr(follow, "fact_version", lambda sha, _repo: versions[sha])
     lines: list[str] = []
     follower = Follower(
-        project_settings,
+        settings,
         "main",
         uv="uv",
         workers=workers,
-        breaking=BreakingUpgrade(project_settings, workers=workers, log=lambda _: None, api=NoApi()),
+        breaking=BreakingUpgrade(settings, workers=workers, log=lambda _: None, api=NoApi()),
         log=lines.append,
         clock=clock,
         on="version",

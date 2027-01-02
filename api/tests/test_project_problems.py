@@ -8,7 +8,8 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api import pool_pauses, pools, project_home
+from fact.api import pool_pauses, pools
+from fact.api.pools import forget_configs
 from fact.api.project_home import HomeAccessError
 from fact.core import generations
 from fact.core.generations import Generation
@@ -17,6 +18,7 @@ from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
 from httpx import AsyncClient
 from problems_env import POOL, PROBLEMS, heartbeat, keep, problems, stored
+from project_homes import declare_home
 from scheduler_env import add_run
 from sqlalchemy import select
 
@@ -35,11 +37,12 @@ async def _refuse(client: AsyncClient) -> None:
     assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
 
-def _checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project_yaml: str) -> Path:
-    """Read project `fact`'s `.fact/project.yaml` from a checkout of its own, written with `project_yaml`."""
+def _home(tmp_path: Path, project_yaml: str) -> Path:
+    """Serve project `fact`'s home from a folder of its own, its `.fact/project.yaml` written with `project_yaml`."""
     (tmp_path / ".fact").mkdir()
     (file := tmp_path / ".fact" / "project.yaml").write_text(project_yaml, encoding="utf-8")
-    monkeypatch.setattr(project_home, "project_path", lambda _ref: tmp_path)
+    declare_home("fact", "Kahncode/fact", tmp_path)
+    forget_configs()
     return file
 
 
@@ -193,9 +196,9 @@ async def test_the_paused_banner_is_case_8_and_resuming_resolves_what_is_stored(
 
 
 async def test_a_config_the_api_cannot_validate_is_config_refused_until_it_reads_again(
-    app: FastAPI, client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, client: AsyncClient, tmp_path: Path
 ) -> None:
-    file = _checkout(tmp_path, monkeypatch, INVALID)
+    file = _home(tmp_path, INVALID)
 
     (problem,) = (await client.get(PROBLEMS)).json()  # its pools unknown: no `no_runner`
     assert (problem["case"], problem["severity"]) == ("config_refused", "error")
@@ -205,6 +208,7 @@ async def test_a_config_the_api_cannot_validate_is_config_refused_until_it_reads
     assert await stored(app) == [("error", "error")]
 
     file.write_text((REPO_ROOT / ".fact" / "project.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    forget_configs()
     await keep(app)
 
     assert await problems(client) == [("no_runner", "error")]
@@ -222,7 +226,7 @@ async def test_a_home_unreachable_is_no_config_refused_and_keeps_one_already_rai
         patch.setattr(pools, "project_settings", unreachable)
         assert await problems(client) == []  # never read: no pool, no problem
 
-    _checkout(tmp_path, monkeypatch, INVALID)
+    _home(tmp_path, INVALID)
     assert await problems(client) == [("config_refused", "error")]
     monkeypatch.setattr(pools, "project_settings", unreachable)
 
@@ -230,9 +234,9 @@ async def test_a_home_unreachable_is_no_config_refused_and_keeps_one_already_rai
 
 
 async def test_a_worker_refusal_and_the_apis_own_read_are_one_config_refused(
-    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: AsyncClient, tmp_path: Path
 ) -> None:
-    _checkout(tmp_path, monkeypatch, INVALID)
+    _home(tmp_path, INVALID)
     await _refuse(client)
 
     (problem,) = (await client.get(PROBLEMS)).json()

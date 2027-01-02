@@ -119,7 +119,9 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 ### Runs
 
-- **Run**: one execution of a workflow for one task. A task has at most one active run.
+- **Run**: one execution of a workflow for one task. A task has at most one active work run and one active planning run
+  ([runs](runs.md)).
+- **Work run**: any run of a task but a [planning run](#interactive-sessions): one that does the task.
 - **Started by**: a person or the scheduler.
 - **Step**: one execution of a step type in a run, per attempt.
 - **Executor**: what runs a step: `agent`, `shell`, `github`, `gate` or `notify`. It is not the step type, since one

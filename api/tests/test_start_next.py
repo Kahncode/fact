@@ -56,9 +56,9 @@ def with_beta() -> bool:
 
 
 @pytest.fixture
-def config(tmp_path: Path, checkout: Path, cap: int, with_beta: bool) -> Path:  # noqa: FBT001
+def config(tmp_path: Path, acme_home: Path, cap: int, with_beta: bool) -> Path:  # noqa: FBT001
     beta = beta_tasks(tmp_path / BETA) if with_beta else None
-    return write_config(tmp_path, checkout, pool_cap=cap, beta=beta)
+    return write_config(tmp_path, acme_home, pool_cap=cap, beta=beta)
 
 
 @pytest.fixture

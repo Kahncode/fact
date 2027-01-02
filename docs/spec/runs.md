@@ -3,8 +3,10 @@
 A run's life, whatever its workflow: how it is reached while it goes on, what survives a restart, checkpoints, long
 waits, stopping, how it ends and what it leaves.
 
-A run is one Temporal workflow execution for one task. A task has at most one active run, and a start is refused while
-it has one. Every run has one id, carried on every log line, event and telemetry record.
+A run is one Temporal workflow execution for one task. A task has at most one active [work run](glossary.md#runs) and
+one active planning run. A start is refused while it has an active run of the same sort, and neither holds back the
+other: a person can talk about a task while it is worked on. Every run has one id, carried on every log line, event and
+telemetry record.
 
 ## How a running workflow is reached
 
@@ -195,9 +197,9 @@ way.
 Every end leaves a note for the task's next run: how the run ended and why, the last stage it reached, the last commit
 pushed in each repository, its PRs, and a summary of each agent step.
 
-The next run starts from the same branches, reuses the open PRs, and its agents read the note with the task. It gets the
-note of the task's latest finished run, whatever its outcome, and none when that run was a planning run whose draft was
-discarded.
+The next run starts from the same branches, reuses the open PRs, and its agents read the note with the task. A work run
+gets the note of the task's latest finished work run, whatever its outcome, never a chat's: it reads the chat in the
+task's conversation. A planning run that resumes a draft gets the note of the run that left it.
 
 The note is text on the run's row, as the instructions a step received are on the step's, never a file. It is part of
 the run's history, so it stays when the run's files are deleted. The next run is given a reference to it, never the
