@@ -15,7 +15,6 @@ from fact.api.auth.supabase import SupabaseVerifier
 from fact.core.settings import AppEnv, Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from project_homes import register_homes
 
 PROJECT = "https://project.supabase.co"
 ISSUER = f"{PROJECT}/auth/v1"
@@ -73,7 +72,6 @@ async def hosted_api(
 
     app: FastAPI = create_app(settings)
     async with app.router.lifespan_context(app):
-        await register_homes(settings, app.state.sessions)
         app.state.auth.supabase = SupabaseVerifier(PROJECT, "authenticated", transport=httpx.MockTransport(serve))
         transport = ASGITransport(app=app, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url=ORIGIN) as client:

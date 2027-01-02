@@ -23,6 +23,7 @@ from fact.core.github.oidc import ISSUER, JWKS_URL, GitHubOidcVerifier
 from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import AsyncClient
+from project_homes import HomesApp
 from sqlalchemy import select
 
 REPO = "Kahncode/fact"
@@ -32,7 +33,7 @@ URL = "/api/v1/runner/github-job/credentials"
 RUNNER_WORKFLOW = f"{REPO}/.github/workflows/fact-runner.yaml@refs/heads/main"
 
 
-class FakeApp:
+class FakeApp(HomesApp):
     """The GitHub App: records the push tokens it minted."""
 
     def __init__(self) -> None:
