@@ -63,7 +63,7 @@ export interface ChatCommit {
 const NOT_COMPLETE = "The agent has not finished the plan";
 const NO_CHANGE = "No change to .fact/ yet";
 /** While the last turn's changes are saved, in the background. */
-const SAVING = "Saving the last turn's changes: this waits until they are saved";
+export const SAVING = "Saving the last turn's changes: this waits until they are saved";
 
 function whyOff(
   chat: OpenChat,

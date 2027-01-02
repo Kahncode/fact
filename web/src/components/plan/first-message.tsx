@@ -31,6 +31,7 @@ export function FirstMessage({ source }: { source: ChatSource }) {
       written: undefined,
       spec: [],
       fact: [],
+      changed: false,
       answer: false,
       asks: false,
     },

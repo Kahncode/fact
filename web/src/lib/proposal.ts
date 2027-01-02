@@ -75,6 +75,8 @@ export interface Proposal {
   /** The title and description of the PR its `.fact/` change opens as, and the ending of a chat on results it proposes: kept as they are. */
   fact_pr?: unknown;
   ending?: unknown;
+  /** The agent offers to end the chat, which has nothing to write or send. */
+  end_chat?: boolean;
 }
 
 /** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
@@ -111,6 +113,7 @@ export function asProposal(output: unknown): Proposal | undefined {
     ...(gateAnswer && { gate_answer: gateAnswer }),
     ...(isRecord(output.fact_pr) && { fact_pr: output.fact_pr }),
     ...(isRecord(output.ending) && { ending: output.ending }),
+    ...(output.end_chat === true && { end_chat: true }),
   };
 }
 

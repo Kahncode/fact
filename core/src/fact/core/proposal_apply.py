@@ -25,7 +25,8 @@ from typing import Protocol, runtime_checkable
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.plan_closes import CloseAction, close_refusal, closed_comment, closed_marker
 from fact.core.plan_subjects import SubjectFate
-from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
+from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.proposal_writes import ApplyResult
 from fact.core.subject_refusal import subject_refusal
 from fact.core.tasks.base import TaskStatus, is_internal
 from fact.core.tasks.github_fields import HUMAN_LABEL, STATE_LABELS, state_labels

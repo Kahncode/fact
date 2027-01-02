@@ -4,8 +4,8 @@ Chats (`docs/spec/ui-chats.md`, Chats): every interactive session not settled ye
 A chat is a task whose last run (open, or one that started: a start that never reached Temporal is skipped) is a
 session run (trigger `plan`: a planning session, a gate's chat or one on results, each a run of its own project). It is
 settled, and left out, once that run succeeded (a plan committed,
-a gate answered), its draft was discarded or an answer on its task settled it (its `proposal` output `discarded` or
-`answered`, `fact.api.chat_answers`); a later run of another sort settles
+a gate answered), its draft was discarded, End chat ended it or an answer on its task settled it (its `proposal` output
+`discarded`, `ended` or `answered`, `fact.api.chat_answers`); a later run of another sort settles
 it too. A chat whose commit opened a `.fact/` PR stays, `in_review`, until its change set is recorded merged or closed,
 whatever became of its task. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (one
 stopped after its PR merged, an abandoned setup). A gate's chat is settled as soon as its task closed: its gate

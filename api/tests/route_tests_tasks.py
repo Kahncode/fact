@@ -68,6 +68,10 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/draft/end", "POST"): [
+        "test_end_chat.test_an_ended_chat_goes_to_history_and_a_message_goes_on_from_it",
+        "test_end_chat.test_end_chat_is_refused_while_the_chat_proposes_something",
+    ],
     ("/api/v1/projects/{project}/commands", "GET"): [
         "test_reported_commands.test_a_report_replaces_the_last_list_of_its_repository_and_another_projects_is_refused"
     ],

@@ -26,8 +26,8 @@ workflow), with a paths limit when its session has one (`Interactive(paths=...)`
 read-only one: it commits what the clones hold and pushes the session's work branch (`fact/plan/<...>`, `fact.core.tasks.planning_branch`) as any run's
 task branch, never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose
 commit's merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next
-checkpoint, for the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason
-`discarded`) pushes nothing: Discard deletes its work branch.
+checkpoint, for the step's next turn to be told; it never ends the run. A planning run whose chat was settled (Discard,
+End chat, an answer on its task: `SETTLED_PROPOSALS`, its stop's reason) pushes nothing: its work branch is deleted.
 
 Every writing step passes `wip` (`wip_message`) to its end checkpoint, which first commits what each clone holds
 uncommitted as one commit, then pushes it like any other, secret check included, so no step inherits another's
@@ -185,7 +185,7 @@ class CheckpointSteps(PathLimitSteps):
             return False
         if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
             return False
-        if self.planning and workflow.cancellation_reason() in SETTLED_PROPOSALS:  # Discard, an answer: the branch goes
+        if self.planning and workflow.cancellation_reason() in SETTLED_PROPOSALS:  # the chat is over: its branch goes
             self.dirty = []
             return True
         pushing = asyncio.create_task(self._push(wip, None if self.planning else changes, before_wait=before_wait))

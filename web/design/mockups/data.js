@@ -51,6 +51,7 @@ const DATA = {
   ],
   /** The chats that ended, Chats' History, newest ended first; `found`: what a search for "retry budget" shows of it. */
   ended: [
+    { key: "e-9", title: "Do we need an app or just a token?", type: "plan", state: "Ended", status: "passed", last: "You need the App.", age: "1 min ago" },
     { key: "e-8", title: "Show why a task waits", type: "plan", state: "Planned 3 tasks", status: "passed", last: "Committed the plan: 3 tasks.", age: "6 h ago" },
     { key: "e-7", title: "Merge the duplicate webhook tasks", type: "plan", state: "Updated 2 tasks", status: "passed", last: "Both now name the same delivery log.", age: "1 d ago", found: "…keep one retry budget per delivery, and say so in both tasks…" },
     { key: "e-6", title: "Deliver webhooks at least once", type: "gate", state: "Answered", status: "passed", last: "Approve, with the cap at 5 tries.", age: "2 d ago", found: "…the retry budget should stop at 5 tries, then the row goes to…" },

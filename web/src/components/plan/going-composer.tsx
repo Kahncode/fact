@@ -47,6 +47,7 @@ export function GoingComposer({
   main,
   mainOff,
   discards,
+  end,
   refusal,
   onPaused,
 }: {
@@ -58,6 +59,8 @@ export function GoingComposer({
   /** It is off, or there is none: Send is the main one. */
   mainOff: boolean;
   discards: boolean;
+  /** End chat, when the chat may end. */
+  end: ReactNode;
   refusal: Error | null;
   onPaused: () => void;
 }) {
@@ -95,6 +98,7 @@ export function GoingComposer({
           />
         )
       }
+      end={end}
       pause={
         <PauseButton
           disabled={!waiting}

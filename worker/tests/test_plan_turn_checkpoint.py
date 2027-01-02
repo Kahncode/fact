@@ -3,13 +3,15 @@
 import asyncio
 
 import pytest
-from fact.core.activity_contract import CHECKPOINT, RECORD_MESSAGE, WRITE_HANDOFF
+from fact.core.activity_contract import AGENT_STEP, CHECKPOINT, RECORD_MESSAGE, WRITE_HANDOFF
 from fact.core.activity_inputs import HandoffInput
 from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import RunOutcome
 from fact.core.gates import SessionActionType, SessionState
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
-from fact.core.types import RunResult
+from fact.core.run_output_keys import ENDED
+from fact.core.step_inputs import AgentStepInput
+from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
 from plan_env import PROPOSAL, Chat, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities
@@ -105,6 +107,40 @@ async def test_a_stop_during_a_turns_checkpoint_waits_for_its_push_before_the_ha
 
     assert result.outcome == RunOutcome.STOPPED
     assert planner.order.index("pushed") < planner.order.index("handoff")
+
+
+class HeldTurn(HeldCheckpoint):
+    """Holds its one turn until `answer`, its checkpoints going through."""
+
+    def __init__(self, turn: dict) -> None:
+        super().__init__([turn])
+        self.release.set()
+        self.working, self.answer = asyncio.Event(), asyncio.Event()
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        self.working.set()
+        await self.answer.wait()
+        return await super().agent_step(spec)
+
+
+@pytest.mark.parametrize(("reason", "pushes"), [("enough", 1), (ENDED, 0)])
+async def test_a_stop_during_a_turn_pushes_its_work_unless_the_person_ended_the_chat(reason: str, pushes: int) -> None:
+    planner, fakes = HeldTurn({"reply": "You need the App.", "output": {"end_chat": True}}), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Chat, real=planner.real()):
+        handle = await _start(env, run_input(), f"run-plan-stop-turn-{reason}")
+        try:
+            await asyncio.wait_for(planner.working.wait(), timeout=10)
+            await handle.cancel(reason=reason)
+            await _taken(handle, EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCEL_REQUESTED)
+            planner.answer.set()
+            result: RunResult = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.STOPPED
+    assert planner.order.count("pushed") == pushes
 
 
 async def test_a_file_over_githubs_size_limit_keeps_the_chat_and_is_told_to_the_person_and_the_agent() -> None:

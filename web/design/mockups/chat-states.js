@@ -161,7 +161,7 @@
     opened: "c-11",
     head: { crumbs: M.taskCrumbs("#246"), title: "Group runs by workflow", facts: "1 turn · $0.12", state: M.SAYS.draft },
     rows: DRAFT_ROWS,
-    composer: M.composer({ discard: "Discard draft", pause: false, sendPrimary: true }),
+    composer: M.composer({ discard: "Discard draft", pause: false, end: true, sendPrimary: true }),
     panel: "",
     phone: { tabs: false, composer: M.phoneComposer({}) },
   });
