@@ -81,7 +81,7 @@ a { color: var(--sage-ink); }
 .fx-trow .failed { color: var(--status-failed); font-weight: 600; }
 .fx-fcall { border-radius: 4px; padding: 1px 4px; background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--status-failed); font: 12px/18px var(--font-mono); }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
+.fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
 .fx-kv h5 { margin: 0 0 6px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
 .fx-kv dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; } .fx-kv dt { color: var(--muted-foreground); } .fx-kv dd { margin: 0; text-align: right; font-family: var(--font-mono); }

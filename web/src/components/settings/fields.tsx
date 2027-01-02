@@ -27,19 +27,11 @@ export function Field({ term, children }: { term: string; children: ReactNode })
   );
 }
 
-/** A settings section: a heading, an action beside it, then its content in a card. */
-export function Section({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+/** A settings section: a heading, then its content in a card. */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <PageSection id={id} title={title} actions={action}>
+    <PageSection id={id} title={title}>
       <Surface className="flex flex-col gap-4">{children}</Surface>
     </PageSection>
   );

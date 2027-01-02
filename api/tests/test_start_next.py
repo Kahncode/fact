@@ -275,7 +275,10 @@ async def test_the_sync_pass_frees_the_slot_of_a_run_that_ended_holding_it(app: 
         await session.commit()
     assert (await start_next(app.state, PROJECT)).reason == f"runner pool {POOL} max_concurrent_runs 1 reached"
 
-    report = await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
 
-    assert report.freed == [run.run_id]
+    async with app.state.sessions() as session:
+        ended = await session.get(Run, run.run_id)
+        assert ended is not None
+        assert not ended.holds_slot
     assert (await start_next(app.state, PROJECT)).started  # the freed slot takes the next start
