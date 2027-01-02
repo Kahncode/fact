@@ -24,7 +24,9 @@ What blocks a task is stored on its row (`gated_by`, `waiting_on`, `waits_on_hid
 
 `task_groups.py` adds the two answers that depend on the project's runs too: a task's group in the Queue view, and the one state the UI shows (`shown_state`, the Status filter). `web/src/lib/task-status.ts` writes the same state for a row: change both together.
 
-What SQL cannot decide of runs is read first as small sets of keys (`task_facts.py`): the tasks whose run waits at a gate or for a review, those whose run is [paused](runner-pools.md#a-paused-run), those at the failure cap, and those a chat is open on. The rules stay the scheduler's own in Python, over the few tasks whose newest run can hold them.
+What SQL cannot decide of runs is read first as small sets of keys (`task_facts.py`): the tasks whose run waits at a
+gate or for a review, those whose run is [paused](runner-pools.md#a-paused-run), those at the failure cap, and those a
+chat is open on. The rules stay the scheduler's own in Python, over the few tasks whose last runs can hold them.
 
 `needs_you` keeps the tasks that wait on a person, or the others: an open notification of the task, or of one of its runs, in the same project, asks something and is no [project problem](project-problems.md). It is one subquery (`task_needs.task_needing_you`) over the notifications the runs list's `needs_you` reads, so the two agree.
 
@@ -34,7 +36,9 @@ A task among the preview's first 50 has the position the preview gives it. A rea
 
 `optimistic_queue.py` decides which held tasks of the preview join Next up, and after which. They are listed there and not among the held, so both counts are the server's. A task waiting on a [hidden link](task-mirror.md#hidden-links) never joins, as nothing tells when that one is done. Next up lists the numbered tasks, then those that join, then the other ready tasks in start order.
 
-A task whose run is paused is in the Paused group and not in Running, nor in its count. A run waiting at a gate or for a review keeps its own group and state, and an open planning run stays Planning.
+A task whose run is paused is in the Paused group and not in Running, nor in its count. A run waiting at a gate or for
+a review keeps its own group and state, and a task with an open planning run and no work run is Planning, at its own
+place in the queue.
 
 A paused project's ready tasks that nothing else holds stay in Next up, none counted as startable now.
 
@@ -51,7 +55,9 @@ A paused project's ready tasks that nothing else holds stay in Next up, none cou
 
 A held task shows its own hold even when its whole project is paused or held.
 
-Each task carries its newest run: its trigger (so an open planning run shows as planning), its PRs, and, while it goes, its stage, what it waits for and what paused it.
+Each task carries the run its state is read from (`last_run`, `fact.api.task_chat_runs`): a work run going, whatever
+chat is open; else a planning run going; else the newest. It has its trigger (so an open planning run shows as
+planning), its PRs, and, while it goes, its stage, what it waits for and what paused it.
 
 Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, analyses of experiments and comparisons, and gates' chats are in no list.
 

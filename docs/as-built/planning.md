@@ -12,7 +12,9 @@ How a planning session starts, where its work lives, what Commit plan writes, an
 
 Both `POST` routes run the workflow the project names in `workflows.chat` (422 when it names none), with the run trigger `plan`, and answer the task's key and the run. fact's own is `.fact/workflows/chat.py`, and a project that extends the stock gets it.
 
-They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
+They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. What the task's own
+run does changes nothing.
+A task whose chat has a run going is refused with a 409.
 
 Plan and Chat in the UI call `.../plan` with the button's default message, or what the person typed in the card ([web pages](web-pages.md#starting-a-chat)). The planner's prompt (`.fact/prompts/chat.md`) answers the first message, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan, as "Plan this task.", Plan's default, does.
 
@@ -38,7 +40,16 @@ A session task never queues, and only a planning start may run it.
 
 Plan on a closed session task is Continue. A dropped one reopens and starts afresh. A committed one, whatever became of its PR, or one ended by End chat stays as it was: a new session task starts, whose first context is the old conversation and the keys of the tasks it created.
 
-A message to the ended chat of a tracker task (committed, answered or ended by End chat) starts the task's next planning run. While a run of the task goes, or once the task is closed, no planning run can start on it: the message then starts a new session task in the same way, about that task (`fact.api.chat_follow_ups`). Its first context leaves out the task's text, which is not the person's message; the agent gets it as data, with the task's state and runs. A start with no message is still refused (409).
+A message to the ended chat of a tracker task (committed, answered or ended by End chat) starts the task's next
+planning run, which reads the conversation and, after a commit, the keys of the tasks it created
+(`fact.api.task_chat_context`). A task's chat and its work go side by side, so every planning run started while a run
+of the task goes is told of that run too: its state, its stage, what it waits for, and that a correction goes to it as
+an instruction the person sends on its page.
+
+A closed task takes no new chat (409), but the one it has goes on: after a commit, an answer or End chat, with its PR
+open, or from a draft the closing settled. A discarded one does not (`fact.api.run_start_find`). Its agent is told the
+task is closed, and `RunInput.task_closed` has `subject_refusal` refuse a plan that edits the task, says it becomes
+anything but `stays`, or answers it. The chat is then settled by itself alone ([Chat history](chat-history.md)).
 
 A message to a chat whose `.fact/` PR is open, on any task, starts a new session on that PR's branch. Its first context is the conversation and the PR's review comments (`fact.api.chat_reviews`, [Going on with an open PR](fact-chats.md#going-on-with-an-open-pr)).
 
@@ -222,9 +233,26 @@ A workflow may write a proposal with no person in the loop: `self.write_tasks(pr
 
 ## How a chat on a task ends with an answer
 
-The planner proposes an answer in the proposal's `answer`, with no task and no spec change: the chat's panel shows it and the person edits its instructions; the composer's Reschedule, Done or Drop sends it through the routes the task's card uses (`POST .../release`, `POST .../drop` with `chat`, which a hold and the chat's own planning run then do not refuse; any other run going still does). With a plan, the answer goes with Commit plan instead (`goes_on`), its edited instructions stored in the proposal; Commit plan is off while they are too long, being stored or could not be stored (`use-answer.ts`). An edit the person made stays when the planner proposes another answer, until they take the agent's version; with a plan, it is stored again over the new proposal (`use-stored-answer.ts`).
+The planner proposes an answer in the proposal's `answer`, with no task and no spec change: the chat's panel shows it
+and the person edits its instructions; the composer's Reschedule, Done or Drop sends it through the routes the task's
+card uses (`POST .../release`, `POST .../drop` with `chat`, which a hold and the chat's own planning run then do not
+refuse; a work run going still does). With a plan, the answer goes with Commit plan instead (`goes_on`), its edited
+instructions stored in the proposal; Commit plan is off while they are too long, being stored or could not be stored
+(`use-answer.ts`). An edit the person made stays when the planner proposes another answer, until they take the agent's
+version; with a plan, it is stored again over the new proposal (`use-stored-answer.ts`).
 
-Release and Drop settle the task's open chat first, from the chat or the card alike (`fact.api.chat_answers.settle_chat`): when the task's newest counted run is a planning run not committed and not settled, it is ended as Discard ends a draft (`planning_drafts.end_draft`: the run cancelled and waited for, the work branch deleted), but its `proposal` output is marked `answered`, not `discarded`. `answered`, `discarded` and `ended` ([End chat](interactive-sessions.md#end-chat)) are the settled states (`SETTLED_PROPOSALS`): the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts afresh, given the conversation when End chat ended it. Its page still shows the conversation, its header reading Answered, and the task's next run reads the conversation as every one of its task. A session task's chat is never settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule ask to confirm first while the chat holds a proposed task, edit or close, or a `commit_title` for its spec changes, since it is discarded; a human task's Done and Drop do too.
+Release and Drop settle the task's open chat first, from the chat or the card alike
+(`fact.api.chat_answers.settle_chat`): when the task's newest planning run is not committed and not settled, whatever
+work run followed it, it is ended as Discard ends a draft (`planning_drafts.end_draft`: the run cancelled and waited
+for, the work branch deleted), but its `proposal` output is marked `answered`, not `discarded`. `answered`,
+`discarded` and `ended` ([End chat](interactive-sessions.md#end-chat)) are the settled states (`SETTLED_PROPOSALS`):
+the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts a new
+plan, given the conversation unless Discard ended it. Its page still shows the conversation, its header reading Answered, and
+the task's next run reads the conversation as every one of its task. A session task's chat is never settled so, and a
+work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for
+another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule
+ask to confirm first while the chat holds a proposed task, edit or close, or a `commit_title` for its spec changes,
+since it is discarded; a human task's Done and Drop do too.
 
 ## Follow-ups
 

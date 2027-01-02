@@ -89,7 +89,11 @@ On a narrow window the sidebar's fields come last, in one Details card, editable
 
 Run now is off with its reason while the task cannot start: the API's `run_now_refusal`, in its words ([Run now](task-holds.md#run-now)). It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
 
-Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. Drop takes an optional note and asks no confirmation, because nothing is deleted.
+Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it
+holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. While a
+run of the task goes or is paused, Open the run is the main action and Chat is beside it; while only a chat goes, Open
+chat is, with Run now beside it on a task that may start, else Open the run (`use-task-page-actions.tsx`). Drop takes
+an optional note and asks no confirmation, because nothing is deleted.
 
 A task's run time is its runs' stored machine time (`totals.machine_seconds`), the same on its row, its page's header and its sidebar. It moves when a step ends and does not tick. A cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 

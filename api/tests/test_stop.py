@@ -8,10 +8,9 @@ from http import HTTPStatus
 import pytest
 import temporal_server
 from fact.api.run_start import latest_handoff
-from fact.core.enums import OutputType, RunOutcome, RunStatus
+from fact.core.enums import RunOutcome, RunStatus
 from fact.core.model_columns import new_id
-from fact.core.models import Project, Run, RunOutputRow
-from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
+from fact.core.models import Project, Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select, update
@@ -140,14 +139,3 @@ async def test_latest_handoff_is_the_latest_finished_runs_whatever_its_outcome(a
     assert await _latest(app) is None
     failed = await _note(app, await _add_run(app, RunOutcome.FAILED, 6))
     assert await _latest(app) == failed
-
-
-@pytest.mark.usefixtures("client")
-async def test_a_discarded_planning_draft_leaves_no_handoff(app: FastAPI) -> None:
-    run_id = await _add_run(app, RunOutcome.STOPPED, 1)
-    await _note(app, run_id)
-    async with app.state.sessions() as session:
-        proposal = RunOutputRow(run_id=run_id, key=PROPOSAL_KEY, output_type=OutputType.PROPOSAL, state=DISCARDED)
-        session.add(proposal)
-        await session.commit()
-    assert await _latest(app) is None  # Plan starts afresh

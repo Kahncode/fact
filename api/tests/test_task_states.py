@@ -37,8 +37,9 @@ CASES: dict[str, Case] = {
     "14": ({"labels": [READY], "sub_issues": ["15"]}, "blocked", "ready", "open_sub_issues"),
     "15": ({"labels": [PLANNED], "parent": "14"}, "planned", "planned", None),
     "16": ({"labels": [READY]}, "running", "running", "running"),
-    "17": ({"labels": [READY, HELD]}, "needs_human", "needs_you", "running"),  # a chat never releases a hold
-    "18": ({"labels": [PLANNED]}, "running", "planning", "running"),
+    "17": ({"labels": [READY, HELD]}, "needs_human", "needs_you", "needs_you"),  # a chat never releases a hold
+    "18": ({"labels": [PLANNED]}, "planned", "planning", None),  # a chat alone runs nothing of the task
+    "30": ({"labels": [READY]}, "running", "running", "running"),  # its work, whatever chat is open
     "19": ({"labels": [READY]}, "running", "needs_you", "asking"),
     "20": ({"labels": [READY]}, "running", "in_review", "running"),
     "21": ({"labels": [READY]}, "ready", "needs_you", "needs_you"),  # at the failure cap
@@ -59,6 +60,7 @@ RUNS: dict[str, tuple[list[tuple[str, str, str | None]], tuple[str, str] | None]
     "16": ([("manual", "running", None)], None),
     "17": ([("plan", "running", None)], None),
     "18": ([("plan", "running", None)], None),
+    "30": ([("manual", "running", None), ("plan", "running", None)], None),
     "19": ([("manual", "waiting", None)], ("approve", "gate")),
     "20": ([("manual", "waiting", None)], ("wait_for_review", "gate")),
     "21": ([("scheduler", "finished", "failed")] * 3, None),
