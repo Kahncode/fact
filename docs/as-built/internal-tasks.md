@@ -56,7 +56,8 @@ Each file becomes one row. The file gives every field but the labels and `due_si
 | has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`, `results-<subject>.<name>.<n>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
 | has the name of a task fact created | is not made (`task_sync_schedule_name_taken`) until the file is renamed, since the created task's body is in no file |
 
-A folder that cannot be read changes nothing. Nor does a home while the App is not configured or its rate budget is low.
+A folder that cannot be read changes nothing. No folder is read while the App is not configured, or the home's rate
+budget is low.
 
 ### Firing
 

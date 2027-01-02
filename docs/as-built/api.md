@@ -17,7 +17,8 @@ Before it serves, the app, in this order:
 1. applies the database migrations, in a thread, since the migration runner starts its own event loop;
 2. opens the engine, the change broker, the sessions, the authenticator, the artifact store and the Temporal connection;
 3. records the version it runs;
-4. syncs the [project registry](projects.md).
+4. ensures the `default` organization and says which projects are internal
+   ([project registry](projects.md#the-project-registry)).
 
 At shutdown it sends what analytics has queued and disposes the engine.
 
