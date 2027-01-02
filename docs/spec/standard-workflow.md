@@ -78,7 +78,9 @@ The documentation rules fact gives its agents limit every Markdown file:
 Why: with a limit on lines alone, agents packed a page's text into a few huge ones. Git merges by line, so any two
 changes to one of them conflict, and runs kept taking their base again. A limit on size gains nothing from packing.
 
-The rule is in the prompts of the stock workflow. **The Markdown check** enforces it, and a project chooses to add it:
+The rule is in the prompt of every session of the stock workflow that writes files, and of chats.
+
+**The Markdown check** enforces it, and a project chooses to add it:
 
 - `fact-markdown` runs with nothing but `uv`, like [`fact-check`](workflow-versions.md#checking-a-projects-workflows),
   or as a reusable GitHub Action in the project's CI. It reads the repository's tracked Markdown files, prints one line
@@ -87,7 +89,10 @@ The rule is in the prompts of the stock workflow. **The Markdown check** enforce
   it cannot break safely is left and reported. A file over its size is for a person or an agent to cut or split.
 
 fact never runs it on a project by itself. Why: a project that joins with long docs would have every run fail on text
-the run did not write. fact's own repository runs it in CI, on every change of a Markdown file.
+the run did not write. A project turns it on once `--fix` has run on its files.
+
+The check can read only the files a change touches, and fact's own repository runs it that way in CI, once its files are
+within the limits. Why: a page another change left over a limit must not fail work that never opened it.
 
 ## The PR text comes from the sessions that write the change, then from the final diff
 
