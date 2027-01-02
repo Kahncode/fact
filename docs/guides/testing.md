@@ -74,6 +74,8 @@ How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtur
 - Each worker has its own seeded API, put back to the seed before every scenario, so no scenario depends on another. It is reset in place, not restarted: the port and the browser's session stay valid.
 - The UI is served built, by one `vite preview`. The dev server sends every module to each new browser context, which held all the workers to the pace of one.
 - The number of workers is `os.availableParallelism()`: Playwright's default counts the host's cores in a container limited to fewer.
+- Two elements' positions are compared from one `evaluate`, never from two `boundingBox()` calls: a banner with its own
+  read can move the page between them.
 
 ## What runs where
 

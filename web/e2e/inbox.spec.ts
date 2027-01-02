@@ -64,10 +64,16 @@ test("a list shorter than the sidebar starts right under the title when nothing 
   await expect(page.getByText("No warnings")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Inbox item" })).toHaveCount(0);
 
-  const title = await page.getByRole("heading", { level: 1, name: "Inbox" }).boundingBox();
-  const list = await page.getByRole("region", { name: "Inbox items" }).boundingBox();
-  if (!title || !list) throw new Error("the title or the list is not shown");
-  expect(list.y - (title.y + title.height)).toBeLessThan(40);
+  const list = page.getByRole("region", { name: "Inbox items" });
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await expect(list).toBeVisible();
+  // read both at once: a banner with its own read may arrive between two reads and move the page
+  const gap = await list.evaluate((region) => {
+    const title = document.querySelector("h1");
+    if (!title) throw new Error("the title is not shown");
+    return region.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThan(40);
 });
 
 test("the gate's item shows its task in the pane", async ({ page }) => {
