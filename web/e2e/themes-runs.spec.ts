@@ -9,7 +9,7 @@ for (const theme of THEMES) {
     await page.goto("/projects/demo/runs");
     await page
       .getByRole("row")
-      .filter({ hasText: "task:seed-live" })
+      .filter({ hasText: "demo/seed-live" })
       .getByText("Implement")
       .click();
 

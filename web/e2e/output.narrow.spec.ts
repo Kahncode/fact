@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import { PHONE, sheet } from "./phone";
 import { appendArtifact, runOf, sideways, writeArtifact } from "./run-steps";
 
-// A step's output on a phone (docs/spec/ui-runs.md, On a narrow window), `task:seed-live`'s agent step: its tabs behind
+// A step's output on a phone (docs/spec/ui-runs.md, On a narrow window), `fact:demo/seed-live`'s agent step: its tabs behind
 // one button, the errors stepped through from the bottom of the window, and long lines scrolling in their own box.
 
 test.use(PHONE);
@@ -42,7 +42,7 @@ test("every tab is behind one button, and a long log or diff line scrolls in its
   seededApi,
 }) => {
   const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
-  const id = await runOf(page, "task:seed-live");
+  const id = await runOf(page, "fact:demo/seed-live");
   const folder = `runs/${id}/implement/1`;
   const file = { repo: "example/demo", path: "src/widget.py", status: "M", added: 1, removed: 1 };
   await writeArtifact(
@@ -88,7 +88,7 @@ test("every tab is behind one button, and a long log or diff line scrolls in its
 test("the error stepper is docked at the bottom and opens the line an error is folded in", async ({
   page,
 }) => {
-  const step = await openStep(page, await runOf(page, "task:seed-live"));
+  const step = await openStep(page, await runOf(page, "fact:demo/seed-live"));
   const stepper = step.getByRole("group", { name: "Errors" });
   await expect(stepper).toHaveText(/2 errors/);
   const box = await stepper.boundingBox();

@@ -1,13 +1,15 @@
-import { screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ProjectHomeView } from "@/components/home/home";
-import { seed, seedInbox } from "@/components/home/home.fixtures";
+import { going, seed, seedInbox, seedTasks } from "@/components/home/home.fixtures";
 import { UserHome } from "@/components/home/user-home";
 import { asReader } from "@/test/read-only";
-import { notification, runRow, taskPage } from "@/test/fixtures";
+import { notification, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
-import { http, server } from "@/test/server";
+import { RUNNER_POLL_MS } from "@/lib/refresh-times";
+
+const PAUSE = { cause: "person", until: null, pool: "acme/linux", machine_id: null } as const;
 
 test("the user home: project cards lead to their project, those needing you first", async () => {
   seed();
@@ -83,15 +85,7 @@ test("a project's Queue: what runs and what it does, and what is up next in orde
 
 test("a project's Queue shows its paused runs apart, and only the parts with something in them", async () => {
   seed();
-  const paused = { cause: "person", until: null, pool: "acme/linux", machine_id: null } as const;
-  server.use(
-    http.get("/api/v1/projects/{project}/runs", ({ response }) =>
-      response(200).json([runRow({ task_key: "gh:acme/app#8", task_title: "Stopped", paused })]),
-    ),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(taskPage([])),
-    ),
-  );
+  seedTasks({ paused: [going({ key: "gh:acme/app#8", title: "Stopped" }, { paused: PAUSE })] });
   renderWithRouter(<ProjectHomeView project="acme" />);
 
   const list = await screen.findByRole("list", { name: "Paused" });
@@ -106,21 +100,22 @@ test("a project's Queue shows its paused runs apart, and only the parts with som
 test.each([
   { running: 4, paused: 3, lists: { Running: 4, Paused: 1 }, more: "5 more" },
   { running: 6, paused: 0, lists: { Running: 5 }, more: "4 more" },
+  { running: 25, paused: 22, lists: { Running: 5 }, more: "45 more" },
 ])(
   "a project's Queue shows 5 rows, what runs first: $running running, $paused paused, 3 next up",
   async ({ running, paused, lists, more }) => {
     seed();
-    const pause = { cause: "person", until: null, pool: "acme/linux", machine_id: null } as const;
-    const runs = Array.from({ length: running + paused }, (_, index) =>
-      runRow({
-        id: `run-${String(index)}`,
-        task_key: `gh:acme/app#${String(100 + index)}`,
-        ...(index >= running && { paused: pause }),
-      }),
+    const tasks = Array.from({ length: running + paused }, (_, index) =>
+      going(
+        { key: `gh:acme/app#${String(100 + index)}` },
+        index >= running ? { paused: PAUSE } : {},
+      ),
     );
-    server.use(
-      http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json(runs)),
-    );
+    seedTasks({
+      running: tasks.slice(0, running),
+      paused: tasks.slice(running),
+      next: [5, 6, 7].map((id) => task({ key: `gh:acme/app#${String(id)}` })),
+    });
     renderWithRouter(<ProjectHomeView project="acme" />);
 
     const queue = await screen.findByRole("region", { name: /^Queue/ });
@@ -135,17 +130,35 @@ test.each([
         within(list).getAllByRole("listitem").length,
       ]);
     expect(Object.fromEntries(shown)).toEqual(lists);
+    // each heading counts all it has, not its rows
+    expect(within(queue).getByRole("heading", { name: /^Running/ })).toHaveTextContent(
+      `Running ${String(running)}`,
+    );
+    expect(within(queue).getByRole("link", { name: /^Queue/ })).toHaveTextContent(
+      String(running + paused + 3),
+    );
   },
 );
 
+test("a run whose machine goes silent moves to Paused with no hint, though nothing was paused", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  seed();
+  renderWithRouter(<ProjectHomeView project="acme" />);
+  expect(await screen.findByRole("list", { name: "Running" })).toHaveTextContent("Busy task");
+
+  seedTasks({ paused: [going({ key: "gh:acme/app#2", title: "Busy task" }, { paused: PAUSE })] });
+  await act(() => vi.advanceTimersByTimeAsync(RUNNER_POLL_MS));
+
+  expect(await screen.findByRole("list", { name: "Paused" })).toHaveTextContent("Busy task");
+  expect(screen.queryByRole("list", { name: "Running" })).toBeNull();
+});
+
 test("a project's Queue with nothing in it says so once", async () => {
   seed();
-  server.use(
-    http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(taskPage([])),
-    ),
-  );
+  seedTasks({});
   renderWithRouter(<ProjectHomeView project="acme" />);
   expect(await screen.findByText("The queue is empty")).toBeVisible();
 });

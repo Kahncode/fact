@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { appendArtifact } from "./run-steps";
 
-// A live step's output against the seeded API (`scripts/seeded_live.py`): `task:seed-live` is running its agent
+// A live step's output against the seeded API (`scripts/seeded_live.py`): `fact:demo/seed-live` is running its agent
 // step. The scenario writes its transcript (fact's events) and log again, longer, as the worker does, and the open
 // panel shows the new output without a reload, with the workers' credential (writing is a runner route, never the
 // session cookie's).
@@ -13,7 +13,7 @@ test("a running step's transcript and log show appended output without a reload"
 }) => {
   const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
   await page.goto("/projects/demo/runs");
-  await page.getByRole("row").filter({ hasText: "task:seed-live" }).getByText("Implement").click();
+  await page.getByRole("row").filter({ hasText: "demo/seed-live" }).getByText("Implement").click();
   await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
 
   const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {

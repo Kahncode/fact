@@ -22,8 +22,8 @@ type Split = "all" | "work_type" | "complexity";
 const MEASURES: readonly { id: string; label: string; format: (value: number) => string }[] = [
   { id: "cost_usd", label: "Cost per run", format: formatUsd },
   { id: "machine_seconds", label: "Machine time", format: formatDuration },
-  { id: "wall_seconds", label: "Wall time", format: formatDuration },
-  { id: "human_wait_seconds", label: "Human wait", format: formatDuration },
+  { id: "wall_seconds", label: "Total time", format: formatDuration },
+  { id: "human_wait_seconds", label: "Waiting for you", format: formatDuration },
   { id: "turns", label: "Turns", format: (value) => String(Math.round(value)) },
   { id: "steps", label: "Step attempts", format: (value) => String(Math.round(value)) },
   { id: "human_touches", label: "Human touches", format: (value) => String(Math.round(value)) },

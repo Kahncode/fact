@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { firstTasksQuery } from "@/api/task-list-queries";
 import { HomeRow } from "@/components/home/home-row";
-import { useRunning } from "@/components/home/home-data";
+import { useInFlight } from "@/components/home/home-data";
 import { RunningRows } from "@/components/home/running";
 import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
 import { Icon } from "@/components/icons";
@@ -91,15 +91,15 @@ function NextRow({ task, index, project }: { task: Task; index: number; project:
  */
 export function Queue({ project }: { project: string }) {
   const next = useQuery(firstTasksQuery(project, { queue_group: "next" }, HOME_SHOWN));
-  const { runs, running, paused } = useRunning(project);
+  const { reads: going, running, paused } = useInFlight(project);
   const link = { to: "/projects/$project/tasks", params: { project } } as const;
-  const reads = [next, runs];
+  const reads = [next, ...going];
   const pending = reads.some((read) => read.isPending);
   const failed = reads.find((read) => read.isError);
   const upNext = next.data?.total ?? 0;
-  const total = running.length + paused.length + upNext;
-  const shownRunning = running.slice(0, HOME_SHOWN);
-  const shownPaused = paused.slice(0, HOME_SHOWN - shownRunning.length);
+  const total = running.total + paused.total + upNext;
+  const shownRunning = running.rows.slice(0, HOME_SHOWN);
+  const shownPaused = paused.rows.slice(0, HOME_SHOWN - shownRunning.length);
   const room = HOME_SHOWN - shownRunning.length - shownPaused.length;
   const shownNext = (next.data?.tasks ?? []).slice(0, room);
   const shown = shownRunning.length + shownPaused.length + shownNext.length;
@@ -120,10 +120,10 @@ export function Queue({ project }: { project: string }) {
       )}
       {!pending && !failed && total > 0 && (
         <Surface padding="none" className="flex grow flex-col py-1">
-          <Part icon="runs" title="Running" count={running.length} shown={shownRunning.length}>
+          <Part icon="runs" title="Running" count={running.total} shown={shownRunning.length}>
             <RunningRows rows={shownRunning} project={project} label="Running" />
           </Part>
-          <Part icon="held" title="Paused" count={paused.length} shown={shownPaused.length}>
+          <Part icon="held" title="Paused" count={paused.total} shown={shownPaused.length}>
             <RunningRows rows={shownPaused} project={project} label="Paused" />
           </Part>
           <Part icon="queue" title="Next up" count={upNext} shown={shownNext.length}>

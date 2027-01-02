@@ -138,13 +138,13 @@ async def test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged(
     assert row["prs"] == [{**shown, "state": "merged", "merge_review": "auto_merged"}]
 
 
-async def test_a_row_says_whether_its_task_or_the_run_itself_waits_on_a_person(
+async def test_the_runs_and_the_task_list_agree_on_which_tasks_wait_on_a_person(
     client: AsyncClient, app: FastAPI
 ) -> None:
-    cases = ("own", "earlier", "of-task", "news", "answered", "elsewhere", "problem")
-    ids = {name: await _run(client, name) for name in cases}
-    earlier = await _run(client, "earlier-1", task_key="TASK:earlier")
-    other = await _run(client, "elsewhere-1", project="remote", task_key="task:elsewhere")
+    cases = ("own", "review", "earlier", "of-task", "news", "answered", "elsewhere", "problem")
+    ids = {name: await _run(client, name, task_key=f"fact:fact/{name}") for name in cases}
+    earlier = await _run(client, "earlier-1", task_key="FACT:fact/earlier")
+    other = await _run(client, "elsewhere-1", project="remote", task_key="fact:fact/elsewhere")
     async with app.state.sessions() as session:
         project_id = (await session.get(Run, earlier)).project_id
         other_id = (await session.get(Run, other)).project_id
@@ -153,19 +153,29 @@ async def test_a_row_says_whether_its_task_or_the_run_itself_waits_on_a_person(
             given = {"project_id": project_id, "title": name, "dedupe_key": name, **fields}
             session.add(Notification(notification_type=notification_type, **given))
 
+        session.add_all(
+            MirroredTask(key=f"fact:fact/{name}", project="fact", state="open", title=name) for name in cases
+        )
         notify("own", run_id=ids["own"])
+        notify("review", "prs_ready", run_id=ids["review"])
         notify("earlier", run_id=earlier)
-        notify("of-task", "task_held", task_key="Task:of-task")
+        notify("of-task", "task_held", task_key="Fact:fact/of-task")
         notify("news", "run_failed", run_id=ids["news"])
         notify("answered", run_id=ids["answered"], resolved_at=T0)
         notify("elsewhere", project_id=other_id, run_id=other)
         notify("problem", "no_runner", run_id=ids["problem"])
+        notify("about-no-task", "task_held")
         await session.commit()
 
     for path in ("/api/v1/runs", "/api/v1/projects/fact/runs"):
         rows = (await client.get(path)).json()
         waiting = {row["workflow_id"] for row in rows if row["needs_you"] and row["project_id"] == project_id}
-        assert waiting == {"own", "earlier", "earlier-1", "of-task"}
+        assert waiting == {"own", "review", "earlier", "earlier-1", "of-task"}
+
+    for needs_you, names in ((True, waiting - {"earlier-1"}), (False, {"news", "answered", "elsewhere", "problem"})):
+        params = {"queue_group": "running", "needs_you": needs_you}
+        page = (await client.get("/api/v1/projects/fact/tasks", params=params)).json()
+        assert ({task["title"] for task in page["tasks"]}, page["total"]) == (names, len(names))
 
 
 async def test_a_malformed_change_set_or_classification_does_not_break_the_list(client: AsyncClient) -> None:

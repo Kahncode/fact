@@ -89,7 +89,7 @@ const TASK_PAGE_PARTS = (() => {
   const humanSwitch = `<div class="fx-switch" aria-disabled="true" style="opacity:.6"><span>Never ready<span class="cap"> · only a person does it</span></span><span class="track"></span></div>`;
   const totals = (t) => {
     if (!t.figures) return muted("Never run");
-    const rows = [["Runs", t.runs.length], ["Run time", t.figures[0] + (t.state === "Needs you" && t.runs.length ? ` <span class="cap">· human wait 12m</span>` : "")], ["Cost", t.figures[1]]];
+    const rows = [["Runs", t.runs.length], ["Run time", t.figures[0] + (t.state === "Needs you" && t.runs.length ? ` <span class="cap">· waiting for you 12m</span>` : "")], ["Cost", t.figures[1]]];
     return `<div class="fx-kv"><div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div></div>`;
   };
   const otherLabels = (t) => {

@@ -126,7 +126,7 @@
     const item = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
     const id = `<span class="row" style="gap:4px"><code>${DATA.runs.find((r) => r.task === run.key)?.id ?? "run_01JF3R1A"}</code>${btn("", { variant: "ghost", size: "icon-xs", icon: "copy", aria: "Copy run id" })}</span>${offFor(state) ? "" : `<a href="#" class="cap" style="display:flex;gap:4px;align-items:center">Open in Temporal ${icon("external")}</a>`}`;
     const ended = run.ended ? run.ago : "—";
-    return `<dl class="fx-rsum" aria-label="Run summary">${item("Started by", run.key === "#231" ? "ada · run now" : "scheduler · ready")}${item("Workflow and build", `standard<small>atlas-7f3c2e1 · fact 0.28.3</small>`)}${item("Started", run.ago ?? "Not yet")}${item("Ended", ended)}${item("Total machine time", `${mono(run.time)}<small>human wait ${run.status === "waiting" ? "12m 40s" : "0s"}</small>`)}${item("Run id", id)}</dl>`;
+    return `<dl class="fx-rsum" aria-label="Run summary">${item("Started by", run.key === "#231" ? "ada · run now" : "scheduler · ready")}${item("Workflow and build", `standard<small>atlas-7f3c2e1 · fact 0.28.3</small>`)}${item("Started", run.ago ?? "Not yet")}${item("Ended", ended)}${item("Total machine time", `${mono(run.time)}<small>waiting for you ${run.status === "waiting" ? "12m 40s" : "0s"}</small>`)}${item("Run id", id)}</dl>`;
   };
   const HANDOFF = {
     Failed: "Review stopped at its turn limit before it answered: it read the whole e2e suite to judge the login fix. The fix itself passed the checks; a new run can review it with the diff alone.",

@@ -56,7 +56,7 @@ function Status({ run, step, now }: { run: StepRun; step: Step; now: Date }) {
       <DetailRow term="Duration">
         <span className="font-mono">{stepDuration(step, now)}</span>
       </DetailRow>
-      <DetailRow term="Human wait">
+      <DetailRow term="Waiting for you">
         <span className="font-mono">{formatDuration(step.wait_seconds)}</span>
       </DetailRow>
     </dl>

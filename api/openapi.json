@@ -3132,15 +3132,15 @@
       },
       "DayMerged": {
         "properties": {
+          "change_sets": {
+            "default": 0,
+            "title": "Change Sets",
+            "type": "integer"
+          },
           "day": {
             "format": "date",
             "title": "Day",
             "type": "string"
-          },
-          "prs": {
-            "default": 0,
-            "title": "Prs",
-            "type": "integer"
           }
         },
         "required": [
@@ -16607,6 +16607,18 @@
               }
             ]
           },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
           },
@@ -19930,7 +19942,7 @@
     },
     "/api/v1/project-activity": {
       "get": {
-        "description": "Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.",
+        "description": "Each project's runs going, tasks next up, change sets merged on each of the last 7 UTC days, failures, cost.",
         "operationId": "list_project_activity_api_v1_project_activity_get",
         "responses": {
           "200": {
@@ -23664,6 +23676,24 @@
               ],
               "description": "Its group in the Queue view",
               "title": "Queue Group"
+            }
+          },
+          {
+            "description": "Only the tasks that wait on a person, as the runs list's `needs_you` says, or only the others",
+            "in": "query",
+            "name": "needs_you",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the tasks that wait on a person, as the runs list's `needs_you` says, or only the others",
+              "title": "Needs You"
             }
           },
           {

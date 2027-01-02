@@ -97,8 +97,8 @@ export function projectWorkflowsQuery(name: string) {
 }
 
 /**
- * Every project's activity in one read: runs going, tasks next up, PRs merged per day over the last 7 UTC days, failed
- * runs and cost. Under `runs`, as a run starting, ending or merging changes it.
+ * Every project's activity in one read: runs going, tasks next up, change sets merged per day over the last 7 UTC days,
+ * failed runs and cost. Under `runs`, as a run starting, ending or merging changes it.
  */
 export const projectActivityQuery = queryOptions({
   queryKey: runsKey("project-activity"),

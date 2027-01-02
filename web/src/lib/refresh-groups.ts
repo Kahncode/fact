@@ -1,6 +1,7 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
+import type { TaskFilters } from "@/api/task-list-queries";
 import { type OwnRunRead, type RunGroupName, runsKey } from "@/api/runs-key";
 import type { RefreshGroup } from "@/lib/refresh-times";
 import { isScorerKey } from "@/lib/task-key";
@@ -27,7 +28,6 @@ const RUN_GROUPS: Record<RunGroupName, RefreshGroup> = {
   "chat-history": "list",
   list: "list",
   preview: "list",
-  active: "list",
   improve: "list",
   "project-activity": "list",
 };
@@ -75,9 +75,7 @@ export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup 
 function projectOf([root, second, third]: QueryKey): unknown {
   if (root === "notifications") return second === "asks" ? third : undefined;
   if (root !== "runs") return second;
-  return ["chats", "chat-count", "chat-history", "results-chat", "active", "improve"].includes(
-    String(second),
-  )
+  return ["chats", "chat-count", "chat-history", "results-chat", "improve"].includes(String(second))
     ? third
     : undefined;
 }
@@ -162,6 +160,11 @@ function staleByTask([, second, , view, , part]: QueryKey, task: string): boolea
   ].includes(String(second));
 }
 
+/** Whether a `tasks` key is of a list filtered on who waits on a person, such as Home's: an answer moves a task in or out. */
+function filtersNeedsYou([, , , filters]: QueryKey): boolean {
+  return (filters as TaskFilters | undefined)?.needs_you !== undefined;
+}
+
 /** Whether the hint makes the query stale. */
 export function isStaleBy(client: QueryClient, query: Query, change: Change): boolean {
   const key = query.queryKey;
@@ -185,8 +188,7 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":
-      // Home's runs say whether their task waits on a person
-      return root === "notifications" || (root === "runs" && key[1] === "active");
+      return root === "notifications" || (root === "tasks" && filtersNeedsYou(key));
     case "project":
       return root === "projects";
     case "chat":

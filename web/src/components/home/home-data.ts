@@ -1,52 +1,56 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import { activeRunsQuery } from "@/api/home-queries";
+import { firstTasksQuery } from "@/api/task-list-queries";
+import { HOME_SHOWN } from "@/components/home/section";
+import { RUNNER_POLL_MS, SAFETY_NET_MS } from "@/lib/refresh-times";
 import { pauseWords } from "@/lib/run-wait";
 
-// What Home's Running and Paused read of the runs (docs/spec/ui-home.md, Home).
+// What Home's Running and Paused read of the tasks (docs/spec/ui-home.md, Home).
 
-type Run = Schemas["RunRow"];
+type Task = Schemas["TaskOut"];
+type Run = NonNullable<Task["last_run"]>;
 
-/** One task in flight: its newest run going, and what that run does now, in a few words. */
+/** One task in flight: its run going, and what that run does now, in a few words. */
 export interface InFlight {
-  run: Run;
+  task: Task;
+  /** None while the task's own newest run is not the one going. */
+  run: Run | undefined;
   doing: string;
-  needsYou: boolean;
 }
 
-function doing(run: Run, needsYou: boolean): string {
-  if (needsYou) return "Waiting for you";
-  if (run.paused) return pauseWords(run.paused);
-  if (run.status === "queued" || !run.current_stage) return "Starting";
-  if (run.current_stage.id === "wait_for_review") return "Waiting for review";
-  return run.current_stage.label;
+function doing(run: Run | undefined): string {
+  if (run?.paused) return pauseWords(run.paused);
+  if (!run?.stage || run.status === "queued") return "Starting";
+  if (run.waiting_for === "review") return "Waiting for review";
+  return run.stage.label;
 }
 
-/** The runs going, one row per task (its newest run), each with what it does. */
-function inFlight(runs: readonly Run[]): InFlight[] {
-  const seen = new Set<string>();
-  const found: InFlight[] = [];
-  for (const run of runs) {
-    const key = run.task_key.toLowerCase();
-    if (run.status === "finished" || seen.has(key)) continue;
-    seen.add(key);
-    const needsYou = run.needs_you;
-    found.push({ run, doing: doing(run, needsYou), needsYou });
-  }
-  return found;
+function inFlight(task: Task): InFlight {
+  const run = task.last_run?.status === "finished" ? undefined : (task.last_run ?? undefined);
+  return { task, run, doing: doing(run) };
 }
 
-/**
- * The tasks running in `project` or in every project and those whose run is paused, apart, but those waiting on you
- * (Needs you lists them), and the runs' query.
- */
-export function useRunning(project: string | undefined) {
-  const runs = useQuery(activeRunsQuery(project));
-  const rows = inFlight(runs.data ?? []).filter((entry) => !entry.needsYou);
+/** The first tasks of a group of the Queue with a run going, but those waiting on a person, and how many there are. */
+export function inFlightQuery(project: string, group: "running" | "paused") {
+  return firstTasksQuery(project, { queue_group: group, needs_you: false }, HOME_SHOWN);
+}
+
+/** The project's tasks running and those whose run is paused, apart: the Inbox has those waiting on a person. */
+export function useInFlight(project: string) {
+  const client = useQueryClient();
+  const queries = [inFlightQuery(project, "running"), inFlightQuery(project, "paused")] as const;
+  // No hint tells that a machine went silent, which moves a task from one list to the other: both are polled while
+  // either has a task.
+  const refetchInterval = () =>
+    queries.some(({ queryKey }) => client.getQueryData(queryKey)?.total)
+      ? RUNNER_POLL_MS
+      : SAFETY_NET_MS;
+  const running = useQuery({ ...queries[0], refetchInterval });
+  const paused = useQuery({ ...queries[1], refetchInterval });
   return {
-    runs,
-    running: rows.filter((entry) => !entry.run.paused),
-    paused: rows.filter((entry) => entry.run.paused),
+    reads: [running, paused],
+    running: { rows: (running.data?.tasks ?? []).map(inFlight), total: running.data?.total ?? 0 },
+    paused: { rows: (paused.data?.tasks ?? []).map(inFlight), total: paused.data?.total ?? 0 },
   };
 }

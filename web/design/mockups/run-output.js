@@ -83,7 +83,7 @@ Object.assign(RUNS_KIT, (() => {
   /** step: { status, state, time, cost, attempt, harness, provider, models, script, open } */
   function stepDetails(s) {
     const cost = s.cost ? `<span class="mono">cost ${s.cost}</span>` : "";
-    const status = drows([["State", `${dot(s.status)} ${s.state}`], ["Executor", s.executor ?? "agent"], ...(s.harness === false ? [] : harnessRows(s)), ["Started", s.started ?? "yesterday"], ["Ended", s.ended ?? "yesterday"], ["Duration", mono(s.time)], ["Human wait", mono(s.wait ?? "0s")]]);
+    const status = drows([["State", `${dot(s.status)} ${s.state}`], ["Executor", s.executor ?? "agent"], ...(s.harness === false ? [] : harnessRows(s)), ["Started", s.started ?? "yesterday"], ["Ended", s.ended ?? "yesterday"], ["Duration", mono(s.time)], ["Waiting for you", mono(s.wait ?? "0s")]]);
     const usage = drows([["Cost", `<b style="font-family:var(--font-mono)">${s.cost ?? "—"}</b>`], ...(s.script ? [["Tokens in · out", "9.4K · 0"], ["Cache read · write", "0 · 0"]] : [["Tokens in · out", "412K · 21K"], ["Cache read · write", "1.4M · 96K"], ["Turns", "31"], ["Peak context", "118K"]])]);
     const models = s.models ? `<section aria-label="Models that answered" class="stack" style="gap:4px;grid-column:1/-1"><h3 style="font-size:16px;line-height:24px">Models that answered</h3>${drows(MODELS.map(([model, used]) => [model, mono(used)]))}</section>` : "";
     return `<details class="fx-sdet"${s.open ? " open" : ""}><summary>${dot(s.status)}<span>${s.state}</span><span class="mono">${s.time}</span>${cost}<span class="k">Details</span></summary><div class="grid">${status}${s.harness === false ? "" : usage}${models}</div></details>`;

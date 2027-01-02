@@ -1,10 +1,9 @@
 import type { Schemas } from "@/api/client";
 import { inboxPage } from "@/components/inbox/inbox.server.fixtures";
-import { notification, runRow, task, taskPage } from "@/test/fixtures";
+import { notification, task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
-// Both homes from seeded API answers: `acme` has a question waiting, a run going and one closed task; `shop` has a
-// run going.
+// Both homes from seeded API answers: `acme` has a question waiting, a run going and one closed task.
 
 function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] {
   return {
@@ -91,28 +90,57 @@ const ACTIVITY = {
 function activity(name: string, fields: Partial<Schemas["ProjectActivity"]>) {
   const days = ["23", "24", "25", "26", "27", "28", "29"].map((day) => ({
     day: `2026-11-${day}`,
-    prs: 0,
+    change_sets: 0,
   }));
   return { ...ACTIVITY, project: name, merged_days: days, ...fields };
 }
 
-/** The runs in progress: `acme`'s (project 1) and `shop`'s. */
-const RUNS = [
-  runRow({
-    id: "a",
-    task_key: "gh:acme/app#2",
-    task_title: "Busy task",
-    status: "waiting",
-  }),
-  runRow({ id: "b", project_id: 2, task_key: "gh:shop/web#3", task_title: "Shop task" }),
-  runRow({
-    id: "q",
-    task_key: "gh:acme/app#1",
-    task_title: "Asks",
-    status: "waiting",
-    needs_you: true,
-  }),
-];
+type Run = NonNullable<Schemas["TaskOut"]["last_run"]>;
+
+/** A task with a run going, at Implement unless `run` says otherwise. */
+export function going(fields: Partial<Schemas["TaskOut"]>, run: Partial<Run> = {}) {
+  return task({
+    state: "running",
+    queue: "running",
+    position: null,
+    last_run: {
+      id: "a",
+      status: "running",
+      outcome: null,
+      created_at: "2026-11-29T09:00:00Z",
+      started_at: "2026-11-29T09:00:00Z",
+      stage: { id: "implement", label: "Implement", status: "running" },
+      ...run,
+    },
+    ...fields,
+  });
+}
+
+interface InFlight {
+  running?: Schemas["TaskOut"][];
+  paused?: Schemas["TaskOut"][];
+  next?: Schemas["TaskOut"][];
+  /** Those running that wait on a person: listed unless the filter leaves them out. */
+  asking?: Schemas["TaskOut"][];
+}
+
+/** Answer the task list as the API does: each group's first tasks and how many it has; return each Finished request. */
+export function seedTasks({ running = [], paused = [], next = [], asking = [] }: InFlight) {
+  const finished: string[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
+      if (query.get("scope") === "closed") {
+        finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);
+        return response(200).json(taskPage(params.project === "acme" ? [CLOSED] : []));
+      }
+      const all = query.get("needs_you") === "false" ? running : [...asking, ...running];
+      const groups: Partial<Record<string, Schemas["TaskOut"][]>> = { running: all, paused, next };
+      const found = groups[query.get("queue_group") ?? ""] ?? [];
+      return response(200).json(taskPage(found.slice(0, Number(query.get("limit"))), found.length));
+    }),
+  );
+  return finished;
+}
 
 const ITEMS = [notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" })];
 
@@ -138,7 +166,11 @@ export function seedInbox(
 
 /** Seed the API; return the query of every Finished request and every read of an inbox, in order. */
 export function seed(): { finished: string[]; inbox: ReturnType<typeof seedInbox> } {
-  const finished: string[] = [];
+  const finished = seedTasks({
+    running: [going({ key: "gh:acme/app#2", id: "2", title: "Busy task" })],
+    asking: [going({ key: "gh:acme/app#1", id: "1", title: "Asks" }, { id: "q" })],
+    next: NEXT,
+  });
   const inbox = seedInbox(ITEMS);
   server.use(
     http.get("/api/v1/project-activity", ({ response }) =>
@@ -147,7 +179,7 @@ export function seed(): { finished: string[]; inbox: ReturnType<typeof seedInbox
           running: 2,
           paused: 1,
           next_up: 1,
-          merged_days: [{ day: "2026-11-29", prs: 3 }],
+          merged_days: [{ day: "2026-11-29", change_sets: 3 }],
         }),
         activity("shop", {}),
       ]),
@@ -166,15 +198,6 @@ export function seed(): { finished: string[]; inbox: ReturnType<typeof seedInbox
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),
     ),
-    http.get("/api/v1/runs", ({ response }) => response(200).json(RUNS)),
-    http.get("/api/v1/projects/{project}/runs", ({ params, response }) =>
-      response(200).json(RUNS.filter((run) => params.project !== "acme" || run.project_id === 1)),
-    ),
-    http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
-      if (query.get("scope") !== "closed") return response(200).json(taskPage(NEXT));
-      finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);
-      return response(200).json(taskPage(params.project === "acme" ? [CLOSED] : []));
-    }),
   );
   return { finished, inbox };
 }

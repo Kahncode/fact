@@ -54,7 +54,7 @@ const HOME_PARTS = (() => {
   const STATUS = { Active: "passed", Onboarding: "running", Paused: "waiting" };
   /** Where a card or a row of a project leads: its Home, or its setup until it is live. */
   const projLink = (p) => (p.state === "Onboarding" ? go("onboarding") : go("project-home", p.state === "Paused" ? "Paused" : undefined));
-  /** The merged PRs, when the last one merged, and the cost at the right. */
+  /** The merged change sets, when the last one merged, and the cost at the right. */
   const week = (p) => `<span class="week">${mline(p.merged)}<span>${total(p)} merged${p.last ? ` · ${p.last}` : ""}</span><span class="cost">${p.cost}</span></span>`;
   /** What every overview of a project shows, in three lines; an onboarding project has its repository alone. */
   const summaryLines = (p, end = "") =>

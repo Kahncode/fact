@@ -132,12 +132,12 @@ for (const theme of THEMES) {
     seededApi,
   }) => {
     const errors = await withSystemTheme(page, theme);
-    // `task:seed-live`'s log (`scripts/seeded_live.py`) gets lines as a worker's uploads add them
+    // `fact:demo/seed-live`'s log (`scripts/seeded_live.py`) gets lines as a worker's uploads add them
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     await page.goto("/projects/demo/runs");
     await page
       .getByRole("row")
-      .filter({ hasText: "task:seed-live" })
+      .filter({ hasText: "demo/seed-live" })
       .getByText("Implement")
       .click();
     await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();

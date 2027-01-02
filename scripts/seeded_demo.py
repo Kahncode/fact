@@ -224,7 +224,7 @@ async def seed(settings: Settings) -> dict[str, str]:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", changes)
         await seed_history(client, app.state.sessions, PROJECT)
         await _seed_loop(client)
-        await seed_live(client, PROJECT)
+        await seed_live(client, app.state.sessions, PROJECT)
         await _seed_notifications(client, runs)
         await seed_filed(client, runs["seed-passed"])
         await seed_chats(client, app.state.sessions, PROJECT)

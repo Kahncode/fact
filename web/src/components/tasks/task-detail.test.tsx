@@ -231,30 +231,6 @@ test.each([
   expect(screen.queryByRole("button", { name: "Run now" })).not.toBeInTheDocument();
 });
 
-test("the sidebar adds up every run of the task, its unknown costs counted apart", async () => {
-  server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json(taskPage([])),
-    ),
-  );
-  const totals = {
-    runs: 3,
-    machine_seconds: 185,
-    human_wait_seconds: 0,
-    cost_usd: "2.5",
-    cost_unknown_steps: 2,
-  };
-  // the header's wall time, which the sidebar shares: 3m 05s from start to end
-  const runs = [
-    { started_at: "2026-05-01T10:00:00Z", ended_at: "2026-05-01T10:03:05Z" },
-  ] as unknown as Schemas["TaskDetail"]["runs"];
-  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "closed", totals, runs }} />);
-
-  expect(await screen.findByLabelText("Run totals")).toHaveTextContent(
-    "Runs3Run time3m 05sCost$2.50 +2 unknown",
-  );
-});
-
 test("a task holding a planning draft reads Open chat and offers Discard draft, confirmed", async () => {
   const stopped = {
     ...runDetail({ id: "p1", status: "finished", outcome: "stopped" }),

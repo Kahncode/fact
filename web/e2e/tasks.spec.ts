@@ -4,7 +4,7 @@ import { expectNoSidewaysScroll, openFilters, PHONE } from "./phone";
 // The Tasks tab against the seeded API (`scripts/seeded_api.py`), whose project `demo` takes its tasks from the fake
 // GitHub's issues of `example/demo` (`scripts/seeded_github.py`), mirrored at its start: #1 ready, #2 blocked by #3 and held for a person,
 // #3 planned, #4 a human task, due, #5 done; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it. The
-// chats' four session tasks (`scripts/seeded_chats.py`) are open too.
+// chats' four session tasks (`scripts/seeded_chats.py`) and the live run's task (`scripts/seeded_live.py`) are open too.
 
 test("All tasks lists every task in the Queue's table, and searches fact's copy", async ({
   page,
@@ -20,7 +20,7 @@ test("All tasks lists every task in the Queue's table, and searches fact's copy"
     "page",
   );
   const table = page.getByRole("table", { name: "Open tasks" });
-  await expect(page.getByRole("button", { name: "8 Open" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "9 Open" })).toBeVisible();
   await expect(table.getByRole("row").filter({ hasText: "Show the tasks page" })).toContainText(
     "gh:example/demo#1",
   );

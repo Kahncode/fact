@@ -1,9 +1,11 @@
 """
 The seeded API's live step, for the Playwright scenario that follows a step's output.
 
-`task:seed-live` is running its `implement` agent step, with a log and a transcript (fact's events) started, so a scenario can
-write them again, longer (`PUT /api/v1/artifacts/<key>`), and see the output follow without a reload. The step received two instructions (`steps.instructions`): one for the next run in its context, and an Add
+`fact:demo/seed-live` is running its `implement` agent step, with a log and a transcript (fact's events) started, so a
+scenario can write them again, longer (`PUT /api/v1/artifacts/<key>`), and see the output follow without a reload. The step received two instructions (`steps.instructions`): one for the next run in its context, and an Add
 instruction while it ran whose stack trace is wider than the panel, for the Instructions tab in both themes.
+
+Its task is in the task mirror, as every task with a run is: Home's Running lists tasks, not runs.
 """
 
 import json
@@ -11,8 +13,11 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 import httpx
+from fact.core.task_mirror_models import MirroredTask
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-LIVE_RUN = {"workflow_id": "seed-live", "task_key": "task:seed-live"}
+LIVE_RUN = {"workflow_id": "seed-live", "task_key": "fact:demo/seed-live"}
+LIVE_TITLE = "Fix the widget"
 # the current version of `standard`, as the loop run's and the history's v2 (`seeded_history.py`)
 LIVE_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
@@ -102,8 +107,11 @@ def _ok(response: httpx.Response) -> httpx.Response:
     return response
 
 
-async def seed_live(client: httpx.AsyncClient, project: str) -> None:
-    """Create the running run and its running agent step, and write the start of its log and transcript."""
+async def seed_live(client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession], project: str) -> None:
+    """Create the task, its running run and agent step, and write the start of the step's log and transcript."""
+    async with sessions() as session:
+        session.add(MirroredTask(key=LIVE_RUN["task_key"], project=project, title=LIVE_TITLE, body="", state="open"))
+        await session.commit()
     body = {"project": project, "workflow_type": "standard", **LIVE_RUN}
     run = _ok(await client.post("/api/v1/run-records", json=body)).json()
     now = datetime.now(UTC).isoformat()

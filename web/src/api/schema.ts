@@ -709,7 +709,7 @@ export interface paths {
         };
         /**
          * List Project Activity
-         * @description Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.
+         * @description Each project's runs going, tasks next up, change sets merged on each of the last 7 UTC days, failures, cost.
          */
         get: operations["list_project_activity_api_v1_project_activity_get"];
         put?: never;
@@ -5313,15 +5313,15 @@ export interface components {
         /** DayMerged */
         DayMerged: {
             /**
+             * Change Sets
+             * @default 0
+             */
+            change_sets: number;
+            /**
              * Day
              * Format: date
              */
             day: string;
-            /**
-             * Prs
-             * @default 0
-             */
-            prs: number;
         };
         /**
          * DayMerges
@@ -10221,6 +10221,8 @@ export interface components {
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
             stage?: components["schemas"]["CurrentStage"] | null;
+            /** Started At */
+            started_at?: string | null;
             status: components["schemas"]["RunStatus"];
             trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
@@ -14108,6 +14110,8 @@ export interface operations {
                 shown_state?: components["schemas"]["ShownState"] | null;
                 /** @description Its group in the Queue view */
                 queue_group?: components["schemas"]["QueueGroup"] | null;
+                /** @description Only the tasks that wait on a person, as the runs list's `needs_you` says, or only the others */
+                needs_you?: boolean | null;
                 /** @description Only the scheduled tasks, or only the others */
                 scheduled?: boolean | null;
                 /** @description Only these keys, case-insensitive */
