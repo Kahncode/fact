@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -28,36 +27,10 @@ export interface NeedsYouProps {
   project: string | undefined;
   /** The need's run, when the page has it already. */
   run?: RunDetail | undefined;
-  /** The run whose page this is: its links to that run are left out. */
+  /** The run whose page this is: the handoff note it shows itself is left out. */
   here?: string | undefined;
   /** The inbox answers a gate itself (its shortcuts); elsewhere the card does. */
   gate?: GateControls | undefined;
-}
-
-function RunLink({
-  project,
-  runId,
-  step,
-  children,
-  primary = false,
-}: {
-  project: string;
-  runId: string;
-  step?: string | undefined;
-  children: ReactNode;
-  primary?: boolean;
-}) {
-  return (
-    <Button size="sm" variant={primary ? "default" : "secondary"} asChild>
-      <Link
-        to="/projects/$project/runs/$runId"
-        params={{ project, runId }}
-        search={step ? { step } : {}}
-      >
-        {children}
-      </Link>
-    </Button>
-  );
 }
 
 /**
@@ -129,20 +102,11 @@ function Gate({ need, project, run, gate }: Omit<NeedsYouProps, "here">) {
 }
 
 /** The card of a review a run waits for: its PRs to review. A failed run only informs: no card. */
-function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
-  const runId = need.run_id ?? "";
+function ReviewCard({ need, run }: Pick<NeedsYouProps, "need" | "run">) {
   return (
     <NeedsYouCard
       reason="The pull request waits for your review."
       body={reasonsList(need.review_reasons ?? [])}
-      more={
-        runId !== here && (
-          <RunLink project={project} runId={runId}>
-            <Icon name="runs" />
-            Open the run
-          </RunLink>
-        )
-      }
     >
       {(run?.prs ?? []).map((pr) => (
         <Button key={pr.url} size="sm" asChild>
@@ -160,22 +124,13 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
  * The card of an approved PR held for a deployment approval: where to give it, from the run's review wait, else the
  * notification's link.
  */
-function DeploymentCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
-  const runId = need.run_id ?? "";
+function DeploymentCard({ need, run }: Pick<NeedsYouProps, "need" | "run">) {
   const jobs = run ? awaitedDeployments(run) : [];
   const links = new Map(jobs.map((job) => [job.url, `Approve ${job.environment}`]));
   if (links.size === 0 && need.link) links.set(need.link, "Review deployments");
   return (
     <NeedsYouCard
       reason="The approved pull request waits for a deployment approval."
-      more={
-        runId !== here && (
-          <RunLink project={project} runId={runId}>
-            <Icon name="runs" />
-            Open the run
-          </RunLink>
-        )
-      }
     >
       {[...links].map(([url, label]) => (
         <Button key={url} size="sm" asChild>
@@ -223,7 +178,6 @@ function NeedCard(props: NeedsYouProps) {
         runId={need.run_id}
         reason={need.held_reason ?? undefined}
         body={need.body}
-        showRun={need.run_id !== here}
         handoffNote={need.run_id === here ? undefined : run?.handoff_note}
         run={run}
       />
@@ -234,9 +188,9 @@ function NeedCard(props: NeedsYouProps) {
     return taskKey ? <ChatOpenCard project={project} taskKey={taskKey} /> : null;
   }
   if (need.notification_type === "deployment_approval" && need.run_id) {
-    return <DeploymentCard {...props} project={project} run={run} />;
+    return <DeploymentCard need={need} run={run} />;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (
-    <ReviewCard {...props} project={project} run={run} />
+    <ReviewCard need={need} run={run} />
   ) : null;
 }
