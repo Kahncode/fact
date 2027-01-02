@@ -19,7 +19,7 @@ a person's message starts its run, with trigger `plan`.
 | --- | --- |
 | `POST /projects/{project}/tasks/{key}/plan` | A message to the chat of that key, as for any chat: starts its first run, resumes its draft, or goes on with its open `.fact/` PR on that PR's branch. A blank message is refused (422). 409 while its run is open: the message goes to its session. |
 | `POST /projects/{project}/planning-sessions` with `results: {subject, name}` | Starts a chat on results. 409 while the subject has one open. Its `about` is another thing: what a chat [opened over a page](planning.md#session-tasks) is about, a session task's with no endings. |
-| `POST /projects/{project}/chat/prepare` with `task_key` | Prepares its session while the person types ([prepared sessions](interactive-sessions.md#prepared-sessions)). |
+| `POST /projects/{project}/chat/prepare` with `task_key` | Prepares its session while the person types ([prepared sessions](prepared-sessions.md#prepared-sessions)). |
 | `POST /projects/{project}/tasks/{key}/draft/discard` | [Discards](interactive-sessions.md#discard) its draft. |
 | `POST /projects/{project}/tasks/{key}/draft/end` | [Ends](interactive-sessions.md#end-chat) a chat that has nothing to write or send. |
 | `GET /runs/{run_id}/gates/{gate_id}/chat` | A gate's chat: its task, its last run (none before it started) and its gate, with the question, the `human_need` and the names a choice's workflow gave its two buttons. |

@@ -3,7 +3,7 @@ import type { Dictation } from "@/components/plan/use-dictation";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 
-// The composer's dictation (docs/design/components-product.md, Composer): Dictate beside Attach files, the time in its
+// The composer's dictation (docs/design/components-chats.md, Composer): Dictate beside Attach files, the time in its
 // place while it listens, and Stop in Send's.
 
 /** Dictate, or the time listened; nothing in a browser without speech recognition. */

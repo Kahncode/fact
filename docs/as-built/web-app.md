@@ -98,7 +98,7 @@ the text as typed. The API trims it first, so the UI never lets through a text t
 
 From `lg` the header holds the project switcher, the command box, the `?` button, the inbox icon with its unresolved
 count across projects, which opens `/inbox`, the chats icon with every project's Your turn count, which opens and closes
-[a chat over the page](web-pages.md#a-chat-over-the-page) and on the Chats pages and outside a project opens `/chats`,
+[a chat over the page](web-chats.md#a-chat-over-the-page) and on the Chats pages and outside a project opens `/chats`,
 and the user menu. Under them are a project's tabs, or Home's.
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
@@ -128,7 +128,7 @@ renders the wide layout unless it stubs one.
 
 - **The header** is one row of 56 px: the logo, the project switcher with the page's name under it (`pageName`,
   `shell/tabs.ts`), the search icon, which opens the command box across the row, the chats icon with its count, which
-  opens [a chat over the page](web-pages.md#a-chat-over-the-page) full screen and is not on the Chats pages, and the
+  opens [a chat over the page](web-chats.md#a-chat-over-the-page) full screen and is not on the Chats pages, and the
   avatar. Keyboard hints (`Kbd`) are hidden.
 - **A detail page** declares itself with `useNarrowFrame({ back, title, line, bottomBar })`: Back takes the logo's place
   and the list's name the switcher's, or `title` when the page names itself (an open step, an open chat); `line` shows
@@ -439,7 +439,7 @@ no permission and no push key.
 
 - **A reply shows once.** The page remembers the replies it has met, shown or not. One said before the tab came in view
   shows none: a device was told of it.
-- **A press opens the chat** [over the page](web-pages.md#a-chat-over-the-page): in the popup from 1024 px, full screen
+- **A press opens the chat** [over the page](web-chats.md#a-chat-over-the-page): in the popup from 1024 px, full screen
   below.
 - **A reply's age is the API's** (`said_s_ago`), never the difference of two clocks.
 - **Only a person has them.** An API token or a local `fact dev` session is refused the list, and its tabs then say

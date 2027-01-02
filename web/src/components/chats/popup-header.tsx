@@ -14,7 +14,7 @@ import { isNew, openPopup, type PopupChat } from "@/lib/chat-popup";
 import { samePage, usePage } from "@/lib/page-about";
 import { cn } from "@/lib/utils";
 
-// The popup's header (docs/design/components-product.md, ChatPopup): the chat's title, its project, state and cost, over
+// The popup's header (docs/design/components-chats.md, ChatPopup): the chat's title, its project, state and cost, over
 // the recent chats it opens; then New chat, Open the chat's page and Close.
 
 /** How many chats its menu lists, and how many of them other projects' at least, while they have as many. */

@@ -271,7 +271,7 @@ with the close button at its right. Escape, an outside click and
 [Back](../as-built/web-app.md#back-closes-what-covers-the-page) close it. It is drawn at the document's end (a portal),
 so it shows whatever holds the button that opened it, a closed sheet included.
 
-`size="full"` takes the whole window, on a phone too, for a [chat's file](components-product.md#chat-file): a bar on
+`size="full"` takes the whole window, on a phone too, for a [chat's file](components-chats.md#chat-file): a bar on
 `card` that stays in view holds the button back to what it covers (`back`), its title and its `actions`, and its content
 has the rest.
 

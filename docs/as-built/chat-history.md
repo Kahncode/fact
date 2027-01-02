@@ -1,7 +1,7 @@
 # Chat history
 
-How the API lists and searches the chats that ended. The list they leave, and a chat's states, are in [Interactive
-sessions](interactive-sessions.md#chats).
+How the API lists and searches the chats that ended. The list they leave, and a chat's states, are in [The list of
+chats](chat-list.md).
 
 ## The list
 

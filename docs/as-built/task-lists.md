@@ -103,7 +103,7 @@ already its truth.
 tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It
 returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`). `project` searches one project alone,
 and `benchmarkable` keeps only the tasks that can be [added to the
-benchmarks](experiments-and-benchmarks.md#benchmarks).
+benchmarks](benchmarks.md#benchmarks).
 
 A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or
 number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently

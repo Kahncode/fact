@@ -92,8 +92,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `scorers` | A project's scorers as its runner last reported them, with their version, Score past runs ranges and how far each `sample` was applied ([waiting runs](experiments-and-benchmarks.md#waiting-runs)). |
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
 | `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
-| `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
-| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): the setups each compares (`variants` and `pools`, side by side) and which is the `reference`, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
+| `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](benchmarks.md). |
+| `comparisons`, `comparison_tasks` | [Comparisons](benchmarks.md#comparisons): the setups each compares (`variants` and `pools`, side by side) and which is the `reference`, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
 ### The factory's own state
 
@@ -110,7 +110,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
 | `breaking_upgrades` | The breaking upgrades hosted deploys prepared: while one is open, for an hour at most, nothing new starts ([upgrades](upgrades.md#a-breaking-hosted-deploy)). |
 | `branch_checks` | Each repository's default branch head and whether its checks failed. |
-| `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Interactive sessions](interactive-sessions.md#prepared-sessions)). |
+| `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Prepared sessions](prepared-sessions.md#prepared-sessions)). |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
 | `sync_leases` | The to-read list's leases, one row per repository read ([task mirror](task-mirror.md#the-to-read-list)), and when the foreman's [daily work](task-mirror.md#the-foreman) last ran. |
@@ -183,7 +183,7 @@ A project's Temporal namespace is not stored: it derives from the name.
   ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a
-  [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a
+  [comparison](benchmarks.md#comparisons) or [Run on a
   task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run,
   and fact's restarts force it again.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps`

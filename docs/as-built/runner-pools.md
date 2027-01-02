@@ -82,7 +82,7 @@ A machine's first heartbeat on a pool, or its first after being gone, tells the 
 show the runner connect. So does a change of its `serving_state`.
 
 Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that
-runner's next heartbeat says again. The start of a chat [prepared](interactive-sessions.md#prepared-sessions) while its
+runner's next heartbeat says again. The start of a chat [prepared](prepared-sessions.md#prepared-sessions) while its
 person typed takes none: the runner's next heartbeat after its workspace claims a slot counts it. It takes one when its
 pick's harness sends it to another pool than the prepared one. Two of the scheduler's starts in a row therefore never go
 past what a runner offered.

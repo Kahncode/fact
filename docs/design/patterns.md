@@ -156,7 +156,7 @@ phone, so each is one tap, under the thumb.
 - **A long page folds**: what a person reads less often is a closed card with its name and its one number (a run's
   Usage, Previous runs and Details).
 - **No keyboard hints**, and nothing fixed over the content but, for seconds, the [cards of the chats that are
-  ready](components-product.md#readycards).
+  ready](components-chats.md#readycards).
 
 ### Tracker-agnostic
 

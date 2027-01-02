@@ -20,7 +20,7 @@ They are a person's start: they ignore the pool's cap, the task's dependencies a
 going is refused with a 409.
 
 Plan and Chat in the UI call `.../plan` with the button's default message, or what the person typed in the card ([web
-pages](web-pages.md#starting-a-chat)). The planner's prompt (`.fact/prompts/chat.md`) answers the first message, and
+chats](web-chats.md#starting-a-chat)). The planner's prompt (`.fact/prompts/chat.md`) answers the first message, and
 runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan, as "Plan this
 task.", Plan's default, does.
 

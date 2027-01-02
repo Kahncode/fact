@@ -55,6 +55,8 @@ naming a missing one.
 - `shared/docs.md`, in `learn` and `chat`: where each fact goes, and how docs are written.
 - `shared/markdown.md`, in every prompt whose session writes files (`implement`, `fix_checks`, `fix_ci`,
   `address_review`, `resolve_conflicts`, `learn` and `chat`): how long a Markdown line and file may be.
+- `shared/breakdown.md`, in `chat` alone, which would be over the file limit with it: how a plan is cut into tasks and
+  ordered for the scheduler.
 - `shared/human_actions.md`, in `implement`, `fix_checks`, `fix_ci` and `address_review`: what a human action is, and
   how it differs from `blocked`.
 - `shared/waiting.md`, in `implement`, `fix_checks`, `fix_ci`, `review`, `address_review` and `resolve_conflicts`: how

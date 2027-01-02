@@ -51,7 +51,7 @@ Why the last heartbeat of any runner and not of this one: with several machines 
 for the same end.
 
 A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then, after a benchmark
-run, moves on the [comparisons](experiments-and-benchmarks.md#comparisons) it counts for, then starts the project's
+run, moves on the [comparisons](benchmarks.md#comparisons) it counts for, then starts the project's
 [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
 
 ## One call
@@ -81,7 +81,7 @@ the budget was reached does. Once the hold ends, the runs it held are granted be
 ### A run kept to a pool
 
 A run may be kept to one pool for its whole life (`runs.kept_pool`): a
-[comparison](experiments-and-benchmarks.md#comparisons)'s run to its setup's, [Run on a
+[comparison](benchmarks.md#comparisons)'s run to its setup's, [Run on a
 task](experiments-and-benchmarks.md#run-on-a-task) to the one picked. Its start and every slot it asks back come from
 that pool alone (`fact.core.pool_choice.usable`), however long it waits and whatever the others have free.
 

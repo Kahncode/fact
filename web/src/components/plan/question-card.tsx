@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useReadOnly } from "@/lib/access";
 
 // What the agent asks, on top of the message field of every chat (docs/spec/ui-chats.md, Questions;
-// docs/design/components-product.md, Composer): one question at a time with its place and the arrows that look at the
+// docs/design/components-chats.md, Composer): one question at a time with its place and the arrows that look at the
 // others, over its options (`QuestionOptions`), or folded to one line.
 
 function IconButton({

@@ -262,7 +262,10 @@ CLI](factory-cli.md)).
 - [Harnesses](harnesses.md): the harness protocol and live sessions.
 - [Harness adapters](harness-adapters.md): Claude Code, Codex and Pi.
 - [Gates and notifications](gates-and-notifications.md): answering a run, and what reaches the Inbox.
-- [Interactive sessions](interactive-sessions.md): conversations with an agent, drafts and chats.
+- [Interactive sessions](interactive-sessions.md): conversations with an agent, and drafts.
+- [Prepared sessions and turn timings](prepared-sessions.md): a chat made ready before its first message, and how long
+  each turn's phases take.
+- [The list of chats](chat-list.md): what counts as a chat, its state, count and unread mark.
 - [Chats that change `.fact/`](fact-chats.md): AI edit, going on with an open PR, and the commit that only opens one.
 - [Chat history](chat-history.md): the chats that ended, and their search.
 - [Planning](planning.md): planning runs, proposals and landing a plan.
@@ -271,7 +274,8 @@ CLI](factory-cli.md)).
 - [Change sets](change-sets.md): describing, opening, classifying and merging pull requests.
 - [CI and review](ci-and-review.md): waiting for checks and for people.
 - [Standard workflow](standard-workflow.md): fact's own workflow for a task, step by step.
-- [Experiments and benchmarks](experiments-and-benchmarks.md): variants, dry runs, scorers, benchmarks.
+- [Experiments and benchmarks](experiments-and-benchmarks.md): variants, dry runs and scorers.
+- [Benchmarks](benchmarks.md): benchmark tasks, their points and fills, and comparisons.
 
 ### Workers and runners
 
@@ -292,6 +296,7 @@ CLI](factory-cli.md)).
 
 - [Web app](web-app.md): stack, routing, live updates, chats saved on the device, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
+- [The web app's chats](web-chats.md): the Chats pages, a chat over the page and a chat's page.
 - [A run's page](web-run-page.md): its graph, steps and step output.
 - [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
 - [Built-in workflows](builtin-workflows.md): `analyze`, the project's own runs on its runner.

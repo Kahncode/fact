@@ -14,7 +14,8 @@ every state with it: open either from the disk.
 | [foundations.md](foundations.md) | Every token and its use: colour, typography, shape, elevation, space, icons, motion, layers, layout, the dark theme. |
 | [patterns.md](patterns.md) | Rules that span components: look and feel, shared patterns, UI rules, loading, empty and error states, words for numbers, destructive actions, charts. |
 | [components.md](components.md) | The generic components, one per meaning: buttons, chips, fields, tables, callouts, menus, tooltips, navigation, tiles. |
-| [components-product.md](components-product.md) | The look of the components that show one thing of fact's: the Needs you card, the run graph, transcripts, chats, the composer, pool cards, Improve. |
+| [components-product.md](components-product.md) | The look of the components that show one thing of fact's: the Needs you card, the run graph, transcripts, pool cards, Improve. |
+| [components-chats.md](components-chats.md) | The same for chats and planning: the chat list, the composer, the chat popup, the proposal. |
 | [pencil-images.md](pencil-images.md) | The generated pencil images (logomark, sketches, illustrations) and how a page draws one. |
 | [mockups.md](mockups.md) | The master mockup: every screen in every state, where every change to the UI is drawn first. |
 
