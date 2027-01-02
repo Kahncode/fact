@@ -3,13 +3,13 @@
 What counts as a chat, and the state, count and unread mark the API gives each. How a chat's turns work is in
 [Interactive sessions](interactive-sessions.md).
 
-A chat is a task whose last run that is open or started is a session run, whatever it is about, and which is not
-settled. It is settled once that run succeeded, its draft was discarded, [End chat](interactive-sessions.md#end-chat)
-ended it, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a
-closed task has no draft to resume. A chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays,
-`in_review`, until the PR merges or closes, whatever its plan did to its task. A chat on results whose ending started
-runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([a gate's
-chat](gate-and-results-chats.md#a-gates-chat)).
+A chat is a task whose last session run that is open or started is not settled, whatever it is about and whatever work
+run followed it. It is settled once that run succeeded, its draft was discarded,
+[End chat](interactive-sessions.md#end-chat) ended it, an answer on its task settled it (its proposal `answered`), or
+its task closed after the run started and the run ended. A chat whose commit opened a
+[`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes, whatever its plan did to its
+task. A chat on results whose ending started runs is settled at once. A gate's chat is settled as soon as its task
+closed, when its gate closed ([a gate's chat](gate-and-results-chats.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest
 message first. A gate's chat counts for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or

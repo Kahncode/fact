@@ -208,27 +208,39 @@ test("a task with a planning run open shows Planning and opens its chat", async 
   expect(screen.getAllByText("Planning").length).toBeGreaterThan(0);
 });
 
-test.each([
-  { trigger: "plan", links: ["Open chat", "Open the run"] },
-  { trigger: "manual", links: ["Open the run"] },
-])("a task with a $trigger run going offers $links", async ({ trigger, links }) => {
+const GOING = { status: "running", started_at: "2026-05-01T10:00:00Z", ended_at: null };
+const CHATTING = { ...GOING, id: "c-1", trigger: "plan" };
+const WORKING = { ...GOING, id: "r-1", trigger: "scheduler" };
+const PAUSED = {
+  ...WORKING,
+  paused: { cause: "person", until: null, pool: "acme/linux", machine_id: null },
+};
+const AT_GATE = { ...WORKING, waiting_for: "gate" };
+
+test.each<[string, string[], Schemas["TaskState"], object[]]>([
+  ["a run going", ["Open the run"], "running", [WORKING]],
+  ["a paused run", ["Open the run"], "running", [PAUSED]],
+  ["a run and a chat going", ["Open the run"], "running", [WORKING, CHATTING]],
+  ["a run at a gate", ["Open the run"], "running", [AT_GATE]],
+  ["a chat going on a ready task", ["Open chat", "Open the run"], "ready", [CHATTING]],
+  ["a chat going on a planned task", ["Open chat", "Open the run"], "planned", [CHATTING]],
+])("a task with %s offers %j", async (_case, names, state, going) => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
     ),
   );
-  const runs = [
-    { id: "r-1", status: "running", trigger, started_at: "2026-05-01T10:00:00Z", ended_at: null },
-  ] as unknown as Schemas["TaskDetail"]["runs"];
-  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "running", runs }} />);
-
-  const actions = await screen.findAllByRole("link", { name: /^Open (the run|chat)/ });
-  expect(actions.map((link) => link.textContent)).toEqual(links);
-  expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute(
-    "href",
-    "/projects/acme/runs/r-1",
+  const runs = going as Schemas["TaskDetail"]["runs"];
+  const task = { ...HELD, state, runs, last_run: runs[0] as Schemas["TaskRun"] };
+  renderWithRouter(
+    <TaskDetail project="acme" task={{ ...task, task_hold: null, run_now_refusal: null }} />,
   );
-  expect(screen.queryByRole("button", { name: "Run now" })).not.toBeInTheDocument();
+
+  await screen.findByRole("heading", { name: HELD.title });
+  const shown = [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")]
+    .filter((each) => /^(Open the run|Open chat|Chat|Run now)$/.test(each.textContent.trim()))
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  expect(shown.map((each) => each.textContent.trim())).toEqual(names);
 });
 
 test("a task holding a planning draft reads Open chat and offers Discard draft, confirmed", async () => {

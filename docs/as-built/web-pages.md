@@ -160,8 +160,8 @@ The notice linking the same search in the tracker shows only once a search is ty
 runs, wherever they show, are the same lists.
 
 A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a
-task not held; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped
-([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+task not held and no work run goes; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review,
+Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run
 waiting at a gate or for a deployment approval, and a task held for a person, the failure cap included, show as Needs
@@ -179,8 +179,10 @@ now](task-holds.md#run-now)). It opens a form for optional instructions, then th
 run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it
-holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. Drop
-takes an optional note and asks no confirmation, because nothing is deleted.
+holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. While a
+work run goes, Open the run is the only one of these in view: the header's chats icon opens a chat about the task.
+While only a chat goes, Open chat is the main action, with Open the run beside it (`use-task-page-actions.tsx`).
+Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
 A task's run time is its runs' stored machine time (`totals.machine_seconds`), the same on its row, its page's header
 and its sidebar. It moves when a step ends and does not tick. A cost fact does not know is marked, never counted as 0.

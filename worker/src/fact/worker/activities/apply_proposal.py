@@ -113,6 +113,7 @@ class ApplyProposalActivities(TaskStatusActivities):
                         idea=spec.idea,
                         human=spec.human,
                         gate=spec.gate,
+                        closed=spec.closed,
                         author=spec.author,
                         session_url=spec.session_url,
                     )

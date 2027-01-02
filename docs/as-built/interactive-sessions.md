@@ -330,11 +330,11 @@ The run checkpoints, saves the agent's session file, writes the handoff note, te
 
 ## Drafts
 
-A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and
-the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not
-discarded, nor ended by [End chat](#end-chat), nor settled by an answer on its task
-([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([a gate's
-chat](gate-and-results-chats.md#how-a-gates-chat-ends)). Any later run of another sort makes it stale. A draft never
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch
+and the saved agent session. A task holds a draft when its last planning run did not succeed and was not discarded,
+nor ended by [End chat](#end-chat), nor settled by an answer on its task
+([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([a
+gate's chat](gate-and-results-chats.md#how-a-gates-chat-ends)). A work run since changes nothing of it. A draft never
 expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered, ended or
 discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
 

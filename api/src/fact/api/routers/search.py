@@ -38,7 +38,7 @@ from fact.api.mirror.compute import (
     not_ready_ancestor,
 )
 from fact.core.db import byte_order
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
@@ -202,7 +202,9 @@ async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids, *, past
         query = query.where(addable())
     found = list((await session.scalars(_in(query, MirroredTask.project, ids, by_name=True))).all())
     active = select(func.lower(Run.task_key)).where(
-        Run.status.in_(OPEN_RUN_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
+        Run.status.in_(OPEN_RUN_STATUSES),
+        Run.trigger != RunTrigger.PLAN,
+        func.lower(Run.task_key).in_([t.key.lower() for t in found]),
     )
     running = set((await session.scalars(active)).all())
     rows = await _with_ancestors(session, found)

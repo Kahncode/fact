@@ -168,11 +168,14 @@ The Tasks tab has one Status filter, on these states.
 | State | Actions |
 | --- | --- |
 | `Idea` | Plan, Mark ready, Drop |
-| `Planning` | **Open chat**, with **Run now** beside it on a ready task, else **Open the run** |
+| `Planning` | **Open chat**, with **Open the run** beside it |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
-| `Running`, `Paused` | Open the run, Chat |
+| `Running`, `Paused` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
+
+A task being worked on has no Chat button: the header's [chats icon](ui-chats.md#a-chat-over-any-page) opens a chat
+about it from its page.
 
 Mark ready on an idea makes it a ready task: it is an idea no more. A human task is never marked ready, and has no Run
 now either.

@@ -12,7 +12,7 @@ class ApplyProposalInput(BaseModel):
     Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
 
     `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
-    one, and must not stay one; `human`: it is a person's, which no run follows; `gate`: the session is a gate's
+    one, and must not stay one; `human`: it is a person's, which no run follows; `closed`: nothing becomes of it; `gate`: the session is a gate's
     chat, and the task its gated run's): replaced, it closes as not planned with a comment linking the tasks created; waits, it
     is blocked by them; replaced, waits and goes_on then end it through the API (`fact.api.routers.plan_endings`).
     """
@@ -27,6 +27,7 @@ class ApplyProposalInput(BaseModel):
     session_url: str = ""  # the session's run page, linked there; empty without `ui.url`
     idea: bool = False  # `task_key` is an idea (`fact:idea`)
     human: bool = False  # `task_key` is a human task (`type:human`)
+    closed: bool = False  # `task_key` was closed as the session started, and is left as it is
     gate: bool = False  # the session is a gate's chat, `task_key` the task whose run waits at the gate
     # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
     # by the started-task check (`fact.core.started_tasks`)

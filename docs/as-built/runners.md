@@ -41,7 +41,7 @@ the newest workspace's environment, so two runs of one repository broke each oth
 little next to a run.
 
 The task branch is checked out from `origin/<branch>` when it exists, else from `origin/<default branch>`. A task has
-one active run at a time, so the branch is always the task's own.
+one active work run at a time, and a planning run has a branch of its own, so the branch is always the task's own.
 
 Whether it exists is asked with `git rev-parse --verify --quiet refs/remotes/origin/<branch>` (`repo_cache.pushed`,
 which both runners use, for a full clone and for a clone of the cache). Git exits 1 for a new task's branch, which is

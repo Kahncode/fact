@@ -21,11 +21,10 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
-from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck
 from fact.core.benchmarks import Forced
-from fact.core.enums import OPEN_RUN_STATUSES, RunStatus, StartedBy
+from fact.core.enums import OPEN_RUN_STATUSES, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings
@@ -104,36 +103,40 @@ async def next_run_number(session: AsyncSession, task_key: str) -> int:
 
 async def latest_handoff(session: AsyncSession, project_id: int, task_key: str) -> str | None:
     """
-    Id of the task's latest finished run, whatever its outcome, when it left a handoff note to read; else None.
+    Id of the task's latest finished work run, whatever its outcome, when it left a handoff note to read; else None.
 
-    A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
+    Never a chat's: a planning run works on a branch of its own, and the next work run reads the chat in the task's
+    conversation. A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh
+    branch.
 
     Runs that never started (a failed start) are skipped. Every end the workflow records writes a note
     (`fact.sdk.lifecycle`), so the latest run's note describes the branch as the next run finds it. That run gives
-    none when it is a planning run whose draft was discarded (Plan starts afresh), or when it left no note: written
-    before every end wrote one, writing it failed, or no workflow code ran at its end (a forced stop, or a run recorded
-    from Temporal, `fact.api.stopped_run` and `fact.api.foreman.closed_runs`). An older run's note is never used: it
-    would describe an older state of the branch.
+    none when it left no note: written before every end wrote one, writing it failed, or no workflow code ran at its
+    end (a forced stop, or a run recorded from Temporal, `fact.api.stopped_run` and `fact.api.foreman.closed_runs`). An
+    older run's note is never used: it would describe an older state of the branch.
     """
     query = (
         select(Run.id, Run.handoff_note.is_not(None))
         .where(Run.project_id == project_id, Run.task_key == task_key, Run.status == RunStatus.FINISHED)
-        .where(Run.started_at.is_not(None))
+        .where(Run.started_at.is_not(None), Run.trigger != RunTrigger.PLAN)
         .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
     run_id, noted = (await session.execute(query)).first() or (None, False)
-    if run_id is None or not noted or await proposal_settled(session, run_id):
-        return None
-    return run_id
+    return run_id if noted else None
 
 
-async def active_run_id(session: AsyncSession, project: str, task_key: str) -> str | None:
-    """Id of the task's active run (queued, running or waiting), if any: a task has at most one at a time."""
+async def active_run_id(session: AsyncSession, project: str, task_key: str, *, planning: bool = False) -> str | None:
+    """
+    Id of the task's active work run (queued, running or waiting), if any; with `planning`, of its chat's run instead.
+
+    A task has at most one active run of each sort, and neither holds back the other.
+    """
+    of_sort = Run.trigger == RunTrigger.PLAN if planning else Run.trigger != RunTrigger.PLAN
     query = (
         select(Run.id)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.task_key == task_key, Run.status.in_(OPEN_RUN_STATUSES))
+        .where(Project.name == project, Run.task_key == task_key, Run.status.in_(OPEN_RUN_STATUSES), of_sort)
         .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
@@ -221,6 +224,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         run_url=run_url,
         handoff_run_id=handoff_run_id,
         task_branch=found.gated.branch if found.gated is not None else task_branch,
+        task_closed=found.check.closed,
         plan_task=found.gated.task_key if found.gated is not None else None,
         experiments=run_experiments(found, run_id),
         declared_experiments=[] if found.built_in else sorted(found.config.experiments),

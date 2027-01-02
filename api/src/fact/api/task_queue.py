@@ -5,7 +5,7 @@ The queue is the scheduler's own answer, never computed again here: `fact.api.sc
 mirror's first ready tasks) gives the start order and why each of them waits; a ready task past them has its holds
 decided the same way (`fact.api.candidates.held_tasks`), and no position. A task is in one of these places:
 
-- `running`: fact has a run of it queued, running or waiting.
+- `running`: fact has a work run of it queued, running or waiting. A chat's run alone leaves the task in its own place.
 - `next`: the scheduler would start it in this order (`position`, from 1, among the preview's), as soon as one of its
   project's runner pools has a slot (`hold` CAP) or a runner of its pool has a free slot (`hold` RUNNERS), or now
   (`hold` None).

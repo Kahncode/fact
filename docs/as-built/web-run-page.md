@@ -6,7 +6,8 @@ It reads the run and, while it goes, its live status from the workflow. It answe
 graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores),
 its details and the task's earlier runs (`run/run-column.tsx`). On a narrow window the details come last.
 
-Run now appears on the task's newest failed run, under the same rules as on the task's page.
+Run now appears on the task's newest work run when it failed, whatever chat followed it, under
+the same rules as on the task's page.
 
 An instruction added to a run shows as queued until a session takes it, then in that step's Instructions tab. Open in
 Temporal shows to factory admins only: the API gives the link to no one else.

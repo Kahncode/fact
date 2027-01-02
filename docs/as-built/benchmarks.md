@@ -107,7 +107,8 @@ which comparison started a run.
 `fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each
 background start and at each of the foreman's passes over the project:
 
-- **Next run.** On each task with no run going, the setup with the fewest runs is next, so they take turns. The run is
+- **Next run.** On each task with no work run going, the setup with the fewest runs is next, so they take turns. The run
+  is
   [kept to the setup's pool](scheduler.md#a-run-kept-to-a-pool). While that pool takes no run, the task's other setups
   wait with it, so a version made current meanwhile falls on all alike; other tasks go on (`startable`). Comparisons go
   before the fill, the oldest first, each run at the version current when it starts.

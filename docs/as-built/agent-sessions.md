@@ -89,8 +89,8 @@ worker's own version, never from the workspace, which holds the project's reposi
 ### The task block
 
 Every new session's first prompt starts with the same block, which the framework owns: the task's key and title, its
-labels, its description, its acceptance criteria, and the handoff note of the task's last run. The step's own prompt
-follows it.
+labels, its description, its acceptance criteria, and the handoff note of the task's last work run. The step's own
+prompt follows it.
 
 The block holds no comments, parent or dependencies. Comments are untrusted input, and only the task's own text goes in.
 

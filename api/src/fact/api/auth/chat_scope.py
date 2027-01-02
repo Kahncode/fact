@@ -2,8 +2,8 @@
 Which chat a run is part of, and the projects its agent may reach there (`docs/spec/chat-access.md`).
 
 A chat may take several runs, as a message to a draft starts the next one. It is named by its first: the oldest of its
-task's session runs since the task's last run of another sort, or its last session that was settled (committed,
-answered, ended or discarded). A later chat on the same task is another chat, which nothing allowed before holds for.
+task's session runs since its last session that was settled (committed, answered, ended or discarded), whatever work
+run went beside or after them. A later chat on the same task is another chat, which nothing allowed before holds for.
 """
 
 from fact.api.auth.access import ChatScope
@@ -21,13 +21,14 @@ async def first_run(session: AsyncSession, run: Run) -> str:
     of_task = (
         Run.project_id == run.project_id,
         func.lower(Run.task_key) == run.task_key.lower(),
+        Run.trigger == RunTrigger.PLAN,
         Run.created_at < run.created_at,
         open_or_started(),
     )
     settled = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state.in_(SETTLED_PROPOSALS)
     )
-    ended = or_(Run.trigger != RunTrigger.PLAN, Run.outcome == RunOutcome.SUCCEEDED, settled)
+    ended = or_(Run.outcome == RunOutcome.SUCCEEDED, settled)
     before = await session.scalar(select(func.max(Run.created_at)).where(*of_task, ended))
     query = select(Run.id).where(*of_task)
     if before is not None:

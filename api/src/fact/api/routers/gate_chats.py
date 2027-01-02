@@ -15,7 +15,7 @@ from typing import Annotated
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.deps import get_session
 from fact.api.gate_chats import Gate, chat_key, find_gate, project_of
 from fact.api.mirror.store import find
@@ -55,7 +55,7 @@ async def _read(session: AsyncSession, gate: Gate) -> GateChat:
     name = await project_of(session, gate.run)
     key = chat_key(name, gate.run.id, gate.gate_id)
     task = await find(session, key)
-    run = await last_open_or_started(session, key) if task is not None else None
+    run = await last_planning_run(session, key) if task is not None else None
     return GateChat(
         key=task.key if task is not None else key,
         project=name,

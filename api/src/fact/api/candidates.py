@@ -8,7 +8,7 @@ range only allows newer versions), INCOMPATIBLE (its
 `fact` range excludes this version, from its `.fact/project.yaml` or the newest worker generation's
 record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on` and `waits_on_hidden`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
-with a run in progress and holds a failure-capped one
+with a work run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
@@ -29,7 +29,7 @@ from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancesto
 from fact.api.mirror.links import load_links
 from fact.api.mirror.reads import candidate_rows, offered_counts, previewed_rows, with_ancestors
 from fact.api.mirror.store import find
-from fact.api.open_chats import chat_runs, may_hold_chat
+from fact.api.open_chats import chat_runs, uncommitted_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, catalog, members
 from fact.api.run_counts import active_by_project, run_histories, slot_requests
@@ -137,9 +137,10 @@ async def _with_chats(
     session: AsyncSession, tasks: list[ReadyTask], histories: dict[tuple[str, str], list[RunRecord]]
 ) -> list[ReadyTask]:
     """Hold CHAT_OPEN each task an unsettled chat is open on, when nothing holds the task itself."""
-    newest = {(t.project, t.task_key): h[0] for t in tasks if (h := histories.get((t.project, t.task_key)))}
-    chats = await chat_runs(session, [r.run_id for r in newest.values() if may_hold_chat(r)])
-    held = {key for key, record in newest.items() if record.run_id in chats}
+    keys = [(t.project, t.task_key) for t in tasks]
+    newest = {key: run_id for key in keys if (run_id := uncommitted_chat(histories.get(key, []))) is not None}
+    chats = await chat_runs(session, newest.values())
+    held = {key for key, run_id in newest.items() if run_id in chats}
     return [_chat_held(t) if (t.project, t.task_key) in held and t.task_hold is None else t for t in tasks]
 
 

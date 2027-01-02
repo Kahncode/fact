@@ -5,8 +5,8 @@ Starting a planning session (`planning-sessions.md`, The planner): New task, and
 (`fact.api.planning_sessions`), its body the person's first message, and starts its planning run at once.
 `POST /projects/{project}/tasks/{key}/plan` (Plan) starts the project's chat workflow (`workflows.chat`) on any of
 its tasks: an issue, an idea, a session task. Both are a person's start (`start_task` with `plan`), so neither waits for
-its pool's cap nor for the task's dependencies or ancestors, and both are refused (409) while the task has a run going,
-as any start is. Both answer the session task the run works on and the run.
+its pool's cap nor for the task's dependencies or ancestors, and neither cares what the task's own run is
+doing. Plan is refused (409) while the task's chat has a run going: a task has one at a time. Both answer the session task the run works on and the run.
 
 Both take the composer's pick among the planning step's choices (`choice`, `fact.api.chat_choices`). Plan takes an
 optional `{message}`: a chat's message sent to its draft (`docs/spec/planning-sessions.md`, Drafts). The
@@ -19,8 +19,8 @@ completed) a new session task starts, its body the old conversation and the keys
 it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
 one closed again.
 
-A message to the ended chat of a tracker task that can take no chat now, its own work going or the task closed, starts a
-new session task too, about that task (`fact.api.chat_follow_ups`).
+A message to the ended chat of a tracker task starts that task's next planning run, which reads the conversation
+(`fact.api.task_chat_context`), also once the task is closed (`fact.api.run_start_find`).
 
 A new chat on the results of a comparison, an experiment or a benchmark task names them in `results`, and Plan takes the
 task of any chat, a gate's and one on results too: what each starts on is `fact.api.chat_starts`.
@@ -117,13 +117,14 @@ async def plan_task(
     project: str, key: str, request: Request, session: Session, body: PlanIn | None = None
 ) -> PlanningStarted:
     """
-    Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.
+    Plan: start the project's chat workflow on the task, or go on with its chat; 409 while the chat has a run going.
 
     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
     conversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the
-    gate is closed) and one on results take a message, never a blank one.
+    gate is closed) and one on results take a message, never a blank one. The task's own run goes on beside it. A closed
+    task takes only the next session of a chat it has (409 else).
     """
     body = body or PlanIn(answers=[], files=[])
     message = message_text(body.message, body.answers).strip()

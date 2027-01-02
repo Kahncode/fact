@@ -195,11 +195,14 @@ Its `human_need` is `instruction` when a run's end or the failure cap held the t
 
 ### `chat_open`
 
-A ready task whose chat is open waits for it ([Task holds](task-holds.md#a-chat-open-on-a-ready-task)). Each sync pass's
-sweep sends one `chat_open` for such a chat once the task's last message is 24 hours old
-(`fact.api.chat_open_notifications.notify_open_chats`), keyed `chat_open:<task key>:<message id>`: once per message, so
-again 24 hours after a later one. It reads only the open chats on open tasks: the planning runs newest of their task,
-joined to the task's mirror row, never every run or message.
+A ready task whose chat is open waits for it ([Task holds](task-holds.md#a-chat-open-on-a-ready-task)). Each sync
+pass's sweep sends one `chat_open` for such a chat once the chat's last message is 24 hours old
+(`fact.api.chat_open_notifications.notify_open_chats`), keyed
+`chat_open:<task key>:<message id>[:<run id>]`, the run being the task's last work run, if any: once per message and
+work run. So it is sent again 24 hours after a later message, and by the next sweep when the chat holds the task once
+more after a run that did not finish it, as that run's start resolved the earlier one. It reads only the
+open chats on open tasks: the last planning run of each task no work run goes on, joined to the task's
+mirror row, never every run or message.
 
 Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discard chat, which asks to confirm, then
 discards the draft (`POST .../draft/discard`), so the task can start.

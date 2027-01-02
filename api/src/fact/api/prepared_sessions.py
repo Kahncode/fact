@@ -143,7 +143,7 @@ async def _input(state: State, session: AsyncSession, chat: Chat) -> tuple[Prepa
     if found_key is None:
         return None
     found, key = found_key
-    if key is not None and await active_run_id(session, found.ref.name, key):
+    if key is not None and await active_run_id(session, found.ref.name, key, planning=True):
         return None  # its run is open: the chat is no draft
     spec = await _run(state, session, found, key, new_id())
     if spec is None:

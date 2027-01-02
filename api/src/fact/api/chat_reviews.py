@@ -7,11 +7,11 @@ stays in the list (`fact.api.chat_rule`), its session task open, and a message t
 """
 
 from fact.api.chat_continuation import continuation, conversation
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.mirror.store import find
 from fact.api.task_prs import OpenPR
 from fact.core.change_set_data import change_set_prs
-from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
+from fact.core.enums import ChangeSetState, RunOutcome
 from fact.core.models import Project, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 async def pr_in_review(session: AsyncSession, project: str, key: str) -> OpenPR | None:
     """Return the open PR of the chat on task `key`: its last session's, once committed, whatever other run followed; else None."""
     owner = await session.scalar(select(Project.id).where(Project.name == project))
-    run = await last_open_or_started(session, key, project_id=owner, trigger=RunTrigger.PLAN)
+    run = await last_planning_run(session, key, project_id=owner)
     if run is None or run.outcome != RunOutcome.SUCCEEDED:
         return None
     query = select(RunOutputRow.data).where(

@@ -37,8 +37,8 @@ now from it and keeps no rule of its own. A list decides it from the rows it alr
 It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held
 (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on
 or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden
-link](task-mirror.md#hidden-links), or with an active run. A task at the failure cap whose label a person removed, one
-with a chat open and one in a paused project are not refused.
+link](task-mirror.md#hidden-links), or with an active work run. A task at the failure cap whose label a person removed,
+one with a chat open and one in a paused project are not refused.
 
 `override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea.
 The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own
@@ -117,17 +117,18 @@ what held the task before the chat, from its newest run that is not a chat's (`T
 
 ## A chat open on a ready task
 
-A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest
-counted run is a planning run that did not succeed, a message of the conversation was said in it
+A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its last
+planning run did not succeed, whatever work run followed it, a message of the conversation was said in it
 (`task_messages.run_id`), and its `proposal` is not settled (`discarded`, `ended` by End chat, or `answered` by an
-answer on the task): its planning run is open, or it holds a draft, paused or not. A committed, answered, ended or
-discarded chat, a planning run with no message yet, or any later run holds nothing.
+answer on the task): its planning run is open, or it holds a
+draft, paused or not. A committed, answered, ended or discarded chat, or a planning run with no message yet, holds
+nothing. A chat opened while a run of the task went holds it too, once that run failed.
 
 The scheduler applies it after the run history (`fact.api.candidates`), when nothing else holds the task itself, and
 `scheduler_refusal` refuses a scheduled start with it. Run now is never refused by it. The task's detail line reads "a
 chat is open on it" and links the chat; the Queue groups it under Chat open.
 
-A draft never expires, so a forgotten chat would hold its task for good. 24 hours after the task's last message, the
+A draft never expires, so a forgotten chat would hold its task for good. 24 hours after the chat's last message, the
 sync's sweep sends one `chat_open` (`fact.api.chat_open_notifications`), whose card has Open chat and Discard chat
 ([gates and notifications](gates-and-notifications.md#chat_open)).
 
@@ -173,11 +174,11 @@ A task whose runs fail is started again, until `concurrency.max_failed_runs` (3)
 retried: it is often transient, such as an infrastructure error or a flaky check. Every other end needs a person, and a
 retry would repeat or undo their decision.
 
-The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started,
-which is itself counted. Run now is therefore the reset, on a task that is not [held](#run-now); a
-[restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never reached Temporal does not
-count, and a run a [workflow code error](run-lifecycle.md#workflow-code-errors) ended is passed over: its failure says
-nothing of the task.
+The count goes back from the newest work run: a chat neither counts nor stops it. It stops at a run that did not fail,
+and at the newest run a person started, which is itself counted. Run now is therefore the reset, on a task that is not
+[held](#run-now); a [restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never
+reached Temporal does not count, and a run a [workflow code error](run-lifecycle.md#workflow-code-errors) ended is
+passed over: its failure says nothing of the task.
 
 The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held`
 on that run. The notification is the record that the streak was held, so nothing else needs to be stored. A last run
@@ -283,7 +284,7 @@ It reads the task afresh and accepts only an open idea, planned or ready task. I
 
 | Task | Instead |
 | --- | --- |
-| with a run going, a planning run included (but from its chat, below) | stop the run first |
+| with a run going, or a chat going (but from its chat, below) | stop the run first, or pause, end or discard the chat |
 | held for a person, but a [human task](#human-tasks) or from its chat | Done or Reschedule |
 | whose change set is open | close or merge the PR on GitHub |
 | closed | nothing to do |

@@ -1,16 +1,18 @@
 """
-A task's newest run when it is a chat's (trigger `plan`): whether that chat is open, and why the task is held.
+The run a task's state is read from (`last_run`) and, when it is a chat's (trigger `plan`), whether that chat is open and why the task is held.
 
-The Tasks page's detail line reads them (`docs/spec/ui-tasks.md`).
+The Tasks page's state and detail line read them (`docs/spec/ui-tasks.md`). A work run going gives both, whatever chat
+is open; else a planning run going, which shows `Planning`; else the task's newest run.
 
-A chat never releases a hold, so a held task's newest run is often a chat a person left: discarded, committed, or
+A chat never releases a hold, so a held task's last run is often a chat a person left: discarded, committed, or
 never written in. The Tasks page says a chat is open on it only while that planning run goes or holds a draft (a message
 said in it, not committed, not discarded: `fact.api.open_chats.chat_runs`), shown as `TaskRun.chat_open`; otherwise it
 falls back to the reason the hold had before the chat, from the task's newest run that is not a chat's
-(`TaskOut.last_work_run`). Both are read only for the tasks whose newest run is a chat's.
+(`TaskOut.last_work_run`). Both are read only for the tasks whose last run is a chat's.
 """
 
 from collections.abc import Collection, Sequence
+from typing import Any
 
 from fact.api.open_chats import chat_runs
 from fact.api.run_outputs import outputs_by_run
@@ -21,8 +23,26 @@ from fact.api.task_schemas import TaskRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
 from fact.core.pool_pause import RunPause
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def _rank(run: Run) -> int:
+    if run.status == RunStatus.FINISHED:
+        return 2
+    return 1 if run.trigger == RunTrigger.PLAN else 0
+
+
+def last_run(newest_first: Sequence[Run]) -> Run | None:
+    """Return the run of one task its state is read from: a work run going, else a chat's going, else the newest."""
+    return min(newest_first, key=_rank, default=None)
+
+
+def last_run_first() -> list[ColumnElement[Any]]:
+    """`last_run`'s order in SQL: of one task's runs, the one its state is read from comes first."""
+    going = Run.status != RunStatus.FINISHED
+    rank = case((and_(going, Run.trigger != RunTrigger.PLAN), 0), (going, 1), else_=2)
+    return [rank, Run.created_at.desc(), Run.id.desc()]
 
 
 def task_run(
@@ -46,9 +66,9 @@ async def open_chat_runs(session: AsyncSession, runs: Sequence[Run]) -> set[str]
     return going | drafts
 
 
-async def last_work_runs(session: AsyncSession, project: str, newest: Sequence[Run]) -> dict[str, TaskRun]:
-    """Return, by lower-cased task key, the newest run that is not a chat's of each task whose newest run is one."""
-    keys = sorted({r.task_key for r in newest if r.trigger == RunTrigger.PLAN})
+async def last_work_runs(session: AsyncSession, project: str, last: Sequence[Run]) -> dict[str, TaskRun]:
+    """Return, by lower-cased task key, the newest run that is not a chat's of each task whose run in `last` is one."""
+    keys = sorted({r.task_key for r in last if r.trigger == RunTrigger.PLAN})
     if not keys:
         return {}
     scope = (Project.name == project, Run.task_key.in_(keys), Run.trigger != RunTrigger.PLAN)

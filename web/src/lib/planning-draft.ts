@@ -4,8 +4,8 @@ import type { TaskStatusName } from "@/lib/task-states";
 
 // A planning session's draft (docs/spec/planning-sessions.md, Drafts): what a session whose run ended uncommitted
 // keeps, the proposal, the conversation, the work branch and the agent's saved session. The API's `latest_draft`
-// decides it the same way: the task's last run (a start that never reached Temporal skipped) is a planning run that
-// ended without a commit, and its proposal was not settled (`isSettled`).
+// decides it the same way: the chat's last run (`lastSession`) ended without a commit, and its proposal was not settled
+// (`isSettled`). The task's own work goes beside its chat: no work run changes anything here.
 
 type Run = Schemas["RunOut"] | Schemas["RunDetail"];
 
@@ -38,11 +38,11 @@ export function isSettled(run: Pick<Run, "outputs"> | undefined): boolean {
 }
 
 /**
- * Whether the task's chat holds a plan not committed: its last run is a planning run with tasks to create, edit or close proposed,
+ * Whether the task's chat holds a plan not committed: its last session has tasks to create, edit or close proposed,
  * or a `commit_title`, the subject its spec changes land under, which an answer on the card discards (docs/spec/planning-sessions.md, An answer).
  */
 export function chatHoldsPlan(task: { runs: Schemas["RunOut"][] }): boolean {
-  const last = lastRun(task.runs);
+  const last = lastSession(task.runs);
   if (!chatStarted(task) || !last) return false;
   const data = (last.outputs ?? []).find((output) => output.key === "proposal")?.data;
   const planned = (list: unknown) => Array.isArray(list) && list.length > 0;
@@ -54,12 +54,12 @@ export function chatHoldsPlan(task: { runs: Schemas["RunOut"][] }): boolean {
   );
 }
 
-/** The task's last run that counts: open, or one that started. */
-export function lastRun<R extends Pick<Run, "status" | "started_at" | "created_at">>(
-  runs: R[],
-): R | undefined {
-  return [...runs]
-    .filter((run) => run.status !== "finished" || run.started_at)
+/** The last session of the task's chat: its newest planning run that is open, or that started. */
+export function lastSession<
+  R extends Pick<Run, "trigger" | "status" | "started_at" | "created_at">,
+>(runs: R[]): R | undefined {
+  return runs
+    .filter((run) => run.trigger === "plan" && (run.status !== "finished" || run.started_at))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 }
 
@@ -73,15 +73,15 @@ export function holdsDraft(run: Run | undefined): boolean {
   );
 }
 
-/** Whether the task holds a draft: its last run does (Open chat, Discard draft). */
+/** Whether the task holds a draft: its chat's last session does (Open chat, Discard draft). */
 export function hasDraft(task: { runs: Schemas["RunOut"][] }): boolean {
-  return holdsDraft(lastRun(task.runs));
+  return holdsDraft(lastSession(task.runs));
 }
 
-/** Whether the task's chat has started: its last run is a planning run still open, or it holds a draft. */
+/** Whether the task's chat has started: its last session is still open, or holds a draft. */
 export function chatStarted(task: { runs: Schemas["RunOut"][] }): boolean {
-  const last = lastRun(task.runs);
-  return (last?.trigger === "plan" && last.status !== "finished") || holdsDraft(last);
+  const last = lastSession(task.runs);
+  return (last !== undefined && last.status !== "finished") || holdsDraft(last);
 }
 
 /** The states of a task still to plan; a dropped one's session starts afresh. Past them, its session is a chat. */

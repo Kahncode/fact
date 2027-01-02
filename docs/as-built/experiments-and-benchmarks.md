@@ -318,7 +318,7 @@ project's other experiments are assigned as usual. A `pool` of the project may b
 being 422: the run is then [kept to that pool](scheduler.md#a-run-kept-to-a-pool) for its whole life, and waits while
 the pool is paused or has no runner.
 
-It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an
+It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a work run going, an
 unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. A held task and an
 idea start too, unlike Run now, and a hold's label stays. An experiment the project does not declare is 404, a variant
 it does not have 422. The UI's form shows the refusal; once started, the run opens.

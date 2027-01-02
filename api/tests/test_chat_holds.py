@@ -123,8 +123,25 @@ async def test_a_ready_task_holding_a_draft_waits_for_its_chat_until_discarded(
     assert await _hold(app, settings, ISSUE) is None
 
 
-async def test_run_now_starts_a_ready_task_whose_chat_is_open(client: AsyncClient) -> None:
-    await finish(client, await _chat(client, ISSUE), "stopped")
+async def test_a_chat_opened_during_a_run_that_failed_holds_the_task_from_the_scheduler(
+    app: FastAPI, client: AsyncClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = (await start(client, task_key=ISSUE)).json()["run_id"]
+    chat = await _chat(client, ISSUE)
+    await finish(client, work, "failed")
+
+    assert await _hold(app, settings, ISSUE) == Hold.CHAT_OPEN
+    await finish(client, chat, "stopped")
+    fake_github(monkeypatch)
+    assert (await discard(client, ISSUE)).status_code == HTTPStatus.OK
+    assert await _hold(app, settings, ISSUE) is None
+
+
+@pytest.mark.parametrize("goes", [True, False], ids=["going", "a draft"])
+async def test_run_now_starts_a_ready_task_whose_chat_is_open(client: AsyncClient, *, goes: bool) -> None:
+    chat = await _chat(client, ISSUE)
+    if not goes:
+        await finish(client, chat, "stopped")
 
     started = await start(client, task_key=ISSUE)
 
@@ -149,6 +166,28 @@ async def test_chat_open_is_sent_once_a_day_after_the_last_message_and_resolves_
 
     assert resumed.status_code == HTTPStatus.CREATED, resumed.text
     assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []
+
+
+async def test_chat_open_is_sent_again_when_the_chat_holds_the_task_after_a_run_that_failed(
+    app: FastAPI, client: AsyncClient, settings: Settings
+) -> None:
+    await finish(client, await _chat(client, ISSUE), "stopped")
+    async with app.state.sessions() as session:
+        acme = await id_of(session, PROJECT)
+        assert await notify_open_chats(session, SAID + timedelta(hours=25), acme) == [ISSUE]
+        await session.commit()
+
+    work = (await start(client, task_key=ISSUE)).json()["run_id"]
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(hours=26), acme) == []  # the run goes: nothing waits
+    await finish(client, work, "failed")
+
+    assert await _hold(app, settings, ISSUE) == Hold.CHAT_OPEN
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(hours=99), acme) == [ISSUE]
+        assert await notify_open_chats(session, SAID + timedelta(hours=100), acme) == []  # once per run
+        await session.commit()
+    assert len(await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE)) == 1
 
 
 @pytest.mark.parametrize("settle", ["committed", "not_ready", "run_now"])

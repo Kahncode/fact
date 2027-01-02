@@ -157,7 +157,10 @@ class PlanningSteps(Component):
         if pr is not None and not proposal.has_plan and not self.run.checkpoints.work_files:
             return await self.open_pr(pr)
         task_key = self.run.input.plan_task or self.run.input.task.key
-        problem = subject_refusal(proposal, task_key, idea=self._idea(), human=self._human(), gate=self._gate())
+        closed = self.run.input.task_closed
+        problem = subject_refusal(
+            proposal, task_key, idea=self._idea(), human=self._human(), gate=self._gate(), closed=closed
+        )
         if problem is not None:
             raise CommitError(problem)
         actions = self.run.actions
@@ -237,6 +240,7 @@ class PlanningSteps(Component):
             idea=task_key is not None and self._idea(),
             human=task_key is not None and self._human(),
             gate=task_key is not None and self._gate(),
+            closed=task_key is not None and run.input.task_closed,
             writing_since=self.writing_since,
         )
         try:

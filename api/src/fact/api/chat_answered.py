@@ -17,6 +17,7 @@ from fact.api.auth.chat_acts import Words
 from fact.api.auth.chat_scope import first_run
 from fact.api.auth.chat_tokens import note_writer
 from fact.api.authors import author_name
+from fact.api.chat_rule import said_in_chat
 from fact.api.chat_starts import ChatStart, Said
 from fact.api.chat_states import read_statuses
 from fact.api.temporal import run_client
@@ -57,6 +58,7 @@ async def _replied_since(session: AsyncSession, run: Run, at: datetime) -> bool:
         func.lower(TaskMessage.task_key) == run.task_key.lower(),
         TaskMessage.author_type != AuthorType.PERSON,
         TaskMessage.at > at,
+        said_in_chat(),
     )
     return await session.scalar(said.limit(1)) is not None
 
