@@ -1,4 +1,6 @@
 # ruff: noqa: PLR2004
+import os
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -93,6 +95,14 @@ def test_dotenv_next_to_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert Settings().temporal.address == "dotenv:2"
     monkeypatch.setenv("FACT_TEMPORAL__ADDRESS", "env:3")
     assert Settings().temporal.address == "env:3"
+
+
+def test_the_example_dotenv_loads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in list(os.environ):
+        if var.upper().startswith("FACT_") and var.upper() != "FACT_CONFIG":
+            monkeypatch.delenv(var)
+    shutil.copyfile(REPO_ROOT / ".env.example", tmp_path / ".env")
+    assert Settings().env is AppEnv.LOCAL  # an unknown key in a section (FACT_X__Y) fails the load
 
 
 def test_dotenv_selects_overlay(tmp_path: Path) -> None:
