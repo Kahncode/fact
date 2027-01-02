@@ -172,6 +172,8 @@ How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtur
   held all the workers to the pace of one.
 - The number of workers is `os.availableParallelism()`: Playwright's default counts the host's cores in a container
   limited to fewer.
+- Two elements' positions are compared from one `evaluate`, never from two `boundingBox()` calls: a banner with its own
+  read can move the page between them.
 
 ## What runs where
 
