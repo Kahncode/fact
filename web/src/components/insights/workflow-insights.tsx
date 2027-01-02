@@ -138,7 +138,7 @@ export function WorkflowInsightsView({
     runs: insights.headline.runs,
     missing: missingChange(version, range, Boolean(insights.headline.previous)),
     newIn: (stage) =>
-      version === undefined ? newIn(stage, insights.versions, insights.from) : null,
+      version === undefined ? newIn(stage, insights.versions, insights.first_day) : null,
   };
   const annotations = Object.fromEntries(
     current.map((stage) => [stage.stage_id, stageLines(stage)]),

@@ -4,7 +4,8 @@ The seeded API's project `demo` (`scripts/seeded_api.py`): its row, and its runs
 Its home is `example/demo` on the fake GitHub, whose `.fact/` is in `seeded_homes.py`.
 Runs, steps, outputs and notifications go through the API's own routes, so they are stored as the worker would store
 them, all of workflow `standard`: a failed run (`run_failed`), a passed one with a PR to review (`prs_ready`), a running
-one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), and one whose checks looped. `seed` also seeds the other
+one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), and one whose checks looped. They are created the day
+before, as Insights ends at yesterday. `seed` also seeds the other
 modules' parts (`seeded_live`, `seeded_chats`, `seeded_onboarding`, `seeded_history`, `seeded_roles`, `seeded_empty`, ...).
 """
 
@@ -18,7 +19,7 @@ import seeded_github
 import seeded_roles
 from fact.api.app import create_app
 from fact.core.local_auth import auth_headers
-from fact.core.models import Project
+from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from seeded_chats import seed_chats
@@ -27,7 +28,7 @@ from seeded_history import seed_history
 from seeded_live import seed_live
 from seeded_onboarding import seed_onboarding
 from seeded_runners import seed_demo_runners, seed_runners
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 PROJECT = "demo"
@@ -187,6 +188,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_live(client, app.state.sessions, PROJECT)
         await _seed_notifications(client, runs)
         await seed_filed(client, runs["seed-passed"])
+        await _created_yesterday(app.state.sessions)
         await seed_chats(client, app.state.sessions, PROJECT)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(app.state.sessions, app.state.settings)
@@ -200,6 +202,14 @@ async def seed(settings: Settings) -> dict[str, str]:
         cookies = await seeded_roles.seed_roles(app)
         await seed_runners(app.state.sessions)  # the projects seeded since too
         return cookies
+
+
+async def _created_yesterday(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """Move the runs created today to the day before, which the API never sets from outside: Insights ends at yesterday."""
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    async with sessions() as session, session.begin():
+        for run in await session.scalars(select(Run).where(Run.created_at >= today)):
+            run.created_at -= timedelta(days=1)
 
 
 async def keep_not_internal(sessions: async_sessionmaker[AsyncSession]) -> None:

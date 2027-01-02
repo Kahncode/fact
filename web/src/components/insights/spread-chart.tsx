@@ -199,7 +199,10 @@ function tip(day: SpreadDay, format: SpreadFormat): TipContent {
     : [];
   if (!day.spread && unknown.length > 0) return { rows: unknown };
   if (!day.spread)
-    return { rows: [], footer: <p className="text-muted-foreground">No run ended this day</p> };
+    return {
+      rows: [],
+      footer: <p className="text-muted-foreground">No finished run of this day</p>,
+    };
   return {
     rows: [
       {

@@ -20,7 +20,11 @@ export const RANGE_LABELS: Record<Range, string> = {
   "90d": "90 days",
 };
 
-const RANGE_DAYS: Record<Range, number> = { "7d": 7, "30d": 30, "90d": 90 };
+/** The API's `days`. */
+export const RANGE_DAYS = { "7d": 7, "30d": 30, "90d": 90 } as const satisfies Record<
+  Range,
+  number
+>;
 
 export interface InsightsSearch {
   /** Absent for the default range. */
@@ -47,7 +51,7 @@ export function parseInsightsSearch(search: Record<string, unknown>): InsightsSe
   };
 }
 
-/** The range's start: the UTC midnight that makes the window its number of whole UTC days, today included. */
+/** The start of the Runs list's range: the UTC midnight that makes the window its number of whole UTC days, today included. */
 export function rangeStart(range: Range, now: Date): Date {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   start.setUTCDate(start.getUTCDate() - (RANGE_DAYS[range] - 1));

@@ -24,8 +24,9 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
 
 const WEEK: Schemas["ProjectInsights"] = {
   project: "demo",
-  from: "2026-11-23T00:00:00Z",
-  to: "2026-11-29T12:00:00Z",
+  first_day: "2026-11-23",
+  last_day: "2026-11-29",
+  no_full_day_yet: false,
   runs: 7,
   days: [{ day: "2026-11-29", auto_merged: 1, human_review: 0, failed: 1, other: 0 }],
   merged_days: [{ day: "2026-11-29", no_person: 1, needed_person: 0 }],

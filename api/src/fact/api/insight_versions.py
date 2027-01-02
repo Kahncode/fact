@@ -3,7 +3,7 @@ Workflow versions (`docs/spec/glossary.md`, Terms; `docs/spec/README.md`).
 
 A run's version is the shape of its stage manifest (`runs.manifest`): each stage's id, executor and `loops_to`, in order,
 labels left out. Versions are numbered per project and workflow type, v1, v2, ..., in the order of each shape's first
-run (by `created_at`) over every run of the workflow, so a version keeps its number whatever the window. SQL tells the
+run (by `created_at`) over every run of the workflow, so a version keeps its number whatever the period. SQL tells the
 versions apart by the shape's hash (`runs.manifest_shape`), so a run without one has no version: it recorded no
 manifest, or ran before the column existed.
 """
@@ -14,9 +14,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from fact.api.insight_figures import attempts_per_stage, median_machine, success_rate
+from fact.api.day_figures import ValuedSummary
+from fact.api.insight_figures import figures
 from fact.api.insight_schemas import VersionInsight, VersionStage
-from fact.core.models import Run, Step
+from fact.core.models import Run
 from fact.core.stage_manifest_models import Manifest
 from sqlalchemy import ColumnElement, Subquery, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,8 +37,7 @@ class History:
     """Every version of one workflow, by number from 1."""
 
     versions: list[Version] = field(default_factory=list)
-    latest_manifest: Manifest | None = None  # the newest version run's, whatever its version
-    latest: int | None = None  # that run's version
+    newest: Version | None = None  # the newest run's, whatever its number
 
     def get(self, number: int) -> Version | None:
         return self.versions[number - 1] if 1 <= number <= len(self.versions) else None
@@ -51,8 +51,8 @@ class History:
         return first
 
 
-def _by_version(project_id: int, workflow_type: str) -> Subquery:
-    """Group the workflow's runs by version: its shape, and the time and id of its first and of its newest run."""
+def _by_version(project_id: int, workflow_type: str, *where: ColumnElement[bool]) -> Subquery:
+    """Group the workflow's runs (and `where`) by version: its shape, and the time and id of its first and newest run."""
 
     def place(*order: ColumnElement[Any]) -> ColumnElement[int]:
         return func.row_number().over(partition_by=Run.manifest_shape, order_by=order)
@@ -66,6 +66,7 @@ def _by_version(project_id: int, workflow_type: str) -> Subquery:
             place(Run.created_at.desc(), Run.id.desc()).label("from_last"),
         )
         .where(Run.project_id == project_id, Run.workflow_type == workflow_type, Run.manifest_shape.is_not(None))
+        .where(*where)
         .subquery()
     )
     return (
@@ -81,9 +82,9 @@ def _by_version(project_id: int, workflow_type: str) -> Subquery:
     )
 
 
-async def read_history(session: AsyncSession, project_id: int, workflow_type: str) -> History:
-    """Read one row per version, with its newest run's manifest."""
-    found = _by_version(project_id, workflow_type)
+async def read_history(session: AsyncSession, project_id: int, workflow_type: str, before: datetime) -> History:
+    """Read one row per version with a run created before `before`, with its newest such run's manifest."""
+    found = _by_version(project_id, workflow_type, Run.created_at < before)
     query = (
         select(
             found.c.manifest_shape,
@@ -98,9 +99,10 @@ async def read_history(session: AsyncSession, project_id: int, workflow_type: st
     history = History()
     for number, row in enumerate((await session.execute(query)).all(), start=1):
         version_shape, first_at, last_at, manifest, from_newest = row
-        history.versions.append(Version(number, version_shape, first_at, last_at, manifest or []))
+        version = Version(number, version_shape, first_at, last_at, manifest or [])
+        history.versions.append(version)
         if from_newest == 1:
-            history.latest_manifest, history.latest = manifest, number
+            history.newest = version
     return history
 
 
@@ -126,20 +128,18 @@ def _changes(before: Manifest | None, after: Manifest) -> tuple[list[VersionStag
     return _stages(after, new - old), _stages(before, old - new)
 
 
-def version_insights(history: History, runs: Sequence[Run], steps: Sequence[Step]) -> list[VersionInsight]:
-    """One entry per version with a run among `runs` (the window's), newest first."""
-    by_shape: dict[str | None, list[Run]] = defaultdict(list)
-    for run in runs:
-        by_shape[run.manifest_shape].append(run)
-    by_run: dict[str, list[Step]] = defaultdict(list)
-    for step in steps:
-        by_run[step.run_id].append(step)
+def version_insights(history: History, summaries: Sequence[ValuedSummary]) -> list[VersionInsight]:
+    """One entry per version with a run in `summaries` (the period's), newest first."""
+    by_shape: dict[str, list[ValuedSummary]] = defaultdict(list)
+    for summary in summaries:
+        by_shape[summary.shape].append(summary)
     rows = []
     for version in reversed(history.versions):
         if not (group := by_shape.get(version.shape)):
             continue
         before = history.get(version.number - 1)
         added, removed = _changes(before.manifest if before else None, version.manifest)
+        numbers = figures(group)
         rows.append(
             VersionInsight(
                 number=version.number,
@@ -148,10 +148,10 @@ def version_insights(history: History, runs: Sequence[Run], steps: Sequence[Step
                 last_run_at=version.last_run_at,
                 added=added,
                 removed=removed,
-                runs=len(group),
-                success_rate=success_rate(group),
-                median_machine_seconds=median_machine(group),
-                attempts_per_stage=attempts_per_stage([s for r in group for s in by_run[r.id]]),
+                runs=numbers.runs,
+                success_rate=numbers.success_rate,
+                median_machine_seconds=numbers.median_machine_seconds,
+                attempts_per_stage=numbers.attempts_per_stage,
             )
         )
     return rows

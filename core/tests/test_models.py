@@ -15,6 +15,7 @@ from sqlalchemy import (
     URL,
     Boolean,
     Connection,
+    Date,
     DateTime,
     Float,
     Index,
@@ -127,7 +128,7 @@ async def test_migrations_from_empty_match_models(url: URL) -> None:
 
 
 def test_only_portable_column_types() -> None:
-    allowed = (String, Text, Integer, Float, Numeric, DateTime, JSON, Boolean)
+    allowed = (String, Text, Integer, Float, Numeric, Date, DateTime, JSON, Boolean)
     for table in Base.metadata.tables.values():
         for column in table.columns:
             column_type = column.type.impl if isinstance(column.type, TypeDecorator) else column.type

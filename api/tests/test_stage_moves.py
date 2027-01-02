@@ -6,10 +6,11 @@ from http import HTTPStatus
 from fact.core.models import Project, Run, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
+from insight_workflow_env import today  # noqa: F401 - the clock
 from sqlalchemy import select
 
 URL = "/api/v1/projects/fact/workflows/task/insights"
-WINDOW = {"from": "2026-01-10T00:00:00Z", "to": "2026-01-13T00:00:00Z"}
+WEEK = {"days": 7}
 START = datetime(2026, 1, 10, 9, tzinfo=UTC)
 
 MANIFEST = [
@@ -50,11 +51,11 @@ async def test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_v
     await _seed(app, "looped", "implement checkpoint checks implement checks review")
     await _seed(app, "published", "implement checks publish")
     await _seed(app, "asked", "implement ask checks")
-    await _seed(app, "before", "implement review", day=1)  # outside the window: its move stays
+    await _seed(app, "before", "implement review", day=1)  # outside the period: its move stays
     other = [{**MANIFEST[0], "executor": "shell"}]
     await _seed(app, "other-version", "review implement", day=2, manifest=other)
 
-    response = await client.get(URL, params=WINDOW | {"version": 1})
+    response = await client.get(URL, params=WEEK | {"version": 1})
 
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()

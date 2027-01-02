@@ -1,13 +1,13 @@
 """A workflow's versions, headline numbers, time per day and the `version` filter (`fact.api.insight_workflow`)."""
 
-from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
 from fact.core.models import Project
 from fastapi import FastAPI
 from httpx import AsyncClient
-from insight_workflow_env import HOUR, URL, V1, V2, V3, V4, WINDOW, _get, _run, _spread, seeded  # noqa: F401 - fixtures
+from insight_workflow_env import HOUR, URL, V1, V2, V3, V4, WEEK, _at, _get, _run, _spread, seeded, today  # noqa: F401 - fixtures
+from insights_env import set_now
 from sqlalchemy import select
 
 
@@ -16,7 +16,9 @@ def _ids(stages: list[dict[str, str]]) -> list[tuple[str, str]]:
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_versions_are_stage_graph_shapes_numbered_over_the_whole_history(client: AsyncClient) -> None:
+async def test_versions_are_stage_graph_shapes_numbered_over_the_whole_history(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     versions = (await _get(client))["versions"]
 
     # labels alone keep v1; an added stage, a changed `loops_to` and a stage with another executor each make a new one
@@ -25,14 +27,14 @@ async def test_versions_are_stage_graph_shapes_numbered_over_the_whole_history(c
     v2, v1 = versions[2], versions[3]
     assert (_ids(v2["added"]), v2["removed"], v1["added"]) == ([("review", "Review")], [], [])
     assert (v2["median_machine_seconds"], v2["attempts_per_stage"]) == (400.0, 8 / 5)
-    assert (v1["first_run_at"], v1["last_run_at"]) == ("2026-01-01T09:00:00Z", "2026-01-10T09:00:00Z")
+    assert (v1["first_run_at"], v1["last_run_at"]) == ("2025-12-01T09:00:00Z", "2026-01-10T09:00:00Z")
 
-    later = await _get(client, **{"from": "2026-01-11T00:00:00Z"})
-    assert [v["number"] for v in later["versions"]] == [4, 3, 2]
+    set_now(monkeypatch, _at(18))  # 11 to 17 January
+    assert [v["number"] for v in (await _get(client))["versions"]] == [4, 3, 2]
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_headline_compares_with_the_previous_window(client: AsyncClient) -> None:
+async def test_headline_compares_with_the_previous_period(client: AsyncClient) -> None:
     headline = (await _get(client))["headline"]
 
     previous = headline.pop("previous")
@@ -54,30 +56,22 @@ async def test_headline_compares_with_the_previous_window(client: AsyncClient) -
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_time_per_day_counts_each_run_on_the_day_it_ended(client: AsyncClient) -> None:
+async def test_time_per_day_counts_each_finished_run_on_the_day_it_was_created(client: AsyncClient) -> None:
     body = await _get(client)
 
     days = [
         (d["day"], d["runs"], _spread(d["total_seconds"]), _spread(d["machine_seconds"]), _spread(d["waiting_seconds"]))
-        for d in body["time_days"]
+        for d in body["time_days"][-3:]
     ]
     assert days == [
-        ("2026-01-10", 2, (38700.0, 73800.0, 108900.0), (150.0, 200.0, 250.0), (150.0, 300.0, 450.0)),  # p and w1
+        ("2026-01-10", 1, (HOUR, HOUR, HOUR), (300.0, 300.0, 300.0), (600.0, 600.0, 600.0)),
         ("2026-01-11", 2, (4500.0, 5400.0, 6300.0), (350.0, 400.0, 450.0), (450.0, 900.0, 1350.0)),
         ("2026-01-12", 1, (HOUR, HOUR, HOUR), (100.0, 100.0, 100.0), (0.0, 0.0, 0.0)),  # w4 still runs
     ]
+    assert [d["runs"] for d in body["time_days"][:-3]] == [0] * 4  # not `p`, which ended on 6 January
     implement = body["stages"][0]
-    assert [_spread(d["seconds"]) for d in implement["days"]] == [(112.5, 125.0, 137.5), (125.0, 150.0, 175.0), None]
-    # a day opens as many runs as it counts, `p` created before the window included
-    for day in body["time_days"]:
-        start = datetime.fromisoformat(day["day"]).replace(tzinfo=UTC)
-        params = {
-            "workflow_type": "task",
-            "ended_since": start.isoformat(),
-            "ended_until": (start + timedelta(days=1)).isoformat(),
-        }
-        response = await client.get("/api/v1/projects/fact/runs", params=params)
-        assert int(response.headers["X-Total-Count"]) == day["runs"], day["day"]
+    spreads = [_spread(d["seconds"]) for d in implement["days"][-3:]]
+    assert spreads == [(150.0, 150.0, 150.0), (125.0, 150.0, 175.0), None]
 
 
 @pytest.mark.usefixtures("seeded")
@@ -113,7 +107,7 @@ async def test_a_version_filters_headline_stages_and_manifest_but_not_the_days(c
 
 @pytest.mark.usefixtures("seeded")
 async def test_an_unknown_version_is_not_found(client: AsyncClient) -> None:
-    response = await client.get(URL, params=WINDOW | {"version": 5})
+    response = await client.get(URL, params=WEEK | {"version": 5})
     assert response.status_code == HTTPStatus.NOT_FOUND
 
 

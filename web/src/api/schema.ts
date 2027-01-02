@@ -1365,9 +1365,9 @@ export interface paths {
         };
         /**
          * Get Project Insights
-         * @description Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.
+         * @description Count the project's runs created in its last full UTC days: per day by outcome, tasks done, cost, human share and per stage.
          *
-         *     At most 366 days; `days` lists every UTC day of the window, empty ones included.
+         *     The days end yesterday; each is listed, empty ones included.
          */
         get: operations["get_project_insights_api_v1_projects__project__insights_get"];
         put?: never;
@@ -2180,7 +2180,7 @@ export interface paths {
         };
         /**
          * Get Workflow Insights
-         * @description One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.
+         * @description One workflow type's numbers over its runs created in the last full UTC days: headline, time per day, stages, versions and manifest.
          *
          *     With `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).
          */
@@ -5243,7 +5243,7 @@ export interface components {
         };
         /**
          * DayActions
-         * @description The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.
+         * @description The notifications asking a person to act (`fact.api.insight_actions.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.
          */
         DayActions: {
             /**
@@ -5269,7 +5269,7 @@ export interface components {
         };
         /**
          * DayCost
-         * @description The cost reported by the steps that ended on one UTC day, whenever their run was created.
+         * @description The cost of the runs created on one UTC day, whenever it was spent.
          */
         DayCost: {
             /**
@@ -5308,7 +5308,7 @@ export interface components {
         };
         /**
          * DayMerges
-         * @description The change sets merged on one UTC day, by whether a person acted on their run before the merge.
+         * @description The runs created on one UTC day whose change set merged, by whether a person acted on the run before the merge.
          */
         DayMerges: {
             /**
@@ -6120,7 +6120,7 @@ export interface components {
         };
         /**
          * Headline
-         * @description The headline numbers and the same over the previous window, or over the previous version's runs.
+         * @description The headline numbers and the same over the previous period, or over the previous version's runs.
          */
         Headline: {
             /** Attempts Per Stage */
@@ -6461,7 +6461,7 @@ export interface components {
         };
         /**
          * ModelUsage
-         * @description The finished steps of one harness and served model over the window's runs.
+         * @description The finished steps of one harness and served model over the period's runs.
          */
         ModelUsage: {
             /** Cost Unknown Steps */
@@ -6852,6 +6852,12 @@ export interface components {
             changed: boolean;
             pause: components["schemas"]["PoolPause"];
         };
+        /**
+         * PeriodDays
+         * @description How many days a period may hold.
+         * @enum {integer}
+         */
+        PeriodDays: 7 | 30 | 90;
         /** PinOut */
         PinOut: {
             /** Path */
@@ -7421,16 +7427,23 @@ export interface components {
             /** Days */
             days: components["schemas"]["DayRuns"][];
             /**
-             * From
-             * Format: date-time
+             * First Day
+             * Format: date
              */
-            from: string;
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
             /** Merged Days */
             merged_days: components["schemas"]["DayMerges"][];
             /** Models */
             models: components["schemas"]["ModelUsage"][];
             /** Needed Person Share */
             needed_person_share: number | null;
+            /** No Full Day Yet */
+            no_full_day_yet: boolean;
             /** Project */
             project: string;
             /** Runs */
@@ -7439,11 +7452,6 @@ export interface components {
             stages: components["schemas"]["StageInsight"][];
             /** Tasks Done */
             tasks_done: number;
-            /**
-             * To
-             * Format: date-time
-             */
-            to: string;
             tokens: components["schemas"]["TokenTotals"];
         };
         /** ProjectLoad */
@@ -9391,7 +9399,7 @@ export interface components {
         };
         /**
          * StageDay
-         * @description A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.
+         * @description A stage's time and cost per run (every attempt added) over the finished runs created on one UTC day that reached it.
          */
         StageDay: {
             /** Cost Unknown Runs */
@@ -9408,7 +9416,7 @@ export interface components {
         };
         /**
          * StageInsight
-         * @description How one stage behaved over the window's runs; cost and time count finished steps only.
+         * @description How one stage behaved over the period's runs; cost and time count finished steps only.
          */
         StageInsight: {
             attempt_runs: components["schemas"]["AttemptRuns"];
@@ -10316,7 +10324,7 @@ export interface components {
         };
         /**
          * TimeDay
-         * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
+         * @description The finished runs created on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
             /** Cost Runs */
@@ -10468,7 +10476,7 @@ export interface components {
          * VersionInsight
          * @description One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).
          *
-         *     Its first and last run are over all its runs; the numbers over its runs in the window.
+         *     Its first and last run are over all its runs before today; the numbers over its runs in the period.
          */
         VersionInsight: {
             /** Added */
@@ -10632,11 +10640,16 @@ export interface components {
             /** Edges */
             edges: components["schemas"]["EdgeRuns"][];
             /**
-             * From
-             * Format: date-time
+             * First Day
+             * Format: date
              */
-            from: string;
+            first_day: string;
             headline: components["schemas"]["Headline"];
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
             /** Manifest */
             manifest: components["schemas"]["ManifestStage"][] | null;
             /** Merged Days */
@@ -10645,6 +10658,8 @@ export interface components {
             models: components["schemas"]["ModelUsage"][];
             /** Moves */
             moves: components["schemas"]["StageMove"][];
+            /** No Full Day Yet */
+            no_full_day_yet: boolean;
             /** Project */
             project: string;
             /** Runs */
@@ -10653,11 +10668,6 @@ export interface components {
             stages: components["schemas"]["StageInsight"][];
             /** Time Days */
             time_days: components["schemas"]["TimeDay"][];
-            /**
-             * To
-             * Format: date-time
-             */
-            to: string;
             tokens: components["schemas"]["TokenTotals"];
             /** Versions */
             versions: components["schemas"]["VersionInsight"][];
@@ -13265,10 +13275,8 @@ export interface operations {
     get_project_insights_api_v1_projects__project__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 7 days */
-                from?: string | null;
-                /** @description Runs created before; default now */
-                to?: string | null;
+                /** @description How many full UTC days, ending yesterday */
+                days?: components["schemas"]["PeriodDays"];
             };
             header?: never;
             path: {
@@ -14608,10 +14616,8 @@ export interface operations {
     get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get: {
         parameters: {
             query?: {
-                /** @description Runs created at or after; default `to` - 7 days */
-                from?: string | null;
-                /** @description Runs created before; default now */
-                to?: string | null;
+                /** @description How many full UTC days, ending yesterday */
+                days?: components["schemas"]["PeriodDays"];
                 /** @description Count only this workflow version's runs in the headline numbers and stages */
                 version?: number | null;
             };

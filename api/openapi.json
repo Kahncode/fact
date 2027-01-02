@@ -3071,7 +3071,7 @@
         "type": "object"
       },
       "DayActions": {
-        "description": "The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.",
+        "description": "The notifications asking a person to act (`fact.api.insight_actions.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.",
         "properties": {
           "day": {
             "format": "date",
@@ -3101,7 +3101,7 @@
         "type": "object"
       },
       "DayCost": {
-        "description": "The cost reported by the steps that ended on one UTC day, whenever their run was created.",
+        "description": "The cost of the runs created on one UTC day, whenever it was spent.",
         "properties": {
           "cost_unknown_steps": {
             "default": 0,
@@ -3150,7 +3150,7 @@
         "type": "object"
       },
       "DayMerges": {
-        "description": "The change sets merged on one UTC day, by whether a person acted on their run before the merge.",
+        "description": "The runs created on one UTC day whose change set merged, by whether a person acted on the run before the merge.",
         "properties": {
           "day": {
             "format": "date",
@@ -5066,7 +5066,7 @@
         "type": "object"
       },
       "Headline": {
-        "description": "The headline numbers and the same over the previous window, or over the previous version's runs.",
+        "description": "The headline numbers and the same over the previous period, or over the previous version's runs.",
         "properties": {
           "attempts_per_stage": {
             "anyOf": [
@@ -6038,7 +6038,7 @@
         "type": "object"
       },
       "ModelUsage": {
-        "description": "The finished steps of one harness and served model over the window's runs.",
+        "description": "The finished steps of one harness and served model over the period's runs.",
         "properties": {
           "cost_unknown_steps": {
             "title": "Cost Unknown Steps",
@@ -7169,6 +7169,16 @@
         ],
         "title": "PauseSet",
         "type": "object"
+      },
+      "PeriodDays": {
+        "description": "How many days a period may hold.",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "title": "PeriodDays",
+        "type": "integer"
       },
       "PinOut": {
         "properties": {
@@ -8665,9 +8675,14 @@
             "title": "Days",
             "type": "array"
           },
-          "from": {
-            "format": "date-time",
-            "title": "From",
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
             "type": "string"
           },
           "merged_days": {
@@ -8695,6 +8710,10 @@
             ],
             "title": "Needed Person Share"
           },
+          "no_full_day_yet": {
+            "title": "No Full Day Yet",
+            "type": "boolean"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -8714,18 +8733,14 @@
             "title": "Tasks Done",
             "type": "integer"
           },
-          "to": {
-            "format": "date-time",
-            "title": "To",
-            "type": "string"
-          },
           "tokens": {
             "$ref": "#/components/schemas/TokenTotals"
           }
         },
         "required": [
-          "from",
-          "to",
+          "first_day",
+          "last_day",
+          "no_full_day_yet",
           "project",
           "runs",
           "days",
@@ -14013,7 +14028,7 @@
         "type": "object"
       },
       "StageDay": {
-        "description": "A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.",
+        "description": "A stage's time and cost per run (every attempt added) over the finished runs created on one UTC day that reached it.",
         "properties": {
           "cost_unknown_runs": {
             "title": "Cost Unknown Runs",
@@ -14060,7 +14075,7 @@
         "type": "object"
       },
       "StageInsight": {
-        "description": "How one stage behaved over the window's runs; cost and time count finished steps only.",
+        "description": "How one stage behaved over the period's runs; cost and time count finished steps only.",
         "properties": {
           "attempt_runs": {
             "$ref": "#/components/schemas/AttemptRuns"
@@ -16855,7 +16870,7 @@
         "type": "object"
       },
       "TimeDay": {
-        "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
+        "description": "The finished runs created on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
           "cost_runs": {
             "title": "Cost Runs",
@@ -17212,7 +17227,7 @@
         "type": "object"
       },
       "VersionInsight": {
-        "description": "One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).\n\nIts first and last run are over all its runs; the numbers over its runs in the window.",
+        "description": "One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).\n\nIts first and last run are over all its runs before today; the numbers over its runs in the period.",
         "properties": {
           "added": {
             "items": {
@@ -17737,13 +17752,18 @@
             "title": "Edges",
             "type": "array"
           },
-          "from": {
-            "format": "date-time",
-            "title": "From",
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
             "type": "string"
           },
           "headline": {
             "$ref": "#/components/schemas/Headline"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
           },
           "manifest": {
             "anyOf": [
@@ -17780,6 +17800,10 @@
             "title": "Moves",
             "type": "array"
           },
+          "no_full_day_yet": {
+            "title": "No Full Day Yet",
+            "type": "boolean"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -17802,11 +17826,6 @@
             "title": "Time Days",
             "type": "array"
           },
-          "to": {
-            "format": "date-time",
-            "title": "To",
-            "type": "string"
-          },
           "tokens": {
             "$ref": "#/components/schemas/TokenTotals"
           },
@@ -17823,8 +17842,9 @@
           }
         },
         "required": [
-          "from",
-          "to",
+          "first_day",
+          "last_day",
+          "no_full_day_yet",
           "project",
           "workflow_type",
           "runs",
@@ -21846,7 +21866,7 @@
     },
     "/api/v1/projects/{project}/insights": {
       "get": {
-        "description": "Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.\n\nAt most 366 days; `days` lists every UTC day of the window, empty ones included.",
+        "description": "Count the project's runs created in its last full UTC days: per day by outcome, tasks done, cost, human share and per stage.\n\nThe days end yesterday; each is listed, empty ones included.",
         "operationId": "get_project_insights_api_v1_projects__project__insights_get",
         "parameters": [
           {
@@ -21859,41 +21879,14 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 7 days",
+            "description": "How many full UTC days, ending yesterday",
             "in": "query",
-            "name": "from",
+            "name": "days",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created at or after; default `to` - 7 days",
-              "title": "From"
-            }
-          },
-          {
-            "description": "Runs created before; default now",
-            "in": "query",
-            "name": "to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created before; default now",
-              "title": "To"
+              "$ref": "#/components/schemas/PeriodDays",
+              "default": 7,
+              "description": "How many full UTC days, ending yesterday"
             }
           }
         ],
@@ -24653,7 +24646,7 @@
     },
     "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
       "get": {
-        "description": "One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.\n\nWith `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).",
+        "description": "One workflow type's numbers over its runs created in the last full UTC days: headline, time per day, stages, versions and manifest.\n\nWith `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).",
         "operationId": "get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get",
         "parameters": [
           {
@@ -24675,41 +24668,14 @@
             }
           },
           {
-            "description": "Runs created at or after; default `to` - 7 days",
+            "description": "How many full UTC days, ending yesterday",
             "in": "query",
-            "name": "from",
+            "name": "days",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created at or after; default `to` - 7 days",
-              "title": "From"
-            }
-          },
-          {
-            "description": "Runs created before; default now",
-            "in": "query",
-            "name": "to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created before; default now",
-              "title": "To"
+              "$ref": "#/components/schemas/PeriodDays",
+              "default": 7,
+              "description": "How many full UTC days, ending yesterday"
             }
           },
           {

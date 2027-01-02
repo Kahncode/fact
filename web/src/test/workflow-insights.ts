@@ -81,8 +81,9 @@ const VERSIONS: Schemas["VersionInsight"][] = [
 ];
 
 export const WORKFLOW: Schemas["WorkflowInsights"] = {
-  from: "2026-11-27T00:00:00Z",
-  to: "2026-11-29T12:00:00Z",
+  first_day: "2026-11-27",
+  last_day: "2026-11-29",
+  no_full_day_yet: false,
   project: "acme",
   workflow_type: "standard",
   runs: 5,

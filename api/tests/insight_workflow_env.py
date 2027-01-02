@@ -9,11 +9,18 @@ import pytest
 from fact.core.models import Project, Run, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
+from insights_env import set_now
 from sqlalchemy import select
 
 URL = "/api/v1/projects/fact/workflows/task/insights"
-WINDOW = {"from": "2026-01-10T00:00:00Z", "to": "2026-01-13T00:00:00Z"}
+WEEK = {"days": 7}  # with `today`: 6 to 12 January
 HOUR = 3600.0
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make it 13 January, for the Insights routes."""
+    set_now(monkeypatch, _at(13))
 
 
 def _stage(stage_id: str, label: str, executor: str, loops_to: str | None = None) -> dict[str, Any]:
@@ -35,7 +42,7 @@ V4 = [*V3[:2], _stage("review", "Review", "gate")]  # review now a gate
 
 
 def _at(day: int, hour: float = 9) -> datetime:
-    return datetime(2026, 1, day, tzinfo=UTC) + timedelta(hours=hour)
+    return datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=day - 1, hours=hour)
 
 
 def _run(
@@ -87,16 +94,16 @@ def _steps(run: str, day: int, stage: str, *seconds: float) -> list[Step]:
 @pytest.fixture
 async def seeded(app: FastAPI) -> None:
     """
-    Seed runs of `task` over four versions, the window being 10 to 12 January.
+    Seed runs of `task` over four versions, the period being 6 to 12 January.
 
-    `a` (1 Jan) and `p` (8 Jan, ended 10 Jan at 1:00) are v1 before the window, `p` in the previous one; in the window
+    `a` (1 Dec) and `p` (4 Jan, ended 6 Jan at 1:00) are v1 before the period, `p` in the previous one; in the period
     w1 is v1 with other labels, w2 (failed) and w3 (a cost unknown) v2, w4 (running) v3, w5 v4.
     """
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project.id).where(Project.name == "fact"))
         runs = [
-            _run("a", 1, V1, 1),
-            _run("p", 8, V1, 40, machine_seconds=100, cost="2"),
+            _run("a", -30, V1, 1),
+            _run("p", 4, V1, 40, machine_seconds=100, cost="2"),
             _run("w1", 10, V1_RELABELLED, 1, machine_seconds=300, human_wait_seconds=600, cost="1"),
             _run("w2", 11, V2, 2, outcome="failed", machine_seconds=500, cost="3"),
             _run("w3", 11, V2, 1, machine_seconds=300, human_wait_seconds=1800, cost_unknown_steps=1),
@@ -109,7 +116,7 @@ async def seeded(app: FastAPI) -> None:
         await session.flush()
         session.add_all(
             [
-                *_steps("p", 8, "implement", 100),
+                *_steps("p", 4, "implement", 100),
                 *_steps("w1", 10, "implement", 100, 50),
                 *_steps("w1", 10, "checks", 150),
                 *_steps("w2", 11, "implement", 200),
@@ -123,7 +130,7 @@ async def seeded(app: FastAPI) -> None:
 
 
 async def _get(client: AsyncClient, **params: Any) -> dict[str, Any]:  # noqa: ANN401
-    response = await client.get(URL, params=WINDOW | params)
+    response = await client.get(URL, params=WEEK | params)
     assert response.status_code == HTTPStatus.OK, response.text
     return response.json()
 

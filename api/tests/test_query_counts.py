@@ -1,7 +1,5 @@
 """The statements the busiest requests run, where one or a column too many was a real share of the hosted database's traffic."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import timedelta
 from http import HTTPStatus
 
@@ -11,26 +9,12 @@ from fact.core.models import Notification, Project
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
-from insights_env import DAY1, WINDOW, _run, _step
+from insights_env import DAY1, WEEK, _run, _step, today  # noqa: F401 - the clock
 from scheduler_env import add_run, connect_runner
-from sqlalchemy import event, select
+from sqlalchemy import select
+from statement_log import statements
 
 ENDED = "2026-11-29T10:00:00Z"  # a finished run counts once it started or ended
-
-
-@contextmanager
-def _statements(app: FastAPI) -> Iterator[list[str]]:
-    engine = app.state.sessions.kw["bind"].sync_engine
-    found: list[str] = []
-
-    def record(_conn: object, _cursor: object, statement: str, *_: object) -> None:
-        found.append(statement)
-
-    event.listen(engine, "before_cursor_execute", record)
-    try:
-        yield found
-    finally:
-        event.remove(engine, "before_cursor_execute", record)
 
 
 async def test_a_runners_live_output_notice_checks_its_pool_with_one_statement(
@@ -44,7 +28,7 @@ async def test_a_runners_live_output_notice_checks_its_pool_with_one_statement(
     notice = {"key": f"runs/{run_id}/implement/1/events.jsonl"}
     await client.post("/api/v1/artifact-writes", json=notice, headers=runner)  # the token is looked up once
 
-    with _statements(app) as found:
+    with statements(app) as found:
         response = await client.post("/api/v1/artifact-writes", json=notice, headers=runner)
 
     assert response.status_code == HTTPStatus.OK, response.text
@@ -74,14 +58,14 @@ async def test_homes_problems_run_as_many_statements_however_many_projects_have_
                 session.add(Notification(project_id=project.id, dedupe_key=f"no_runner:{project.name}", **problem))
 
     await with_no_runner("fact")
-    with _statements(app) as few:
+    with statements(app) as few:
         assert len((await client.get("/api/v1/problems-to-fix")).json()) == 1
     names = [f"p{n}" for n in range(49)]
     async with app.state.sessions() as session, session.begin():
         session.add_all(Project(name=name, home_repo=f"acme/{name}") for name in names)
     await with_no_runner(*names)
 
-    with _statements(app) as many:
+    with statements(app) as many:
         assert len((await client.get("/api/v1/problems-to-fix")).json()) == 50  # noqa: PLR2004
 
     assert len(many) == len(few), many
@@ -91,7 +75,7 @@ async def test_the_project_list_runs_as_many_statements_however_many_projects_it
     app: FastAPI, client: AsyncClient
 ) -> None:
     await _with_every_signal(app, client, "fact", 0)
-    with _statements(app) as few:
+    with statements(app) as few:
         await client.get("/api/v1/projects")
     names = [f"p{n}" for n in range(1, 6)]
     async with app.state.sessions() as session:
@@ -100,7 +84,7 @@ async def test_the_project_list_runs_as_many_statements_however_many_projects_it
     for run, name in enumerate(names, 1):
         await _with_every_signal(app, client, name, run)
 
-    with _statements(app) as many:
+    with statements(app) as many:
         listed = (await client.get("/api/v1/projects")).json()
 
     assert len(listed) > len(names)
@@ -118,8 +102,8 @@ async def test_insights_read_no_step_column_their_numbers_do_not_use(
         session.add(_step("r1", "implement", 60, "1", inputs={"a": 1}, outputs={"b": 2}))
         await session.commit()
 
-    with _statements(app) as found:
-        response = await client.get(f"/api/v1/projects/fact/{path}", params=WINDOW)
+    with statements(app) as found:
+        response = await client.get(f"/api/v1/projects/fact/{path}", params=WEEK)
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert any("steps.tokens_in" in statement for statement in found), found  # the steps were read

@@ -1,24 +1,21 @@
 """
-A workflow's headline numbers and its time day by day (`docs/spec/ui-insights.md`, Workflow dashboard).
+A workflow's headline numbers and its time day by day, from its day summaries (`docs/spec/ui-insights.md`, Workflow dashboard).
 
-Total time is a run's `ended_at - started_at`, machine time its `machine_seconds`, waiting time its
-`human_wait_seconds`, cost its `cost_usd` when every step that ran a model reported one (an unknown cost is never 0, only
-counted). A stage's time and cost in a run are those of its finished steps, every attempt added
-(`fact.api.run_totals.step_machine_seconds`). Percentiles interpolate linearly between the two nearest values.
+Total time is a run's start to its end, machine time its `machine_seconds`, waiting time its `human_wait_seconds`, cost
+its `cost_usd` when every step that ran a model reported one (an unknown cost is never 0, only counted). A stage's time
+and cost in a run are those of its finished steps, every attempt added. Medians and percentiles are taken over the
+finished runs themselves (`fact.api.day_figures.RunValues`), never over the days' own, and interpolate linearly between
+the two nearest values.
 """
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
 from datetime import date
 from decimal import Decimal
 
+from fact.api.day_figures import RunValue, StageValue, ValuedSummary
 from fact.api.insight_schemas import Figures, Spread, StageDay, TimeDay
-from fact.api.insight_stages import SUCCEEDED, per
-from fact.api.run_totals import step_machine_seconds
-from fact.api.unknown_costs import has_unknown_cost
-from fact.core.enums import RunStatus, StepStatus
-from fact.core.models import Run, Step
+from fact.api.insight_stages import per
 
 MEDIAN, LOW, HIGH = 0.5, 0.25, 0.75
 
@@ -32,131 +29,85 @@ def quantile(values: Sequence[float], q: float) -> float:
     return ordered[below] + (ordered[above] - ordered[below]) * (position - below)
 
 
-def median(values: Sequence[float]) -> float | None:
-    return quantile(values, MEDIAN) if values else None
+def _known(values: Iterable[float | None]) -> list[float]:
+    return [v for v in values if v is not None]
 
 
-def spread(values: Sequence[float]) -> Spread | None:
-    if not values:
+def _median(values: Iterable[float | None]) -> float | None:
+    known = _known(values)
+    return quantile(known, MEDIAN) if known else None
+
+
+def _spread(values: Iterable[float | None]) -> Spread | None:
+    known = _known(values)
+    if not known:
         return None
-    return Spread(median=quantile(values, MEDIAN), p25=quantile(values, LOW), p75=quantile(values, HIGH))
+    return Spread(median=quantile(known, MEDIAN), p25=quantile(known, LOW), p75=quantile(known, HIGH))
 
 
-def total_seconds(run: Run) -> float | None:
-    if run.started_at is None or run.ended_at is None:
-        return None
-    return (run.ended_at - run.started_at).total_seconds()
+def _runs(summaries: Iterable[ValuedSummary]) -> list[RunValue]:
+    return [run for s in summaries for run in s.values.runs]
 
 
-def success_rate(runs: Sequence[Run]) -> float | None:
-    """Return the runs that succeeded (`succeeded` or `nothing_to_do`) over the finished ones; None while none finished."""
-    finished = sum(1 for r in runs if r.status == RunStatus.FINISHED)
-    return sum(1 for r in runs if r.outcome in SUCCEEDED) / finished if finished else None
-
-
-def median_machine(runs: Sequence[Run]) -> float | None:
-    """Return the median machine time of the finished runs."""
-    return median([r.machine_seconds for r in runs if r.status == RunStatus.FINISHED])
-
-
-def median_total(runs: Sequence[Run]) -> float | None:
-    return median([t for r in runs if (t := total_seconds(r)) is not None])
-
-
-def attempts_per_stage(steps: Sequence[Step]) -> float | None:
-    """Every attempt over the run-stage pairs that have one: a step row is one attempt of one stage in one run."""
-    pairs = {(s.run_id, s.stage_id) for s in steps}
-    return len(steps) / len(pairs) if pairs else None
-
-
-def figures(runs: Sequence[Run], steps: Sequence[Step]) -> Figures:
-    finished = [r for r in runs if r.status == RunStatus.FINISHED]
-    known = [r for r in finished if r.cost_unknown_steps == 0]
-    cost = sum((Decimal(r.cost_usd) for r in known), Decimal(0))
+def figures(summaries: Sequence[ValuedSummary]) -> Figures:
+    sums, runs = [s.sums for s in summaries], _runs(summaries)
+    finished = sum(s.finished for s in sums)
+    known = sum(s.known_cost_runs for s in sums)
+    cost = sum((s.known_cost_usd for s in sums), Decimal(0))
+    stages = [stage for s in sums for stage in s.stages]
+    reached = sum(stage.runs for stage in stages)
     return Figures(
-        runs=len(runs),
-        success_rate=success_rate(runs),
-        median_total_seconds=median_total(runs),
-        median_machine_seconds=median_machine(runs),
-        cost_per_run_usd=per(cost, len(known)) if known else None,
-        cost_unknown_runs=len(finished) - len(known),
-        attempts_per_stage=attempts_per_stage(steps),
+        runs=sum(s.runs for s in sums),
+        success_rate=sum(s.succeeded for s in sums) / finished if finished else None,
+        median_total_seconds=_median(r.total_seconds for r in runs),
+        median_machine_seconds=_median(r.machine_seconds for r in runs),
+        cost_per_run_usd=per(cost, known) if known else None,
+        cost_unknown_runs=finished - known,
+        attempts_per_stage=sum(stage.attempts for stage in stages) / reached if reached else None,
     )
 
 
-def _by_end_day(runs: Sequence[Run]) -> dict[date, list[Run]]:
-    days: dict[date, list[Run]] = defaultdict(list)
-    for run in runs:
-        if run.ended_at is not None:
-            days[run.ended_at.date()].append(run)
+def _by_day(summaries: Iterable[ValuedSummary]) -> dict[date, list[ValuedSummary]]:
+    days: dict[date, list[ValuedSummary]] = defaultdict(list)
+    for summary in summaries:
+        days[summary.day].append(summary)
     return days
 
 
-def _known_cost(run: Run) -> float | None:
-    """Return a finished run's cost when every step that ran a model reported one, else None (an unknown cost is never 0)."""
-    known = run.status == RunStatus.FINISHED and run.cost_unknown_steps == 0
-    return float(run.cost_usd) if known else None
+def time_days(days: Sequence[date], summaries: Iterable[ValuedSummary]) -> list[TimeDay]:
+    """One entry per day, over the finished runs created on it."""
+    by_day = _by_day(summaries)
+    return [_time_day(day, _runs(by_day.get(day, []))) for day in days]
 
 
-def time_days(days: Sequence[date], ended: Sequence[Run]) -> list[TimeDay]:
-    """One entry per day, over the runs that ended on it."""
-    by_day = _by_end_day(ended)
-
-    def of(runs: Sequence[Run], value: Callable[[Run], float | None]) -> Spread | None:
-        return spread([v for r in runs if (v := value(r)) is not None])
-
-    return [
-        TimeDay(
-            day=day,
-            runs=len(runs := by_day.get(day, [])),
-            total_seconds=of(runs, total_seconds),
-            machine_seconds=of(runs, lambda r: r.machine_seconds),
-            waiting_seconds=of(runs, lambda r: r.human_wait_seconds),
-            cost_usd=of(runs, _known_cost),
-            cost_unknown_runs=sum(1 for r in runs if r.status == RunStatus.FINISHED and r.cost_unknown_steps),
-            cost_runs=sum(1 for r in runs if _known_cost(r) is not None),
-        )
-        for day in days
-    ]
-
-
-@dataclass
-class _InRun:
-    """A stage in one run: the machine time and the cost of its finished steps, every attempt added."""
-
-    seconds: float = 0.0
-    cost: Decimal | None = Decimal(0)  # None once one of its steps has an unknown cost
-
-
-def _stage_runs(steps: Sequence[Step]) -> dict[tuple[str, str], _InRun]:
-    found: dict[tuple[str, str], _InRun] = defaultdict(_InRun)
-    for step in steps:
-        pair = found[step.run_id, step.stage_id]
-        if step.status != StepStatus.FINISHED:
-            continue
-        pair.seconds += step_machine_seconds(step)
-        if step.cost_usd is not None and pair.cost is not None:
-            pair.cost += Decimal(step.cost_usd)
-        elif has_unknown_cost(step):
-            pair.cost = None
-    return found
-
-
-def _stage_day(day: date, pairs: Sequence[_InRun]) -> StageDay:
-    return StageDay(
+def _time_day(day: date, runs: Sequence[RunValue]) -> TimeDay:
+    known = _known(r.cost_usd for r in runs)
+    return TimeDay(
         day=day,
-        runs=len(pairs),
-        seconds=spread([p.seconds for p in pairs]),
-        cost_usd=spread([float(p.cost) for p in pairs if p.cost is not None]),
-        cost_unknown_runs=sum(1 for p in pairs if p.cost is None),
+        runs=len(runs),
+        total_seconds=_spread(r.total_seconds for r in runs),
+        machine_seconds=_spread(r.machine_seconds for r in runs),
+        waiting_seconds=_spread(r.waiting_seconds for r in runs),
+        cost_usd=_spread(known),
+        cost_unknown_runs=len(runs) - len(known),
+        cost_runs=len(known),
     )
 
 
-def stage_days(days: Sequence[date], ended: Sequence[Run], steps: Sequence[Step]) -> dict[str, list[StageDay]]:
-    """For each stage, one entry per day: its time and cost per run over the runs that ended that day and reached it."""
-    end_day = {r.id: r.ended_at.date() for r in ended if r.ended_at is not None}
-    values: dict[str, dict[date, list[_InRun]]] = defaultdict(lambda: defaultdict(list))
-    for (run_id, stage_id), pair in _stage_runs(steps).items():
-        if run_id in end_day:
-            values[stage_id][end_day[run_id]].append(pair)
-    return {stage_id: [_stage_day(day, by_day.get(day, [])) for day in days] for stage_id, by_day in values.items()}
+def _stage_day(day: date, values: Sequence[StageValue]) -> StageDay:
+    return StageDay(
+        day=day,
+        runs=len(values),
+        seconds=_spread(v.seconds for v in values),
+        cost_usd=_spread(v.cost_usd for v in values),
+        cost_unknown_runs=sum(1 for v in values if v.cost_usd is None),
+    )
+
+
+def stage_days(stage_id: str, days: Sequence[date], summaries: Iterable[ValuedSummary]) -> list[StageDay]:
+    """One entry per day: the stage's time and cost per run over the finished runs created that day that reached it."""
+    by_day = _by_day(summaries)
+    return [
+        _stage_day(day, [value for s in by_day.get(day, []) for value in s.values.stages.get(stage_id, [])])
+        for day in days
+    ]

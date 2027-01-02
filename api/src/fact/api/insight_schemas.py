@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from fact.api.run_schemas import ManifestStage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class DayRuns(BaseModel):
@@ -18,7 +18,7 @@ class DayRuns(BaseModel):
 
 
 class DayMerges(BaseModel):
-    """The change sets merged on one UTC day, by whether a person acted on their run before the merge."""
+    """The runs created on one UTC day whose change set merged, by whether a person acted on the run before the merge."""
 
     day: date
     no_person: int = 0  # no gate answered, no instruction or stop, no wait for a review
@@ -40,7 +40,7 @@ class TokenTotals(BaseModel):
 
 
 class ModelUsage(BaseModel):
-    """The finished steps of one harness and served model over the window's runs."""
+    """The finished steps of one harness and served model over the period's runs."""
 
     harness: str | None
     model: str | None  # the served one, else the one asked for; None when neither is known
@@ -51,7 +51,7 @@ class ModelUsage(BaseModel):
 
 
 class DayCost(BaseModel):
-    """The cost reported by the steps that ended on one UTC day, whenever their run was created."""
+    """The cost of the runs created on one UTC day, whenever it was spent."""
 
     day: date
     cost_usd: Decimal = Decimal(0)  # known costs only
@@ -60,12 +60,12 @@ class DayCost(BaseModel):
 
 
 class DayActions(BaseModel):
-    """The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day."""
+    """The notifications asking a person to act (`fact.api.insight_actions.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day."""
 
     day: date
     opened: int = 0  # created that day
     resolved: int = 0  # resolved that day, whenever created
-    outstanding: int = 0  # still open at the end of the day (at `to` for the window's last day)
+    outstanding: int = 0  # still open at the end of the day
 
 
 class AttemptRuns(BaseModel):
@@ -86,17 +86,17 @@ class Spread(BaseModel):
 
 
 class StageDay(BaseModel):
-    """A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it."""
+    """A stage's time and cost per run (every attempt added) over the finished runs created on one UTC day that reached it."""
 
     day: date
-    runs: int  # the runs that ended that day and reached the stage
+    runs: int  # the finished runs created that day that reached the stage
     seconds: Spread | None  # None on a day without a run that reached the stage
     cost_usd: Spread | None  # over the runs whose steps of the stage all reported a cost; None without one
     cost_unknown_runs: int  # runs with a step of the stage that reported no cost: unknown, never 0
 
 
 class StageInsight(BaseModel):
-    """How one stage behaved over the window's runs; cost and time count finished steps only."""
+    """How one stage behaved over the period's runs; cost and time count finished steps only."""
 
     stage_id: str
     label: str
@@ -113,26 +113,27 @@ class StageInsight(BaseModel):
     attempt_runs: AttemptRuns  # its runs by how many attempts they made of it
     # workflow insights only (empty or None on the project's):
     first_version: int | None = None  # the first workflow version whose manifest has it, over the whole history
-    days: list[StageDay] = []  # every UTC day of the window, by the day each run ended, whatever `version`
-    previous_machine_seconds_per_run: float | None = None  # over the previous window, or the previous version's runs
+    days: list[StageDay] = []  # every day of the period, over every version's runs
+    previous_machine_seconds_per_run: float | None = None  # over the previous period, or the previous version's runs
     previous_cost_per_run_usd: Decimal | None = None  # the same
 
 
-class InsightsWindow(BaseModel):
-    """The runs created in [`from_`, `to`) (`from` in JSON)."""
+class InsightsPeriod(BaseModel):
+    """The full UTC days the numbers count the runs of, by the day each run was created."""
 
-    from_: datetime = Field(serialization_alias="from")
-    to: datetime
+    first_day: date
+    last_day: date  # yesterday
+    no_full_day_yet: bool  # the project was added today: its first numbers show tomorrow
 
 
-class ProjectInsights(InsightsWindow):
+class ProjectInsights(InsightsPeriod):
     """The numbers of a project's runs together."""
 
     project: str
     runs: int
     days: list[DayRuns]
-    merged_days: list[DayMerges]  # change sets by the day they merged, whenever their run was created
-    cost_days: list[DayCost]  # cost by the day each step ended, whenever its run was created
+    merged_days: list[DayMerges]
+    cost_days: list[DayCost]
     action_days: list[DayActions]  # human actions opened, resolved and outstanding per day
     tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged
     cost_usd: Decimal  # known costs only
@@ -164,7 +165,7 @@ class Figures(BaseModel):
 
 
 class Headline(Figures):
-    """The headline numbers and the same over the previous window, or over the previous version's runs."""
+    """The headline numbers and the same over the previous period, or over the previous version's runs."""
 
     previous: Figures | None  # None with `version` 1: no version before it
 
@@ -178,7 +179,7 @@ class VersionInsight(BaseModel):
     """
     One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).
 
-    Its first and last run are over all its runs; the numbers over its runs in the window.
+    Its first and last run are over all its runs before today; the numbers over its runs in the period.
     """
 
     number: int  # v1, v2, ...: in the order of each version's first run over the workflow's whole history
@@ -194,7 +195,7 @@ class VersionInsight(BaseModel):
 
 
 class TimeDay(BaseModel):
-    """The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost."""
+    """The finished runs created on one UTC day: their total time, machine time, time waiting for a person and cost."""
 
     day: date
     runs: int
@@ -219,7 +220,7 @@ class EdgeRuns(StageMove):
     runs: int
 
 
-class WorkflowInsights(InsightsWindow):
+class WorkflowInsights(InsightsPeriod):
     """One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs."""
 
     project: str
@@ -231,11 +232,11 @@ class WorkflowInsights(InsightsWindow):
     tokens: TokenTotals
     models: list[ModelUsage]
     headline: Headline  # filtered by `version`
-    time_days: list[TimeDay]  # every UTC day of the window, by the day each run ended, whatever `version`
-    versions: list[VersionInsight]  # the versions with a run in the window, newest first
-    # of the newest run of the workflow that recorded one, in or out of the window (of `version`'s newest run)
+    time_days: list[TimeDay]  # every day of the period, over every version's runs
+    versions: list[VersionInsight]  # the versions with a run in the period, newest first
+    # of the newest run of the workflow before today that recorded one, in or out of the period (of `version`'s newest run)
     manifest: list[ManifestStage] | None
-    # the graph's version: `version`, else the newest run's. `edges` count its runs in the window, `moves` are those any
+    # the graph's version: `version`, else the newest run's. `edges` count its runs in the period, `moves` are those any
     # run of it ever made
     edges: list[EdgeRuns]
     moves: list[StageMove]

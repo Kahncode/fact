@@ -25,6 +25,7 @@ from fact.core.branch_check_models import BranchChecks  # noqa: F401 (registers 
 from fact.core.chat_request_models import ChatGrant, ChatRequest  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.command_models import ReportedCommands  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.day_summary_models import DaySummary, ProjectDay  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import (
     NotificationSeverity,

@@ -8,7 +8,7 @@ New project).
   ones, which `paused` counts (`fact.api.run_holds.paused_runs`), and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
 - `merged_days` counts the change sets merged on each of the last 7 UTC days (today included), each once however many
-  PRs it holds, as Insights' change sets merged per day does (`fact.api.insight_merges`); `last_merged_at` is the
+  PRs it holds, as Insights does, which counts it on the day its run was created instead; `last_merged_at` is the
   latest merge, ever.
 - `failed_runs` and `cost_usd` count the runs created in the same 7 days, as Insights does: failed is outcome `failed`
   or `needs_human`, and cost adds the known costs, `cost_unknown_steps` counting the steps that reported none.

@@ -7,7 +7,7 @@ to implement, wait for review: the loop run's and the live run's stages) from 12
 a version line for each, a stage new in v2 (Checks), one only v1 had (Review), repeated attempts, costs that vary by
 day (each run's agent minutes at its own price), a cost a step did not report and time waiting for a person (on
 `wait_for_review`). None is within the last 7 days, so Home's numbers keep to
-the other seeded runs. The oldest is the run of the fake GitHub's done issue, its PR merged: the one task that can be
+the other seeded runs, created yesterday. The oldest is the run of the fake GitHub's done issue, its PR merged: the one task that can be
 added to the benchmarks. Each run is recorded through the API as the worker would, then its `created_at` is moved to its
 start and its output's times to its end, which the API never sets from outside.
 """

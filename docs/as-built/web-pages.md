@@ -217,15 +217,14 @@ The Chats pages, a chat over the page and a chat's page are in [the web app's ch
 
 ## Insights
 
-Insights picks its dashboard in a sidebar: the project's overview, or one workflow's, over 7, 30 or 90 whole UTC days. A
-workflow named in the address stays listed once it is no longer defined. What each number counts is in
-[insights](insights.md).
+Insights picks its dashboard in a sidebar: the project's overview, or one workflow's, over 7, 30 or 90 full UTC days
+ending yesterday. A workflow named in the address stays listed once it is no longer defined. What each number counts is
+in [insights](insights.md).
 
-Every count with runs behind it links to exactly those runs, through one link component, so a number and its list use
-the same filters.
+Every count with runs behind it links to the Runs list through one link component.
 
 Picking a workflow version limits the numbers, the graph, the stages and the versions table to it. The charts keep the
-whole window and highlight its days. Changes compare with the previous window, or with the previous version when one is
+whole period and highlight its days. Changes compare with the previous period, or with the previous version when one is
 picked; where there is nothing to compare with, the page says why.
 
 A day's cost band leaves out the runs whose cost is unknown and marks the day.

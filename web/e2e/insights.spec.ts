@@ -2,36 +2,31 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-// The Insights tab against the seeded API (`scripts/seeded_api.py`): six runs of workflow `standard` created today, one
+// The Insights tab against the seeded API (`scripts/seeded_api.py`): six runs of workflow `standard` created yesterday, one
 // of which looped through implement and checks and one of which is running its implement step, and nine finished runs
 // from 20 to 8 days ago over two versions (`scripts/seeded_history.py`): v1 with Review, v2 with Checks instead.
 
-function insightsFrom(url: string): string | null {
+function insightsDays(url: string): string | null {
   const parsed = new URL(url);
   return parsed.pathname === "/api/v1/projects/demo/insights"
-    ? parsed.searchParams.get("from")
+    ? parsed.searchParams.get("days")
     : null;
 }
 
 test("switching the time range refetches the project's insights", async ({ page }) => {
-  const first = page.waitForRequest((request) => insightsFrom(request.url()) !== null);
+  const first = page.waitForRequest((request) => insightsDays(request.url()) === "7");
   await page.goto("/projects/demo/insights");
-  const sevenDays = insightsFrom((await first).url()) ?? "";
+  await first;
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 
-  // A change hint may refetch the 7 days meanwhile: wait for a request with another start.
-  const next = page.waitForRequest((request) => {
-    const from = insightsFrom(request.url());
-    return from !== null && from !== sevenDays;
-  });
+  const next = page.waitForRequest((request) => insightsDays(request.url()) === "30");
   await page
     .getByRole("group", { name: "Time range" })
     .getByRole("button", { name: "30 days" })
     .click();
-  const thirtyDays = insightsFrom((await next).url()) ?? "";
+  await next;
 
   await expect(page).toHaveURL(/[?&]range=30d/);
-  expect(Date.parse(sevenDays) - Date.parse(thirtyDays)).toBe(23 * 86_400_000);
   await expect(
     page.getByRole("group", { name: "Time range" }).getByRole("button", { name: "30 days" }),
   ).toHaveAttribute("aria-pressed", "true");

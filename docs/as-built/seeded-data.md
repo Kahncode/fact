@@ -25,7 +25,8 @@ Each project is a row of the registry, its home a repository of that GitHub, whi
 
 `--bare` seeds no project.
 
-The seeded history ends before the last 7 days, and the Improve tab's runs are dated months back, so each part leaves
+The sample runs are created yesterday, as Insights counts no run of today. The seeded history ends before the last 7
+days, and the Improve tab's runs are dated months back, so each part leaves
 the others' numbers alone.
 
 ## Reset between scenarios

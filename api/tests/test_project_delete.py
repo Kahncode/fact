@@ -16,6 +16,7 @@ from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, Be
 from fact.core.chat_request_models import ChatGrant, ChatRequest
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import ChatRead, PendingInstruction, TaskMessage
+from fact.core.day_summary_models import DaySummary, ProjectDay
 from fact.core.enums import RunStatus
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.onboarding import OnboardingChoices
@@ -43,7 +44,8 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
     Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
 
     Its run has a step, an output, a score, a message and two notifications; one instruction it took, one is pending.
-    A benchmark task, a point the run is of, a fill, a comparison and the project's benchmark state; an analysis asked for.
+    A benchmark task, a point the run is of, a fill, a comparison and the project's benchmark state; an analysis asked for;
+    a day's Insights.
     """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
@@ -54,6 +56,8 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         versions = {"config_version": "c", "fact_version": "f"}
         compared = Comparison(project_id=project_id, experiment="always", runs_each=1, **versions)
         session.add_all([run, user, point, compared])
+        now = datetime.now(UTC)
+        computed = {"project_id": project_id, "day": now.date(), "settled": True, "computed_at": now, "definitions": 1}
         await session.flush()
         session.add_all(
             [
@@ -62,6 +66,8 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
                 BenchmarkTask(project_id=project_id, task_key=f"fact:{project}/bench-1"),
                 BenchmarkFill(project_id=project_id),
                 BenchmarkState(project_id=project_id),
+                DaySummary(**computed, workflow_type="task", manifest_shape="", sums={}, run_values={}, moves=[]),
+                ProjectDay(**computed, actions_opened=0, actions_resolved=0, actions_outstanding=0),
                 AnalysisRequest(project_id=project_id, experiment="always", run_id=run.id),
                 ScoringRunTarget(scoring_run_id=run.id, run_id=run.id),
             ]
@@ -187,6 +193,8 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
                     BenchmarkFill,
                     BenchmarkState,
                     BenchmarkTask,
+                    DaySummary,
+                    ProjectDay,
                 )
             },
         }

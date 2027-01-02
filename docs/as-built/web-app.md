@@ -236,8 +236,7 @@ type-check. The windows:
 
 The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second,
 and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest
-since each load reads every run of the period, and trends over days do not move with one run
-([Insights](insights.md#windows)).
+since its days are over, so one run hardly moves them ([Insights](insights.md#day-summaries)).
 
 Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts.
 A chat on results names no run in its key, so any run's hint (never a step's) and any task's of its project concerns it.

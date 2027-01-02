@@ -9,7 +9,7 @@ import pytest
 from fact.core.models import Project, RunOutputRow, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
-from insights_env import DAY1, WINDOW, _run, _step
+from insights_env import DAY1, SINCE, UNTIL, WEEK, _run, _step, today  # noqa: F401 - the clock
 from sqlalchemy import select
 
 IMPLEMENT = {"id": "implement", "label": "Implement", "executor": "agent"}
@@ -36,7 +36,7 @@ R1_TOKENS = {"tokens_in": 1000, "tokens_out": 100, "cache_read_tokens": 600, "ca
 @pytest.fixture
 async def seeded(app: FastAPI) -> None:
     """
-    Six runs in the window and one before it.
+    Six runs in the period and one before it.
 
     r1 auto merged (implement retried) with two PRs on day 1: classify routed it to review, and `merge_all` merged it
     with no one's review; r2 merged after a maintainer's approval on day 3 (classify had routed it `auto_merge`),
@@ -47,7 +47,7 @@ async def seeded(app: FastAPI) -> None:
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project.id).where(Project.name == "fact"))
         runs = [
-            _run("r0", 0, "9", outcome="succeeded", worker_version="b0"),
+            _run("r0", -10, "9", outcome="succeeded", worker_version="b0"),
             _run("r1", 1, "1.5", outcome="succeeded", worker_version="b1", manifest=MANIFEST_OLD, fact_version="0.5.1"),
             _run(
                 "r2",
@@ -125,13 +125,14 @@ GATE_STAGE = ("needs_human", "needs_human", 1, 1, 0, 0, 0, Decimal(0), Decimal(0
 
 @pytest.mark.usefixtures("seeded")
 async def test_project_insights_count_each_number(client: AsyncClient) -> None:
-    response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
+    response = await client.get("/api/v1/projects/fact/insights", params=WEEK)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    days = [(d["day"], d["auto_merged"], d["human_review"], d["failed"], d["other"]) for d in body["days"]]
+    days = [(d["day"], d["auto_merged"], d["human_review"], d["failed"], d["other"]) for d in body["days"][-3:]]
     assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 2)]
-    assert (body["from"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
-        "2026-01-01T00:00:00Z",
+    assert (body["first_day"], body["last_day"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
+        "2025-12-28",
+        "2026-01-03",
         6,
         3,
         1,
@@ -141,12 +142,12 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     # of the two merged, fact merged r1
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
-    # r1 merged two PRs, one change set
-    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    # r1 merged two PRs, one change set; r2, merged on day 3, was created on day 1
+    assert _merges(body) == [("2026-01-01", 1, 1), ("2026-01-02", 0, 0), ("2026-01-03", 0, 0)]
 
 
 async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN401
-    window = {"since": WINDOW["from"], "until": WINDOW["to"]}
+    window = {"since": SINCE, "until": UNTIL}
     response = await client.get("/api/v1/projects/fact/runs", params=window | params)
     assert response.status_code == HTTPStatus.OK, response.text
     return int(response.headers["X-Total-Count"])
@@ -154,16 +155,16 @@ async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN40
 
 @pytest.mark.usefixtures("seeded")
 async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client: AsyncClient) -> None:
-    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
+    body = (await client.get("/api/v1/projects/fact/insights", params=WEEK)).json()
+    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WEEK)).json()
     day2 = {"since": "2026-01-02T00:00:00Z", "until": "2026-01-03T00:00:00Z"}
     finished = await _runs_total(client, status="finished")
     stages = {s["stage_id"]: s for s in body["stages"]}
     implement = stages["implement"]["attempt_runs"]
     version2 = next(v for v in workflow["versions"] if v["number"] == 2)  # noqa: PLR2004 - the version
     counts = {
-        "day's failed": (body["days"][1]["failed"], {"bucket": "failed", **day2}),
-        "day's other": (body["days"][1]["other"], {"bucket": "other", **day2}),
+        "day's failed": (body["days"][-2]["failed"], {"bucket": "failed", **day2}),
+        "day's other": (body["days"][-2]["other"], {"bucket": "other", **day2}),
         "auto merged": (sum(d["auto_merged"] for d in body["days"]), {"bucket": "auto_merged"}),
         "human review": (sum(d["human_review"] for d in body["days"]), {"bucket": "human_review"}),
         # the tile's Auto merged links to the merge filter: the `merge_all` run classify routed to review is there
@@ -187,7 +188,7 @@ async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client:
 
 
 async def _ids(client: AsyncClient, **params: Any) -> list[str]:  # noqa: ANN401
-    window = {"since": WINDOW["from"], "until": WINDOW["to"]}
+    window = {"since": SINCE, "until": UNTIL}
     response = await client.get("/api/v1/projects/fact/runs", params=window | params)
     return [row["id"] for row in response.json()]
 
@@ -198,7 +199,7 @@ def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
 
 @pytest.mark.usefixtures("seeded")
 async def test_tokens_and_cost_per_harness_and_served_model(client: AsyncClient) -> None:
-    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    body = (await client.get("/api/v1/projects/fact/insights", params=WEEK)).json()
     # r1's first implement and r5's plan, which reported no cost; r5's running step is not counted
     assert _tokens(body) == (100 + 50, 600, 300, 100 + 5)
     models = [
@@ -210,7 +211,7 @@ async def test_tokens_and_cost_per_harness_and_served_model(client: AsyncClient)
         ("claude", "claude-opus-5-5", 1, (100, 600, 300, 100), Decimal(1), 0),
         ("claude", None, 1, (0, 0, 0, 0), Decimal("0.5"), 0),
     ]
-    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
+    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WEEK)).json()
     # every agent step is a `task` run's
     assert (_tokens(workflow), workflow["models"]) == (_tokens(body), body["models"])
     assert [(s["stage_id"], _tokens(s)) for s in workflow["stages"]][::3] == [
@@ -220,12 +221,12 @@ async def test_tokens_and_cost_per_harness_and_served_model(client: AsyncClient)
 
 
 def _merges(body: dict[str, Any]) -> list[tuple[str, int, int]]:
-    return [(d["day"], d["no_person"], d["needed_person"]) for d in body["merged_days"]]
+    return [(d["day"], d["no_person"], d["needed_person"]) for d in body["merged_days"][-3:]]
 
 
 @pytest.mark.usefixtures("seeded")
 async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(client: AsyncClient) -> None:
-    response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)
+    response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WEEK)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
     assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 and r6 are `plan` runs
@@ -242,6 +243,6 @@ async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(cli
         }
         for s in MANIFEST_NEW
     ]
-    assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
-    # r1 merged two PRs, one change set
-    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    assert [d["other"] for d in body["days"][-3:]] == [0, 0, 1]  # r5, still running
+    # r1 merged two PRs, one change set; r2, merged on day 3, was created on day 1
+    assert _merges(body) == [("2026-01-01", 1, 1), ("2026-01-02", 0, 0), ("2026-01-03", 0, 0)]

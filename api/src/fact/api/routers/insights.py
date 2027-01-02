@@ -1,16 +1,16 @@
 """Insights over HTTP: a project's numbers and one workflow's (`fact.api.insights`)."""
 
-from datetime import datetime
 from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.insight_periods import PeriodDays
 from fact.api.insight_schemas import ProjectInsights, WorkflowInsights
 from fact.api.insight_workflow import UnknownVersionError, workflow_insights
-from fact.api.insights import Window, project_insights
-from fact.api.lookups import project_id_or_404
+from fact.api.insights import project_insights
+from fact.api.lookups import project_or_404
 from fact.core.model_columns import utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,46 +18,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 7 days")]
-To = Annotated[datetime | None, Query(alias="to", description="Runs created before; default now")]
+Days = Annotated[PeriodDays, Query(description="How many full UTC days, ending yesterday")]
 Version = Annotated[
     int | None, Query(ge=1, description="Count only this workflow version's runs in the headline numbers and stages")
 ]
 
 
-def _window(start: datetime | None, end: datetime | None) -> Window:
-    try:
-        return Window.of(start, end, utcnow())
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-
-
 @router.get("/projects/{project}/insights", dependencies=[project("read", by_project(), anonymous=True)])
-async def get_project_insights(project: str, session: Session, start: From = None, end: To = None) -> ProjectInsights:
+async def get_project_insights(project: str, session: Session, days: Days = PeriodDays.WEEK) -> ProjectInsights:
     """
-    Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.
+    Count the project's runs created in its last full UTC days: per day by outcome, tasks done, cost, human share and per stage.
 
-    At most 366 days; `days` lists every UTC day of the window, empty ones included.
+    The days end yesterday; each is listed, empty ones included.
     """
-    window = _window(start, end)
-    return await project_insights(session, project, await project_id_or_404(session, project), window)
+    return await project_insights(session, await project_or_404(session, project), days, utcnow())
 
 
 @router.get(
     "/projects/{project}/workflows/{workflow_type}/insights",
     dependencies=[project("read", by_project(), anonymous=True)],
 )
-async def get_workflow_insights(  # noqa: PLR0913, PLR0917 - path, window and version
-    project: str, workflow_type: str, session: Session, start: From = None, end: To = None, version: Version = None
+async def get_workflow_insights(
+    project: str, workflow_type: str, session: Session, days: Days = PeriodDays.WEEK, version: Version = None
 ) -> WorkflowInsights:
     """
-    One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.
+    One workflow type's numbers over its runs created in the last full UTC days: headline, time per day, stages, versions and manifest.
 
     With `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).
     """
-    window = _window(start, end)
-    project_id = await project_id_or_404(session, project)
+    found = await project_or_404(session, project)
     try:
-        return await workflow_insights(session, project, project_id, workflow_type, window, version=version)
+        return await workflow_insights(session, found, workflow_type, days, utcnow(), version=version)
     except UnknownVersionError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{workflow_type} has no version {version}") from exc

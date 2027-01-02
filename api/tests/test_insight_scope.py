@@ -1,4 +1,4 @@
-"""Insights at their edges: an empty window, refused projects and windows, and the project a built-in run counts toward."""
+"""Insights at their edges: an empty period, refused projects and periods, and the project a built-in run counts toward."""
 
 from decimal import Decimal
 from http import HTTPStatus
@@ -7,15 +7,15 @@ import pytest
 from fact.core.models import Project
 from fastapi import FastAPI
 from httpx import AsyncClient
-from insights_env import WINDOW, _run, _step
+from insights_env import WEEK, _run, _step, today  # noqa: F401 - the clock
 from sqlalchemy import select
 
 
-async def test_an_empty_window_has_no_shares_and_every_day(client: AsyncClient) -> None:
-    response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
+async def test_an_empty_period_has_no_shares_and_every_day(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/projects/fact/insights", params=WEEK)
     body = response.json()
     assert (len(body["days"]), body["cost_per_task_usd"], body["needed_person_share"], body["auto_merged_share"]) == (
-        3,
+        7,
         None,
         None,
         None,
@@ -27,15 +27,11 @@ async def test_an_empty_window_has_no_shares_and_every_day(client: AsyncClient) 
     [
         ("/api/v1/projects/nope/insights", {}, HTTPStatus.NOT_FOUND),
         ("/api/v1/projects/nope/workflows/task/insights", {}, HTTPStatus.NOT_FOUND),
-        (
-            "/api/v1/projects/fact/insights",
-            {"from": WINDOW["to"], "to": WINDOW["from"]},
-            HTTPStatus.UNPROCESSABLE_ENTITY,
-        ),
-        ("/api/v1/projects/fact/insights", {"from": "2024-01-01T00:00:00Z"}, HTTPStatus.UNPROCESSABLE_ENTITY),
+        ("/api/v1/projects/fact/insights", {"days": "8"}, HTTPStatus.UNPROCESSABLE_ENTITY),
+        ("/api/v1/projects/fact/workflows/task/insights", {"days": "8"}, HTTPStatus.UNPROCESSABLE_ENTITY),
     ],
 )
-async def test_unknown_project_and_bad_window_are_refused(
+async def test_unknown_project_and_bad_period_are_refused(
     client: AsyncClient, path: str, params: dict[str, str], expected: HTTPStatus
 ) -> None:
     assert (await client.get(path, params=params)).status_code == expected
@@ -48,9 +44,9 @@ async def test_a_built_in_run_counts_toward_its_project_and_no_other(app: FastAP
         session.add(_step("e1", "edit", 60, "0.5", hour=24))
         await session.commit()
 
-    edited = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-    elsewhere = (await client.get("/api/v1/projects/remote/insights", params=WINDOW)).json()
+    edited = (await client.get("/api/v1/projects/fact/insights", params=WEEK)).json()
+    elsewhere = (await client.get("/api/v1/projects/remote/insights", params=WEEK)).json()
 
     assert (edited["runs"], Decimal(edited["cost_usd"])) == (1, Decimal("0.5"))
-    assert [Decimal(d["cost_usd"]) for d in edited["cost_days"]] == [Decimal(0), Decimal("0.5"), Decimal(0)]
+    assert [Decimal(d["cost_usd"]) for d in edited["cost_days"][-3:]] == [Decimal(0), Decimal("0.5"), Decimal(0)]
     assert elsewhere["runs"] == 0

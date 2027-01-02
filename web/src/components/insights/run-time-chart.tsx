@@ -8,7 +8,7 @@ import type { VersionLine } from "@/lib/workflow-versions";
 
 // How long a run takes (docs/spec/ui-insights.md, Workflow dashboard): one chart, three views of it
 // (never two y-axes): Machine time (while its steps run), Total time (start to end, every wait included) and Waiting
-// for you (while a question, gate or review waits on a person), each day the runs that ended that day. A day's column
+// for you (while a question, gate or review waits on a person), each day the finished runs created that day. A day's column
 // opens that day's runs, the slowest first, and the Median legend entry the window's.
 
 type TimeDay = Schemas["TimeDay"];

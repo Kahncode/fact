@@ -142,7 +142,7 @@ project.
 | `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
 | `GET /api/v1/projects/{project}/inbox` | read | List a page of one project's inbox, one row per task, with how many open rows each filter has. |
-| `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
+| `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in its last full UTC days: per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
 | `GET /api/v1/projects/{project}/notifications/{notification_id}` | read | One item of the project's Inbox, whatever its filter; another project's is not found. |
 | `GET /api/v1/projects/{project}/onboarding` | read | Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts. |
@@ -168,7 +168,7 @@ project.
 | `GET /api/v1/projects/{project}/tracker` | read | Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters. |
 | `PUT /api/v1/projects/{project}/visibility` | admin | Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private. |
 | `GET /api/v1/projects/{project}/workflows` | read | List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL`. |
-| `GET /api/v1/projects/{project}/workflows/{workflow_type}/insights` | read | One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest. |
+| `GET /api/v1/projects/{project}/workflows/{workflow_type}/insights` | read | One workflow type's numbers over its runs created in the last full UTC days: headline, time per day, stages, versions and manifest. |
 | `GET /api/v1/runs` | read | Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`. |
 | `POST /api/v1/runs` | write | Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_run_id`). |
 | `GET /api/v1/runs/{run_id}` | read | Return the run page's run: the run, its manifest, its steps in order, its handoff note, its task, its PRs and its links. |

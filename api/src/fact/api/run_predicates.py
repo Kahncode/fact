@@ -19,19 +19,14 @@ expression (`docs/spec/ui-insights.md`, Insights navigation, drill-down and numb
 - A failed run (`failed` or `needs_human`) failed at the stage of its last step that ended any way but `passed`, else
   at its last step.
 - A run's attempts at a stage are its step rows of that stage; it reached the stage with one or more.
-- A project's runs are its own (`counts_for`), fact's built-in workflows' (an analysis)
-  included, which its overview counts, cost included.
-- A run merged in a window when a change set of its was recorded `merged` in it (the output row's `updated_at`, as
-  change sets merged per day counts it, `fact.api.insight_merges`); a person acted on it before the merge when someone
-  touched it (`human_touches`), answered a gate or it waited for a review (a `wait_for_review` step).
-- A run ended in a window when its `ended_at` is in it, the day How long a run takes and What a run costs count it on
-  (`fact.api.insight_workflow`); it has cost in a window when one of its finished steps that reported a cost or ran an
-  agent ended in it, the steps cost per day sums (`fact.api.insight_days`).
+- A person acted on a run before its change set merged when someone touched it (`human_touches`), answered a gate or it
+  waited for a review (a `wait_for_review` step).
+- The Runs list also filters by when a change set was recorded `merged` (the output row's `updated_at`), when the run
+  ended (`ended_at`) and when a step that has a cost or ran a model ended. Insights counts none of these: it counts a run
+  on the day it was created.
 """
 
-from collections import defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -78,11 +73,6 @@ class MergedBy(StrEnum):
 
     PERSON = "person"
     NO_PERSON = "no_person"
-
-
-def counts_for(project_id: int) -> ColumnElement[bool]:
-    """Match the runs a project's Insights count: its own, its built-in workflows' included."""
-    return Run.project_id == project_id
 
 
 def merge_review() -> ColumnElement[Any]:
@@ -160,14 +150,14 @@ def ended_between(start: datetime | None = None, end: datetime | None = None) ->
 
 
 def costed_steps(start: datetime | None = None, end: datetime | None = None) -> list[ColumnElement[bool]]:
-    """Match the steps cost per day counts in [`start`, `end`): finished, ended in it, with a cost or a model run."""
+    """Match the steps whose cost counts in [`start`, `end`): finished, ended in it, with a cost or a model run."""
     window = [Step.ended_at >= start] if start is not None else []
     window += [Step.ended_at < end] if end is not None else []
     return [Step.status == StepStatus.FINISHED, *window, costed()]
 
 
 def cost_between(start: datetime | None = None, end: datetime | None = None) -> ColumnElement[bool]:
-    """Match a run with a step cost per day counts in [`start`, `end`) (each bound when given)."""
+    """Match a run with a step whose cost counts in [`start`, `end`) (each bound when given)."""
     return exists().where(Step.run_id == Run.id, *costed_steps(start, end))
 
 
@@ -222,19 +212,14 @@ class RunFacts:
     bucket: Bucket
     needed_person: bool
     failed_stage: str | None
-    attempts: dict[str, int] = field(default_factory=dict)  # by stage id, the stages it reached
+    merged: bool  # its change set merged, however many PRs it holds
+    acted_before_merge: bool  # means nothing of a run that merged nothing
 
 
-async def run_facts(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, RunFacts]:
-    """Each run's `RunFacts`."""
-    if not run_ids:
-        return {}
-    pairs = select(Step.run_id, Step.stage_id, attempts(Step.run_id, Step.stage_id)).where(Step.run_id.in_(run_ids))
-    reached_stages: dict[str, dict[str, int]] = defaultdict(dict)
-    for run_id, stage_id, count in (await session.execute(pairs.distinct())).all():
-        reached_stages[run_id][stage_id] = count
-    query = select(Run.id, bucket(), needed_person(), failed_stage()).where(Run.id.in_(run_ids))
+async def run_facts(session: AsyncSession, *scope: ColumnElement[bool]) -> dict[str, RunFacts]:
+    """Read the `RunFacts` of each run `scope` matches, by id."""
+    query = select(Run.id, bucket(), needed_person(), failed_stage(), merged_between(), acted_before_merge())
     return {
-        run_id: RunFacts(Bucket(found), bool(needed), stage, reached_stages.get(run_id, {}))
-        for run_id, found, needed, stage in (await session.execute(query)).all()
+        run_id: RunFacts(Bucket(found), bool(needed), stage, bool(merged), bool(acted))
+        for run_id, found, needed, stage, merged, acted in (await session.execute(query.where(*scope))).all()
     }

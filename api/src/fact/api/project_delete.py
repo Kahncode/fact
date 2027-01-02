@@ -6,7 +6,7 @@ upgrade restarts, lost-run records, chats' tokens, requests (another project's c
 then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its pools' heartbeats, pauses and last grants (`pool_pauses`, `pool_grants`), its
 scheduler lock and request (`pool_locks`, `pool_requests`), its prepared chat sessions, when each person last opened the
-chats of its tasks and runs (`chat_reads`), its checks due (`push_checks`), its audit log rows, its repositories and the project row. Its pools' tokens are revoked, their rows
+chats of its tasks and runs (`chat_reads`), its checks due (`push_checks`), its Insights' day summaries, its audit log rows, its repositories and the project row. Its pools' tokens are revoked, their rows
 kept, so that the API can tell the runners still holding them. It refuses (`ProjectBusyError`) a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
@@ -33,6 +33,7 @@ from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, Be
 from fact.core.chat_request_models import ChatGrant, ChatRequest
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import ChatRead, ChatUpload, PendingInstruction, TaskMessage
+from fact.core.day_summary_models import DaySummary, ProjectDay
 from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
@@ -119,7 +120,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(BenchmarkRun).where(BenchmarkRun.run_id.in_(runs)))
     compared = select(Comparison.id).where(Comparison.project_id == project.id)
     await _bulk(session, delete(ComparisonTask).where(ComparisonTask.comparison_id.in_(compared)))
-    for model in (Comparison, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
+    for model in (Comparison, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask, DaySummary, ProjectDay):
         await _bulk(session, delete(model).where(model.project_id == project.id))
     await _delete_by_name(session, project)  # before its runs and tasks, whose keys it reads
     used = select(Run.task_id).where(Run.project_id == project.id)
