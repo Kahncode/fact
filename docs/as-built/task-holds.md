@@ -149,6 +149,8 @@ The hold is made once per error message. The mirror row keeps the error and the 
 
 Fixing the hook releases it. Each time a version of the project becomes current, its worker tells the API that version's build id. Every routing hold another version answered, or none answered, is released, and the pool is filled.
 
+When GitHub or the configuration refuses one release, that task stays held, with a `route_release_failed` warning in the log, and the others are still released. It is tried again the next time a version becomes current.
+
 The build ids are compared so that a restart making the same failing version current again does not release a hold it would only take again. The worker has to say so because the API does not see config versions.
 
 A person can release it too: the task is routed again at once. A person's own start that fails to route holds nothing ([run start](run-start.md#when-routing-fails)).
