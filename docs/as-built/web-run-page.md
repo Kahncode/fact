@@ -46,6 +46,8 @@ A stage `hidden_until_started` is a chip only where the run, or in Insights a ru
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt. A stage going on a machine that is gone is paused, in the graph and in the steps.
 
+How a finished step reads comes from one function, `finishedStep` (`lib/run-status.ts`), for the graph, the steps and the step's panel and page alike. A table there gives each step outcome its reading, so an outcome without one fails the type-check. A `gate` step that ended `needs_human` is Not approved, unless the run itself ended `needs_human` at that stage and attempt (the run's `end`): then it still says it needs you. Why only a gate: an agent that is blocked, a script or a push can end `needs_human` too, and nobody declined anything there, so those steps say they need you even once over.
+
 A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
