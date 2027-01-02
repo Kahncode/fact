@@ -1,0 +1,40 @@
+# Check the line and file sizes of a repository's Markdown: `fact.sdk.markdown_check` (docs/spec/standard-workflow.md,
+# Markdown limits). In a project's workflow, after `actions/checkout`:
+#
+#   - uses: Kahncode/fact/.github/actions/markdown@main
+#
+# It runs fact `main` through uvx (there are no tags before 1.0), as `.github/actions/check` does.
+name: fact markdown
+description: Fail on Markdown lines and files over fact's limits.
+inputs:
+  path:
+    description: The repository's root.
+    default: .
+  exclude:
+    description: Globs of paths to leave out, one per line, relative to the root.
+    default: ""
+  changed-since:
+    description: Check only the files changed since this ref; empty checks every tracked file.
+    default: ""
+  fact-ref:
+    description: The fact branch or commit to check with.
+    default: main
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: fact markdown
+      shell: bash
+      env:
+        FACT_PATH: ${{ inputs.path }}
+        FACT_EXCLUDE: ${{ inputs.exclude }}
+        FACT_CHANGED_SINCE: ${{ inputs.changed-since }}
+        FACT_REF: ${{ inputs.fact-ref }}
+      run: |
+        args=()
+        while IFS= read -r glob; do
+          if [ -n "$glob" ]; then args+=("--exclude=$glob"); fi
+        done <<< "$FACT_EXCLUDE"
+        if [ -n "$FACT_CHANGED_SINCE" ]; then args+=("--changed-since=$FACT_CHANGED_SINCE"); fi
+        uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@${FACT_REF}#subdirectory=sdk" \
+          fact-markdown "${args[@]}" -- "$FACT_PATH"

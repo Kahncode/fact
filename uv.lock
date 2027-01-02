@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.43.0"
+version = "0.43.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -619,6 +619,7 @@ name = "fact-sdk"
 source = { editable = "sdk" }
 dependencies = [
     { name = "fact-core" },
+    { name = "markdown-it-py" },
     { name = "temporalio" },
     { name = "ty" },
 ]
@@ -626,6 +627,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fact-core", editable = "core" },
+    { name = "markdown-it-py", specifier = ">=4.3.0" },
     { name = "temporalio", specifier = ">=1.38.0" },
     { name = "ty", specifier = "==1.5.0" },
 ]

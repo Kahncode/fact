@@ -33,6 +33,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 | Check the size of `AGENTS.md` (32 KiB) | `uv run python scripts/agents_size.py` |
 | Check that nothing reads `docs/` | `uv run python scripts/docs_inert.py` |
 | Check that liveness is only `process_alive` | `uv run python scripts/process_liveness.py` |
+| Check Markdown line and file sizes (`--fix` breaks long lines) | `uv run fact-markdown` (`--changed-since <ref>`, `--exclude <glob>`) |
 
 `scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files. Lint follows the paths as CI's `paths` job does; the tests are a short list, and CI alone runs the full suite:
 
