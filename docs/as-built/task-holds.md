@@ -29,7 +29,7 @@ An incompatible project and the halt refuse every start.
 
 `fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
 
-It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden link](task-mirror.md#hidden-links), or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden link](task-mirror.md#hidden-links), or with an active work run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
 
 `override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
 
@@ -78,16 +78,14 @@ The task's state stays `Needs you`, never `Planning`, while that run goes (`web/
 ## A chat open on a ready task
 
 A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its last
-planning run did not succeed, whatever work run
-followed it, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` is not settled
-(`discarded`, `ended` by End chat, or `answered` by an answer on the task): its planning run is open, or it holds a
+planning run did not succeed, whatever work run followed it, a message of the conversation was said in it
+(`task_messages.run_id`), and its `proposal` is not settled (`discarded`, `ended` by End chat, or `answered` by an answer on the task): its planning run is open, or it holds a
 draft, paused or not. A committed, answered, ended or discarded chat, or a planning run with no message yet, holds
-nothing. A chat opened while a run of the
-task went holds it too, once that run failed.
+nothing. A chat opened while a run of the task went holds it too, once that run failed.
 
 The scheduler applies it after the run history (`fact.api.candidates`), when nothing else holds the task itself, and `scheduler_refusal` refuses a scheduled start with it. Run now is never refused by it. The task's detail line reads "a chat is open on it" and links the chat; the Queue groups it under Chat open.
 
-A draft never expires, so a forgotten chat would hold its task for good. 24 hours after the task's last message, the sync's sweep sends one `chat_open` (`fact.api.chat_open_notifications`), whose card has Open chat and Discard chat ([gates and notifications](gates-and-notifications.md#chat_open)).
+A draft never expires, so a forgotten chat would hold its task for good. 24 hours after the chat's last message, the sync's sweep sends one `chat_open` (`fact.api.chat_open_notifications`), whose card has Open chat and Discard chat ([gates and notifications](gates-and-notifications.md#chat_open)).
 
 No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which close the task.
 

@@ -79,7 +79,7 @@ Rows have no actions, so a run starts only where the task is in view.
 
 Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
 
-A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held and no work run goes; a held one stays Needs you), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate or for a deployment approval, and a task held for a person, the failure cap included, show as Needs you; a run waiting for its PR's review shows as In review.
 
@@ -91,9 +91,9 @@ Run now is off with its reason while the task cannot start: the API's `run_now_r
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it
 holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. While a
-run of the task goes or is paused, Open the run is the main action and Chat is beside it; while only a chat goes, Open
-chat is, with Run now beside it on a task that may start, else Open the run (`use-task-page-actions.tsx`). Drop takes
-an optional note and asks no confirmation, because nothing is deleted.
+work run goes, Open the run is the main action, with Chat beside it unless the run waits at a gate, whose card has the
+chat, or for a review. While only a chat goes, Open chat is, with Run now beside it on a task that may start,
+else Open the run (`use-task-page-actions.tsx`). Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
 A task's run time is its runs' stored machine time (`totals.machine_seconds`), the same on its row, its page's header and its sidebar. It moves when a step ends and does not tick. A cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 

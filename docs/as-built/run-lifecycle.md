@@ -163,13 +163,16 @@ The note is written once per run, before the end is recorded. It is best effort:
 
 The next run's input carries the id of the run that left the note (`RunInput.handoff_run_id`) and never the text, which stays out of Temporal's payloads. Its agent steps read the text from `GET /api/v1/runs/{id}/handoff-note`, which a runner may call for its own project's runs.
 
-The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
+The next work run gets the note of the task's latest finished work run, whatever its outcome and whatever chat ended
+since (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 
 - That run left none: a forced stop, or a run whose end was recorded from Temporal.
-- It was a planning run whose draft was discarded, ended by End chat, or settled by an answer on its task.
 - The task is a scheduled one: each of its runs is new work on a fresh branch.
 
 An older run's note is never used instead, because it describes an older state of the branch.
+
+A planning run reads the note of the task's last work run too, once that run ended
+([the task's code](planning.md#the-tasks-code)).
 
 Every agent session of the next run reads the note at the end of its task block ([agent-sessions.md](agent-sessions.md)).
 

@@ -167,7 +167,8 @@ A `Proposal` holds the tasks to create, the edits to existing ones, `close`, [th
 - `waits` and `replaced` need a task created;
 - `goes_on` needs the `answer`; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`;
 - an idea (`fact:idea` without `fact:ready` in the run's input) is `updated` or `replaced`, never left one;
-- a human task (`type:human`) has no next run: with `goes_on` its answer is Done or Drop, and it takes no instructions.
+- a human task (`type:human`) has no next run: with `goes_on` its answer is Done or Drop, and it takes no instructions;
+- a closed task only stays: nothing edits it, and it takes no `answer`.
 
 A gate's chat's plan is about the task of the run at its gate (`ApplyProposalInput.gate`), and:
 
@@ -247,9 +248,9 @@ work run followed it, it is ended as Discard ends a draft (`planning_drafts.end_
 for, the work branch deleted), but its `proposal` output is marked `answered`, not `discarded`. `answered`,
 `discarded` and `ended` ([End chat](interactive-sessions.md#end-chat)) are the settled states (`SETTLED_PROPOSALS`):
 the chat leaves Chats and no longer holds the task from the scheduler, its draft is gone, and Plan starts a new
-plan, given the conversation unless Discard ended it. Its page still shows the conversation, its header reading Answered, and
-the task's next run reads the conversation as every one of its task. A session task's chat is never settled so, and a
-work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for
+plan, given the conversation unless Discard ended it. Its page still shows the conversation, its header reading
+Answered, and the task's next run reads the conversation as every one of its task. A session task's chat is never
+settled so, and a work branch with an open PR (a commit under way) refuses the answer before anything is written; a release refused for
 another reason (the task closed, instructions on a human task) leaves the chat open. On the card, Done and Reschedule
 ask to confirm first while the chat holds a proposed task, edit or close, or a `commit_title` for its spec changes,
 since it is discarded; a human task's Done and Drop do too.
