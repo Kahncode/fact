@@ -25,3 +25,13 @@ def test_balances_by_time_and_counts_an_unknown_file_by_its_tests() -> None:
 def test_refuses_a_shard_outside_its_count(value: str) -> None:
     with pytest.raises(pytest.UsageError):
         shard.parse_shard(value)
+
+
+def test_warns_of_a_shard_over_five_minutes_and_only_then() -> None:
+    warning = shard.slow_shard_warning("2/3", 312.4)
+    assert warning is not None
+    assert warning.startswith("::warning title=Slow test shard::")
+    assert "2/3" in warning
+    assert "5 min 12 s" in warning
+    assert "\n" not in warning  # GitHub reads one line
+    assert shard.slow_shard_warning("2/3", 300) is None

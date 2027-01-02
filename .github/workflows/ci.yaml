@@ -205,11 +205,12 @@ jobs:
       # 4 xdist workers on the runner's 2 CPUs: the tests wait mostly on subprocesses (git) and the disk, not the CPU.
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
-      # pytest's faulthandler, so the hang has a cause. `timeout-minutes` caps anything still stuck, which otherwise
-      # runs until GitHub's 6 h job limit: a hang still ends the run within 10 min. A shard's pytest takes about 4 min;
-      # no more shards than needed, as jobs past GitHub's limit at once wait for a runner.
+      # pytest's faulthandler, so the hang has a cause. `timeout-minutes` is for a stuck job alone, which otherwise runs
+      # until GitHub's 6 h job limit: with about 30 s of setup it still ends within 10 min. A slow shard never fails:
+      # past 5 min it warns on the run's page (testing/shard.py). A shard's pytest takes about 4 min; no more shards
+      # than needed, as jobs past GitHub's limit at once wait for a runner.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
-        timeout-minutes: 6
+        timeout-minutes: 9
 
   test-windows:
     needs: paths
@@ -244,28 +245,34 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: betterleaks temporal-cli temporal-test-server
-      # As `test`'s, with Windows' slower tests: a shard's pytest takes about 4 min (more shards rather than a longer
-      # cap keep the run within 10 min); `--durations=30` names the slowest tests in the log.
+      # As `test`'s, with Windows' slower tests: a shard's pytest takes about 4 min. The limit is for a stuck job
+      # alone; a slow shard warns past 5 min, and more shards or faster tests are the answer, never a longer limit.
+      # `--durations=30` names the slowest tests in the log.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
-        timeout-minutes: 7
+        timeout-minutes: 9
 
   postgres:
     needs: paths
     if: needs.paths.outputs.python == 'true'
     # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/hosting.md); `test` runs
     # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py). Split in
-    # shards as `test` is, each with its own server: in one job they took 8 to 10 min, past its limit on a slow runner.
+    # shards as `test` is, each with its own server. Three, because in two a shard took over 4 min at the median and
+    # nearly 6 on a slow runner, past the 5 min where a shard warns.
     name: postgres (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
+          # The server never waits for the disk: every test creates and drops a database, each drop forces a
+          # checkpoint, and a slow disk made those take a minute of a shard. The databases are thrown away, and only a
+          # crash of the machine would lose them. Set through initdb, as a service container takes no server command.
+          POSTGRES_INITDB_ARGS: "-c fsync=off -c synchronous_commit=off -c full_page_writes=off"
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
@@ -290,8 +297,9 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: betterleaks temporal-cli temporal-test-server
+      # the limit is for a stuck job alone, as `test`'s; a slow shard warns past 5 min
       - run: uv run pytest core/tests api/tests --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30
-        timeout-minutes: 6
+        timeout-minutes: 9
 
   web:
     needs: paths
