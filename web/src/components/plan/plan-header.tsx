@@ -3,8 +3,8 @@ import { use, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { CHAT_STATES } from "@/components/chats/model";
+import { ChatTitle } from "@/components/plan/chat-title";
 import { StatusChip, Tag } from "@/components/ui/chip";
-import { Heading } from "@/components/ui/heading";
 import { useChatHead } from "@/lib/chat-head";
 import type { ChatState, ChatWord } from "@/lib/chat-state";
 import { ShowProjectContext } from "@/lib/chats";
@@ -12,7 +12,7 @@ import { formatUsd } from "@/lib/format";
 import { useNarrowChat } from "@/lib/narrow";
 
 // The session page's header (docs/spec/ui-chats.md, What goes where): where it is (a task's planning, a
-// gate's), the title, the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
+// gate's), the title on one line (`ChatTitle`), the chat's state in its row's words (`CHAT_STATES`) or how it ended, its cost and turns,
 // and no action: every action is docked beside Send. It says its head to the Chats view (`useChatHead`), whose list
 // follows it at every width. On a narrow window the shell's header says the title, state and cost, and the rest is one
 // line that scrolls with the conversation.
@@ -110,7 +110,7 @@ export function PlanHeader({
           )}
           {crumbs}
         </nav>
-        <Heading level="page">{title}</Heading>
+        <ChatTitle title={title} />
         <p aria-label="Session" className="text-xs text-muted-foreground">
           <span className="font-mono tabular-nums">
             {[turns, cost].filter(Boolean).join(" · ")}
