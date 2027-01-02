@@ -228,6 +228,8 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
     else:  # a draft: a new run goes on with it
         started = await ChatStart(request, session, project.name).go_on(key, Said(worked.instruction))
         goes_on = started.run.run_id
+        for held in (run, project):  # the chat's start may have rolled back
+            await session.refresh(held)
     taken = TakenEnding(name=body.name, variants=list(worked.variants), by=author)
     _record(session, run, taken)
     detail = taken.model_dump(mode="json", exclude_none=True)

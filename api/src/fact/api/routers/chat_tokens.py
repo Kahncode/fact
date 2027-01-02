@@ -65,5 +65,5 @@ async def issue_chat_token(run_id: str, body: ChatTokenIn, request: Request, ses
     if request.app.state.auth.supabase is None or secret is None:
         raise HTTPException(HTTPStatus.CONFLICT, "this factory has no accounts: the chats get no token")
     token, expires_at = await chat_tokens.issue(session, secret, run.id, body.user_id)
-    log.info("chat_token_issued", run_id=run.id, user_id=body.user_id)
+    log.info("chat_token_issued", run_id=run_id, user_id=body.user_id)
     return ChatTokenOut(token=token, expires_at=expires_at)

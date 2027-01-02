@@ -30,6 +30,7 @@ from fact.api.run_start import latest_handoff
 from fact.api.run_totals import lock_run
 from fact.api.start_task import RunStart, start_task
 from fact.api.stopped_run import hold_stopped, record_stopped
+from fact.core.db import roll_back
 from fact.core.enums import RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -78,7 +79,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     if restart_of is not None:
         lost.note = f"the restart of lost run {restart_of}: the task is held"
     elif restarts:
-        lost.restart_run_id, lost.note = await _restart(state, session, run)
+        lost.restart_run_id, lost.note = await _restart(state, session, run, lost)
     await session.commit()
     log.info(
         "run_lost",
@@ -92,16 +93,17 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     return True
 
 
-async def _restart(state: State, session: AsyncSession, run: Run) -> tuple[str | None, str | None]:
+async def _restart(state: State, session: AsyncSession, run: Run, lost: LostRun) -> tuple[str | None, str | None]:
     """Restart the run's task; return the new run's id, or None and why the start refused it."""
     project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
     body = RunStart(task_key=run.task_key, project=project, override_deps=True, restart_of=run.id)
     try:
         started = await start_task(state, body, session)  # routed again, trigger `restart`
     except HTTPException as exc:
-        await session.rollback()
+        await roll_back(session, run, lost)
         detail = exc.detail.get("message", str(exc.detail)) if isinstance(exc.detail, dict) else str(exc.detail)
         return None, f"not started again: {detail}"
+    await session.refresh(run)  # a start rolls back too, when another takes its workflow id first
     return started.run_id, None
 
 

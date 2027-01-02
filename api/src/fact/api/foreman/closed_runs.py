@@ -162,6 +162,7 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
             log.warning("change_set_outside_project", run_id=run.id, repos=outside)
             continue
         await save_output(session, run.id, output.key, body)
+        await session.refresh(run)  # the same output recorded at the same moment rolls back
     await lock_run(session, run.id)
     await session.refresh(run)
     if run.status not in OPEN_RUN_STATUSES:  # its own `record_run_finished` got through meanwhile

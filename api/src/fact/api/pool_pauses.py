@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from fact.api import audit
+from fact.core.db import roll_back
 from fact.core.model_columns import as_utc, utcnow
 from fact.core.models import Run
 from fact.core.pool_pause import NO_END, SET_BY_FACT, PoolPause
@@ -145,9 +146,8 @@ async def pause_misconfigured(  # noqa: PLR0913 - what a pause is made of
         if not told:
             audit.record_pool(session, pool, "pool.pause", run, detail)
         await session.commit()
-    except IntegrityError:  # as in `set_pause`; the rollback expired `run`
-        await session.rollback()
-        await session.refresh(run)
+    except IntegrityError:  # as in `set_pause`
+        await roll_back(session, run)
         return await pause_misconfigured(session, pool, reason, run, detail, where=where)
     return pause, not told
 

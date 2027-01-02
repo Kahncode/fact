@@ -259,8 +259,9 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
     if body.subject in {SubjectFate.GOES_ON, SubjectFate.WAITS}:
         async with _source(request.app.state.settings, session, project) as source:
             removed, close_reason = await _answer(source, session, project, key, body=body, author=author)
+    run_id = run.id  # read now: the write-through's rollback expires the row
     await session.commit()  # the instructions, kept though the mirror's write below meets a conflict
     await write_through(request, session, background, key, project=project, remove=removed, closed=close_reason)
     await session.commit()
-    log.info("plan_subject_ended", task_key=key, run_id=run.id, subject=body.subject, stopped=ended.stopped)
+    log.info("plan_subject_ended", task_key=key, run_id=run_id, subject=body.subject, stopped=ended.stopped)
     return ended

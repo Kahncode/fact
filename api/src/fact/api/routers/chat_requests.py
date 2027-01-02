@@ -103,6 +103,7 @@ async def answer_request(
     if resumes:  # first: refused, the request stays open for another try
         told = [row, *(await covered_by_answer(session, row) if body.allow else [])]
         await start_next_run(request, session, run, told, allow=body.allow)
+        await session.refresh(asked)  # as `run` and `told`: the start may have rolled back
         row = await found_request(session, asked, request_id, request.state.viewer.user_id)
     rows = await answer(session, row, allow=body.allow)
     _heard(rows, told)
@@ -130,6 +131,7 @@ async def set_allow_all(run_id: str, body: AllowAll, request: Request, session: 
     covers, resumes, told = body.on and await goes_on(session, run), run.status == RunStatus.FINISHED, []
     if covers and resumes and (told := await covered_by_all(session, asked, user_id)):
         await start_next_run(request, session, run, told, allow=True)
+        await session.refresh(asked)
     rows = await allow_covered(session, asked, user_id) if covers else []
     _heard(rows, told)
     await allow_all(session, asked, user_id, on=body.on)

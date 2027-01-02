@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
@@ -139,3 +140,30 @@ async def test_a_new_config_version_made_current_releases_the_routing_hold(
         assert row is not None
         assert (row.route_held_for, NEEDS_HUMAN in row.labels) == (None, False)
     assert "run-gh-acme-app-1-1" in temporal.started  # offered to the scheduler at once
+
+
+async def test_a_release_github_refuses_for_one_task_still_releases_the_others(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temporal.route = lambda _task: route_raises(ERROR)
+    await start_next(app.state, PROJECT)  # holds both
+    temporal.route = lambda _task: "standard"
+    handle = github.handle
+
+    def _refusing_the_first(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET" and "/issues/1/labels" in request.url.path:
+            return httpx.Response(HTTPStatus.INTERNAL_SERVER_ERROR)
+        return handle(request)
+
+    monkeypatch.setattr(github, "handle", _refusing_the_first)
+
+    released = await client.post(
+        "/api/v1/runner/projects/issues/route-holds/release",
+        json={"build_id": "a" * 12 + "+fixed"},
+        headers=await runner_headers(app, POOL),
+    )
+
+    assert released.status_code == HTTPStatus.OK, released.text
+    assert released.json() == {"released": ["gh:acme/app#2"]}
+    assert NEEDS_HUMAN in github.issues[1].labels
+    assert "run-gh-acme-app-2-1" in temporal.started  # offered to the scheduler at once

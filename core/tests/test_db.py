@@ -1,10 +1,12 @@
+import asyncio
 import sys
 from pathlib import Path
 
 import pytest
-from fact.core.db import create_engine, database_url, render, session_factory
+from fact.core.db import create_engine, database_url, render, roll_back, session_factory
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import SyncLease
 from sqlalchemy import URL, make_url, text
 
 
@@ -61,5 +63,24 @@ async def test_session_sets_pragmas(tmp_path: Path) -> None:
         async with session_factory(engine)() as session:
             assert (await session.execute(text("PRAGMA foreign_keys"))).scalar_one() == 1
             assert (await session.execute(text("PRAGMA journal_mode"))).scalar_one() == "wal"
+    finally:
+        await engine.dispose()
+
+
+async def test_roll_back_reads_the_kept_rows_again(tmp_path: Path) -> None:
+    url = _url(tmp_path)
+    await asyncio.to_thread(upgrade, url)
+    engine = create_engine(url)
+    try:
+        async with session_factory(engine)() as session:
+            row = SyncLease(name="daily", holder="kept")
+            session.add(row)
+            await session.commit()
+            row.holder = "undone"
+            await session.flush()
+
+            await roll_back(session, row)
+
+            assert (row.name, row.holder) == ("daily", "kept")
     finally:
         await engine.dispose()

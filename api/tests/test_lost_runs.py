@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fact.api.foreman import closed_runs
 from fact.api.foreman.lost_runs import LOST_HEADING
 from fact.api.planning_sessions import latest_draft
 from fact.api.scheduler import start_next
@@ -24,6 +25,7 @@ from mirror_github import FakeApp, MirrorGitHub
 from pass_env import pass_projects, sync_pass
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
+from starlette.datastructures import State
 from task_repo import PROJECT
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -135,13 +137,23 @@ async def test_a_lost_planning_run_keeps_its_draft_and_starts_nothing(app: FastA
 
 
 async def test_a_lost_run_of_a_closed_task_starts_nothing(
-    app: FastAPI, temporal: FakeTemporal, acme_github: MirrorGitHub
+    app: FastAPI, temporal: FakeTemporal, acme_github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run_id = await _running(app)
     acme_github.issues[4].state, acme_github.issues[4].reason = "closed", "completed"
     temporal.errors[LOST] = _not_found()
+    ended: list[str] = []
+    run_ended = closed_runs.run_ended
 
-    await pass_projects(app.state, None, Deadline(60))
+    async def _ended(state: State, project: str, task_key: str) -> None:
+        ended.append(task_key)
+        await run_ended(state, project, task_key)
+
+    monkeypatch.setattr(closed_runs, "run_ended", _ended)
+
+    report = await pass_projects(app.state, None, Deadline(60))
+
+    assert (report.reconciled, ended) == ([LOST], ["gh:acme/app#4"])  # the refusal stops neither
 
     runs = await _runs(app)
     assert runs[LOST].outcome == RunOutcome.STOPPED

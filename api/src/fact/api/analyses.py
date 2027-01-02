@@ -126,9 +126,10 @@ async def start_analysis(  # noqa: PLR0913 - the start and who asked for it
 ) -> RunStarted:
     """Start a run of the analysis task, a person's start unless `by_cron`; refusals raise `HTTPException`."""
     task = await analysis_task(session, project, of)
-    body = RunStart(task_key=task.key, project=project, override_deps=True, scheduled=by_cron)
+    key = task.key  # read now: a start's rollback expires the row
+    body = RunStart(task_key=key, project=project, override_deps=True, scheduled=by_cron)
     started = await start_task(state, body, session, user=user)
-    log.info("analysis_started", project=project, task_key=task.key, run_id=started.run_id)
+    log.info("analysis_started", project=project, task_key=key, run_id=started.run_id)
     return started
 
 
