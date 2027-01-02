@@ -45,6 +45,8 @@ What holds the whole project (it is paused, its fact version is out of range) is
 
 The Queue has no filters: it is the whole queue, held tasks grouped under a heading per reason, such as Needs you, Waiting on other tasks, Parent not ready, and Parents with open sub-issues.
 
+The tasks the [daily budget](runner-pools.md#daily-budget) holds are under **Paused** too, a group of their own after Next up: they are paused for another reason, which each row says.
+
 A group shows only when it has a task: Needs you, Running, Paused, Next up and each held one. With none of them, the view says "The queue is empty", or "No open tasks" when the project has none.
 
 Why: an empty group says nothing the others do not, and it pushed what is there down the page.
@@ -115,7 +117,7 @@ What holds a `Ready` task is its detail line, never a state of its own:
 - waiting on tasks, each a short link (`#12`, or `repo#12` in another repository) with a dot for its own status: the first few, then how many more, so a row stays as tall as the others;
 - a parent not ready;
 - [a chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone);
-- the project paused, its pool full or without a runner;
+- the project paused, its daily budget reached, its pool full or without a runner;
 - an incompatible fact version, or a factory problem.
 
 While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for a deployment approval, Waiting for review or for CI with the PR, or what paused it and until when. `Needs you` says why: how the run ended, failed n times in a row, a task for a person, a deployment to approve. `Done` shows its merged PR.
