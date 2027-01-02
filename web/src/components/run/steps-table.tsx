@@ -6,7 +6,7 @@ import { Empty } from "@/components/states";
 import { foldedInto, foldedWarnings, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
-import { stepState, stepStatus } from "@/lib/run-status";
+import { stepState, stepStatus, type StepRun } from "@/lib/run-status";
 import { inOrder, stageLabels, startedAt, stepLabel } from "@/lib/step-order";
 import type { Column } from "@/lib/table";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -29,7 +29,7 @@ const EXECUTOR_NAMES: Record<Schemas["StepExecutor"], string> = {
 };
 
 function columns(
-  run: Pick<Run, "paused">,
+  run: StepRun,
   labels: ReadonlyMap<string, string>,
   warnings: (step: Step) => readonly string[],
   order: ReadonlyMap<string, number>,
@@ -141,7 +141,7 @@ export function StepsTable({
   selected,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest" | "outcome" | "paused">;
+  run: Pick<Run, "steps" | "manifest" | "outcome" | "end" | "paused">;
   now: Date;
   selected: string | undefined;
   onSelect: (step: Step) => void;

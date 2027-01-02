@@ -128,9 +128,16 @@ function needsYouDetail(task: Task): StatusDetail {
   return text(run.outcome ? ended[run.outcome] : "run ended");
 }
 
-/** The words of a hold that is not a person's: a ready task's detail line. */
-const HOLD_WORDS: Partial<Record<NonNullable<Task["hold"]>, string>> = {
+/** The holds `heldStatus` words itself, from the task. */
+type TaskWordedHold =
+  "needs_human" | "failure_cap" | "harness" | "dependency" | "parent" | "chat_open";
+
+/** The words of every other hold: a ready task's detail line. */
+const HOLD_WORDS: Record<Exclude<NonNullable<Task["hold"]>, TaskWordedHold>, string> = {
   paused: "project paused",
+  budget: "daily budget reached",
+  halted: "factory halted",
+  upgrading: "factory upgrading",
   incompatible: "incompatible fact version",
   factory: "held by a factory problem",
   cap: "pool full",
@@ -172,8 +179,7 @@ function heldStatus(task: Task): TaskStatus {
     default:
       break;
   }
-  const words = hold ? HOLD_WORDS[hold] : undefined;
-  if (words) return status("ready", text(words));
+  if (hold) return status("ready", text(HOLD_WORDS[hold]));
   if (task.sub_issues.length > 0) {
     return status("ready", text(plural(task.sub_issues.length, "open sub-issue")));
   }

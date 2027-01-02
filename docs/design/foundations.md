@@ -49,7 +49,7 @@ A status colours a run, step, task or project. The typed `Status` of `web/src/li
 
 | Token | Light | Dark | Means |
 | --- | --- | --- | --- |
-| `status-queued` | `oklch(0.8 0.02 85)` | `oklch(0.5 0.02 85)` | Queued, not started, skipped, stopped, paused. |
+| `status-queued` | `oklch(0.8 0.02 85)` | `oklch(0.5 0.02 85)` | Queued, not started, skipped, not approved, stopped, paused. |
 | `status-waiting` | `oklch(0.72 0.14 70)` | `oklch(0.86 0.14 80)` | Waiting, and anything that needs a person. |
 | `status-running` | `oklch(0.6 0.09 235)` | `oklch(0.78 0.09 235)` | Running. |
 | `status-passed` | `oklch(0.5 0.08 150)` | `oklch(0.72 0.11 150)` | Passed, succeeded. |

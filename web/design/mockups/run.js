@@ -33,8 +33,9 @@
     "Add instruction open": RUNNING,
     "Stop open": RUNNING,
     "Checks failed, fixing": { ...CI, alts: { "Fix CI": ["passed", 420, 1] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
+    "Review asked for changes": { ...CI, prs: [CI.prs[0]], time: "2h 45m", ago: "3 h ago", alts: { "Reply to review": ["running", 200, 1] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("passed", 640), P("not_approved", 7440)) },
     Failed: { key: "#224", status: "failed", state: "Failed", time: "51m 20s", cost: "$2.08", ago: "2 h ago", ended: true, nodes: done(P("passed", 1500, 1, "$1.31"), P("passed", 160), P("failed", 1220, 1, "$0.77")) },
-    Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
+    Stopped: { key: "#236", status: "queued", state: "Stopped", time: "11m 40s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: K.nodesOf([P("stopped", 700, 1, "$0.31")(0), ...["Checks", "Review", "Open PR", "Wait for CI", "Wait for review", "Merge"].map((label, i) => [label, ["checks", "agent", "github", "github", "github", "github"][i], "skipped", null])]) },
     "On a provider, several models": { ...MERGED, pi: true, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Succeeded with a merged PR": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Pointing at a step": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
@@ -180,7 +181,7 @@
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
     const graph = ["Pointing at a step", "Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
-    const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(withClassifier(run, run.nodes));
+    const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(withClassifier(run, K.ranNodes(run)));
     const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;
   }

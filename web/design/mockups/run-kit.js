@@ -67,7 +67,7 @@ const RUNS_KIT = (() => {
   }
 
   // ---- the steps (steps-table.tsx): each attempt in the order it ran ----
-  const OUTCOME = { passed: ["passed", "Passed"], running: ["running", "Running"], waiting: ["waiting", "Waiting"], paused: ["paused", "Paused"], failed: ["failed", "Checks failed"] };
+  const OUTCOME = { passed: ["passed", "Passed"], running: ["running", "Running"], waiting: ["waiting", "Waiting"], paused: ["paused", "Paused"], failed: ["failed", "Checks failed"], not_approved: ["queued", "Not approved"], stopped: ["queued", "Stopped"] };
   /** The attempts the nodes ran, in order; a node of n attempts ran n - 1 that failed first (a fix loop), and nodes
    * side by side of the same n attempts took turns (Implement, Checks, Implement again). */
   function attemptsOf([label, executor, status, seconds, attempts = 1, cost], a) {

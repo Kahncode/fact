@@ -11,18 +11,34 @@ export const OUTCOME_LABELS: Record<Schemas["RunOutcome"], string> = {
   stopped: "Stopped",
 };
 
-const STEP_OUTCOME_LABELS: Record<Schemas["StepOutcome"], string> = {
-  passed: "Passed",
-  failed_checks: "Checks failed",
-  failed_error: "Failed",
-  needs_human: "Needs you",
-  stopped_by_monitor: "Stopped by a monitor",
-  stopped: "Stopped",
+/** How a finished step reads, in the graph and wherever the step shows. */
+export type StepReading = "passed" | "failed" | "waiting" | "not_approved" | "stopped";
+
+const FINISHED_STEPS: Record<Schemas["StepOutcome"], { reading: StepReading; label: string }> = {
+  passed: { reading: "passed", label: "Passed" },
+  failed_checks: { reading: "failed", label: "Checks failed" },
+  failed_error: { reading: "failed", label: "Failed" },
+  needs_human: { reading: "waiting", label: "Needs you" },
+  stopped_by_monitor: { reading: "failed", label: "Stopped by a monitor" },
+  stopped: { reading: "stopped", label: "Stopped" },
+};
+
+const READING_STATUSES: Record<StepReading, Status> = {
+  passed: "passed",
+  failed: "failed",
+  waiting: "waiting",
+  not_approved: "queued",
+  stopped: "queued",
 };
 
 /** Where a run stands: every answer that shows one has both, and what paused it when it can be paused. */
 export type RunStanding = Pick<Schemas["RunOut"], "status" | "outcome" | "paused">;
-type StepStanding = Pick<Schemas["StepOut"], "status" | "outcome">;
+type StepStanding = Pick<
+  Schemas["StepOut"],
+  "status" | "outcome" | "executor" | "stage_id" | "attempt"
+>;
+/** What reading a step needs of its run. */
+export type StepRun = Pick<Schemas["RunDetail"], "outcome" | "end" | "paused">;
 
 const ACTIVE_LABELS: Record<Exclude<Schemas["RunStatus"], "finished">, string> = {
   queued: "Queued",
@@ -56,24 +72,39 @@ export function isPausedStep(
   return status !== "finished" && run.paused?.cause === "runner_disconnected";
 }
 
+/**
+ * How a finished step reads. A gate that ended `needs_human` (a question a person declined, a review asking for
+ * changes) is Not approved, unless the run ended at that very attempt because it needs a person.
+ */
+export function finishedStep(
+  step: StepStanding & { outcome: Schemas["StepOutcome"] },
+  run: Pick<StepRun, "outcome" | "end">,
+): { reading: StepReading; label: string } {
+  const { executor, outcome, stage_id, attempt } = step;
+  const endedHere =
+    run.outcome === "needs_human" && run.end?.stage === stage_id && run.end.attempt === attempt;
+  if (executor === "gate" && outcome === "needs_human" && !endedHere) {
+    return { reading: "not_approved", label: "Not approved" };
+  }
+  return FINISHED_STEPS[outcome];
+}
+
 /** The status a step's bar or dot shows. */
-export function stepStatus(step: StepStanding, run: Pick<Schemas["RunOut"], "paused">): Status {
+export function stepStatus(step: StepStanding, run: StepRun): Status {
   const { status, outcome } = step;
   if (isPausedStep(step, run)) return "paused";
   if (status === "queued") return "queued";
   if (status === "running") return "running";
-  if (status === "waiting" || outcome === "needs_human") return "waiting";
-  if (outcome === "passed") return "passed";
-  if (outcome === "stopped") return "queued";
-  return "failed";
+  if (status === "waiting") return "waiting";
+  return outcome ? READING_STATUSES[finishedStep({ ...step, outcome }, run).reading] : "failed";
 }
 
 /** "Passed", "Checks failed", or the status while it is not finished. */
-export function stepState(step: StepStanding, run: Pick<Schemas["RunOut"], "paused">): string {
+export function stepState(step: StepStanding, run: StepRun): string {
   const { status, outcome } = step;
   if (isPausedStep(step, run)) return "Paused";
   if (status !== "finished") return ACTIVE_LABELS[status];
-  return outcome ? STEP_OUTCOME_LABELS[outcome] : status;
+  return outcome ? finishedStep({ ...step, outcome }, run).label : status;
 }
 
 /** Where an active run is (its current stage, or that it is paused), or how a finished one ended. */

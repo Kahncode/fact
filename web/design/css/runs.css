@@ -21,7 +21,7 @@
 .fx-rgraph .fx-node:is(.todo, .skipped) { border-style: dashed; color: var(--muted-foreground); }
 .fx-rgraph .fx-node.stat { border-color: var(--border); }
 .fx-gchip { position: absolute; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; border: 2px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--muted-foreground); font: 12px/16px var(--font-sans); text-align: left; }
-.fx-gchip.skipped { border-style: dashed; border-color: var(--status-queued); } .fx-gchip.paused { border-color: var(--status-queued); } .fx-gchip.passed { border-color: var(--status-passed); } .fx-gchip.running { border-color: var(--status-running); } .fx-gchip.waiting { border-color: var(--status-waiting); } .fx-gchip.failed { border-color: var(--status-failed); }
+.fx-gchip.skipped { border-style: dashed; border-color: var(--status-queued); } .fx-gchip:is(.paused, .not_approved, .stopped) { border-color: var(--status-queued); } .fx-gchip.passed { border-color: var(--status-passed); } .fx-gchip.running { border-color: var(--status-running); } .fx-gchip.waiting { border-color: var(--status-waiting); } .fx-gchip.failed { border-color: var(--status-failed); }
 .fx-gchip .n { display: flex; justify-content: space-between; gap: 6px; } .fx-gchip .n b { font: 700 12px/16px var(--font-mono); } .fx-gchip:is(.stat, .paused, .passed, .running, .waiting, .failed) .n { color: var(--ink); font-weight: 500; }
 .fx-gfail { position: absolute; padding: 0 2px; font: 500 12px/16px var(--font-sans); color: var(--ink); white-space: nowrap; }
 .fx-rgraph.stats .back.taken { visibility: hidden; }

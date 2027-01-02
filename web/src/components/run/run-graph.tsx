@@ -167,6 +167,7 @@ export function RunGraph({
     run && {
       steps: run.steps,
       end: run.end ?? null,
+      outcome: run.outcome,
       paused: run.paused ?? null,
       finished: run.status === "finished",
     },

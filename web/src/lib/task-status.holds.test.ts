@@ -18,6 +18,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
   ],
   ["no runner", held({ hold: "runners" }), "Ready", { lineType: "text", text: "no runner free" }],
   [
+    "daily budget",
+    held({ hold: "budget" }),
+    "Ready",
+    { lineType: "text", text: "daily budget reached" },
+  ],
+  [
     "needs a person, no run",
     held({ task_hold: "needs_human" }),
     "Needs you",
