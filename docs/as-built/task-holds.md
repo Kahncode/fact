@@ -65,7 +65,7 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 ### Release
 
-**Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, hydrates it. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
+**Done** and **Reschedule** on the Needs you card both call `POST /projects/{project}/tasks/{key}/release`. It removes the label and, for an issue, [writes it through to the mirror](task-mirror.md#hydrating-one-task), so the release shows even when GitHub fails to be read back. Removing the label on GitHub does the same. On a [human task](#human-tasks), Done closes it instead.
 
 A release settles the task's open chat first, from the card or from the chat, which can propose Done or Reschedule itself ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). A plan committed in the chat can release the hold too, when its task goes on or waits for the tasks created ([what becomes of the session's task](planning.md#what-becomes-of-the-sessions-task)).
 

@@ -6,7 +6,7 @@ Editing fact's labels on a task from its page: ready or planned, priority, work 
 or `fact:planned` alone of fact's state labels (an idea is one no more); `priority`, `type` and `complexity` replace
 every label of their prefix with the one chosen (`type:epic` and `type:human` are not work types and stay). A human task is never set ready (409). One task source reads the issue and writes the labels in one call, then the
 issue is hydrated into the mirror, whose change fills the project's pool, as Mark ready does; when that read fails the
-row takes the labels written (`fact.api.mirror_writes.label_write`), so the page never shows the old ones again. An internal
+row takes the labels written (`fact.api.write_through`), so the page never shows the old ones again. An internal
 task keeps these fields in its schedule's file (422); a closed issue is 409.
 
 `POST /projects/{project}/tasks/{key}/planned` (Mark planned) turns a scheduled task off: `fact:planned` on its row,
@@ -20,12 +20,11 @@ from fact.api.auth import chat_words as words
 from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
-from fact.api.mirror_writes.label_write import write_labels
-from fact.api.routers.project_task_ready import _open_issue, _write_through, human_refusal
+from fact.api.routers.project_task_ready import _open_issue, human_refusal
 from fact.api.routers.project_tasks import Session, _check_key, _running, _source, _view
 from fact.api.schedule_switch import switch_schedule
-from fact.api.scheduler import start_ready
 from fact.api.task_schemas import TaskOut
+from fact.api.write_through import write_through
 from fact.core.logging import get_logger
 from fact.core.tasks import is_internal
 from fact.core.tasks.github_fields import is_human_task, state_labels
@@ -94,9 +93,7 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
         if add or remove:
             await source.set_labels(view.task.key, add=add, remove=remove)
     if add or remove:
-        if not await _write_through(request, session, background, view.task.key):
-            await write_labels(session, view.task.key, add, remove)
-            background.add_task(start_ready, request.app.state, project)
+        await write_through(request, session, background, view.task.key, project=project, add=add, remove=remove)
         log.info("task_labels_set", task_key=view.task.key, add=add, remove=remove)
         await audit.record(session, request, "task.labels", view.task.key, detail={"add": add, "remove": remove})
         await session.commit()
