@@ -29,7 +29,7 @@ export function NextFire({ schedule }: { schedule: Schedule }) {
     <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
       <RelativeTime value={schedule.next_fire} />
       {schedule.next_fire_from === "cron" && (
-        <Tooltip content="Computed from the cron: its Temporal Schedule could not be read">
+        <Tooltip content="Computed from the cron: the Temporal Schedule could not be read">
           <span tabIndex={0} className="text-xs text-muted-foreground">
             (from the cron)
           </span>

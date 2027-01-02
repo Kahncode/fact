@@ -24,7 +24,7 @@ const IMPROVE = (() => {
   const chatAct = (label, who, opts = {}) => split(label, { ...opts, disabled: opts.disabled || who === "reader" || who === "public" });
   /** A note of why the buttons are off, as their tooltip says it. */
   const why = (who) => {
-    const text = { reader: "You can view this project, not change it: that needs write access to its repository on GitHub.", public: "This is a public view: it cannot be modified." }[who];
+    const text = { reader: "You can view this project, not change it: that needs write access to the repository on GitHub.", public: "This is a public view: it cannot be modified." }[who];
     return text ? `<div class="mk-float" style="top:178px;right:20px"><span class="fx-tip">${text}</span></div>` : "";
   };
 

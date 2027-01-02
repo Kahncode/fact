@@ -77,7 +77,7 @@
   /** Paused runs in a group of their own, under Running and not in its count. Here nothing runs, so Running is left out. */
   const runsPaused = () => group("gate", "Needs you", 1, plain(["#228"])) + group("held", "Paused", 2, plain(["#231", "#226"], "runs")) + nextUp(false) + held(false);
 
-  const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
+  const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to the repository lets you act here.</span></div>`;
   const PUBLIC = `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
   const BANNERS = { Paused: HOME_PARTS.BANNERS.paused, "Read viewer": VIEWER, "Public visitor": PUBLIC };
   const full = (html) => html.replace('class="fx-page"', 'class="fx-page fx-tfull"');
@@ -88,7 +88,7 @@
     const off = state === "Read viewer" || state === "Public visitor";
     const actions = split("New task", { variant: "default", to: ["chat"], disabled: off }) + btn("Open task tracker", { after: "external" });
     const links = `<nav class="fx-side"><ul>${VIEWS.map(([label, name]) => `<li><a href="#"${go(VIEW_IDS[label])}${label === view ? ' aria-current="page"' : ""}>${icon(name)}${label}</a></li>`).join("")}</ul></nav>`;
-    const tip = off ? `<div class="mk-float" style="top:150px;right:200px"><span class="fx-tip">${state === "Read viewer" ? "You can view this project, not change it: that needs write access to its repository on GitHub." : "This is a public view: it cannot be modified."}</span></div>` : "";
+    const tip = off ? `<div class="mk-float" style="top:150px;right:200px"><span class="fx-tip">${state === "Read viewer" ? "You can view this project, not change it: that needs write access to the repository on GitHub." : "This is a public view: it cannot be modified."}</span></div>` : "";
     return (BANNERS[state] ?? "") + full(page(`<div style="display:grid;grid-template-columns:13rem minmax(0,1fr);gap:24px;align-items:start">${links}<div class="stack" style="gap:24px">${pageHead("Tasks", actions)}${body}</div></div>`)) + tip;
   }
 
@@ -161,7 +161,7 @@
     ["fact:atlas/weekly-report", "Weekly performance report", "0 6 * * 1", "At 06:00, only on Monday", muted("Running now"), "Started", "4 min ago", "running", "Running", "explore", true],
     ["fact:atlas/dead-links", "Check dead links", "0 2 * * *", "At 02:00", muted("Due now"), "Failed", "yesterday", "passed", "Ready", mono("#2 in queue"), false],
     ["fact:atlas/dependency-review", "Review dependencies", "0 5 1 * *", "At 05:00, on day 1 of the month", "in 9 days", "Succeeded", "22 days ago", "passed", "Ready", "", false],
-    ["fact:atlas/triage", "Triage old issues", "0 4 * * 1-5", "At 04:00, Monday through Friday", `<span style="white-space:nowrap">in 11 hours</span> <span class="cap" title="Computed from the cron: its Temporal Schedule could not be read">(from the cron)</span>`, null, "", "queued", "Planned", "", false],
+    ["fact:atlas/triage", "Triage old issues", "0 4 * * 1-5", "At 04:00, Monday through Friday", `<span style="white-space:nowrap">in 11 hours</span> <span class="cap" title="Computed from the cron: the Temporal Schedule could not be read">(from the cron)</span>`, null, "", "queued", "Planned", "", false],
   ];
   const internal = (key, name) => `<div class="fx-tcell"><a class="fx-link-mono" href="#"${go("task", "Scheduled")}>${key}</a><span class="t">${name}</span></div>`;
   const cron = (c, words) => `<span class="fx-cron"><span class="c">${c} <span>UTC</span></span><span class="e">${words}</span></span>`;

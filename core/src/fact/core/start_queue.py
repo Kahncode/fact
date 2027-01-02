@@ -39,9 +39,9 @@ FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Ho
 
 _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.PAUSED: lambda t: (
-        f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page"
+        f"project {t.project} is paused: resume it, or start the task with Run now on the project's Tasks page"
     ),
-    Hold.BUDGET: lambda t: f"project {t.project} spent its daily budget: held until 00:00 UTC, or an admin lifts it",
+    Hold.BUDGET: lambda t: f"project {t.project} spent the daily budget: held until 00:00 UTC, or an admin lifts it",
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
     Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
@@ -50,9 +50,11 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
         "waits on " + ", ".join([*t.waiting_on, *([HIDDEN_BLOCKER] if t.waits_on_hidden else [])])
     ),
     Hold.CHAT_OPEN: lambda _: (
-        "a chat is open on it: settle or discard the chat, or start it with Run now on its Tasks page"
+        "a chat is open on it: settle or discard the chat, or start it with Run now on the project's Tasks page"
     ),
-    Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with Run now on its Tasks page",
+    Hold.FAILURE_CAP: lambda t: (
+        f"{t.failed_runs} failed runs in a row: start it with Run now on the project's Tasks page"
+    ),
 }
 
 
@@ -64,7 +66,7 @@ def hold_detail(task: ReadyTask, hold: Hold | None) -> str:
 
 def route_wait(called_at: datetime) -> str:
     """Say that the task waits for the answer of the `route` call made at `called_at`."""
-    return f"waiting for its route answer, since {called_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+    return f"waiting for the route answer, since {called_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
 
 
 class _Slots:

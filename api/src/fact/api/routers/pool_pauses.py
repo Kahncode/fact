@@ -98,7 +98,7 @@ async def pause_pool(  # noqa: PLR0913, PLR0917 - the route's parameters
         chat_act(
             ChatLevel.CONSEQUENCES,
             words.says(
-                "Resume a runner pool of {}", "Resumed a runner pool of {}", f"Its waiting work starts. {words.ADMIN}"
+                "Resume a runner pool of {}", "Resumed a runner pool of {}", f"The waiting work starts. {words.ADMIN}"
             ),
         ),
     ],

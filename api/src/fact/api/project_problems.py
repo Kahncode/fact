@@ -26,7 +26,7 @@ problem a person must fix (`has_row`):
    machine not set up for its work, or for an error a workflow's code raised, whose file and line are its `refusal`'s
    (`fact.api.routers.runner_configuration`), until a person resumes it; one per pool: an error.
 7. `pool_reserve`: one of its pools is paused by a runner's usage reserve, until its reset: a warning.
-8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
+8. `budget_reached`: the project spent the daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
 9. `project_paused`: the project is paused: info; it counts the runs and the chats still open.
 10. `pool_paused`: one of its pools is paused by a person: info.
@@ -207,7 +207,7 @@ def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
         error = pause.reason.removeprefix(f"{pause.file}, line {pause.line}: ")  # as the run's `CodeError` writes it
     elif pause.misconfigured:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
-        title = f"Runner pool `{name}` paused until its runner is set up: {pause.reason}"
+        title = f"Runner pool `{name}` paused until the runner is set up: {pause.reason}"
         machine, error = split_machine_reason(pause.reason)
         where = f": `{machine}`, pool `{name}`" if machine else f", pool `{name}`"
         headline = f"Runner not set up{where}"
@@ -236,7 +236,7 @@ def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
 
 
 def _budget_reached(state: ProblemState) -> list[ProjectProblem]:
-    """Case 8: the project spent its daily budget and no admin lifted it for today."""
+    """Case 8: the project spent the daily budget and no admin lifted it for today."""
     spend = state.spend
     if spend is None or not spend.held:
         return []

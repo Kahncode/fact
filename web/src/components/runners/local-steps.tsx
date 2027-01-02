@@ -34,7 +34,7 @@ export function LocalSteps({
           waiting="Waiting for your runner to connect. It takes a few seconds once the command is done."
         >
           <li>
-            Check that <code>uv run fact dev</code> is running in that checkout: its output says
+            Check that <code>uv run fact dev</code> is running in that checkout: the output says
             what the runner waits for.
           </li>
           {runType === "docker" && (

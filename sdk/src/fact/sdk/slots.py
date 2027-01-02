@@ -41,7 +41,7 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
-WAITING_FOR_SLOT = "waiting for a free slot of its runner pool"
+WAITING_FOR_SLOT = "waiting for a free slot of the runner pool"
 
 
 def needs_slot(name: str) -> bool:

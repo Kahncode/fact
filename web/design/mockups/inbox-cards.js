@@ -9,7 +9,7 @@
 
   /** `DropForm`, under the buttons: an optional reason, then Drop. */
   const dropForm = () =>
-    card(`<label class="fx-label">Reason (optional)</label>${textarea("Done elsewhere, out of scope, a duplicate…", { rows: 2 })}<span class="fx-help">fact closes the task as not planned, with your reason in its comment.</span><div class="row" style="gap:8px">${btn("Drop", { variant: "destructive", size: "sm", icon: "drop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
+    card(`<label class="fx-label">Reason (optional)</label>${textarea("Done elsewhere, out of scope, a duplicate…", { rows: 2 })}<span class="fx-help">fact closes the task as not planned, with your reason in a comment.</span><div class="row" style="gap:8px">${btn("Drop", { variant: "destructive", size: "sm", icon: "drop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
 
   INBOX.cards = {
     /** `HeldCard` after a run's end: the stage that ended it (or `reason`, no stage's), a failed run's `error`, Reschedule, the step, Chat. */

@@ -43,7 +43,7 @@ export function isHalted({ state }: Pick<ComparisonRow, "state">): boolean {
 
 /** Why an undeclared comparison is one, when which of the three is gone is not known. */
 export const UNDECLARED =
-  "The project no longer declares its experiment, one of its variants or one of its runner pools.";
+  "The project no longer declares the experiment, one of the variants or one of the runner pools.";
 
 /** `1 task`, `3 tasks`. */
 export function counted(count: number, noun: string): string {

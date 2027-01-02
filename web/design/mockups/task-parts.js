@@ -2,7 +2,7 @@
 // (needs-you/gate.tsx, held.tsx, human-task.tsx), its description, its runs (task-runs.tsx) and its sidebar
 // (task-sidebar.tsx, task-fields.tsx, task-schedule.tsx). One global, read by task.js alone.
 const TASK_PAGE_PARTS = (() => {
-  const VIEWER_HINT = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const VIEWER_HINT = "You can view this project, not change it: that needs write access to the repository on GitHub.";
   const PUBLIC_HINT = "This is a public view: it cannot be modified.";
   const PLACEHOLDER = "What you did or found, and what the agent should do next.";
   const area = (placeholder, value = "") => `<textarea class="fx-field" rows="2" placeholder="${placeholder}">${value}</textarea>`;
@@ -12,7 +12,7 @@ const TASK_PAGE_PARTS = (() => {
 
   /** The banner a read-only viewer sees at the top of the project's pages. */
   function banner(t) {
-    if (t.viewer === "read") return `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
+    if (t.viewer === "read") return `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to the repository lets you act here.</span></div>`;
     if (t.viewer === "public") return `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
     return "";
   }
@@ -44,7 +44,7 @@ const TASK_PAGE_PARTS = (() => {
   // What shows under the header: Run now's form, Drop's form, a failed refresh from the tracker.
   const BELOW = {
     runNow: () => `<form class="fx-surface fx-tform" aria-label="Run now">${labeled("Instructions for the next run (optional)", area(PLACEHOLDER))}<div class="row" style="gap:8px">${sm("Start", "start", "default")}${sm("Cancel", "")}</div></form>`,
-    drop: () => `<form class="fx-surface fx-tform" aria-label="Drop task">${labeled("Reason (optional)", area("Done elsewhere, out of scope, a duplicate…"), "fact closes the task as not planned, with your reason in its comment.")}<div class="row" style="gap:8px">${sm("Drop", "drop", "destructive")}${sm("Cancel", "")}</div></form>`,
+    drop: () => `<form class="fx-surface fx-tform" aria-label="Drop task">${labeled("Reason (optional)", area("Done elsewhere, out of scope, a duplicate…"), "fact closes the task as not planned, with your reason in a comment.")}<div class="row" style="gap:8px">${sm("Drop", "drop", "destructive")}${sm("Cancel", "")}</div></form>`,
     refreshFailed: () => `<div class="fx-callout error tiny" role="alert"><span>Could not refresh from the task tracker: showing fact's last copy. <a href="#">Try again</a></span></div>`,
   };
 

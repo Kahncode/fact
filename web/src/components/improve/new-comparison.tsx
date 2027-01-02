@@ -59,7 +59,7 @@ function NothingToCompare({ project }: { project: string }) {
       }
     >
       The project declares no experiment and has one runner pool, so there is nothing to compare.
-      Start an experiment from the Experiments view; it can be compared once its PR has merged.
+      Start an experiment from the Experiments view; it can be compared once the PR has merged.
     </Callout>
   );
 }

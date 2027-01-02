@@ -60,7 +60,7 @@ export interface ChatCommit {
 }
 
 /** Until the agent says its plan is complete. */
-const NOT_COMPLETE = "The agent has not finished its plan";
+const NOT_COMPLETE = "The agent has not finished the plan";
 const NO_CHANGE = "No change to .fact/ yet";
 /** While the last turn's changes are saved, in the background. */
 const SAVING = "Saving the last turn's changes: this waits until they are saved";
@@ -75,14 +75,14 @@ function whyOff(
   if (!live) return nothing;
   if (live.state === "committing")
     return prAlone ? "The PR is being opened" : "The plan is being committed";
-  if (live.state !== "waiting" || stale) return "The agent is working: wait for its answer";
+  if (live.state !== "waiting" || stale) return "The agent is working: wait for the answer";
   if (chat.asks) return ANSWER_FIRST;
   if (live.commit_error != null)
     return `${prAlone ? "The PR was not opened" : "The commit failed"}: Try again, or ask the agent for a change`;
   if (live.saving) return SAVING;
   if (live.can_commit) return undefined;
   if (chat.fact.length > 0 && live.check_passed !== true)
-    return ".fact/ does not pass its checks yet";
+    return ".fact/ does not pass the checks yet";
   return prAlone && chat.fact.length > 0
     ? "The agent has written no PR title and summary yet"
     : nothing;

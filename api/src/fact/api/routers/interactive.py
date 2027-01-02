@@ -207,7 +207,7 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
         _own(
             "Commit the plan of the chat of {}",
             "Committed the plan of the chat of {}",
-            "Its spec lands and its tasks are written.",
+            "The spec lands and the tasks are written.",
         ),
     ],
 )
@@ -251,7 +251,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
     dependencies=[
         USER,
         project("write", by_run()),
-        _own("End the conversation of {}", "Ended the conversation of {}", "Its run goes on with the last output."),
+        _own("End the conversation of {}", "Ended the conversation of {}", "The run goes on with the last output."),
     ],
 )
 async def finish(run_id: str, request: Request, session: Session) -> Touched:

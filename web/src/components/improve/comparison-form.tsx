@@ -192,7 +192,7 @@ export function ComparisonForm({
       <Field
         label="Experiment"
         help={
-          experiment ? experiment.description : several && "Choose one to compare its variants."
+          experiment ? experiment.description : several && "Choose one to compare the variants."
         }
       >
         <Writes className="flex w-full">

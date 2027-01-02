@@ -27,7 +27,7 @@ const WHERE = [
   {
     value: "existing",
     title: "A machine already running a fact runner",
-    help: "Add this pool to its runner, which takes it within seconds.",
+    help: "Add this pool to the runner, which takes it within seconds.",
   },
 ] as const;
 
@@ -50,7 +50,7 @@ function BeforeCommand({
   if (where === "computer") return null;
   if (where === "existing") {
     return (
-      <p className="text-sm">Run it on that machine, signed in as the account its runner uses.</p>
+      <p className="text-sm">Run it on that machine, signed in as the account the runner uses.</p>
     );
   }
   return (

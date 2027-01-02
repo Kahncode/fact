@@ -28,7 +28,7 @@ async def reread(state: State, member: Member, task: ReadyTask) -> str:
         async with state.sessions() as session:
             ref = await registered_ref(session, member.project, onboarding=False)
             if ref is None:
-                return "its project is gone"
+                return "the project is gone"
             synced, _ = await project_repos(session, settings, ref)
             await hydrate(session, app, synced, task.task_key)
             await session.commit()

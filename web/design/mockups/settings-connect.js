@@ -14,7 +14,7 @@
   const WHERE = [
     ["My computer", "Windows, macOS or Linux, under your own account. It starts when you sign in."],
     ["A Linux server", "A cloud VM or a dedicated machine. The runner gets an account of its own and starts at boot."],
-    ["A machine already running a fact runner", "Add this pool to its runner, which takes it within seconds."],
+    ["A machine already running a fact runner", "Add this pool to the runner, which takes it within seconds."],
   ];
 
   const requirements = (os) =>
@@ -60,7 +60,7 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
   function command(where, o) {
     const before = {
       "A Linux server": `<p>Switch to the runner's account. If sudo asks for a password, it is yours:</p>${P.copyBox("sudo -iu fact", "the account switch")}<p>Then, in that shell, start its Docker, install the runner and join this pool:</p>`,
-      "A machine already running a fact runner": "<p>Run it on that machine, signed in as the account its runner uses.</p>",
+      "A machine already running a fact runner": "<p>Run it on that machine, signed in as the account the runner uses.</p>",
       Local: "<p>Run it in your checkout of fact, on this machine.</p>",
     }[where] ?? "";
     const server = `${ACCOUNT_SETUP} &&\n\n# Installs uv, if missing, then the runner, and joins this pool\n{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&\n{ command -v uv >/dev/null || ${UV.Linux}; } &&\n${INSTALL} &&\n${join()}`;
@@ -82,7 +82,7 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     const server = where === "A Linux server";
     const local = where === "Local";
     const items = [
-      local ? "Check that <code>uv run fact dev</code> is running in that checkout: its output says what the runner waits for." : `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
+      local ? "Check that <code>uv run fact dev</code> is running in that checkout: the output says what the runner waits for." : `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
       ...(server ? ["<code>fact runner status</code> says there is no systemd user session: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it."] : []),
       `Run <code>docker ps</code>. If it fails, ${server ? "the Docker of <code>fact</code> is not running: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it." : "start Docker."}`,
     ];

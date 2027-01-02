@@ -157,7 +157,7 @@ function heldStatus(task: Task): TaskStatus {
     case "failure_cap":
       return status("needs_you", text(`failed ${String(task.failed_runs)} times in a row`));
     case "harness": // which one, as the API names it
-      return status("ready", text(taskHoldDetail(task) || "no runner pool has its harness"));
+      return status("ready", text(taskHoldDetail(task) || "no runner pool has the task's harness"));
     case "dependency":
       return status(
         "ready",

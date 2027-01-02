@@ -131,7 +131,7 @@ test("Commit plan stays off, saying why, until the agent says its plan is comple
 
   const commit = await screen.findByRole("button", { name: /^Commit / });
   expect(commit).toBeDisabled();
-  expect(await tooltipOf(commit)).toBe("The agent has not finished its plan");
+  expect(await tooltipOf(commit)).toBe("The agent has not finished the plan");
 });
 
 test("Commit plan waits, saying so, while the last turn's changes are saved after its reply", async () => {

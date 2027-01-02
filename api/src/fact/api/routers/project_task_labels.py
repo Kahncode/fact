@@ -112,7 +112,7 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
             words.says(
                 "Mark {} planned",
                 "Marked {} planned",
-                f"It ignores its schedule until it is ready again. {words.AGAIN}",
+                f"It ignores the schedule until it is ready again. {words.AGAIN}",
             ),
         ),
     ],

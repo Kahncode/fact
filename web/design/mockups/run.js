@@ -5,7 +5,7 @@
   const T = (key) => DATA.tasks.find((t) => t.key === key)?.title ?? "";
   const P = (status, secs, attempts = 1, cost) => (i) => [...[["Implement", "agent"], ["Checks", "checks"], ["Review", "agent"], ["Open PR", "github"], ["Wait for CI", "github"], ["Wait for review", "github"], ["Merge", "github"]][i], status, secs, attempts, cost];
   const done = (...rows) => K.nodesOf(rows.map((make, i) => make(i)));
-  const VIEWER = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const VIEWER = "You can view this project, not change it: that needs write access to the repository on GitHub.";
   const PUBLIC = "This is a public view: it cannot be modified.";
 
   // the runs each state shows: #231 running, #228 at a gate, #226 across two repositories, #224 failed, #214 merged
@@ -145,7 +145,7 @@
   const banner = (state) =>
     ({
       "Public visitor": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#"${go("login")} style="margin-left:auto">Sign in</a></div>`,
-      "Read viewer": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("info")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`,
+      "Read viewer": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("info")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to the repository lets you act here.</span></div>`,
     })[state] ?? "";
 
   function main(state) {

@@ -105,7 +105,7 @@ function StopAllForm({ onDone }: { onDone: (notice?: string) => void }) {
             const refused =
               failed.length > 0 ? ` ${String(failed.length)} could not be asked.` : "";
             onDone(
-              `Asked ${String(stopped.length)} runs to stop: each ends stopped once its handoff note is written.${refused}`,
+              `Asked ${String(stopped.length)} runs to stop: each ends stopped once the handoff note is written.${refused}`,
             );
           },
         });

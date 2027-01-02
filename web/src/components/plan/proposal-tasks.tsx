@@ -60,7 +60,7 @@ function SubjectLine({
   const task = <TaskLink project={project} taskKey={sessionKey} />;
   const answer = proposal.answer?.action;
   const said = {
-    stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
+    stays: <>The commit leaves {task} as it is: the hold or the gate still waits for an answer.</>,
     goes_on: proposal.gate_answer ? (
       <>Committing also sends your answer, and the run of {task} goes on.</>
     ) : (
@@ -72,7 +72,7 @@ function SubjectLine({
     ),
     waits: (
       <>
-        The commit makes {task} wait for the tasks created: its hold is released, a run waiting at a
+        The commit makes {task} wait for the tasks created: the hold is released, a run waiting at a
         gate ends, and it starts again once they are done.
       </>
     ),
@@ -80,7 +80,7 @@ function SubjectLine({
     replaced: (
       <>
         The commit closes {task} as not planned, with a comment linking the tasks created, stops a
-        run waiting at a gate and closes its open PRs. The branch stays.
+        run waiting at a gate and closes the open PRs. The branch stays.
       </>
     ),
   }[proposal.subject ?? "updated"];

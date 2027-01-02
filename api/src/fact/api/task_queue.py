@@ -49,7 +49,7 @@ from fact.core.tasks.views import open_state
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: its sub-issues do"
+_PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: the sub-issues do"
 _NOT_OFFERED = "the scheduler does not offer it now: a run of it has not finished"
 _UNDECIDED = "the scheduler does not offer it until fact has checked who wrote, edited and marked it ready"
 

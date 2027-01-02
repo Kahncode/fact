@@ -77,7 +77,7 @@ test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, eve
 
   const banner = await screen.findByText("Read only.");
   expect(banner.closest("[role=status]")).toHaveTextContent(
-    "You can view this project. Your access comes from GitHub: write access to its repository lets you act here.",
+    "You can view this project. Your access comes from GitHub: write access to the repository lets you act here.",
   );
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();

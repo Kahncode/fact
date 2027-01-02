@@ -53,7 +53,7 @@ PREVIEW = {
         {
             "task": _task("13"),
             "hold": "failure_cap",
-            "detail": "3 failed runs in a row: start it with Run now on its Tasks page",
+            "detail": "3 failed runs in a row: start it with Run now on the project's Tasks page",
         },
         {"task": _task("14"), "hold": "dependency", "detail": "waits on gh:Kahncode/fact#12"},
         {"task": _task("15"), "hold": None, "detail": "", "pool": "fact/local"},

@@ -222,7 +222,7 @@ async def _captured(
 async def _open_issue(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:
     """Read the task a label write goes to: an open issue (an internal task is 422; closed, 409)."""
     if is_internal(key):
-        detail = f"{key} is an internal task: its schedule makes it ready, and only fact writes its labels"
+        detail = f"{key} is an internal task: the schedule makes it ready, and only fact writes the labels"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     view = await _read(source, project, key, running)
     if view.state == TaskState.closed:

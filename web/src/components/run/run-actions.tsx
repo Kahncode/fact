@@ -24,7 +24,7 @@ type Run = Schemas["RunDetail"];
 // each is shown queued until a step takes it (`lib/steering.ts`), then in that step's Instructions tab.
 
 const STOPPING =
-  "Stopping: the run ends stopped once its worker has written the handoff note and removed the workspace.";
+  "Stopping: the run ends stopped once the worker has written the handoff note and removed the workspace.";
 const TERMINATED =
   "Stopped at once. The workspace is kept on disk; remove it with `uv run fact cleanup` when done.";
 

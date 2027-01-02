@@ -42,7 +42,7 @@ export const READ_ONLY_HINT = "This is a public view: it cannot be modified.";
 
 /** Why a call to action is off for a signed-in viewer: its tooltip. */
 export const VIEWER_HINT =
-  "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  "You can view this project, not change it: that needs write access to the repository on GitHub.";
 
 /** Outside a project, where only a signed-in person gets: everything a page there offers (nothing there is an admin's). */
 const OUTSIDE: Viewing = { access: "admin", signedIn: true };
