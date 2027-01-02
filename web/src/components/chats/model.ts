@@ -37,6 +37,7 @@ export function outcomeWord({ outcome, count }: Pick<EndedChat, "outcome" | "cou
     answered: "Answered",
     pr_merged: "PR merged",
     pr_closed: "PR closed",
+    ended: "Ended",
     runs_started: "Runs started",
     closed: "Closed",
   };

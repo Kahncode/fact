@@ -85,7 +85,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
 | `failed` | a required step failed, the workflow's code raised an error, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
-| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task or its gate, or a plan's commit ended the run at its gate |
+| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded, was ended by End chat or was settled by an answer on its task or its gate, or a plan's commit ended the run at its gate |
 
 `steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
 
@@ -166,7 +166,7 @@ The next run's input carries the id of the run that left the note (`RunInput.han
 The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 
 - That run left none: a forced stop, or a run whose end was recorded from Temporal.
-- It was a planning run whose draft was discarded, or settled by an answer on its task.
+- It was a planning run whose draft was discarded, ended by End chat, or settled by an answer on its task.
 - The task is a scheduled one: each of its runs is new work on a fresh branch.
 
 An older run's note is never used instead, because it describes an older state of the branch.

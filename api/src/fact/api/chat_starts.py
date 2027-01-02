@@ -15,7 +15,8 @@ it is about only decides its task and its first context (`RunInput.opening_conte
 
 A chat whose `.fact/` PR is open starts a session on that PR's branch, with its conversation and the PR's reviews
 (`fact.api.chat_reviews`). A message to a chat that ended starts the next one: a session task's as
-`fact.api.routers.planning` says, a results chat's as its subject's next.
+`fact.api.routers.planning` says, a results chat's as its subject's next, and any other task's on that task, with the
+conversation when End chat ended it.
 """
 
 from collections.abc import Sequence
@@ -25,6 +26,7 @@ from fact.api import chat_reviews, prepared_sessions
 from fact.api.authors import author_of
 from fact.api.chat_about_context import about_context
 from fact.api.chat_about_schemas import ChatAbout, kept_about
+from fact.api.chat_continuation import conversation
 from fact.api.counted_runs import last_open_or_started
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import chat_task, gate_of_key
@@ -33,6 +35,7 @@ from fact.api.mirror.store import find
 from fact.api.planning_schemas import PlanningStarted
 from fact.api.planning_sessions import (
     DROPPED,
+    chat_ended,
     continuation_body,
     create_session_task,
     reopen_session_task,
@@ -157,11 +160,20 @@ class ChatStart:
             return await self._on_closed(row, said)
         prepared = await self._prepared(key)
         about = await self._about(await kept_about(self.session, key))
-        context = "\n\n".join(filter(None, [about, await self._review(key)]))
+        context = "\n\n".join(filter(None, [about, await self._review(key) or await self._ended(key)]))
         return PlanningStarted(key=key, run=await self._run(key, said, context, prepared))
 
     async def _review(self, key: str) -> str:
         return await chat_reviews.review_context(self.request.app.state.settings, self.session, self.project, key)
+
+    async def _ended(self, key: str) -> str:
+        """Return the conversation of the chat on task `key` when End chat ended it, else ""."""
+        project = await project_or_404(self.session, self.project)
+        if not await chat_ended(self.session, project.id, key):
+            return ""
+        return "\n".join(
+            ["Continues this chat, which ended with nothing to write.", "", *await conversation(self.session, key)]
+        )
 
     async def _on_closed(self, row: MirroredTask, said: Said) -> PlanningStarted:
         """Continue a closed session: an uncommitted one opens again, a committed one goes on in a new session task."""

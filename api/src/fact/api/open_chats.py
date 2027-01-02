@@ -3,8 +3,8 @@ A chat open on a ready task holds it from the scheduler (`docs/spec/planning-ses
 
 A task's chat holds it once the chat has a message and until it is settled: the task's newest counted run is a planning
 run (trigger `plan`) that has not committed (its outcome is not `succeeded`), a message of the conversation was said in
-it (`task_messages.run_id`), and neither Discard nor an answer on the task (`fact.api.chat_answers`) marked its
-`proposal` output settled (`discarded`, `answered`). That is its planning run open,
+it (`task_messages.run_id`), and neither Discard, End chat nor an answer on the task (`fact.api.chat_answers`) marked its
+`proposal` output settled (`discarded`, `answered`, `ended`). That is its planning run open,
 or the draft it left (`fact.api.planning_sessions.latest_draft`), also while paused. A committed or discarded session,
 a planning run opened with no message yet, or any later run (Run now) holds nothing.
 

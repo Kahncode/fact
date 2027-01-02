@@ -6,16 +6,17 @@ from urllib.parse import quote, unquote
 
 import httpx
 import pytest
+from apply_proposal_env import EDITED, NumberingWriter, _registry
 from fact.core.gates import ProposedAnswer
 from fact.core.plan_closes import TaskClose
 from fact.core.plan_subjects import TaskAnswer
-from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal, ProposedTask
+from fact.core.proposal import Proposal, ProposedTask
+from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
 from fact.core.settings import Settings
 from fact.core.started_tasks import STARTED_TASK_ERROR
 from fact.worker.activities import task_status
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from temporalio.exceptions import ApplicationError
-from test_apply_proposal import EDITED, NumberingWriter, _registry
 
 TASK = ProposedTask(ref="a", title="A")
 SCHEDULED = "fact:acme/nightly"  # an internal task, not in the tracker

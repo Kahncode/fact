@@ -3309,7 +3309,7 @@
         "title": "DeviceOut",
         "type": "object"
       },
-      "DraftDiscarded": {
+      "DraftEnded": {
         "properties": {
           "cancelled": {
             "title": "Cancelled",
@@ -3332,7 +3332,7 @@
           "cancelled",
           "deleted_branches"
         ],
-        "title": "DraftDiscarded",
+        "title": "DraftEnded",
         "type": "object"
       },
       "DropIn": {
@@ -3412,6 +3412,7 @@
               "answered",
               "pr_merged",
               "pr_closed",
+              "ended",
               "runs_started",
               "closed"
             ],
@@ -10556,6 +10557,17 @@
             "default": false,
             "title": "Can Benchmark",
             "type": "boolean"
+          },
+          "changed_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed File"
           },
           "complexity": {
             "anyOf": [
@@ -23981,7 +23993,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DraftDiscarded"
+                  "$ref": "#/components/schemas/DraftEnded"
                 }
               }
             },
@@ -23999,6 +24011,55 @@
           }
         },
         "summary": "Discard Draft"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/draft/end": {
+      "post": {
+        "description": "End chat: end a chat that has nothing to write or send, its run open or over (module docstring).\n\n409 when the task has no draft or its work branch has an open PR, while the agent works, and while the chat holds a\nplan, an answer, an ending, or a change of a file.",
+        "operationId": "end_chat_api_v1_projects__project__tasks__key__draft_end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftEnded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Chat"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/drop": {

@@ -1908,6 +1908,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/draft/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Chat
+         * @description End chat: end a chat that has nothing to write or send, its run open or over (module docstring).
+         *
+         *     409 when the task has no draft or its work branch has an open PR, while the agent works, and while the chat holds a
+         *     plan, an answer, an ending, or a change of a file.
+         */
+        post: operations["end_chat_api_v1_projects__project__tasks__key__draft_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/drop": {
         parameters: {
             query?: never;
@@ -5420,8 +5443,8 @@ export interface components {
             /** Id */
             id: number;
         };
-        /** DraftDiscarded */
-        DraftDiscarded: {
+        /** DraftEnded */
+        DraftEnded: {
             /** Cancelled */
             cancelled: boolean;
             /** Deleted Branches */
@@ -5477,7 +5500,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "planned" | "updated" | "committed" | "answered" | "pr_merged" | "pr_closed" | "runs_started" | "closed";
+            outcome: "planned" | "updated" | "committed" | "answered" | "pr_merged" | "pr_closed" | "ended" | "runs_started" | "closed";
             /** Passage */
             passage: string | null;
             /** Project */
@@ -8200,6 +8223,8 @@ export interface components {
              * @default false
              */
             can_benchmark: boolean;
+            /** Changed File */
+            changed_file?: string | null;
             /** Complexity */
             complexity: string | null;
             /** Config Version */
@@ -14210,7 +14235,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DraftDiscarded"];
+                    "application/json": components["schemas"]["DraftEnded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_chat_api_v1_projects__project__tasks__key__draft_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftEnded"];
                 };
             };
             /** @description Validation Error */

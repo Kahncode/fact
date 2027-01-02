@@ -1,5 +1,5 @@
 // Chats: the docked composer (web/src/components/plan/composer.tsx, session-actions, model-picker, command-menu): the
-// message field, then ⋯ (Pause, Discard), the model picker, Attach, Dictate, Send and the commit; the `/` command menu above the field,
+// message field, then ⋯ (Pause, End chat, Discard), the model picker, Attach, Dictate, Send and the commit; the `/` command menu above the field,
 // the model picker's menu above its button; and the narrow layout's composer at the phone's bottom edge.
 (() => {
   // the harnesses' marks, in their own view boxes (the sprite's are 24 by 24): Claude's in its orange, OpenAI's in the text's
@@ -78,13 +78,13 @@
 
   /**
    * The composer. opts: ask (`ask`'s options: what the agent asks), request (`request`'s: what it needs allowed), allowAll (Allow all actions is on), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
-   * ("Discard", "Discard draft" or false), pause, model (false, "closed", "open"), sendPrimary, after (the commit's
+   * ("Discard", "Discard draft" or false), pause, end (End chat is in ⋯: the chat has nothing to write or send), model (false, "closed", "open"), sendPrimary, after (the commit's
    * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar),
    * attached (the message's files above the field, chat-attach.js), listening (dictating: how long).
    */
   function composer(o = {}) {
     const off = o.off || o.readOnly;
-    const rows = [...(o.pause === false ? [] : [["held", "Pause"]]), ...(o.discard === false ? [] : [["delete", o.discard ?? "Discard", true]])];
+    const rows = [...(o.pause === false ? [] : [["held", "Pause"]]), ...(o.end ? [["done", "End chat"]] : []), ...(o.discard === false ? [] : [["delete", o.discard ?? "Discard", true]])];
     const more = rows.length ? moreBtn({ rows: [allowRow(o.allowAll), ...rows], start: true, top: true, open: o.moreOpen }) : "";
     const model = o.model && !o.off ? picker(o.model === "open", o.readOnly) : "";
     const send = o.listening ? btn("Stop", { variant: "default", icon: "stop" }) : btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
@@ -107,8 +107,8 @@
     const off = `<span class="cap">No runner pool has Codex</span>`;
     return sheet([{ title: "Claude Code" }, it(CLAUDE, "Opus", `<span class="cap">default</span>${icon("passed")}`, true), it(CLAUDE, "Sonnet"), { title: "Codex" }, ...["Astra", "Sol"].map((name) => ({ html: `<div class="it" aria-disabled="true">${OPENAI}<span>${name}</span>${off}</div>` }))], "Model");
   }
-  /** ⋯ in an open chat: Allow all actions, Pause, Change model, then Discard apart. */
-  const moreSheet = (allowAll = false) => sheet([{ html: allowRow(allowAll, "it") }, { row: ["held", "Pause"] }, { row: ["ai", "Change model"] }, { row: ["delete", "Discard"], danger: true }], "More actions");
+  /** ⋯ in an open chat: Allow all actions, Pause, Change model, End chat (`end`: it has nothing to write or send), then Discard apart. */
+  const moreSheet = (allowAll = false, { end = false, discard = "Discard", pause = true } = {}) => sheet([{ html: allowRow(allowAll, "it") }, ...(pause ? [{ row: ["held", "Pause"] }] : []), { row: ["ai", "Change model"] }, ...(end ? [{ row: ["done", "End chat"] }] : []), { row: ["delete", discard], danger: true }], "More actions");
 
   Object.assign(MK_CHATS, { CLAUDE, BEFORE, READ_ONLY, composer, commit, phoneComposer, modelSheet, moreSheet });
 })();

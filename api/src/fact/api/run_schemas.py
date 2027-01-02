@@ -233,3 +233,5 @@ class RunDetail(RunOut):
     handoff_note: str | None = None  # the note the run left its task's next run at its end; None: none (yet)
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks
     can_benchmark: bool = False  # it ended and its task can be added to the benchmarks
+    # a chat's: a file its work branch changes, an earlier run's change included, which keeps End chat away; else None
+    changed_file: str | None = None

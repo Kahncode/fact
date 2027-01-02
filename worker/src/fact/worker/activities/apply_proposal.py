@@ -32,8 +32,8 @@ from fact.core.api_paths import api_path
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.plan_subjects import PlanEnding, SubjectFate
-from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.proposal_apply import TaskWriter, apply
+from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
 from fact.core.settings import get_settings
 from fact.core.started_tasks import (
     STARTED_TASK_ERROR,

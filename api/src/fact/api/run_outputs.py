@@ -52,7 +52,7 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
             await analytics_runs.change_set_merged(session, row, None)
             await session.commit()
             return row
-    settled = row.state if row.key == PROPOSAL_KEY and row.state in SETTLED_PROPOSALS else None  # discarded, answered
+    settled = row.state if row.key == PROPOSAL_KEY and row.state in SETTLED_PROPOSALS else None  # no longer a draft
     was = row.state
     for field, value in body.model_dump().items():
         setattr(row, field, value)

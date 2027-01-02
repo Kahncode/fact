@@ -12,7 +12,7 @@ import type { ChatCommit } from "@/lib/chat-commit";
 import { SheetRowsContext, useNarrow } from "@/lib/narrow";
 
 // A chat's actions beside Send (docs/spec/planning-sessions.md, Drafts; docs/spec/ui-chats.md, The composer): Discard,
-// which asks to confirm, Pause, and the commit, in the words of what it writes (`lib/chat-commit`), disabled with a
+// which asks to confirm, End chat, which does not, Pause, and the commit, in the words of what it writes (`lib/chat-commit`), disabled with a
 // tooltip saying why until the session may commit. Each has its icon.
 
 /**
@@ -135,6 +135,47 @@ export function DiscardDraftButton({
         error: draft.error,
       }}
     />
+  );
+}
+
+/** The request that ends a chat which has nothing to write or send. */
+export interface EndAction {
+  go: () => void;
+  isPending: boolean;
+  error: Error | null;
+}
+
+/** End chat, at once: a row of `⋯`, and the main button (`main`) when the agent offers it. The row alone says a failure. */
+export function EndChatButton({
+  end,
+  why,
+  main = false,
+}: {
+  end: EndAction;
+  why: string | undefined;
+  main?: boolean;
+}) {
+  return (
+    <>
+      <WhyOff why={why}>
+        <Button
+          writes
+          type="button"
+          variant={main && !why ? "default" : "secondary"}
+          disabled={why !== undefined}
+          pending={end.isPending}
+          onClick={end.go}
+        >
+          <Icon name="done" />
+          End chat
+        </Button>
+      </WhyOff>
+      {!main && (
+        <OutsideSheet>
+          <ActionError error={end.error} what="end the chat" className="basis-full" />
+        </OutsideSheet>
+      )}
+    </>
   );
 }
 

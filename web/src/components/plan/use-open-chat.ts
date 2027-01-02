@@ -21,6 +21,7 @@ export function useOpenChat(
     proposal,
     written,
     ...splitChanges(latestChanges(run), proposal, written),
+    changed: run?.changed_file != null,
     answer:
       proposal?.answer != null ||
       proposal?.gate_answer != null ||

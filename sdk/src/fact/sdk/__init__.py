@@ -33,7 +33,8 @@ from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
 from fact.core.notices import NotificationChat
 from fact.core.payload_text import untrusted_block
-from fact.core.proposal import ApplyResult, Proposal
+from fact.core.proposal import Proposal
+from fact.core.proposal_writes import ApplyResult
 from fact.core.types import RunResult
 from fact.sdk.agent_results import AgentResult
 from fact.sdk.base import FactWorkflow as Workflow

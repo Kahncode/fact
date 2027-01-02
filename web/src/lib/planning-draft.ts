@@ -5,12 +5,13 @@ import type { TaskStatusName } from "@/lib/task-states";
 // A planning session's draft (docs/spec/planning-sessions.md, Drafts): what a session whose run ended uncommitted
 // keeps, the proposal, the conversation, the work branch and the agent's saved session. The API's `latest_draft`
 // decides it the same way: the task's last run (a start that never reached Temporal skipped) is a planning run that
-// ended without a commit, and its proposal was not discarded.
+// ended without a commit, and its proposal was not settled (`isSettled`).
 
 type Run = Schemas["RunOut"] | Schemas["RunDetail"];
 
 const DISCARDED = "discarded";
 const ANSWERED = "answered";
+const ENDED = "ended";
 
 function proposalState(run: Pick<Run, "outputs"> | undefined): string | null | undefined {
   return (run?.outputs ?? []).find((output) => output.key === "proposal")?.state;
@@ -26,9 +27,14 @@ export function isAnswered(run: Pick<Run, "outputs"> | undefined): boolean {
   return proposalState(run) === ANSWERED;
 }
 
-/** Whether the run's chat was settled uncommitted, its plan discarded: by Discard, or by an answer. */
+/** Whether End chat ended the run's chat, which had nothing to write: its `proposal` output says `ended`. */
+export function isEnded(run: Pick<Run, "outputs"> | undefined): boolean {
+  return proposalState(run) === ENDED;
+}
+
+/** Whether the run's chat was settled uncommitted: by Discard, by End chat, or by an answer. */
 export function isSettled(run: Pick<Run, "outputs"> | undefined): boolean {
-  return isDiscarded(run) || isAnswered(run);
+  return isDiscarded(run) || isAnswered(run) || isEnded(run);
 }
 
 /**

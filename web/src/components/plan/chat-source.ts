@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import type { PrepareTarget } from "@/api/prepare-queries";
 import type { StartedChat } from "@/api/started-chats";
 import type { OpeningMessage, TimedRow } from "@/components/plan/conversation";
-import type { DiscardAction } from "@/components/plan/session-actions";
+import type { DiscardAction, EndAction } from "@/components/plan/session-actions";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import type { ChatAbout, ChatEnds, ChatPr } from "@/lib/open-chat";
 
@@ -24,8 +24,8 @@ export interface Restart {
 }
 
 /**
- * Where a chat whose run ended stands: a draft its next message resumes, its PR in review, committed (a message starts
- * a new chat from it), or to start afresh (never started, or discarded). None: it takes no message any more.
+ * Where a chat whose run ended stands: a draft its next message resumes, its PR in review, committed or ended (a
+ * message starts a new chat from it), or to start afresh (never started, or discarded). None: it takes no message any more.
  */
 export type Rest = "draft" | "in_review" | "committed" | "afresh";
 
@@ -70,6 +70,8 @@ export interface ChatSource {
   pr?: ChatPr | undefined;
   /** Deletes what the session keeps; `needsPlan`: only once it holds a plan is there anything to delete. */
   discard: DiscardAction & { needsPlan?: boolean };
+  /** Ends it, when it has nothing to write or send; none before it has a run. */
+  end?: EndAction | undefined;
   /** Where it stands once `run` ended. */
   rest: (run: Run) => Rest | undefined;
   restart: Restarting;

@@ -19,6 +19,7 @@ CHAT_NEVER = {
 }
 CHAT_ITSELF = {
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/draft/discard"),
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/draft/end"),
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/drop"),
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/plan"),
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/release"),
@@ -122,6 +123,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("PATCH", "/api/v1/projects/{project}/tasks/{key:path}/labels"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/plan"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/draft/discard"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/tasks/{key:path}/draft/end"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/ready"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/planned"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/release"): Rule.WRITE,

@@ -48,7 +48,7 @@ function Crumbs({ chat }: { chat: ResultsChat }) {
 function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () => unknown }) {
   const { project } = chat;
   const started = useStartedChat(chat.key);
-  const { restart, discard } = useTaskChat(project, chat.key ?? "");
+  const { restart, discard, end } = useTaskChat(project, chat.key ?? "");
   return (
     <ChatPage
       source={{
@@ -64,6 +64,7 @@ function Discussing({ chat, onAnswered }: { chat: ResultsChat; onAnswered: () =>
         ends: "answer",
         pr: chat.pr ?? undefined,
         discard,
+        end,
         rest: (run) => restOf(chat, run),
         restart: { ...restart, first: "" },
         rows: (messages) => endingRows(chat, messages),

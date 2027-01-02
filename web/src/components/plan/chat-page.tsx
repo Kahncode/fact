@@ -15,6 +15,7 @@ import { requestRows } from "@/components/plan/request-rows";
 import { RestingComposer } from "@/components/plan/resting-composer";
 import { CommitButton } from "@/components/plan/session-actions";
 import { useActionRows } from "@/components/plan/use-action-rows";
+import { endChatPart } from "@/components/plan/end-chat-part";
 import { useOpenChat } from "@/components/plan/use-open-chat";
 import { useSession } from "@/components/plan/use-session";
 import { commitOf } from "@/lib/chat-commit";
@@ -41,7 +42,9 @@ function useChat(source: ChatSource, keep: KeptDrafts) {
   const chat = useOpenChat(source, session);
   const { answer, off } = useAnswerPart(source, session, chat, keep);
   const request = useCommitPlan(session.runId);
-  const held = commitOf(chat, source.taskKey, live, stale);
+  const { rest, row: end, offer } = endChatPart(source, session, chat);
+  // what the agent offers takes the commit's place, which has nothing to write
+  const held = offer ? undefined : commitOf(chat, source.taskKey, live, stale);
   const commit = held && { ...held, why: held.why ?? answer?.commitWhy };
   const commitNow = () => {
     if (answer?.commitWhy === undefined) request.mutate();
@@ -55,21 +58,24 @@ function useChat(source: ChatSource, keep: KeptDrafts) {
       tasks: <CreatedTasks project={project} proposal={chat.proposal} written={chat.written} />,
     },
   });
-  const buttons = commit ? undefined : answer?.buttons;
+  const buttons = commit ? undefined : (offer?.buttons ?? answer?.buttons);
   const main = commit ? (
     <CommitButton commit={commit} pending={request.isPending} onCommit={commitNow} />
   ) : (
     buttons?.()
   );
-  const mainOff = commit ? commit.why !== undefined : !buttons || off;
-  return { session, chat, answer, commit, action, buttons, main, mainOff };
+  const mainOff = commit ? commit.why !== undefined : offer ? offer.off : !buttons || off;
+  return { session, chat, answer, commit, action, buttons, main, mainOff, rest, end };
 }
 
 /** A chat that has a run: going, or ended (`RestingComposer`). */
 function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
   const { project, onTurn } = source;
   const narrow = useNarrowChat();
-  const { session, chat, answer, commit, action, buttons, main, mainOff } = useChat(source, keep);
+  const { session, chat, answer, commit, action, buttons, main, mainOff, rest, end } = useChat(
+    source,
+    keep,
+  );
   const { live, run, going, waiting, stale, starting, field } = session;
   const [picked, setPicked] = useState<PanelTab>();
   const turns = live?.turns;
@@ -85,7 +91,6 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
   const pr = source.pr ?? prOf(run);
   const panel = panelOf(chat, going ? undefined : run);
   const discards = !source.discard.needsPlan || panel?.name === "Plan" || panel?.name === "Changes";
-  const rest = !going && run ? source.rest(run) : undefined;
   return (
     <PlanLayout
       about={source.aboutRow}
@@ -136,6 +141,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
             main={main}
             mainOff={mainOff}
             discards={discards}
+            end={end}
             refusal={session.actionError ?? answer?.error ?? null}
             onPaused={() => {
               setPicked(undefined);
@@ -153,6 +159,7 @@ function Session({ source, keep }: { source: ChatSource; keep: KeptDrafts }) {
               buttons={buttons}
               refusal={answer?.error ?? null}
               discards={discards}
+              end={end}
             />
           )
         )
