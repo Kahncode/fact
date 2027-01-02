@@ -2131,7 +2131,7 @@
         "needs_workspace": "attribute: bool",
         "place": "attribute: StagePlace",
         "prompt": "property -> str",
-        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
+        "run_on": "async def (self, run: Run, context: str = '', *, commit: Commit[O]) -> O | None",
         "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None"
@@ -2975,5 +2975,5 @@
       "passed": 0
     }
   },
-  "version": "0.43.1"
+  "version": "0.44.0"
 }

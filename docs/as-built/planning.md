@@ -178,7 +178,8 @@ The labels a proposal names are fact's to judge, since GitHub creates any label 
 
 Dropped labels are named by task in the result, the log and the conversation, never dropped silently.
 
-What an apply wrote joins the run's `tasks` output (`created`, `edited`, `closed`), and the outputs of the agent step that proposed it.
+What a commit wrote joins the run's `tasks` output (`created`, `edited`, `closed`), and the outputs of the agent step
+that proposed it.
 
 ### Closing tasks
 
@@ -187,7 +188,7 @@ What an apply wrote joins the run's `tasks` output (`created`, `edited`, `closed
 | Where | Refuses |
 | --- | --- |
 | The model, when the proposal is read | a key named twice or also edited; a task to drop that a task it creates or edits has as parent or blocker |
-| `close_refusal`, with the `subject`'s check: Commit plan stays off, and `apply_proposal` checks again | the session's own task (a gate's chat's: the gated run's), an internal task; any close with no planning session, so a `report` or another unattended Apply closes nothing |
+| `close_refusal`, with the `subject`'s check: Commit plan stays off, and `apply_proposal` checks again | the session's own task (a gate's chat's: the gated run's), an internal task; any close with no planning session, so a `report` or another unattended run closes nothing |
 | `started_refusal`, before anything lands and before the first write | a run going, one at a gate included; a change set left open; a key that is no issue of the tracker (`CheckedTasks.untracked`: another repository's, a PR, none) |
 
 A task whose runs all ended may be closed, and so may a held or a human one. Keys are compared whatever their case.

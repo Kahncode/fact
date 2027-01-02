@@ -81,7 +81,7 @@ async def test_a_new_sessions_first_turn_is_a_cold_start_and_the_next_one_warm()
             await _waiting(handle, 1)
             await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionType.FINISH)
+            await _act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)

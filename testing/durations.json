@@ -476,7 +476,6 @@
   "worker/tests/test_interactive_phases.py": 1.2,
   "worker/tests/test_interactive_questions.py": 1.4,
   "worker/tests/test_interactive_queue.py": 2.4,
-  "worker/tests/test_interactive_release.py": 0.8,
   "worker/tests/test_interactive_timings.py": 0.4,
   "worker/tests/test_joined_pools.py": 0.2,
   "worker/tests/test_keep_awake.py": 0.0,

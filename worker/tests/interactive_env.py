@@ -10,12 +10,12 @@ from gate_harness import until_status
 from temporalio import activity
 from temporalio.client import WorkflowHandle
 
-# what each turn answers, in order: the opening turn, then one per message
+# what each turn answers, in order: the opening turn, then one per message, each with an output that may be committed
 TURNS = [
     {"reply": "What should it do?"},
-    {"reply": "One task, then.", "output": {"tasks": ["a"]}},
-    {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}},
-    {"reply": "Three tasks.", "output": {"tasks": ["a", "b", "c"]}},
+    {"reply": "One task, then.", "output": {"tasks": ["a"]}, "plan_complete": True},
+    {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}, "plan_complete": True},
+    {"reply": "Three tasks.", "output": {"tasks": ["a", "b", "c"]}, "plan_complete": True},
 ]
 
 

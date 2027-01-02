@@ -1,7 +1,7 @@
 """
 A planning proposal: the tasks a planning run proposes to create and the edits to existing ones (`planning.md`).
 
-The planning agent answers it as structured output; a person reviews it in the planning view and Apply has fact write it
+The planning agent answers it as structured output; a person reviews it in the planning view and its commit has fact write it
 through the task source (the `apply_proposal` control activity, `fact.core.proposal_apply`), so the agent never holds
 a tracker write token. A task to create is named within the proposal by its `ref`, which its sub-issues' `parent` and
 its dependents' `depends_on` use; they may name an existing task by its key instead. `ready` marks a task whose plan is

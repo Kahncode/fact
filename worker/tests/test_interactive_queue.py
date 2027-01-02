@@ -2,7 +2,7 @@
 The `Interactive` step's turn ends with its reply: its checkpoint runs in the background, and a message is taken.
 
 While the last turn saves, the session waits for the person: a message is recorded at once and its turn starts once
-the save ended; Commit, Apply, Pause and Finish wait for it. A message sent while a turn runs (that message's turn,
+the save ended; Commit and Pause wait for it. A message sent while a turn runs (that message's turn,
 waiting for the save, included) is held instead: a second replaces it, Cancel drops it. All of it survives a worker
 restart (the workflow's state, rebuilt from its history). A stop during the save: `test_plan_turn_checkpoint`.
 """
@@ -35,7 +35,7 @@ async def _messages_during_the_save(handle: WorkflowHandle, fakes: Holds, turns:
     saving = await until_status(handle, lambda s: s.session is not None and s.session.saving)
     assert saving.session is not None
     assert (saving.session.state, saving.session.phase) == (SessionState.WAITING, None)
-    for refused in (SessionActionType.COMMIT, SessionActionType.APPLY, SessionActionType.PAUSE):
+    for refused in (SessionActionType.COMMIT, SessionActionType.PAUSE):
         with pytest.raises(WorkflowUpdateFailedError) as error:  # they wait for the save
             await act(handle, refused)
         assert "being saved" in str(error.value.cause)
@@ -64,7 +64,7 @@ async def test_a_message_sent_while_the_last_turn_saves_is_taken_and_runs_once_t
         try:
             await _messages_during_the_save(handle, fakes, turns)
             answered = await _waiting(handle, 3)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -90,7 +90,7 @@ async def test_what_the_person_answered_during_a_turn_starts_one_of_its_own_befo
             await act(handle, SessionActionType.ANSWERED, "I allowed this")
             hold.release.set()
             await _waiting(handle, 4)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -117,7 +117,7 @@ async def test_a_cancelled_message_never_runs() -> None:
             await act(handle, SessionActionType.CANCEL)
             hold.release.set()
             waiting = await _waiting(handle, 2)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -138,7 +138,7 @@ async def test_a_worker_restart_during_the_save_ends_with_the_turns_work_pushed(
         try:
             await _messages_during_the_save(handle, fakes, turns)
             await _waiting(handle, 3)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
             history = await handle.fetch_history()
         finally:

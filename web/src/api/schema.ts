@@ -3365,33 +3365,13 @@ export interface paths {
         };
         /**
          * Session Status
-         * @description Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+         * @description Read the interactive step's state (thinking, committing, waiting for you), last reply and output; 409 if none.
          *
          *     While a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).
          */
         get: operations["session_status_api_v1_runs__run_id__session_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/{run_id}/session/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply
-         * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
-         */
-        post: operations["apply_api_v1_runs__run_id__session_apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3441,26 +3421,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runs/{run_id}/session/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish
-         * @description End the interactive step: it returns its last output and the run goes on.
-         */
-        post: operations["finish_api_v1_runs__run_id__session_finish_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runs/{run_id}/session/messages": {
         parameters: {
             query?: never;
@@ -3474,7 +3434,7 @@ export interface paths {
          * Send Message
          * @description Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
          *
-         *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
+         *     409 with the workflow's reason when the step cannot take one now (a commit runs), or its pick (`choice`)
          *     is refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a
          *     text answers what the agent asked (`fact.api.question_answers`). `files` are uploads of the sender's
          *     (`fact.api.chat_uploads`), 422 for one it cannot send.
@@ -3498,7 +3458,7 @@ export interface paths {
          * Edit Output
          * @description Replace the step's current output with the person's edit (a card edited in the planning view).
          *
-         *     Apply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+         *     The commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
          *     reason when the step cannot take it now (it is thinking) or the output does not match its model.
          */
         put: operations["edit_output_api_v1_runs__run_id__session_output_put"];
@@ -3520,10 +3480,9 @@ export interface paths {
         put?: never;
         /**
          * Pause
-         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).
+         * @description Pause the session: its run ends `stopped` at once, keeping its draft (a message resumes it).
          *
-         *     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
-         *     turn runs.
+         *     409 with the workflow's reason while a turn runs.
          */
         post: operations["pause_api_v1_runs__run_id__session_pause_post"];
         delete?: never;
@@ -9253,22 +9212,13 @@ export interface components {
          * SessionState
          * @enum {string}
          */
-        SessionState: "thinking" | "applying" | "committing" | "waiting" | "stopping";
+        SessionState: "thinking" | "committing" | "waiting" | "stopping";
         /**
          * SessionStatus
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
          */
         SessionStatus: {
             action?: components["schemas"]["ActionProgress"] | null;
-            /** Applied */
-            applied?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Can Apply
-             * @default false
-             */
-            can_apply: boolean;
             /**
              * Can Commit
              * @default false
@@ -16621,37 +16571,6 @@ export interface operations {
             };
         };
     };
-    apply_api_v1_runs__run_id__session_apply_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Touched"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     cancel_queued_api_v1_runs__run_id__session_cancel_post: {
         parameters: {
             query?: never;
@@ -16684,37 +16603,6 @@ export interface operations {
         };
     };
     commit_api_v1_runs__run_id__session_commit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Touched"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    finish_api_v1_runs__run_id__session_finish_post: {
         parameters: {
             query?: never;
             header?: never;

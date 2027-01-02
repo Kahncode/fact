@@ -28,7 +28,7 @@ FINDABLE_LABELS = (
     READY_LABEL,
     IDEA_LABEL,
     HUMAN_LABEL,
-)  # every task an Apply creates carries one of them
+)  # every task a proposal creates carries one of them
 
 
 def _path(key: str) -> tuple[str, str]:

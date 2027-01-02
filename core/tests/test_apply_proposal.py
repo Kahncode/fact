@@ -61,7 +61,7 @@ async def test_a_retry_after_a_partial_failure_creates_nothing_twice() -> None:
         await apply(source(tracker), PLAN, RUN)
     assert sorted(_by_title(tracker)) == ["Epic", "UI"]
     result = await apply(source(tracker), PLAN, RUN)
-    again = await apply(source(tracker), PLAN, RUN)  # another Apply of the same run
+    again = await apply(source(tracker), PLAN, RUN)  # applied again by the same run
 
     assert tracker.creates == len(PLAN.create)
     assert result == again
@@ -175,7 +175,7 @@ async def test_only_the_labels_fact_defines_are_written_and_the_others_are_named
     proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=labels)], edit=[edit])
 
     result = await apply(source(tracker), proposal, RUN)
-    again = await apply(source(tracker), proposal, RUN)  # another Apply finds the task and drops the same labels
+    again = await apply(source(tracker), proposal, RUN)  # applied again: it finds the task and drops the same labels
 
     new = _by_title(tracker)["T"]
     assert tracker.labels(new) == {"type:bug", "Complexity:Standard", "area:ui", "fact:planned"}

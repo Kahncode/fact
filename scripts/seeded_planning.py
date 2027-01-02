@@ -186,9 +186,7 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     elif action.action == SessionActionType.PAUSE:  # the run ends `stopped`: the session lives on as its draft
         await cancel(api, workflow_id)
     else:
-        raise HTTPException(
-            HTTPStatus.CONFLICT, "a planning session ends with Commit plan: it takes no Apply or Finish"
-        )
+        raise HTTPException(HTTPStatus.CONFLICT, f"a seeded session takes no {action.action}")
 
 
 async def cancel(api: httpx.AsyncClient, workflow_id: str) -> None:

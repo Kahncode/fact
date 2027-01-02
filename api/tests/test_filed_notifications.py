@@ -27,7 +27,7 @@ async def _run(client: AsyncClient, task_key: str) -> str:
 
 
 async def _file(client: AsyncClient) -> str:
-    """Record what a `report` run's Apply sends for the task it filed; return the report's run id."""
+    """Record what a `report` run sends for the task it filed; return the report's run id."""
     run_id = await _run(client, "fact:fact/security-review")
     body = {
         "run_id": run_id,

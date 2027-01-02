@@ -79,7 +79,7 @@ export interface Proposal {
   end_chat?: boolean;
 }
 
-/** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
+/** What a commit wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited and closed. */
 export interface Applied {
   created: Record<string, string>;
   edited: string[];

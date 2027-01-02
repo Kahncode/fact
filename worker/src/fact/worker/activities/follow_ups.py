@@ -214,7 +214,7 @@ def _outputs(
         "covered_actions": {c.title: {"key": c.key, "why": c.why} for c in spec.covered_actions},
         "rejected_actions": spec.rejected_actions,
     }
-    if created or appended:  # as an Apply records them on its step: the step panel's Tasks
+    if created or appended:  # as a proposal's are recorded on its step: the step panel's Tasks
         outputs["tasks"] = {"created": list(created.values()), "edited": appended}
     if warning is not None:
         outputs["warning"] = warning

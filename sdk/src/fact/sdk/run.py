@@ -121,7 +121,7 @@ class Run(RunWorkspace, RunMachine):
         # why the run had nothing to change: an agent's `nothing_to_do` reason, or its summary once a person did what it
         # asked; a run that ends with no change set ends `nothing_to_do` with it (`fact.sdk.lifecycle`)
         self.nothing_to_do: str | None = None
-        self.last_step: StepResult | None = None  # the last agent step's result: an Apply records its tasks there
+        self.last_step: StepResult | None = None  # the last agent step's result: a proposal's tasks are recorded there
         self.slots = SlotSteps(self)
         self.dry_runs = DryRunSteps(self)
         self.lifecycle = LifecycleSteps(self)

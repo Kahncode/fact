@@ -4,8 +4,8 @@ An `Interactive` step's save after each turn: its checkpoint and its check, in t
 `docs/spec/planning-sessions.md`, Messages: the reply ends the turn. The person reads, types and sends while the
 turn's checkpoint pushes and its check (`Interactive.check`) runs: the session is `waiting`, with `saving` on its
 status. A message sent meanwhile is taken at once and recorded, and its turn starts once the save ended, with what the
-save found (a path outside the limit, a conflict, a failed check) before it; Commit (Open PR), Pause, Apply and Finish
-are refused until then (`fact.sdk.interactive_session.action_refusal`).
+save found (a path outside the limit, a conflict, a failed check) before it; Commit (Open PR) and Pause are
+refused until then (`fact.sdk.interactive_session.action_refusal`).
 
 The save is a task of the workflow: Temporal keeps it in the run's history, so a restarted worker replays it and goes
 on where it was. A stop during it waits for it (`_drain`), whose push is shielded from the stop as any checkpoint's,

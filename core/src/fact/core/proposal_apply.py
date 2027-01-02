@@ -1,12 +1,12 @@
 """
-Applying a planning proposal (`fact.core.proposal`) through the task source: what Apply has fact write.
+Applying a planning proposal (`fact.core.proposal`) through the task source: what a commit has fact write.
 
 Tasks to create go in dependency order (`Proposal.ordered`): each one after its parent and its blockers, so it is
 created with its labels, then made its parent's sub-issue, linked to its blockers and given its status (Backlog for
 `fact:planned`, Todo for `fact:ready` and for a human task, `type:human` and `fact:needs-human`; an idea, `fact:idea`
 alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
-ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
-same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
+ends with a marker naming the planning run and its ref, so a retry after a partial failure (or applying it again in
+the same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
 and writes each link and status only if still missing. Then come the tasks the proposal closes (`fact.core.plan_closes`),
 each after one comment with its reason, found by its marker; one already closed is left as it is. Last comes the session's own task: one the proposal replaces
 closes as not planned, after a comment linking the tasks created (once, by its own marker); one that waits is blocked
@@ -157,7 +157,7 @@ def _created_body(task: ProposedTask, run_id: str) -> str:
 
 
 async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id: str) -> list[str]:
-    """Bring a task an earlier Apply created in line with the proposal: title, body, labels."""
+    """Bring a task an earlier try created in line with the proposal: title, body, labels."""
     current = await writer.read_body(key)
     body = _created_body(task, run_id)
     await writer.edit(key, title=task.title, body=body if body != current else None)

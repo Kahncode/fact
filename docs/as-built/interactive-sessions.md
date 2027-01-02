@@ -7,30 +7,35 @@ How a person and an agent talk turn by turn inside a run: the `Interactive` step
 ```python
 chat = Interactive("Chat", prompt="chat", output=Proposal)
 ...
-await self.chat(context, apply=callable)  # ends at Finish
-await self.chat(commit=self.commit_plan)  # a planning session: ends at its commit
+await self.chat(context, commit=self.commit_plan)  # ends at its commit
 ```
 
-The call runs an opening turn with the step's prompt, then waits for the person's actions, and returns the last output. Every turn resumes the same harness session, so the step's harness must declare `resume`. Each turn is a new attempt of the stage, with its own step row and transcript.
+The call runs an opening turn with the step's prompt, then waits for the person's actions, and returns the output
+committed. The call needs a `commit`: one without it is a `TypeError`, since nothing else writes what the session
+proposes. Every turn resumes the same harness session, so the step's harness must declare `resume`. Each turn is a new
+attempt of the stage, with its own step row and transcript.
 
 Everything a person does goes through one update, `send_message`, with the action in it. One update means one handler and one validator for the whole step.
 
-| Action | Any step | Planning session | What it does |
-| --- | --- | --- | --- |
-| `send` | yes | yes | a message: the agent's next turn answers it. One a button made (an ending of a [chat on results](gate-and-results-chats.md#a-chat-on-results)) carries its `label`, which the conversation shows in place of its text (source `ending`); it is refused, never queued, while a turn runs |
-| `cancel` | yes | yes | drops the queued message |
-| `answered` | yes | yes | the person allowed or denied [what the agent asked](chat-access.md#a-request-to-act), after its turn ended: the agent's next turn is told |
-| `edit` | yes | yes | replaces the current output with the person's, validated against the model |
-| `pause` | yes | yes | stops now instead of waiting to go idle (below) |
-| `apply` | yes | no | runs the workflow's callable on the current output; repeatable |
-| `finish` | yes | no | ends the step |
-| `commit` | no | yes | lands and writes the plan, then ends the step |
+| Action | What it does |
+| --- | --- |
+| `send` | a message: the agent's next turn answers it. One a button made (an ending of a [chat on results](gate-and-results-chats.md#a-chat-on-results)) carries its `label`, which the conversation shows in place of its text (source `ending`); it is refused, never queued, while a turn runs |
+| `cancel` | drops the queued message |
+| `answered` | the person allowed or denied [what the agent asked](chat-access.md#a-request-to-act), after its turn ended: the agent's next turn is told |
+| `edit` | replaces the current output with the person's, validated against the model |
+| `pause` | ends the run now instead of waiting to go idle (below), keeping the draft |
+| `commit` | runs the call's `commit` on the current output (a plan: lands its spec, writes its tasks), then ends the step |
 
-One action runs at a time. While a turn, an apply or a commit runs, every action is refused with the reason, except three: a message during a turn, which is queued (or joins the first turn, below), Cancel, which drops the queued one, and `answered`, which is held for a turn of its own. While only the last turn's save runs (below), the session waits for the person: a message and an edit are taken, and Commit, Pause, Apply and Finish are refused, saying they wait for the save.
+One action runs at a time. While a turn or a commit runs, every action is refused with the reason, except three: a
+message during a turn, which is queued (or joins the first turn, below), Cancel, which drops the queued one, and
+`answered`, which is held for a turn of its own. While only the last turn's save runs (below), the session waits for the
+person: a message and an edit are taken, and Commit and Pause are refused, saying they wait for the save.
 
 ### A turn
 
-The person's message is the resumed session's prompt, as is, followed by the list of [its files](#files-a-person-attaches) when it has some. Notes fact has for the agent go before it: an edit, what an apply did, an output that did not validate, a failed commit.
+The person's message is the resumed session's prompt, as is, followed by the list of
+[its files](#files-a-person-attaches) when it has some. Notes fact has for the agent go before it: an edit, an output
+that did not validate, a failed commit.
 
 On a harness declaring `instructions` (Claude Code, Pi), the step's context, rendered into its prompt as a new session's (the task block, a continued session's proposal, the run's instructions), is the session's instructions on every turn, in the agent's system prompt (`AgentStepInput.instructions_context`, `fact.sdk.interactive_prompts`). Every prompt is then the person's message as written, the opening turn's too: the message that resumed a draft, else a new session task's first message (its body), else a short fixed prompt. A message starting with `/<name>` goes alone: that turn's notes go into its instructions, under `## Since your last turn`. The step's `prompt.md` holds the instructions, then the prompt. On any other harness the opening prompt is the context, then the message (a draft's, or a gate's chat's first), as before.
 
@@ -46,7 +51,8 @@ The reply ends the turn: the state is `waiting` as soon as it is recorded, and t
 
 A turn that fails is said in the conversation and the step waits again. A `writes=False` step checkpoints nothing.
 
-An edit lives in workflow state as the current output, so what a person edited is what an apply or a commit writes. The agent hears of it with the next message. It is not a message of the conversation.
+An edit lives in workflow state as the current output, so what a person edited is what a commit writes. The agent hears
+of it with the next message. It is not a message of the conversation.
 
 ### Files a reply shows
 
@@ -60,7 +66,8 @@ Before the reply is recorded, the workflow reads the names in it (`named_files`)
 
 Each file is an entry of the message's `files`, with its id, name, media type and size. The id comes from a UUID the workflow drew for the reply and the file's name, so a retry writes the same object. A file that is not shown is an entry too, with its `problem` in place of a media type and size: the conversation shows why in its place, and the agent reads it before the next message. When the upload fails for good, every file says it could not be stored, and the reply is recorded all the same.
 
-A fresh workspace (after a long wait, or a resumed draft) has an empty folder. Files shown before are in the store and stay in their messages.
+A fresh workspace (a resumed draft's) has an empty folder. Files shown before are in the store and stay in their
+messages.
 
 ### Files a person attaches
 
@@ -168,12 +175,11 @@ On a machine without it (a draft resumed, or a usage limit waited out, on a pool
 
 ## Idle and pause
 
-The step keeps its slot and workspace during a turn and for `interactive.idle_stop` (30 minutes) after its last reply. Then it lets go of them. Pause does the same at once.
+The step keeps its slot and workspace during a turn and for `interactive.idle_stop` (30 minutes) after its last reply.
+Then its run ends. Pause does the same at once.
 
-- **A planning session's run ends.** It checkpoints, saves the agent's session file, writes the handoff note, tears the workspace down and ends `stopped` with the reason `idle` or `paused`. The session lives on as its draft.
-- **Any other step takes the long wait** ([Run lifecycle](run-lifecycle.md)): it gives back the slot, checkpoints, saves the session and tears the workspace down, then waits with no timer. The next message asks for a slot, prepares a workspace and restores the session.
-
-The long wait first pushes what the session left uncommitted as a `wip:` commit, so the resumed session finds its edits in the fresh workspace.
+The run checkpoints, saves the agent's session file, writes the handoff note, tears the workspace down and ends
+`stopped` with the reason `idle` or `paused`. The session lives on as its draft.
 
 ## Drafts
 
@@ -226,9 +232,15 @@ The harness reports the commands a message can start with (`commands` event). Th
 
 ## Routes
 
-Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, `files` with either or alone, and the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, `files` with either or alone, and the pick,
+`choice`), `session/cancel`, `session/commit` and `session/pause`, and `PUT session/output` for an edit. Each returns
+once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason.
+Errors and human touches work as for [gates](gates-and-notifications.md).
 
-`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
+`GET session` reads the session: its state (`thinking`, `committing`, `waiting`, `stopping`), phase, whether the last
+turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether
+it can commit, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers
+409 when the run is in no interactive step.
 
 ## Turn timings
 
@@ -280,7 +292,7 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 | `your_turn` | its agent [asked to act](chat-access.md#a-request-to-act) and its person has not answered, whatever its run does |
 | `in_review` | its run opened its `.fact/` PR, still open |
 | `draft` | the run ended, however it ended |
-| `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
+| `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking`, a turn the agent started by itself included |
 | `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
 | `opening_pr` | the same, when the commit opens a PR and writes nothing else: the session's proposal holds its `fact_pr` alone |
 | `saving_draft` | the session is `stopping` |

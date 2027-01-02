@@ -170,7 +170,9 @@ A proposal that replaces its session's own task closes that task last, as not pl
 
 ### Applying twice creates nothing twice
 
-Each created body ends with `<!-- fact:proposed <run id>/<ref> -->`. Another Apply of the run finds the task by its marker, brings its title, body and labels in line, and writes only the links still missing. The marker counts only in an issue the App's bot user wrote.
+Each created body ends with `<!-- fact:proposed <run id>/<ref> -->`. Applying again in the run finds the task by its
+marker, brings its title, body and labels in line, and writes only the links still missing. The marker counts only in an
+issue the App's bot user wrote.
 
 Marked tasks are found by listing the `fact:planned`, `fact:ready`, `fact:idea` and `type:human` issues, never with the search API, which lags. A task a person stripped of all four labels before a retry is not found, and is created again.
 

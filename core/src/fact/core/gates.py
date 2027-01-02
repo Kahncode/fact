@@ -1,8 +1,7 @@
 """
 What a person sends a running workflow, and what it tells them: gates, steering, actions, status and `github_event`.
 
-The actions are an interactive step's (`send_message`: send, edit, and commit for a planning session; apply and finish
-for any other).
+The actions are an interactive step's (`send_message`: send, edit, commit, pause, cancel and answered).
 
 `github_event` is the signal a webhook delivery sends a run waiting on GitHub.
 
@@ -118,11 +117,9 @@ class StageOutcome(_Model):
 
 class SessionActionType(StrEnum):
     SEND = "send"  # a message: the agent's next turn answers it
-    APPLY = "apply"  # the workflow's apply callable, on the current output; repeatable
-    FINISH = "finish"  # end the step: it returns the last output
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
-    COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
-    PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
+    COMMIT = "commit"  # Commit plan: land the spec, write the tasks, end the step
+    PAUSE = "pause"  # the run ends `stopped`, keeping its draft
     CANCEL = "cancel"  # drop the message queued while a turn runs (`SessionStatus.queued`): it never runs
     # the person answered what the agent asked to do in fact, after its turn ended: the agent's next turn is told so
     ANSWERED = "answered"
@@ -148,7 +145,6 @@ class SessionAction(_Model):
 
 class SessionState(StrEnum):
     THINKING = "thinking"  # a turn runs
-    APPLYING = "applying"  # the apply callable runs
     COMMITTING = "committing"  # the commit runs: the spec lands, then the tasks are written
     WAITING = "waiting"  # waiting for you (the last turn's checkpoint and check may still run: `SessionStatus.saving`)
     STOPPING = "stopping"  # a planning run ends (idle or paused): it saves its draft first
@@ -158,7 +154,7 @@ class SessionPhase(StrEnum):
     """Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on."""
 
     WAITING_FOR_SLOT = "waiting_for_slot"  # the run asked its pool for a slot and none is free
-    PREPARING_WORKSPACE = "preparing_workspace"  # a fresh workspace is prepared (after a long wait, a resume)
+    PREPARING_WORKSPACE = "preparing_workspace"  # a fresh workspace is prepared (a new chat's, a resumed draft's)
     RESTORING_SESSION = "restoring_session"  # the agent's saved session goes back into the workspace
     STARTING_AGENT = "starting_agent"  # the agent step started: its harness starts
     REQUESTING = "requesting"  # the request went to the model, no token yet (the agent step's heartbeat says)
@@ -210,11 +206,9 @@ class SessionStatus(_Model):
     reply: str = ""  # the agent's last reply
     output: dict[str, Any] | None = None  # its last structured output, as JSON data; None before the first
     session_id: str | None = None  # the harness session every turn resumes
-    can_apply: bool = False  # the step has an apply callable and an output to apply
-    applied: dict[str, Any] | None = None  # what the last Apply wrote, as JSON data (a model's result); None before
     conflict: str | None = None  # the last planning checkpoint's merge conflict, left for the agent's next turn
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
-    # a planning session with an output its last answer called complete (or, with a check, whose last check passed):
+    # an output its last answer called complete (or, with a check, whose last check passed):
     # Commit plan (Open PR) is on
     can_commit: bool = False
     commit_error: str | None = None  # why the last commit failed, until the next action; committing again retries
@@ -229,7 +223,7 @@ class SessionStatus(_Model):
     # the running action's steps (Commit plan, Open PR), or the last one's until the next starts (`fact.core.action_steps`)
     action: ActionProgress | None = None
     # the last turn's checkpoint and check run in the background after its reply: a message is taken, and goes once
-    # they ended; Commit (Open PR), Pause, Apply and Finish wait for them
+    # they ended; Commit (Open PR) and Pause wait for them
     saving: bool = False
     # what the agent asked and the person has not answered: open until their next message; Commit (Open PR) waits for it
     questions: list[ChatQuestion] = Field(default_factory=list)
