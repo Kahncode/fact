@@ -155,7 +155,7 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat [over the page](#a-chat-over-the-page). What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block. A workflow's notification brings its own message.
 
 - It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's or a workflow's notification's an open chat with the same first message.
-- AI edit, Fix with AI, New experiment and New scorer (`settings/edit-button.tsx`) always start a new chat, whatever is open.
+- AI edit, Fix, New experiment and New scorer (`settings/edit-button.tsx`) always start a new chat, whatever is open.
 - A [chat on results](gate-and-results-chats.md#a-chat-on-results) already open is only opened by Chat; a next step (Run more, Ship) sends it its request, to its session while its run goes, else as the message its draft or its open PR goes on from. With none open, the click starts a new chat on the subject (`POST /projects/{project}/planning-sessions` with `results`).
 - A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
 - Chat on a task neither held nor to plan has no default: with nothing typed, it opens the chat, which waits.

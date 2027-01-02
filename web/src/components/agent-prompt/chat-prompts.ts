@@ -32,7 +32,7 @@ export type ChatSubject =
   | { chat: "plan"; message?: string; attached?: Attached }
   /** Plan or Chat on a task; `held` is why it waits for a person. */
   | { chat: "task"; taskKey: string; held?: string | undefined }
-  /** A change of `.fact/`: a fix (Fix with AI), or a message (AI edit, New experiment, Ship). */
+  /** A change of `.fact/`: a fix (Fix), or a message (AI edit, New experiment, Ship). */
   | { chat: "edit"; fix?: Fix; message?: string; attached?: Attached | undefined }
   | {
       chat: "gate";

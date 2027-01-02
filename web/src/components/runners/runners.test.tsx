@@ -134,7 +134,7 @@ test("a pool with no runner shows the factory sketch and Connect a runner", asyn
   expect(within(card).getByRole("button", { name: "Connect a runner" })).toBeEnabled();
 });
 
-test("a config fact cannot read leaves no pool: the section says so and leads to Fix with AI", async () => {
+test("a config fact cannot read leaves no pool: the section says so and leads to Fix", async () => {
   serve({ pools: [], calls: [] });
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(PROJECT)),
@@ -153,7 +153,7 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
   renderWithRouter(<RunnersSection project={PROJECT} />);
 
   expect(await screen.findByText("No runner pool yet")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Fix with AI" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Fix" })).toBeEnabled();
 });
 
 test("a runner whose slots other projects use too says so, without naming them", async () => {

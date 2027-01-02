@@ -86,7 +86,7 @@ A scheduled task may run the `report` workflow, which investigates and changes n
 
 An agent explores the code with one subagent per axis. Its summary is the report, shown on the run's page, and the tasks it proposes are filed at once as `planned` or `idea` tasks, never `ready` ones.
 
-It sends one [notification](workflow-sdk.md#a-workflow-tells-a-person) per report, never one per task: its title says how many tasks there are to review, and its body is the summary and a link to each task. **Plan these tasks** starts one chat that goes through all of them with the person, plans those worth doing and [closes](planning-sessions.md#closing-tasks) the rest. A report that found nothing says so in its notification, with what it checked and no button.
+It sends one [notification](workflow-sdk.md#a-workflow-tells-a-person) per report, never one per task: its title says how many tasks there are to review, and its body is the summary and a link to each task. **Plan** starts one chat that goes through all of them with the person, plans those worth doing and [closes](planning-sessions.md#closing-tasks) the rest. A report that found nothing says so in its notification, with what it checked and no button.
 
 Why one: the findings of a report are weighed against each other, and a person who opens them one by one starts as many chats. Why an empty report tells it too: silence would look the same as a report that never ran.
 

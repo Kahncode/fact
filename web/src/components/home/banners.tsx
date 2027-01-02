@@ -4,11 +4,11 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectProblemsQuery } from "@/api/queries";
-import { PlanRedBranch } from "@/components/home/plan-red-branch";
+import { FixRedBranch } from "@/components/home/fix-red-branch";
 import { LiftBudget, Resume, ToSettings } from "@/components/home/problem-actions";
 import { ProblemLine } from "@/components/home/problem-line";
 import { Icon } from "@/components/icons";
-import { FixWithAi } from "@/components/needs-you/fix-with-ai";
+import { FixButton } from "@/components/needs-you/fix-button";
 import { BannerLine } from "@/components/ui/banner-line";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,7 @@ const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
 };
 
 /**
- * The problem's actions: Plan and Fix with AI, each a chat, for whoever may write, the others an admin's. The first
+ * The problem's actions: Fix, a chat, for whoever may write, the others an admin's. The first
  * shows at every width, the second with the whole line. None for a factory problem, which the factory's admins fix.
  */
 function problemActions(
@@ -46,7 +46,7 @@ function problemActions(
   const resume = (paused: ComponentProps<typeof Resume>["paused"]) =>
     admin && <Resume project={project} paused={paused} pool={problem.pool} />;
   const fix = write && problem.refusal && (
-    <FixWithAi
+    <FixButton
       project={project}
       fix={{
         refusal: problem.refusal,
@@ -59,7 +59,7 @@ function problemActions(
     case "default_branch_red":
       return {
         first: write && (
-          <PlanRedBranch project={project} title={problem.title} detail={problem.detail} />
+          <FixRedBranch project={project} title={problem.title} detail={problem.detail} />
         ),
       };
     case "config_refused":
@@ -67,7 +67,7 @@ function problemActions(
     case "deprecated_config":
       return {
         first: write && (
-          <FixWithAi project={project} fix={{ refusal: undefined, error: problem.detail }} />
+          <FixButton project={project} fix={{ refusal: undefined, error: problem.detail }} />
         ),
       };
     case "no_runner":

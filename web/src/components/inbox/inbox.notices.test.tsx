@@ -26,7 +26,7 @@ const notice = (fields: Partial<Schemas["NotificationOut"]> = {}) =>
     severity: "info",
     title: "Report: 1 task to review",
     body: "One finding is **worth** a task.\n\n- gh:Kahncode/fact#31 One retry helper",
-    chat: { label: "Plan this task", message: MESSAGE },
+    chat: { label: "Plan", message: MESSAGE },
     dedupe_key: "r1:notice:1",
     created_at: new Date().toISOString(),
     ...fields,
@@ -67,7 +67,7 @@ test("its body is formatted and its button starts a planning chat with its messa
     "href",
     `/projects/demo/tasks/${encodeURIComponent("gh:Kahncode/fact#31")}`,
   );
-  fireEvent.click(await within(pane).findByRole("button", { name: "Plan this task" }));
+  fireEvent.click(await within(pane).findByRole("button", { name: "Plan" }));
 
   await expect.poll(chatOver).toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
   expect(sent).toEqual([MESSAGE]);
@@ -126,7 +126,7 @@ test("pressed again, its button opens the chat already open with its message, se
   renderWithRouter(asSignedIn("write", <OpenInbox item={5} />));
 
   await unresolvedList();
-  fireEvent.click(await screen.findByRole("button", { name: "Plan this task" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
 
   await expect.poll(chatOver).toBe(`/projects/demo/chats/${encodeURIComponent(CHAT)}`);
   expect(sent).toEqual([]);

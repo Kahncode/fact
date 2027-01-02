@@ -88,7 +88,7 @@ async def test_one_starts_though_a_workflow_file_of_the_newest_fact_does_not_rea
 async def test_one_starts_on_a_pool_paused_by_a_workflow_code_error(
     client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    """Fix with AI: the pause holds the project's tasks, never the chat that fixes its cause."""
+    """Fix: the pause holds the project's tasks, never the chat that fixes its cause."""
     body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": "gh:acme/app#4", "workflow_type": "standard"}
     failed = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     error = {"reason": "TypeError: level", "file": ".fact/workflows/standard.py", "line": 41}

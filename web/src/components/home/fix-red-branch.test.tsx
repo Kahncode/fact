@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { redBranchMessage } from "@/components/agent-prompt/default-messages";
-import { PlanRedBranch } from "@/components/home/plan-red-branch";
+import { FixRedBranch } from "@/components/home/fix-red-branch";
 import { TASK } from "@/routes/plan.fixtures";
 import { chatOver } from "@/test/chat-over";
 import { serveSessionStart } from "@/test/chat-start";
@@ -10,16 +10,16 @@ import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Plan on a red default branch (docs/spec/project-problems.md, Default branch red).
+// Fix on a red default branch (docs/spec/project-problems.md, Default branch red).
 
-test("Plan on a red default branch starts a chat on its failed checks, as data", async () => {
+test("Fix on a red default branch starts a chat on its failed checks, as data", async () => {
   const sent = serveSessionStart("fact:acme/plan-7");
   const checks = "These checks failed:\n\n- lint: https://ci/1";
   renderWithRouter(
-    asSignedIn("write", <PlanRedBranch project="acme" title="main is red" detail={checks} />),
+    asSignedIn("write", <FixRedBranch project="acme" title="main is red" detail={checks} />),
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix" }));
 
   await expect.poll(chatOver).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   expect(sent).toEqual([
@@ -28,7 +28,7 @@ test("Plan on a red default branch starts a chat on its failed checks, as data",
   ]);
 });
 
-test("Plan on a red default branch whose chat is open on the same checks opens it, sending nothing", async () => {
+test("Fix on a red default branch whose chat is open on the same checks opens it, sending nothing", async () => {
   const checks = "- lint: https://ci/1";
   const sent = serveSessionStart("fact:acme/plan-8");
   const key = "fact:acme/plan-7";
@@ -54,10 +54,10 @@ test("Plan on a red default branch whose chat is open on the same checks opens i
     ),
   );
   renderWithRouter(
-    asSignedIn("write", <PlanRedBranch project="acme" title="main is red" detail={checks} />),
+    asSignedIn("write", <FixRedBranch project="acme" title="main is red" detail={checks} />),
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix" }));
 
   await expect.poll(chatOver).toBe(`/projects/acme/chats/${encodeURIComponent(key)}`);
   expect(sent).toEqual([]);

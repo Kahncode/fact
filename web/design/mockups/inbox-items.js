@@ -102,7 +102,7 @@
         title: "Architecture report, abstractions: 4 tasks to review",
         run: run("passed", "finished", "run_01JF4A2M"),
         told: "<p>Four findings are worth a task each. The strongest: three retry loops each handle a rate limit differently, so one gives up after the first refusal.</p><ul><li><a href=\"#\">#261</a> One retry helper for the three polling loops</li><li><a href=\"#\">#262</a> The run's state decided in one place</li><li><a href=\"#\">#263</a> Drop the second cache of the repository list</li><li><a href=\"#\">#264</a> Merge the two date formatters</li></ul>",
-        chat: "Plan these tasks",
+        chat: "Plan",
       },
     },
     {

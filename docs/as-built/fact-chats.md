@@ -4,7 +4,7 @@ How AI edit starts a chat, how a chat goes on with its open PR, and the commit t
 
 ## AI edit
 
-AI edit is a button, not a workflow. It starts a new chat through New chat's own route, `POST /projects/{project}/planning-sessions`, on the project's chat workflow, with its first message. So do Fix with AI, New experiment and New scorer. A project may have several at once, each with its own session task, work branch and PR, and none reopens another. Like any chat it needs write access, and its change of `.fact/` works as [planning's](planning.md#a-fact-change).
+AI edit is a button, not a workflow. It starts a new chat through New chat's own route, `POST /projects/{project}/planning-sessions`, on the project's chat workflow, with its first message. So do Fix, New experiment and New scorer. A project may have several at once, each with its own session task, work branch and PR, and none reopens another. Like any chat it needs write access, and its change of `.fact/` works as [planning's](planning.md#a-fact-change).
 
 The chat starts although a workflow's settings file in the newest `.fact/` is invalid, so that it can fix it: a chat's start skips the invalid ones, and the run takes the project's current version. `.fact/project.yaml` must read, and a version must run.
 

@@ -73,14 +73,14 @@ test("+2 more opens the other problems, each with its links and its action", asy
   expect(within(banner).getByRole("link", { name: "85c997c" })).toHaveAttribute("href", COMMIT);
   expect(within(banner).getByRole("button", { name: "Lift for today" })).toBeInTheDocument();
 
-  fireEvent.click(within(banner).getByRole("button", { name: "Plan" }));
+  fireEvent.click(within(banner).getByRole("button", { name: "Fix" }));
   await waitFor(() => {
     expect(chatOver()).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   });
   expect(sent).toEqual([expect.stringContaining("- lint: https://ci/2")]);
 });
 
-test("a member who is not an admin reads the same lines with Plan alone", async () => {
+test("a member who is not an admin reads the same lines with Fix alone", async () => {
   serve(PROBLEMS);
   renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
@@ -89,5 +89,5 @@ test("a member who is not an admin reads the same lines with Plan alone", async 
 
   expect(banner).toHaveTextContent("Daily budget of $40.00 reached.");
   expect(within(banner).queryByRole("button", { name: "Lift for today" })).toBeNull();
-  expect(within(banner).getByRole("button", { name: "Plan" })).toBeInTheDocument();
+  expect(within(banner).getByRole("button", { name: "Fix" })).toBeInTheDocument();
 });
