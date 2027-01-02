@@ -168,6 +168,28 @@ async def test_chat_open_is_sent_once_a_day_after_the_last_message_and_resolves_
     assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []
 
 
+async def test_chat_open_is_sent_again_when_the_chat_holds_the_task_after_a_run_that_failed(
+    app: FastAPI, client: AsyncClient, settings: Settings
+) -> None:
+    await finish(client, await _chat(client, ISSUE), "stopped")
+    async with app.state.sessions() as session:
+        acme = await id_of(session, PROJECT)
+        assert await notify_open_chats(session, SAID + timedelta(hours=25), acme) == [ISSUE]
+        await session.commit()
+
+    work = (await start(client, task_key=ISSUE)).json()["run_id"]
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(hours=26), acme) == []  # the run goes: nothing waits
+    await finish(client, work, "failed")
+
+    assert await _hold(app, settings, ISSUE) == Hold.CHAT_OPEN
+    async with app.state.sessions() as session:
+        assert await notify_open_chats(session, SAID + timedelta(hours=99), acme) == [ISSUE]
+        assert await notify_open_chats(session, SAID + timedelta(hours=100), acme) == []  # once per run
+        await session.commit()
+    assert len(await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE)) == 1
+
+
 @pytest.mark.parametrize("settle", ["committed", "not_ready", "run_now"])
 async def test_chat_open_resolves_once_the_chat_is_settled_or_the_task_starts_or_is_not_ready(
     app: FastAPI, client: AsyncClient, settle: str

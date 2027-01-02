@@ -3,8 +3,9 @@
 
 A chat open on a ready task holds it from the scheduler (`fact.api.open_chats`), and a draft never expires, so a
 forgotten one would hold the task for good. The task sync's sweep sends one `chat_open` for such a chat once its
-task's last message is `QUIET` old (`notify_open_chats`), keyed by that message (`chat_open:<task key>:<message id>`):
-once per message, so again 24 hours after a later one. The task is ready: open, marked `fact:ready` (and trusted, for
+task's last message is `QUIET` old (`notify_open_chats`), keyed by that message and the task's last work run
+(`chat_open:<task key>:<message id>[:<run id>]`): once per message and work run, so again 24 hours after a later
+message, and again when the chat holds the task once more after a run that did not finish it. The task is ready: open, marked `fact:ready` (and trusted, for
 an issue), without `fact:needs-human`, whose held card already brings it to the Inbox.
 
 What resolves it (`fact.api.notification_resolve`): a message recorded in the chat, a run of the task created (a
@@ -89,9 +90,21 @@ async def _open_chats(session: AsyncSession, project_id: int) -> list[OpenChat]:
     return [OpenChat(run, row) for run, row in found if is_ready(row) and not has_label(row, NEEDS_HUMAN)]
 
 
-def chat_open_key(task_key: str, message_id: int) -> str:
-    """Return the dedupe key of the `chat_open` sent after the task's message `message_id`: one per last message."""
-    return f"chat_open:{task_key}:{message_id}"
+def chat_open_key(task_key: str, message_id: int, work_run_id: str | None) -> str:
+    """Return the dedupe key of the `chat_open` sent after the task's last message and, if it has one, its last work run."""
+    key = f"chat_open:{task_key}:{message_id}"
+    return f"{key}:{work_run_id}" if work_run_id else key
+
+
+async def _last_work_run(session: AsyncSession, run: Run) -> str | None:
+    """Return the id of the last work run of the chat's task, one that never started included: its creation resolved the `chat_open`."""
+    query = (
+        select(Run.id)
+        .where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.trigger != RunTrigger.PLAN)
+        .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
+    )
+    return await session.scalar(query)
 
 
 async def _last_message(session: AsyncSession, run: Run) -> TaskMessage | None:
@@ -112,7 +125,7 @@ async def notify_open_chats(session: AsyncSession, now: datetime, project_id: in
         message = await _last_message(session, chat.run)
         if message is None or now - message.at < QUIET:
             continue
-        key = chat_open_key(chat.run.task_key, message.id)[:300]
+        key = chat_open_key(chat.run.task_key, message.id, await _last_work_run(session, chat.run))[:300]
         if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:
             continue
         title = f"A chat on {chat.row.title or chat.row.key} keeps it from starting"
