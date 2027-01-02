@@ -19,6 +19,9 @@ completed) a new session task starts, its body the old conversation and the keys
 it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
 one closed again.
 
+A message to the ended chat of a tracker task that can take no chat now, its own work going or the task closed, starts a
+new session task too, about that task (`fact.api.chat_follow_ups`).
+
 A new chat on the results of a comparison, an experiment or a benchmark task names them in `results`, and Plan takes the
 task of any chat, a gate's and one on results too: what each starts on is `fact.api.chat_starts`.
 
@@ -114,7 +117,7 @@ async def plan_task(
     project: str, key: str, request: Request, session: Session, body: PlanIn | None = None
 ) -> PlanningStarted:
     """
-    Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going.
+    Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.
 
     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is

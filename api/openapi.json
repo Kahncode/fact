@@ -24123,7 +24123,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the\ngate is closed) and one on results take a message, never a blank one.",
+        "description": "Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the\ngate is closed) and one on results take a message, never a blank one.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {

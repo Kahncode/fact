@@ -348,6 +348,10 @@ Why beside Discard: Discard throws the chat away, and it is then in no list. A c
 
 A message sent on a committed or an ended session starts a new session with the old conversation and the keys it created as context. It may propose edits to those of the tasks that have not [started](#commit-plan), and never reopens the old session. **New chat** beside the composer opens an empty one.
 
+On a task, the new session is the task's next planning run. While the task's own run goes, or once the task is closed, it is a chat of its own [about the task](ui-chats.md#a-chat-over-any-page), which opens in its place.
+
+Why: a commit often lets the task start, and the scheduler starts it within a minute. The person's next question was then refused until they stopped the run.
+
 A task's page links the session that planned it.
 
 Past sessions are in Chats' [History](chat-history.md). They are plain tasks: a session task shows as Done ("Planned 3 tasks"), and a session on an existing task is one of that task's planning runs.
