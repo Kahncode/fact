@@ -12,6 +12,7 @@ from fact.worker.sandboxes import SandboxBuild, SandboxError
 HUNG = (-1, [])
 DAEMON_500 = "ERROR: request returned 500 Internal Server Error for API route and version http://docker/_ping"
 IMAGES = (0, ["c0ffee", "decaf"])
+GONE = (125, ["docker: Error response from daemon: No such image: c0ffee:latest", "Run 'docker run --help'"])
 
 
 @pytest.mark.parametrize(
@@ -20,6 +21,9 @@ IMAGES = (0, ["c0ffee", "decaf"])
         ({"image": IMAGES, "rm": (1, ["No such container"]), "run": (0, [])}, None),
         ({"image": IMAGES, "rm": (0, []), "run": (127, ["exec: /bin/sh: not found"])}, None),  # it got to start it
         ({"image": (0, [])}, None),  # no image of fact's yet: nothing to start
+        ({"image": IMAGES, "rm": (0, []), "run c0ffee": GONE, "run decaf": (0, [])}, None),  # removed since the list
+        ({"image": IMAGES, "rm": (0, []), "run": GONE}, None),  # all of them removed: nothing to start
+        ({"image": IMAGES, "rm": (0, []), "run c0ffee": GONE, "run decaf": (125, ["no space left"])}, "no space left"),
         ({"image": IMAGES, "rm": (0, []), "run": HUNG}, "no answer"),
         ({"image": IMAGES, "rm": (0, []), "run": (125, ["no space left on device"])}, "no space left"),
         ({"image": IMAGES, "rm": HUNG}, "no answer"),
@@ -30,7 +34,8 @@ async def test_docker_works_when_a_container_starts(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answers: dict[str, tuple[int, list[str]]], fails: str | None
 ) -> None:
     async def docker(args: list[str], _cwd: Path, _timeout: float) -> tuple[int, list[str]]:
-        return answers[args[0]]
+        image = next((image for image in IMAGES[1] if image in args), "")
+        return answers.get(f"{args[0]} {image}") or answers[args[0]]
 
     monkeypatch.setattr(sandboxes, "docker", docker)
 
