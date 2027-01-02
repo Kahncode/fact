@@ -84,9 +84,9 @@ Active runs (any status but `finished`) come first, then the newest. `sort=cost`
 
 A page holds 50 runs by default and at most 200. The `X-Total-Count` header counts every run the filters match.
 
-The answer is a plain list, not an envelope with a cursor, so the published route keeps its shape. Code that must see every open run, such as an upgrade, pages on `created_at` with `until`: an offset skips a run when another leaves the filter between two pages.
+The answer is a plain list, not an envelope with a cursor, so the published route keeps its shape. Code that must see every open run, such as an upgrade, asks for `open=true` and pages on `created_at` with `until`: an offset skips a run when another leaves the filter between two pages.
 
-Plain filters are `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, `since` (created at or after) and `until` (created before). The dates read `created_at`, since a queued run has no start.
+Plain filters are `project`, `status`, `open`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, `since` (created at or after) and `until` (created before). The dates read `created_at`, since a queued run has no start. `status=paused` lists the runs that read Paused, which the other open statuses leave out; `open=true` lists every run not finished, paused ones included, and `open=false` the finished ones.
 
 The filters Insights links to use the SQL expressions Insights counts with (`fact.api.run_predicates`), so a count and the list behind it agree:
 

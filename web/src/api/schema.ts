@@ -13744,6 +13744,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                open?: boolean | null;
                 outcome?: components["schemas"]["RunOutcome"] | null;
                 started_by?: components["schemas"]["StartedBy"] | null;
                 workflow_type?: string | string[] | null;
@@ -15597,6 +15598,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                open?: boolean | null;
                 outcome?: components["schemas"]["RunOutcome"] | null;
                 started_by?: components["schemas"]["StartedBy"] | null;
                 workflow_type?: string | string[] | null;

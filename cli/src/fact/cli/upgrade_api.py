@@ -13,7 +13,7 @@ from urllib.parse import quote
 import httpx
 from fact.cli import api_client
 from fact.core.api_paths import API_PREFIX
-from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
+from fact.core.enums import RunStatus
 
 HTTP_CONFLICT = 409
 RUNS_PAGE = 200  # the most `GET /runs` lists at once
@@ -64,27 +64,31 @@ class HttpUpgradeApi:
         self._json("POST", "/scheduler/on" if on else "/scheduler/off")
 
     def open_runs(self) -> list[OpenRun]:
-        """Every registered project's open runs (the registry is the API's)."""
+        """Every registered project's open runs, paused ones included (the registry is the API's)."""
         found: list[OpenRun] = []
         for project in [p["name"] for p in self._json("GET", "/projects")]:
-            for status in OPEN_RUN_STATUSES:
-                found += [OpenRun(r["id"], r["task_key"], project) for r in self._all_runs(project, status)]
+            found += [OpenRun(r["id"], r["task_key"], project) for r in self._open_rows(project)]
         return found
 
-    def _all_runs(self, project: str, status: RunStatus) -> list[dict[str, Any]]:
+    def _open_rows(self, project: str) -> list[dict[str, Any]]:
         """
-        Every run of the project with this status, paging on `created_at` (newest first) rather than an offset.
+        Every open run of the project, paging on `created_at` (newest first) rather than an offset.
 
-        An offset would skip a run when another one leaves the status between two pages; `until` does not shift. It is
+        One listing, not one per status: a run that changes status between two listings could be missed by both.
+        An offset would skip a run when another one finishes between two pages; `until` does not shift. It is
         strict, so each page asks up to a microsecond past the last row's time and drops the rows already seen.
+
+        During the upgrade the API is still the older version, which may not know `open` and then lists every run, the
+        finished ones last: they are left out, and the first one ends the listing.
         """
         found: dict[str, dict[str, Any]] = {}
-        params: dict[str, Any] = {"project": project, "status": status.value, "limit": RUNS_PAGE}
+        params: dict[str, Any] = {"project": project, "open": True, "limit": RUNS_PAGE}
         while True:
             page = self._json("GET", "/runs", params=params)
-            new = [r for r in page if r["id"] not in found]
+            still_open = [r for r in page if r["status"] != RunStatus.FINISHED]
+            new = [r for r in still_open if r["id"] not in found]
             found |= {r["id"]: r for r in new}
-            if len(page) < RUNS_PAGE or not new:
+            if len(still_open) < RUNS_PAGE or not new:
                 return list(found.values())
             until = datetime.fromisoformat(page[-1]["created_at"]) + timedelta(microseconds=1)
             params["until"] = until.isoformat()

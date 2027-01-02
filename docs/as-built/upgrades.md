@@ -93,9 +93,9 @@ Why `API_COMPAT`: a generation once drained its runs against an API that answere
 
 The new pin is prepared but not made current. The upgrade then goes through three phases, each written to `<data_dir>/run/upgrade.json`, so a `fact dev` that starts with that file finishes it:
 
-1. **Stopping.** The scheduler is turned off, and each open run is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
+1. **Stopping.** The scheduler is turned off, and each open run, a paused one included, is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
-3. **Restarting.** Each stopped run's task is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
+3. **Restarting.** Each stopped run's task, a paused one's too, is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
 A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped. It refuses to start a dry run again (a benchmark's, a scoring run), here as on the hosted factory: a restart is a live run.
 
