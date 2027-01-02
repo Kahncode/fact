@@ -4,7 +4,7 @@ Where a person talks with an agent: the list of chats, the planning view, and AI
 
 ## Chats
 
-A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed and its `.fact/` PR, if it has one, is merged or closed, its gate or its held task is answered, its task is closed, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
+A chat is an interactive session a person talks to, a planning session, an AI edit or a gate's chat, until it is settled: its plan is committed and its `.fact/` PR, if it has one, is merged or closed, its gate or its held task is answered, its task is closed, it is ended, or it is discarded. A settled chat moves from the list to its [History](chat-history.md), and stays reachable from its task's page and its runs.
 
 A project's **Chats** tab lists that project's chats. Home's **Chats** tab lists those of every project the person can read, each with its project as a tag.
 
@@ -161,7 +161,7 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
-**The header** holds the title (a gate's chat has the title of the run's task) and key, the chat's [state](#the-list), or how it ended once settled (committed, answered, discarded), its cost and its turns. It has no action. The title is one line at every width, whole in its tooltip: a long one took the conversation's room.
+**The header** holds the title (a gate's chat has the title of the run's task) and key, the chat's [state](#the-list), or how it ended once settled (committed, answered, ended, discarded), its cost and its turns. It has no action. The title is one line at every width, whole in its tooltip: a long one took the conversation's room.
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages, with the [files](chat-files.md) either side shows. Answered questions show as the person's message, each question with its answer.
 
@@ -184,13 +184,14 @@ The person's edits to a proposed task are stored in the proposal and reach the a
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Discard and Pause are behind `⋯`. Its message field is resized from its top edge. [Files](chat-files.md) can be attached to a message.
+The composer is docked at the bottom of the conversation, with every action in it. Discard, Pause and End chat are behind `⋯`. Its message field is resized from its top edge. [Files](chat-files.md) can be attached to a message.
 
 Enter sends, and Shift+Enter starts a new line; no hint on the page says so. On a touch screen Enter starts a new line and only Send sends: a phone's keyboard has no Shift+Enter. The same holds in every field where Enter submits a text of several lines, such as a drop's reason.
 
 | Action | Does |
 | --- | --- |
 | **Discard** | Asks to confirm, then drops the session's work |
+| **End chat** | [Ends a chat](planning-sessions.md#end-chat) that has nothing to write or send. In `⋯` whenever that is so, and the main button when the agent offers it |
 | **Pause** | Ends the run and keeps the draft |
 | **Send** | Sends the message |
 | **Commit plan** | Writes the plan, once the planner says it is complete. The button names [what it writes](#what-the-commit-button-says) |
@@ -206,6 +207,7 @@ Enter sends, and Shift+Enter starts a new line; no hint on the page says so. On 
 | Any of these and a `.fact/` change | The same with the PR: **Commit 3 tasks + PR** |
 | A `.fact/` change alone | **Open PR** |
 | Nothing yet | **Commit plan**, off |
+| Nothing, and the agent offers to end the chat | **[End chat](planning-sessions.md#end-chat)** |
 
 The tasks counted are those it creates, edits or closes. The spec changes that come with them are on the panel's Spec tab.
 
@@ -287,8 +289,8 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 **Once the run ended**, what shows depends on how:
 
-- A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`.
-- After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
+- A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`, with **End chat** when the draft has nothing to write or send.
+- After a commit or End chat, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
 - After a discard, a tracker task's page is its chat [not started](#a-chat-on-a-task-or-a-gate) again.
 
 ### Opening a chat again
