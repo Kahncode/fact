@@ -10,6 +10,7 @@ gives, until its home's `.fact/` makes it active (`fact.api.onboarding_activatio
 
 import httpx
 from fact.api import organizations
+from fact.api.github_errors import reason_of
 from fact.api.project_home import HomeAccessError
 from fact.api.repository_confirmations import confirm
 from fact.core.enums import ProjectStatus
@@ -55,7 +56,7 @@ async def read_home(settings: Settings, home: str) -> str:
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeAccessError(msg) from exc
     except (GitHubError, httpx.HTTPError) as exc:
-        msg = f"cannot read {home}: {exc}"
+        msg = f"cannot read {home}: {reason_of(exc)}"
         raise HomeAccessError(msg) from exc
     if body.get("archived"):
         msg = f"{home} is archived: unarchive it on GitHub first"

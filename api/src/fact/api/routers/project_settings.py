@@ -31,6 +31,7 @@ from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.github_errors import reason_of
 from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
 from fact.api.lookups import project_or_404
 from fact.api.project_home import HomeError, project_settings
@@ -201,7 +202,7 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
     try:
         token = await app.installation_token(full_name)
     except (GitHubError, httpx.HTTPError) as exc:
-        return RepositoryAccess(full_name=full_name, ok=False, error=str(exc) or type(exc).__name__)
+        return RepositoryAccess(full_name=full_name, ok=False, error=reason_of(exc))
     return RepositoryAccess(
         full_name=full_name,
         ok=True,
@@ -239,7 +240,7 @@ async def check_github_access(project: str, request: Request, session: Session) 
     except GitHubAppConfigError as exc:
         return GitHubAccess(error=f"the GitHub App is not configured: {exc}")
     except (GitHubError, httpx.HTTPError) as exc:
-        return GitHubAccess(error=f"cannot reach GitHub: {exc}")
+        return GitHubAccess(error=f"cannot reach GitHub: {reason_of(exc)}")
     return GitHubAccess(
         app_slug=info.slug,
         app_id=info.id,
@@ -279,7 +280,7 @@ async def sync_project_labels(project: str, request: Request, session: Session) 
         async with app.api_client(token.token) as client:
             changes = await sync_labels(client, repo)
     except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot sync the labels of {repo}: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot sync the labels of {repo}: {reason_of(exc)}") from exc
     labels = [LabelOut(name=c.name, action=c.action) for c in changes]
     await audit.record(session, request, "project.labels_sync", repo, project=row)
     await session.commit()

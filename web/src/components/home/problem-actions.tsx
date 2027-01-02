@@ -4,11 +4,15 @@ import { Link } from "@tanstack/react-router";
 import { api } from "@/api/client";
 import { done } from "@/api/refusal";
 import { Icon } from "@/components/icons";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { RUNNERS_ANCHOR } from "@/lib/runners";
 
 // The actions of a project problem (docs/spec/project-problems.md, Project problems), on its
 // banner.
+
+/** A refusal beside its button on a banner's line: it wraps in a narrow column, so the problem keeps its room. */
+const BESIDE = "max-w-40 sm:max-w-80";
 
 /** What a Resume resumes: the project, or its pool paused by fact (a machine not set up), its usage reserve or a person. */
 export type Paused = "project_paused" | "pool_misconfigured" | "pool_reserve" | "pool_paused";
@@ -50,18 +54,20 @@ export function Resume({
 }) {
   const resume = useResume(project, paused, pool);
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pending={resume.isPending}
-      title={resume.isError ? `Could not resume: ${resume.error.message}` : undefined}
-      onClick={() => {
-        resume.mutate();
-      }}
-    >
-      <Icon name="start" />
-      Resume
-    </Button>
+    <>
+      <ActionError error={resume.error} what="resume" className={BESIDE} />
+      <Button
+        size="sm"
+        variant="secondary"
+        pending={resume.isPending}
+        onClick={() => {
+          resume.mutate();
+        }}
+      >
+        <Icon name="start" />
+        Resume
+      </Button>
+    </>
   );
 }
 
@@ -82,18 +88,20 @@ export function LiftBudget({ project }: { project: string }) {
       ]),
   });
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pending={lift.isPending}
-      title={lift.isError ? `Could not lift it: ${lift.error.message}` : undefined}
-      onClick={() => {
-        lift.mutate();
-      }}
-    >
-      <Icon name="start" />
-      Lift for today
-    </Button>
+    <>
+      <ActionError error={lift.error} what="lift it" className={BESIDE} />
+      <Button
+        size="sm"
+        variant="secondary"
+        pending={lift.isPending}
+        onClick={() => {
+          lift.mutate();
+        }}
+      >
+        <Icon name="start" />
+        Lift for today
+      </Button>
+    </>
   );
 }
 

@@ -5,7 +5,9 @@
 (() => {
   const H = HOME_PARTS;
   const small = (label, name, to) => btn(label, { size: "sm", icon: name, to });
-  const resume = small("Resume", "start");
+  /** A banner's button, its refusal beside it when `o.refused` gives the API's reason. */
+  const act = (label, what, o) => (o.refused ? actionError(`Could not ${what}: ${o.refused}`) : "") + small(label, "start");
+  const resume = (o) => act("Resume", "resume", o);
   const aiFix = (o) => split("Fix", { variant: "destructive", size: "sm", to: ["chat"], ...o.start });
 
   /** Each problem: its line, the error as sent in it, and its actions, an admin's. */
@@ -13,12 +15,12 @@
     misconfigured: {
       tone: "error", icon: "error",
       title: "Runner not set up: <code>studio-mac</code>, pool <code>docker</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets",
-      actions: () => resume,
+      actions: resume,
     },
     codeError: {
       tone: "error", icon: "error",
       title: "Workflow code error stops pool <code>docker</code>: <a href=\"#\">.fact/workflows/standard.py, line 41</a>: TypeError: Workflow.gate() got an unexpected keyword argument 'level'",
-      actions: (o) => aiFix(o) + resume,
+      actions: (o) => aiFix(o) + resume(o),
     },
     refused: {
       tone: "attention", icon: "error",
@@ -48,22 +50,22 @@
     budget: {
       tone: "attention", icon: "held",
       title: "Daily budget of $40.00 reached ($41.12 spent today): no new task starts and runs in progress hold at their next runner step until 00:00 UTC.",
-      actions: () => small("Lift for today", "start"),
+      actions: (o) => act("Lift for today", "lift it", o),
     },
     reserve: {
       tone: "attention", icon: "held",
       title: "Runner pool <code>linux</code> paused by the usage reserve until Dec 24, 2026, 4:01 AM: Claude five_hour 91% (reserve 10%)",
-      actions: () => resume,
+      actions: resume,
     },
     paused: {
       tone: "neutral", icon: "held",
       title: `<b>${DATA.project} is paused</b>: fact starts nothing by itself. <a href="#"${go("runs")}>1 run</a> still open.`,
-      actions: () => resume,
+      actions: resume,
     },
     pausedQuiet: {
       tone: "neutral", icon: "held",
       title: `<b>${DATA.project} is paused</b>: fact starts nothing by itself.`,
-      actions: () => resume,
+      actions: resume,
     },
   };
 
@@ -71,7 +73,7 @@
   const line = (p, o, more = "") =>
     `<div class="fx-pline${o.whole ? " whole" : ""}">${icon(p.icon)}<span class="t">${p.title}</span><span class="acts">${o.readOnly ? "" : p.actions(o)}${more}</span></div>`;
 
-  /** The banner of `names`, most severe first. o: { open, whole (its line pressed), readOnly (no actions), start (Fix's, `split`) }. */
+  /** The banner of `names`, most severe first. o: { open, whole (its line pressed), readOnly (no actions), refused (the API's reason), start (Fix's, `split`) }. */
   H.problems = (names, o = {}) => {
     const [first, ...others] = names.map((name) => PROBLEMS[name]);
     const toggle = others.length ? btn(`+${others.length}<span class="w"> more</span>`, { variant: "ghost", size: "sm", after: "picker" }).replace("<button", `<button aria-expanded="${Boolean(o.open)}"`) : "";
@@ -97,6 +99,8 @@
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },
     "Workflow code error, whole": { html: H.problems(["codeError"], { whole: true }), q: "paused" },
     "Newest .fact/ refused": { html: H.BANNERS.refused, q: "busy" },
+    "Resume refused": { html: H.problems(["paused"], { refused: "the API answered 503 Service Unavailable" }), q: "paused" },
+    "Lift for today refused": { html: H.problems(["budget"], { refused: "the API answered 503 Service Unavailable" }), q: "busy" },
     "Fix: no runner connected": { html: H.problems(["refused"], { start: { only: true } }), q: "busy", over: agentDialog("Fix", "fix", NO_RUNNER) },
     "Fix: the prompt": { html: H.problems(["refused"], { start: { agent: true } }), q: "busy", over: agentDialog("Fix", "fix") },
   };

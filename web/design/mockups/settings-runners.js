@@ -57,14 +57,15 @@
   const pauseForm = (error) =>
     `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? actionError("Could not pause it: the API did not answer.") : ""}`;
 
-  /** One pool's card. o: keys (its runners), token, priority and cap (shown when set), details (the runner whose details are open), pause (person, reserve, fact, code), pausing, panel (html above the table). */
+  /** One pool's card. o: keys (its runners), token, priority and cap (shown when set), details (the runner whose details are open), pause (person, reserve, fact, code), resumeError, pausing, panel (html above the table). */
   function poolCard(name, o = {}, n = false) {
     const keys = o.keys ?? [];
     const limits = [o.priority ? `Priority ${o.priority}` : "", o.cap ? `${o.cap} runs at most` : ""].filter(Boolean).join(" · ");
     const isEmpty = keys.length === 0 && !o.token;
     const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { size: "sm", icon: "held" });
     const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
-    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3>${limits ? `<span class="fx-set-line" style="display:inline">${limits}</span>` : ""}${statusLine(keys, o.pause, o.quiet)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
+    const refused = o.resumeError ? `<div style="flex-basis:100%;text-align:right">${actionError("Could not resume it: the API answered 503 Service Unavailable")}</div>` : "";
+    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3>${limits ? `<span class="fx-set-line" style="display:inline">${limits}</span>` : ""}${statusLine(keys, o.pause, o.quiet)}<span style="flex:1"></span>${pauseBtn}${connect}${refused}</div>`;
     const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going stop at their next step; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going stop at their next step; no new run starts.") : o.pause === "fact" ? P.line("runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets Fix it on that machine, then resume the pool.") : o.pause === "code" ? P.line(".fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level' Fix the workflow, then resume the pool.") : "";
     const idle = o.quiet ? P.line("The project is paused with nothing open, so the runners are not serving it. They pick it up again when you resume it or start something.") : "";
     const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
@@ -92,6 +93,7 @@
     Pausing: (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true }, n),
     "Pause error": (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true, pauseError: true }, n),
     "Paused by a person": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "person" }, n),
+    "Resume refused": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "person", resumeError: true }, n),
     "Paused by a usage reserve": (n) => poolCard("docker", { keys: ["mbp", "build"], pause: "reserve" }, n),
     "Paused by fact: a machine not set up": (n) => poolCard("docker", { keys: ["mbp", "studio"], pause: "fact" }, n),
     "Paused by fact: a workflow code error": (n) => poolCard("docker", { keys: ["mbp", "studio"], pause: "code" }, n),

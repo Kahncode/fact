@@ -110,6 +110,7 @@ class FakeGitHub:
         self.open_prs: list[dict] = []
         self.deleted: list[str] = []
         self.missing: set[str] = set()
+        self.timing_out: str | None = None  # the method of the requests that time out
 
     async def installation_token(self, repo: str) -> InstallationToken:
         del repo
@@ -119,6 +120,9 @@ class FakeGitHub:
         return github_client(token, api_url="https://api.github.test", transport=httpx.MockTransport(self._answer))
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
+        if request.method == self.timing_out:
+            msg = ""
+            raise httpx.ReadTimeout(msg, request=request)
         if request.method == "GET":
             one = request.url.path.rpartition("/")[2].isdecimal()
             return httpx.Response(200, json={"state": "closed"} if one else self.open_prs)

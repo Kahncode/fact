@@ -12,6 +12,7 @@ from decimal import Decimal
 from http import HTTPStatus
 from pathlib import Path
 
+import httpx
 import pytest
 from acme_github import DEEP, LATER, NEXT, WAITING
 from fact.api import benchmark_bases
@@ -172,6 +173,23 @@ async def test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again(
     assert acme_github.requests == seen  # read from the copy alone: nothing of the original
     tasks = await client.get(f"/api/v1/projects/{PROJECT}/tasks", params={"scope": "all"})
     assert key not in [t["key"] for t in tasks.json()["tasks"]]  # never in the Tasks list
+
+
+async def test_adding_a_benchmark_task_says_why_when_github_times_out(
+    app: FastAPI, client: AsyncClient, acme_app: FakeApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def timed_out(*_args: object) -> str:
+        msg = ""
+        raise httpx.ReadTimeout(msg)
+
+    monkeypatch.setattr(benchmark_bases, "merge_base", timed_out)
+    await _close(app, acme_app, {NEXT: "completed"})
+    await _run(app)
+
+    refused = await client.post(URL, json={"task_key": ISSUE})
+
+    assert refused.status_code == HTTPStatus.BAD_GATEWAY, refused.text
+    assert refused.json()["detail"] == "cannot read the task's base commits: ReadTimeout"
 
 
 async def test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history(

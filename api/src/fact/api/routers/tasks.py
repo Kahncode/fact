@@ -25,6 +25,7 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools, refuse_pool_token, require_run_task
 from fact.api.deps import get_session
+from fact.api.github_errors import reason_of
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.links import load_links
 from fact.api.mirror.repos import synced_repos
@@ -112,7 +113,7 @@ async def refresh_mirror(
     try:
         refreshed = await rehydrate(session, app, synced, key)
     except (GitHubError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {reason_of(exc)}") from exc
     if refreshed.changed is not None:
         background.add_task(start_ready, request.app.state, refreshed.changed)
     return await _out(session, refreshed.row) if refreshed.row is not None else None

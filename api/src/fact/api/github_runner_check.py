@@ -7,6 +7,7 @@ home's default branch. Each missing one is named in `problems`. Never the token.
 """
 
 import httpx
+from fact.api.github_errors import reason_of
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
 from fact.core.github import GitHubApp, GitHubError
@@ -57,7 +58,7 @@ async def runner_check(
         async with app.api_client(token.token) as client:
             found = await workflow_exists(client, home, pool.runner_workflow, check.branch)
     except (GitHubError, httpx.HTTPError) as exc:
-        return check.model_copy(update={"problems": [f"cannot check {home}: {str(exc) or type(exc).__name__}"]})
+        return check.model_copy(update={"problems": [f"cannot check {home}: {reason_of(exc)}"]})
     problems = []
     if not actions_write:
         problems.append(f"the GitHub App lacks the actions: write permission on {home}, needed to dispatch runs")

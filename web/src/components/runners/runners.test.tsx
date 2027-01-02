@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import {
@@ -121,6 +122,30 @@ test("a pool fact paused says what its machine lacks and to resume it once fixed
     "runner studio-mac: harness codex needs CODEX_API_KEY. Fix it on that machine, then resume the pool.",
   );
   expect(within(card).getByRole("button", { name: "Resume" })).toBeEnabled();
+});
+
+test("a refused Resume says why on the pool's card", async () => {
+  const pause = {
+    pool: "acme/default",
+    reason: "Holding nightly runs",
+    set_by: "samuel",
+    set_at: "2026-12-09T14:02:00Z",
+    paused_until: null,
+  };
+  serve({ pools: [pool({ pause })], calls: [] });
+  server.use(
+    http.untyped.delete("/api/v1/pools/:project/:pool/pause", () =>
+      HttpResponse.json({ detail: "the pool is gone" }, { status: 409 }),
+    ),
+  );
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+
+  const card = await screen.findByRole("region", { name: "Pool default" });
+  fireEvent.click(within(card).getByRole("button", { name: "Resume" }));
+
+  expect(await within(card).findByRole("alert")).toHaveTextContent(
+    "Could not resume it: the pool is gone",
+  );
 });
 
 test("a pool with no runner shows the factory sketch and Connect a runner", async () => {

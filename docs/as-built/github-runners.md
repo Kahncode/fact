@@ -28,6 +28,8 @@ Why a heartbeat: it is the only state one attempt hands to the next without a se
 
 A retry without that mark first looks for an Actions run an earlier attempt may have made, for the same 60 s, and dispatches only when there is none. One gap remains: a dispatch whose answer was lost before the heartbeat can be made again if GitHub has not listed the first within that time.
 
+A dispatch call that got no answer, or a GitHub server error, has an unknown outcome, so the API answers 500 with the reason, never 502: the worker's client sends a request again on a 502 (`fact.core.http_retry`), which could start a second job. A 500 it does not send again, and the activity's next attempt looks before it dispatches. A failure before that call (the token), and a refusal GitHub answers, are a 502.
+
 ### The run's queue
 
 Every workspace activity of the run goes to `runner-github-<run id>`, which only its job polls. After a long wait tore the workspace down, the next one is prepared on the same queue when the run is granted the same pool. Granted another, the run first ends its job (`GitHubRunner.leave`); granted a `github` pool again later, it dispatches a new one.

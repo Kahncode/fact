@@ -27,6 +27,7 @@ from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_run, require_member_pool, require_run_pool
 from fact.api.deps import get_session
+from fact.api.github_errors import github_or_502
 from fact.api.pools import project_config
 from fact.api.project_home import HomeConfigError, HomeError
 from fact.api.projects import ref_of
@@ -35,7 +36,7 @@ from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.github.run_access import CONTROL_ACCESS, PERMISSIONS, Access
-from fact.core.logging import get_logger
+from fact.core.logging import bind_run, get_logger
 from fact.core.models import Project, Run
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARED_TTL
@@ -158,14 +159,15 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
         raise HTTPException(HTTPStatus.FORBIDDEN, f"not a repository of the run's project: {', '.join(outside)}")
     app = _app(request)
     permissions = PERMISSIONS[body.access]
-    try:
-        token = await app.repositories_token(body.repositories, permissions, fresh=body.access == "write")
-    except GitHubError as exc:
-        log.warning("runner_github_token_failed", run_id=run_id, error=str(exc))
-        if exc.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:  # a permission the installation was not granted
+    with bind_run(run_id), github_or_502("cannot mint the token"):
+        try:
+            token = await app.repositories_token(body.repositories, permissions, fresh=body.access == "write")
+        except GitHubError as exc:
+            if exc.status_code != HTTPStatus.UNPROCESSABLE_ENTITY:  # 422: a permission the installation was not granted
+                raise
+            log.warning("runner_github_token_refused", error=str(exc))
             detail = f"the GitHub App lacks a permission of {body.access} access ({permissions}): {exc}"
             raise HTTPException(HTTPStatus.FORBIDDEN, detail) from exc
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the token: {exc}") from exc
     return GitHubTokenOut(
         token=token.token, expires_at=token.expires_at, repositories=body.repositories, permissions=permissions
     )
@@ -174,8 +176,6 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
 @router.get("/runner/github-identity", dependencies=[RUNNER, runner(run=True)])
 async def github_identity(request: Request) -> GitHubIdentityOut:
     """Return the App's bot user, the author of the runner's commits."""
-    try:
+    with github_or_502("cannot read the App's bot user"):
         bot = await _app(request).bot_identity()
-    except GitHubError as exc:
-        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"cannot read the App's bot user: {exc}") from exc
     return GitHubIdentityOut(name=bot.name, email=bot.email)

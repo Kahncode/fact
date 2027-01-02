@@ -7,6 +7,7 @@ Project `fact` of the test settings names pool `docker` and repository `Kahncode
 from datetime import timedelta
 from http import HTTPStatus
 
+import httpx
 import pytest
 from fact.api.project_home import HomeAccessError, HomeConfigError, HomeError
 from fact.api.routers import runner_github
@@ -200,3 +201,22 @@ async def test_a_prepared_chat_gets_a_read_token_for_its_pool_while_it_may_be_ta
         await session.commit()
     assert (await client.post(_url("prep1"), json=read, headers=own)).status_code == HTTPStatus.CONFLICT
     assert fake.minted == [([REPO], {"contents": "read"})]
+
+
+async def test_a_token_or_identity_github_times_out_on_is_a_502_that_says_why(
+    app: FastAPI, client: AsyncClient, fake: FakeApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def timed_out(*_args: object, **_kwargs: object) -> None:
+        msg = ""
+        raise httpx.ReadTimeout(msg)
+
+    monkeypatch.setattr(fake, "repositories_token", timed_out)
+    monkeypatch.setattr(fake, "bot_identity", timed_out)
+    run_id, own = await _run(client), await runner_headers(app, "fact/docker")
+
+    token = await client.post(_url(run_id), json={"access": "read", "repositories": [REPO]}, headers=own)
+    identity = await client.get("/api/v1/runner/github-identity", headers=own)
+
+    assert token.status_code == identity.status_code == HTTPStatus.BAD_GATEWAY, token.text
+    assert token.json()["detail"] == "cannot mint the token: ReadTimeout"
+    assert identity.json()["detail"] == "cannot read the App's bot user: ReadTimeout"

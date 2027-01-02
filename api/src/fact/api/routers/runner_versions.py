@@ -17,6 +17,7 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools
 from fact.api.deps import get_session
+from fact.api.github_errors import reason_of
 from fact.api.temporal import TemporalConnection
 from fact.core.models import Project
 from fact.core.pools import pool_owner
@@ -70,6 +71,6 @@ async def versions_in_use(body: VersionsInUseIn, request: Request, session: Sess
     try:
         found = await versions_needing_worker(client_of, served)
     except CANNOT_TELL as exc:
-        detail = f"cannot ask Temporal: {exc or type(exc).__name__}"
+        detail = f"cannot ask Temporal: {reason_of(exc)}"
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, detail) from exc
     return VersionsInUseOut(in_use=[WorkerVersion(deployment=d, build_id=b) for d, b in asked if (d, b) in found])

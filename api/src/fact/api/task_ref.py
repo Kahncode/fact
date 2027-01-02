@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 import httpx
+from fact.api.github_errors import reason_of
 from fact.api.mirror.repos import link_repos
 from fact.api.project_home import HomeError, project_settings
 from fact.api.workflow_files import project_workflows
@@ -89,7 +90,7 @@ async def project_tasks(
             return
         yield ProjectTasks(config, source, workflows)
     except (GitHubError, httpx.HTTPError) as exc:
-        msg = f"cannot read the GitHub issues of project {ref.name}: {exc}"
+        msg = f"cannot read the GitHub issues of project {ref.name}: {reason_of(exc)}"
         raise TaskReadError(msg) from exc
 
 

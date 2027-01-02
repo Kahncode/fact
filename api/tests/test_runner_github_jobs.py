@@ -16,6 +16,7 @@ import pytest
 from fact.api.routers import runner_github_jobs
 from fact.core.github import Installation, InstallationToken
 from fact.core.github import app as github_app
+from fact.core.github.client import error_for
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import GitHubDispatch
 from fastapi import FastAPI
@@ -36,9 +37,17 @@ class FakeGitHub:
         self.dispatches: list[dict] = []
         self.runs: list[dict] = []
         self.cancelled: list[str] = []
+        self.failing: str | None = None  # the ending of the path of the call that fails
+        self.failure: int | None = None  # the status it answers; None: it times out
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if self.failing is not None and path.endswith(self.failing):
+            if self.failure is None:
+                msg = ""
+                raise httpx.ReadTimeout(msg, request=request)
+            response = httpx.Response(self.failure, request=request, json={"message": "Server says no"})
+            raise error_for(response)  # as the App's client does
         if path == f"{WORKFLOW}/dispatches":
             body = json.loads(request.content)
             self.dispatches.append(body)
@@ -58,6 +67,9 @@ class FakeApp:
 
     async def installation_token(self, full_name: str) -> InstallationToken:
         assert full_name == REPO
+        if self.github.failing == "token":
+            msg = ""
+            raise httpx.ReadTimeout(msg)
         return InstallationToken("ghs_fake", datetime(2099, 1, 1, tzinfo=UTC), Installation(7, "Kahncode"))
 
     def api_client(self, token: str) -> httpx.AsyncClient:
@@ -135,3 +147,45 @@ async def test_another_runs_job_another_workflow_or_repository_and_an_ended_runs
     assert another_workflow.status_code == HTTPStatus.UNPROCESSABLE_ENTITY  # only its project's runner workflow
     assert (unrecorded.status_code, after_end.status_code) == (HTTPStatus.CONFLICT,) * 2
     assert github.dispatches == github.cancelled == []
+
+
+@pytest.mark.parametrize(
+    ("failing", "failure", "status", "reason"),
+    [
+        ("/dispatches", None, HTTPStatus.INTERNAL_SERVER_ERROR, "ReadTimeout"),  # GitHub may have taken it
+        ("/dispatches", 502, HTTPStatus.INTERNAL_SERVER_ERROR, "Server says no"),
+        ("/dispatches", 422, HTTPStatus.BAD_GATEWAY, "Server says no"),  # refused: nothing was dispatched
+        ("token", None, HTTPStatus.BAD_GATEWAY, "ReadTimeout"),  # before the dispatch
+    ],
+)
+async def test_only_a_dispatch_of_unknown_outcome_is_a_500(  # noqa: PLR0913, PLR0917 - its fixtures and parameters
+    client: AsyncClient, github: FakeGitHub, failing: str, failure: int | None, status: HTTPStatus, reason: str
+) -> None:
+    run_id = await _run(client, "wf-a")
+    token = await _run_token(client, run_id, "wf-a")
+    github.failing, github.failure = failing, failure
+    body = {"repository": REPO, "workflow": "fact-runner.yaml", "ref": "main", "factory_sha": FACTORY, "home_sha": HOME}
+
+    answer = await client.post(_url(run_id, "dispatch"), json=body, headers=token)
+
+    assert answer.status_code == status, answer.text
+    assert reason in answer.json()["detail"]
+
+
+@pytest.mark.parametrize(("action", "failing"), [("find", "/runs"), ("cancel", "/cancel")])
+async def test_finding_or_cancelling_a_job_when_github_times_out_is_a_502_that_says_why(
+    client: AsyncClient, github: FakeGitHub, action: str, failing: str
+) -> None:
+    run_id = await _run(client, "wf-a")
+    token = await _run_token(client, run_id, "wf-a")
+    job = {"repository": REPO, "workflow": "fact-runner.yaml"}
+    dispatch = {**job, "ref": "main", "factory_sha": FACTORY, "home_sha": HOME}
+    await client.post(_url(run_id, "dispatch"), json=dispatch, headers=token)
+    await client.post(_url(run_id, "find"), json=job, headers=token)  # records the job that cancel takes
+    github.failing = failing
+    body = job if action == "find" else {"repository": REPO, "actions_run_id": ACTIONS_RUN}
+
+    answer = await client.post(_url(run_id, action), json=body, headers=token)
+
+    assert answer.status_code == HTTPStatus.BAD_GATEWAY, answer.text
+    assert answer.json()["detail"].endswith("job on GitHub: ReadTimeout")
