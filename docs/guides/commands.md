@@ -42,13 +42,15 @@ test server a time-skipping test fails saying so.
 | Check the size of `AGENTS.md` (32 KiB) | `uv run python scripts/agents_size.py` |
 | Check that nothing reads `docs/` | `uv run python scripts/docs_inert.py` |
 | Check that liveness is only `process_alive` | `uv run python scripts/process_liveness.py` |
-| Check Markdown line and file sizes (`--fix` breaks long lines) | `uv run fact-markdown` (`--changed-since <ref>`, `--exclude <glob>`) |
+| Check Markdown sizes: 120 characters a line (a table row 600), 36,000 a file (`--fix` breaks long lines) | `uv run python scripts/markdown_lengths.py` (`--changed-since <ref>`, `--fix`) |
 
 `scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default
 branch>...HEAD` plus uncommitted and untracked files. Lint follows the paths as CI's `paths` job does; the tests are a
 short list, and CI alone runs the full suite:
 
-- A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
+- A change with a `.md` file, one of only docs included, runs `markdown_lengths.py --fix` on the Markdown files the
+  branch changes, before the other checks.
+- A change of only docs runs nothing else, but `agents_size.py` for a changed `AGENTS.md`.
 - Python paths run ruff, the formatter, `ty check`, `lint-imports` (package boundaries and import loops),
   `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the
   docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs

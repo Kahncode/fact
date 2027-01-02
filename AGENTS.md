@@ -42,32 +42,32 @@ next to what it describes, in the package READMEs and `docs/`.
   read of a path under `docs/` from code, scripts, tests, configs, Dockerfiles and workflows (Python from its syntax
   tree; other files with comments removed; a whole-folder glob such as `docs/**` in a filter is not a read), and
   `no-restricted-imports` (`**/docs/**`) in the ESLint configs of `web/` and `site/` refuses an import of it.
-- **CI runs what a change touches** (`.github/workflows/ci.yaml`), every run within 10 minutes. On a pull request the
-  `paths` job filters: a change of only docs (`docs/**`, `AGENTS.md`, `CLAUDE.md`, `README*.md`) runs no job but `lint`
-  when it changes `AGENTS.md` (for its size check), one of a committed pencil mask (`web/public/brand/pencil/`,
-  `site/src/assets/pencil/`) runs `lint` too (for the mask check), one outside `web/` and `site/` runs the Python jobs,
-  `web`, `web-tests` and `web-e2e` run for `web/` (the design tokens `web/design/tokens.json` included, which also run
-  `site`), `api/`, `core/`, `sdk/`, `worker/`, `scripts/` and the lockfiles, the `images` job builds and starts the
-  `api` image (`scripts/image_smoke.py`), the Temporal image builds only when its Dockerfile or `deploy/temporal/`
-  changed. The Python jobs are `lint` (ruff, format, `ty check`, `lint-imports`, `file_lengths.py`, `agents_size.py`,
-  `process_liveness.py`, `docs_inert.py`, `release_downloads.py`, the pencil masks, `fact.sdk.check`, `agent_docs.py
-  --check`: once, on Linux) and the suite split in shards of whole test files, each test in exactly one (`pytest --shard
-  K/N`, `testing/shard.py`: files balanced by their time in `testing/durations.json`, which `pytest --store-durations`
-  rewrites from a full run when the shards drift apart; a file not in it counts by its tests), with 4 xdist workers on
-  the runners' 2 CPUs (the tests wait on subprocesses and the disk): `test`, 2 shards on Linux, `postgres`, the core and
-  API tests again on Postgres (3 shards of 2 workers), and `test-windows`, 4 shards on Windows (about 4 min each; a
-  shard past 5 min only warns, the 9 min limit of all three jobs is for a stuck one; a test stuck past 120 s gets every
-  thread's stack in the log, `faulthandler_timeout`), which runs on a PR touching `cli/`, `worker/`, `core/`,
-  `harness/`, `scripts/`, the test setup (`testing/`, `conftest.py`, `.github/actions/tools/`), `pyproject.toml`,
-  `uv.lock` or `ci.yaml`, so a Windows break fails the PR before it merges, and skips one touching only `web/`, `site/`,
-  `api/`, `sdk/` or docs. A push to `main` and a run by hand always run everything, `test-windows` included. The deploy
-  needs every job green but `test-windows`: a Windows-only failure turns `ci-ok` red without holding the hosted factory,
-  which runs on Linux (`scripts/railway_deploy.py` skips those shards by name). The one check a branch ruleset requires
-  is `ci-ok`, which always runs and passes when every job passed or was skipped. Docker layers and the Playwright
-  browser come from GitHub's cache. A new job needs its filter and a place in `ci-ok`'s `needs`; a shard count is its
-  matrix's `shard` list alone (`strategy.job-total` gives N). A red `main` (a failed deploy included) is fact's own
-  `default_branch_red` banner and row on Home, as for every registered repository (`docs/as-built/project-problems.md`,
-  Project problems), resolved once `main` is green again; nothing files an issue for it.
+- **CI runs what a change touches** (`.github/workflows/ci.yaml`), every run within 10 minutes. A push to `main` and a
+  run
+  by hand run every job but `markdown`. On a pull request the `paths` job filters:
+  - Only docs (`docs/**`, `AGENTS.md`, `CLAUDE.md`, `README*.md`): `markdown`, and `lint` when `AGENTS.md` changed (for
+    its size check).
+  - Any `.md` file: `markdown`, on pull requests alone, checks the files the change touches (Quality gates).
+  - A committed pencil mask (`web/public/brand/pencil/`, `site/src/assets/pencil/`): `lint`, for the mask check.
+  - Outside `web/` and `site/`: the Python jobs, `lint` (every check but the tests, once, on Linux) and the suite in
+    shards of whole test files, each test in exactly one: `test` on Linux, `postgres` (the core and API tests again) and
+    `test-windows`. How the shards split and their time limits: `docs/guides/testing.md`.
+  - `test-windows` runs only for `cli/`, `worker/`, `core/`, `harness/`, `scripts/`, the test setup (`testing/`,
+    `conftest.py`, `.github/actions/tools/`), `pyproject.toml`, `uv.lock` or `ci.yaml`, so a Windows break fails the PR
+    before it merges.
+  - `web/` (the design tokens `web/design/tokens.json` also run `site`), `api/`, `core/`, `sdk/`, `worker/`, `scripts/`
+    and the lockfiles: `web`, `web-tests` and `web-e2e`.
+  - `images` builds and starts the `api` image (`scripts/image_smoke.py`); the Temporal image builds only when its
+    Dockerfile or `deploy/temporal/` changed.
+- **What CI's result decides.** The one check a branch ruleset requires is `ci-ok`, which always runs and passes when
+  every job passed or was skipped.
+  - The deploy needs every job green but `test-windows`: a Windows-only failure turns `ci-ok` red without holding the
+    hosted factory, which runs on Linux (`scripts/railway_deploy.py` skips those shards by name).
+  - A new job needs its filter and a place in `ci-ok`'s `needs`; a shard count is its matrix's `shard` list alone
+    (`strategy.job-total` gives N).
+  - A red `main` (a failed deploy included) is fact's own `default_branch_red` banner and row on Home, as for every
+    registered repository (`docs/as-built/project-problems.md`, Project problems), resolved once `main` is green again;
+    nothing files an issue for it.
 - **Never use the word "kind" (absolute rule).** Not in code, a column, an API field, a config key, UI copy, a doc or a
   comment, and no bare `type` either: name each thing by what it is, qualified by its owner (`notification_type`,
   `output_type`, a step's `executor`; `docs/guides/naming.md` has the rule and every rename). Check
@@ -76,19 +76,24 @@ next to what it describes, in the package READMEs and `docs/`.
   names a step is what the stage manifest declares, never a stage id written in `web/`: a project's own step can do all
   a step of fact's can. What the manifest cannot say yet is added to `fact.sdk` first (`docs/spec/ui-runs.md`, Run
   graph).
-- **UI follows the design system (`docs/design/README.md`).** Use its tokens and components, never a raw colour, a
-  one-off heading, field, banner or popover recipe, an off-scale shadow, radius or spacing; a new component or variant
-  goes into `web/design/` in the same change (its look in `css/`, shown in `index.html`), a token into `tokens.json`
-  (then `uv run python scripts/design_system.py`, which writes `web/design/css/tokens.css` and the token block of
-  `web/src/styles/index.css`; never edit either by hand). Shared components live in `web/src/components/ui/` (Button
-  `default`/`secondary`/`tertiary`/`destructive`/`ghost`/`link`; a status is the typed `Status` of
-  `web/src/lib/status.ts`, never a `bg-status-*` class string); every page must work in the light and dark themes. **The
-  master mockup** (`web/design/mockups.html`, `docs/design/mockups.md`) draws every screen in every state, desktop and
-  phone: a UI design is drawn there before it is built, and a change to the UI updates it in the same PR, so it always
-  shows the whole app. **Never add an action (a button, a menu row) that neither the person nor the spec asked for**:
-  propose it instead. At most two buttons are in view at a page's top right or in any row of actions, the rest in `⋯`
-  (`docs/design/patterns.md`, Actions). An empty list or section is `Empty`, never a line of grey text, with
-  `size="page"` when it is all its page or tab shows (`docs/design/patterns.md`, Empty, has the checks).
+- **UI follows the design system (`docs/design/README.md`).**
+  - Use its tokens and components, never a raw colour, a one-off heading, field, banner or popover recipe, an off-scale
+    shadow, radius or spacing. Every page must work in the light and dark themes.
+  - A new component or variant goes into `web/design/` in the same change (its look in `css/`, shown in `index.html`), a
+    token into `tokens.json` (then `uv run python scripts/design_system.py`, which writes `web/design/css/tokens.css`
+    and
+    the token block of `web/src/styles/index.css`; never edit either by hand).
+  - Shared components live in `web/src/components/ui/` (Button
+    `default`/`secondary`/`tertiary`/`destructive`/`ghost`/`link`; a status is the typed `Status` of
+    `web/src/lib/status.ts`, never a `bg-status-*` class string).
+  - **The master mockup** (`web/design/mockups.html`, `docs/design/mockups.md`) draws every screen in every state,
+    desktop and phone: a UI design is drawn there before it is built, and a change to the UI updates it in the same PR,
+    so it always shows the whole app.
+  - **Never add an action (a button, a menu row) that neither the person nor the spec asked for**: propose it instead.
+    At most two buttons are in view at a page's top right or in any row of actions, the rest in `⋯`
+    (`docs/design/patterns.md`, Actions).
+  - An empty list or section is `Empty`, never a line of grey text, with `size="page"` when it is all its page or tab
+    shows (`docs/design/patterns.md`, Empty, has the checks).
 - No backwards compatibility before 1.0: databases are reset often, so don't fix up stored data, keep aliases or
   deprecated names, or add compatibility shims for old payloads, APIs or configs. Schema changes still get a new
   migration (past migrations stay untouched).
@@ -154,18 +159,22 @@ next to what it describes, in the package READMEs and `docs/`.
   the text through its `max_bytes`, never the block afterwards, which would drop its closing delimiter.
 - Never put logs, transcripts or diffs in Temporal payloads. Store them in the artifact store and pass references.
 - Secrets live only in `.env` (git-ignored). Never commit keys or tokens.
-- **Setup installs; work never does.** *Setup* is any step whose job is to prepare a machine: building an image,
-  `scripts/setup.py`, the install step at the start of a CI job, a person running `fact runner join` or `configure`.
-  Setup may download and install, and should. *Work* is everything after it: a run's steps, a test, a CI job's checks,
-  the API, a worker or a runner serving. Work uses what setup put there, and when a tool is missing it fails at once,
-  naming the command that installs it (the root `conftest.py` enforces it for tests). Where nobody watches (CI, images),
-  setup's downloads are pinned, cached and retried: release binaries through the one downloader,
-  `fact.core.release_download`, and the one install step, `scripts/install_tools.py` (CI's `.github/actions/tools`);
-  `scripts/release_downloads.py` (CI's `lint`) refuses a release download anywhere else. A person's own setup may run a
-  tool's official installer once they agree. Read `docs/guides/dependencies.md` before adding a tool, a package or a
-  download. One case still breaks the rule: `fact.core.betterleaks.binary` downloads into
-  `<data_dir>/tools/betterleaks/<version>/<platform>/`, until the follow-up that requires betterleaks installed ahead
-  (`docs/as-built/secrets.md`).
+- **Setup installs; work never does.** Read `docs/guides/dependencies.md` before adding a tool, a package or a download.
+  - *Setup* is any step whose job is to prepare a machine: building an image, `scripts/setup.py`, the install step at
+    the
+    start of a CI job, a person running `fact runner join` or `configure`. Setup may download and install, and should. A
+    person's own setup may run a tool's official installer once they agree.
+  - *Work* is everything after it: a run's steps, a test, a CI job's checks, the API, a worker or a runner serving. Work
+    uses what setup put there, and when a tool is missing it fails at once, naming the command that installs it (the
+    root
+    `conftest.py` enforces it for tests).
+  - Where nobody watches (CI, images), setup's downloads are pinned, cached and retried: release binaries through the
+    one
+    downloader, `fact.core.release_download`, and the one install step, `scripts/install_tools.py` (CI's
+    `.github/actions/tools`); `scripts/release_downloads.py` (CI's `lint`) refuses a release download anywhere else.
+  - One case still breaks the rule: `fact.core.betterleaks.binary` downloads into
+    `<data_dir>/tools/betterleaks/<version>/<platform>/`, until the follow-up that requires betterleaks installed ahead
+    (`docs/as-built/secrets.md`).
 - Each package owns its tests in its own `tests/`. Before you write, change, delete or review a test, read the general
   testing rules (`/kahnclaude:testing`, or `.fact/prompts/shared/testing.md`, the same text) and fact's own
   (`docs/guides/testing.md`): only tests that earn their place, deterministic and fast, each passing alone and in any
@@ -222,6 +231,11 @@ next to what it describes, in the package READMEs and `docs/`.
   holds the rules and the pointers every agent needs; detail goes to the package README or doc that owns the area (the
   index below). `uv run python scripts/agents_size.py` checks it (CI's `lint` job, on a change of `AGENTS.md` alone too,
   pre-commit and `scripts/check.py lint`).
+- A Markdown file has lines of at most 120 characters (a table row 600) and at most 36,000 characters in all
+  (`docs/spec/standard-workflow.md`, Markdown limits). `uv run python scripts/markdown_lengths.py` checks every file but
+  the generated docs for agents, and `--fix` breaks the long lines; a file over its size is cut, then split at a topic
+  boundary, its index and links updated. CI's `markdown` job and pre-commit check the files a change touches, and
+  `scripts/check.py lint` fixes them.
 - No function over 50 lines; extract helpers.
 - `ruff check`, `ruff format`, `ty check`, `lint-imports` (with both config files, below) and `pytest` must pass before
   committing. A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`, never `# type: ignore`.
@@ -303,6 +317,7 @@ repository layout are in `docs/guides/development.md` and `docs/guides/commands.
 | Run test files, one test (`-n0`: in-process, for a debugger or `-s`) | `uv run pytest path/to/test_a.py path/to/test_b.py`, `uv run pytest path/to/test_file.py::test_name` |
 | Lint, format, types, package boundaries and import loops | `uv run ruff check . --fix`, `uv run ruff format .`, `uv run ty check`, `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` |
 | File length, `AGENTS.md` size, `docs/` inert | `uv run python scripts/file_lengths.py`, `scripts/agents_size.py`, `scripts/docs_inert.py` |
+| Markdown line and file sizes (`--fix` breaks long lines) | `uv run python scripts/markdown_lengths.py` |
 | Run Temporal, the API, the workers and the UI dev server | `uv run fact dev` |
 | Pin the factory version, run the pinned factory | `uv run fact use <ref>`, `uv run fact dev --pinned` |
 | The web UI (in `web/`): install, dev server, lint, type-check, test, build | `pnpm install --frozen-lockfile`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` |

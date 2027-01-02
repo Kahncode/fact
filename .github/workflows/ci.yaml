@@ -19,9 +19,9 @@ concurrency:
 jobs:
   paths:
     # What a PR touches, so each job below runs only for what it checks. A push to `main` and a run by hand always run
-    # every job: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
-    # inert files for agents) runs none, and `ci-ok` passes at once, but for `lint` when it changes AGENTS.md, whose
-    # size `lint` checks (scripts/agents_size.py). `lint` also runs for a committed pencil mask, which it checks against
+    # every job but `markdown`: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
+    # inert files for agents) runs only `markdown`, and `lint` when it changes AGENTS.md, whose size `lint` checks
+    # (scripts/agents_size.py). `markdown` runs on no push to `main` and no run by hand (below). `lint` also runs for a committed pencil mask, which it checks against
     # its source (scripts/pencil_masks.py).
     runs-on: ubuntu-latest
     permissions:
@@ -35,6 +35,7 @@ jobs:
       temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
       windows: ${{ github.event_name != 'pull_request' || steps.touched.outputs.windows == 'true' }}
       images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.images == 'true' }}
+      markdown: ${{ github.event_name == 'pull_request' && steps.touched.outputs.markdown == 'true' }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -68,6 +69,11 @@ jobs:
           filters: |
             agents:
               - "AGENTS.md"
+            markdown:
+              - "**/*.md"
+              - "scripts/markdown_lengths.py"
+              - "sdk/src/fact/sdk/markdown_*.py"
+              - ".github/workflows/ci.yaml"
             masks:
               - "web/public/brand/pencil/**"
               - "site/src/assets/pencil/**"
@@ -171,6 +177,25 @@ jobs:
       - run: uv run python -m fact.sdk.check builtin/.fact
       # the docs for agents match the SDK, the API and the rules, and each example passes fact-check (core/README.md)
       - run: uv run python scripts/agent_docs.py --check
+
+  markdown:
+    needs: paths
+    if: needs.paths.outputs.markdown == 'true'
+    # The Markdown this pull request changes is within its limits (AGENTS.md, Quality gates), on one of only docs too. Only
+    # its own files: a page left over a limit by a planning push, or by a pull request whose CI passed earlier, must not
+    # fail every later one. Never on `main`, where such a page must not hold a deploy.
+    runs-on: ubuntu-latest
+    steps:
+      # the merge commit and its parents: `HEAD^1` is the base side
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          save-cache: false  # it only reads the cache `main` writes
+      - run: uv sync --locked
+      - run: uv run python scripts/markdown_lengths.py --changed-since HEAD^1
 
   test:
     needs: paths
@@ -534,7 +559,7 @@ jobs:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
     # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
     if: always()
-    needs: [paths, secrets, lint, test, test-windows, postgres, web, web-tests, web-e2e, site, images, temporal-image]
+    needs: [paths, secrets, lint, markdown, test, test-windows, postgres, web, web-tests, web-e2e, site, images, temporal-image]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

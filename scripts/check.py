@@ -3,7 +3,7 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
 
     uv run python scripts/check.py [lint|test] [--paths PATH ...]
 
-No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the checks that only report; the run's lint
+No mode runs both. `lint` fixes what it can (Markdown lines, ruff, ESLint, Prettier) before the checks that only report; the run's lint
 step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
 plus uncommitted and untracked files (`--paths` gives them instead).
 
@@ -12,8 +12,8 @@ them when what they read their rules from changed, `WEB_LINT_CONFIG`): ESLint's 
 a run's lint. CI lints it whole, so an error the change causes in a file it left alone shows there. `test` is a short rule on purpose: the test files the change adds
 or edits, and `WHOLE_CODEBASE_TESTS`, the ones a change anywhere can break. It does not guess which other tests a change
 could break: the session that wrote it ran those, and CI runs the full suite on every PR (`.github/workflows/ci.yaml`).
-In `web/`, Vitest finds the tests that import a changed file. A change that is only docs runs nothing (but the size
-check of a changed root `AGENTS.md`).
+In `web/`, Vitest finds the tests that import a changed file. A change that is only docs runs the Markdown limits, which
+`lint` fixes in the files the branch changes, and the size check of a changed root `AGENTS.md`.
 
 Each command is printed as `$ ...` before it runs, as the setup step logs its commands (`scripts/setup.py`). A failure
 does not stop the others, so one run shows every failure; the exit code is 1 when any failed.
@@ -72,7 +72,7 @@ FACT_DIRS = (".fact/", "builtin/.fact/", "sdk/")
 # What the docs for agents are written from (scripts/agent_docs.py), and the pages themselves (in core/).
 AGENT_DOCS = ("builtin/.fact/prompts/shared/", "sdk/", "core/", "api/", "scripts/agent_docs", "pyproject.toml")
 # Stands for a change git could not tell: one path of each sort that runs every check.
-EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
+EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml", "README.md")
 
 
 @dataclass(frozen=True)
@@ -128,8 +128,17 @@ def web_lint_commands(paths: list[str], exists: Callable[[str], bool]) -> list[C
     return [*commands, pnpm("typecheck")]
 
 
-def lint_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
-    commands: list[Command] = []
+def markdown_commands(paths: list[str], exists: Callable[[str], bool], since: str | None) -> list[Command]:
+    """Return the fix of the Markdown changed since the ref `since`, or of every file when there is none."""
+    if not any(path.endswith(".md") and exists(path) for path in paths):
+        return []
+    changed = ("--changed-since", since) if since else ()
+    return [uv("python", "scripts/markdown_lengths.py", "--fix", *changed)]
+
+
+def lint_commands(paths: list[str], exists: Callable[[str], bool], since: str | None = None) -> list[Command]:
+    # first: AGENTS.md's size and the docs for agents are checked on the fixed files
+    commands = markdown_commands(paths, exists, since)
     lengths: list[Command] = []
     if not all(is_docs(path) for path in paths):
         # no code file over 300 lines (AGENTS.md, Quality gates), whatever the change touches; last, on the fixed files
@@ -175,17 +184,21 @@ def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Comma
 
 
 def plan(
-    paths: Iterable[str], modes: Iterable[str] = MODES, exists: Callable[[str], bool] = lambda _: True
+    paths: Iterable[str],
+    modes: Iterable[str] = MODES,
+    exists: Callable[[str], bool] = lambda _: True,
+    since: str | None = None,
 ) -> list[Command]:
     """
     Return the commands a change to `paths` (repository-relative, POSIX) needs, in order; it runs nothing.
 
-    `exists` tells whether a path is still there: a deleted file is not linted or run.
+    `exists` tells whether a path is still there: a deleted file is not linted or run. `since` is the ref the
+    change starts from, for a check that reads the changed files from git itself.
     """
     changed = sorted({path.replace("\\", "/") for path in paths})
     commands: list[Command] = []
     for mode in modes:
-        commands += lint_commands(changed, exists) if mode == "lint" else test_commands(changed, exists)
+        commands += lint_commands(changed, exists, since) if mode == "lint" else test_commands(changed, exists)
     return commands
 
 
@@ -275,7 +288,9 @@ def main(argv: list[str] | None = None) -> int:
         print("could not read the change from git (no origin default branch?): running every check", flush=True)
         commands = plan(EVERYTHING, modes)
     else:
-        commands = plan(paths, modes, exists=lambda path: (ROOT / path).is_file())
+        branch = default_branch()
+        since = f"origin/{branch}" if branch else None
+        commands = plan(paths, modes, exists=lambda path: (ROOT / path).is_file(), since=since)
         if not commands:
             print(f"no {' or '.join(modes)} check to run: {why_nothing(paths)}", flush=True)
     return run_all(commands)

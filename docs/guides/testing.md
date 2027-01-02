@@ -193,10 +193,12 @@ How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtur
   order, so every shard computes the same one whatever the seed.
 - The split is a small plugin of fact's own rather than `pytest-split`: it adds no dependency, keeps files whole, and is
   the same whatever the random order.
-- The shards run 4 xdist workers on 2 CPUs, as the tests mostly wait on subprocesses and the disk.
+- `test` has 2 shards, `test-windows` 4, `postgres` 3. They run 4 xdist workers on 2 CPUs (`postgres` 2), as the tests
+  mostly wait on subprocesses and the disk.
 - A shard that takes more than 5 minutes ends with a warning on the run's page (`testing/shard.py`) and never fails for
   it: the runners' speed varies enough to fail a shard whose tests all pass, which would turn `main` red and hold the
-  deploy. The jobs' 9-minute limit is only for a stuck job. Answer the warning by speeding up the slowest tests
+  deploy. The jobs' 9-minute limit is only for a stuck job, and a test stuck past 120 s gets
+  every thread's stack in the log (`faulthandler_timeout`). Answer the warning by speeding up the slowest tests
   `--durations` lists, or by adding a shard.
 - Each test job (`test`, `test-windows`, `postgres`) installs the pinned tools its tests use in one step before them,
   the local action `.github/actions/tools`: it restores `~/.fact/tools/` from GitHub's cache, keyed on the platform, the

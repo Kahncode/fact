@@ -6,7 +6,8 @@ theirs. Below, `<factory>` is the factory's address: the scheme and host of this
 
 ## The token
 
-In a chat of fact, your instructions name a curl config file that holds your token: use that file, and leave out the rest
+In a chat of fact, your instructions name a curl config file that holds your token: use that file, and leave out the
+rest
 of this section.
 
 The token is read from the environment variable `FACT_API_TOKEN`. Check that it is set without printing it. When it is
@@ -65,7 +66,8 @@ A call that must ask does nothing and answers 428:
 {"detail": {"needs_person": "<request_id>", "wait": "/api/v1/runs/<run_id>/chat/requests/<request_id>/answer", "say": "..."}}
 ```
 
-1. `GET <factory><wait>` waits for the answer, up to 50 seconds a call. Call it again while `state` is `open` and `waits` is true.
+1. `GET <factory><wait>` waits for the answer, up to 50 seconds a call. Call it again while `state` is `open` and
+   `waits` is true.
 2. `allowed`: make the very same call again. It goes through once, and any change to it asks again.
 3. `denied`: go on without it.
 4. `open` with `waits` false, after 10 minutes: end your turn. The request stays, and its answer starts your next one.
@@ -75,7 +77,8 @@ itself, or answer the gate it is about. The factory's own controls are never a c
 
 ## Answering a gate
 
-`GET <factory>/api/v1/runs/<run_id>/status` gives the open gate: `gate`, with its `gate_id`, or null for none. Answer it with a Read and write token, only with what
+`GET <factory>/api/v1/runs/<run_id>/status` gives the open gate: `gate`, with its `gate_id`, or null for none. Answer it
+with a Read and write token, only with what
 the person decided, as the answer is recorded as theirs:
 
 ```sh

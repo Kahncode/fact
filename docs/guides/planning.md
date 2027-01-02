@@ -75,7 +75,14 @@ other's work.
 2. Write the session's spec changes there and nowhere else. A change to the [master mockup](../design/mockups.md) runs
    its check first, in `web/`: `pnpm install --frozen-lockfile`, then `pnpm exec vitest run src/mockups.test.ts`, as a
    push to `main` runs CI's `web` job.
-3. Commit, then publish. Rebase, never merge: these are docs.
+3. Check the Markdown before pushing, as a planning push skips CI. A line holds at most 120 characters (a table row
+   600), a file at most 36,000; `--fix` breaks the long lines, and a file over its size is yours to cut or split:
+
+   ```
+   uv run python scripts/markdown_lengths.py --changed-since origin/main --fix
+   ```
+
+4. Commit, then publish. Rebase, never merge: these are docs.
 
    ```
    git fetch origin
@@ -84,8 +91,8 @@ other's work.
    ```
 
    If the push is rejected, fetch, rebase and push again. Never force-push. CI skips docs-only pushes to `main`.
-4. Create the tasks only after the push, so no run starts without the spec it relies on.
-5. Once the changes are on `main` (and the tasks, if any, exist), remove the worktree yourself with `git worktree remove
+5. Create the tasks only after the push, so no run starts without the spec it relies on.
+6. Once the changes are on `main` (and the tasks, if any, exist), remove the worktree yourself with `git worktree remove
    .claude/worktrees/plan-<topic>` and delete its temporary files.
 
 Never ask for permission to discard a planning worktree: it is disposable. Keep one only when it has commits not on
