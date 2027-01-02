@@ -9,7 +9,8 @@ import pytest
 from fact.core.gates import ProposedAnswer
 from fact.core.plan_closes import TaskClose
 from fact.core.plan_subjects import TaskAnswer
-from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal, ProposedTask
+from fact.core.proposal import Proposal, ProposedTask
+from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
 from fact.core.settings import Settings
 from fact.core.started_tasks import STARTED_TASK_ERROR
 from fact.worker.activities import task_status

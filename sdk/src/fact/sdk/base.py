@@ -36,7 +36,8 @@ with workflow.unsafe.imports_passed_through():
         WorkflowStatus,
     )
     from fact.core.harness_spec import Harness
-    from fact.core.proposal import ApplyResult, Proposal
+    from fact.core.proposal import Proposal
+    from fact.core.proposal_writes import ApplyResult
     from fact.core.slot_grants import GrantedPool
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context

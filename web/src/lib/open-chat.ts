@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import type { ResultsChat } from "@/api/results-chat-queries";
 import type { ChatWord } from "@/lib/chat-state";
 import type { FileChange } from "@/lib/plan-changes";
-import { isAnswered, isDiscarded } from "@/lib/planning-draft";
+import { isAnswered, isDiscarded, isEnded } from "@/lib/planning-draft";
 import { hasPlan, taskCount, type Applied, type Proposal } from "@/lib/proposal";
 import { endedInRuns } from "@/lib/results-chat";
 
@@ -87,6 +87,12 @@ export function answersAlone(chat: Omit<ChatHolds, "answer" | "asks">): boolean 
   return !holdsPlan(chat) && chat.fact.length === 0;
 }
 
+/** Whether it holds nothing to write or send, so that End chat may end it (`fact.api.chat_ends`). */
+export function holdsNothing(chat: ChatHolds): boolean {
+  const { proposal, answer } = chat;
+  return answersAlone(chat) && !answer && !proposal?.fact_pr && !proposal?.ending;
+}
+
 export type PanelTab = "spec" | "tasks" | "fact";
 
 export interface ChatPanelShape {
@@ -137,6 +143,7 @@ export function endedWord(
   if (run?.status !== "finished") return undefined;
   if (isDiscarded(run)) return { status: "queued", word: "Discarded" };
   if (isAnswered(run)) return { status: "passed", word: "Answered" };
+  if (isEnded(run)) return { status: "passed", word: "Ended" };
   const { results } = about.subject === "results" ? about : {};
   if (results && endedInRuns(results)) return { status: "passed", word: "Answered" };
   if (pr?.state === "open") return undefined;

@@ -12,7 +12,7 @@ last run did. Discard marks that last run alone, so a draft that a later, discar
 from fact.api.counted_runs import open_or_started
 from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import MirroredTask, Run, RunOutputRow
-from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, PROPOSAL_KEY, SETTLED_PROPOSALS
+from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, ENDED, PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
@@ -87,7 +87,7 @@ def _kept_chat(run: type[Run]) -> ColumnElement[bool]:
         .limit(1)
         .scalar_subquery()
     )
-    settled = or_(run.outcome == RunOutcome.SUCCEEDED, _proposal_is(run, ANSWERED))
+    settled = or_(run.outcome == RunOutcome.SUCCEEDED, _proposal_is(run, ANSWERED, ENDED))
     return and_(
         run.trigger == RunTrigger.PLAN,
         open_or_started(run),

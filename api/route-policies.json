@@ -699,6 +699,13 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/draft/end",
+    "class": "user",
+    "policy": "project(write, by_task(key))",
+    "chat": "consequences"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/drop",
     "class": "user",
     "policy": "project(write, by_task(key))",

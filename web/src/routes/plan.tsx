@@ -13,7 +13,7 @@ import { TaskCrumbs } from "@/components/plan/plan-header";
 import { restOfRun, useTaskChat } from "@/components/plan/use-task-chat";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
-import { holdsDraft, isDiscarded, lastRun } from "@/lib/planning-draft";
+import { holdsDraft, isDiscarded, isEnded, lastRun } from "@/lib/planning-draft";
 import { startedTask } from "@/lib/started-task";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ function planningRun(task: Task) {
 
 /** Where the task's chat stands once `run` ended. */
 function restOf(task: Task, run: Schemas["RunDetail"]): Rest {
-  if (run.outcome === "succeeded") return restOfRun(run);
+  if (run.outcome === "succeeded" || isEnded(run)) return restOfRun(run);
   const last = lastRun(task.runs);
   // the run read by itself says it ended before the task's copy does: its questions are asked at once
   return holdsDraft(last?.id === run.id ? run : last) ? "draft" : "afresh";
@@ -53,7 +53,7 @@ function TaskChat({
 }) {
   // shown at once: the task, which names its runs, is slower to read again
   const [startedId, setStartedId] = useState<string>();
-  const { restart, discard } = useTaskChat(project, task.key, (runId) => {
+  const { restart, discard, end } = useTaskChat(project, task.key, (runId) => {
     // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
     flushSync(() => {
       setStartedId(runId);
@@ -97,6 +97,7 @@ function TaskChat({
         // a held task's chat may end in its answer alone
         ends: task.state === "needs_human" ? "answer" : "plan",
         discard,
+        end,
         rest: (run) => restOf(task, run),
         restart: {
           ...restart,

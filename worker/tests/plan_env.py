@@ -21,7 +21,7 @@ from fact.core.plan_inputs import (
     OpenPlanPRInput,
     OpenPlanPRResult,
 )
-from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
 from fact.core.started_tasks import StartedTasks, StartedTasksInput
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import PRRef, RunInput, RunResult, StepResult

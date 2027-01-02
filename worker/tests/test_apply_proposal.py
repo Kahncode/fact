@@ -7,7 +7,8 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.github import github_client
-from fact.core.proposal import ApplyProposalInput, Proposal, ProposedTask, TaskEdit
+from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.proposal_writes import ApplyProposalInput
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.started_tasks import STARTED_TASK_ERROR

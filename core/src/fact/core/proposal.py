@@ -29,12 +29,12 @@ the routes the task's card uses; with a plan, it goes with `goes_on` (or carries
 `goes_on`, and the commit gives it.
 
 `fact_pr` (`FactPR`) words the PR of the chat's `.fact/` change, which the commit opens last, for a person to merge.
-`ending` is a results chat's: the ending it proposes (`fact.core.results_endings`). What a chat does not propose is
+`ending` is a results chat's: the ending it proposes (`fact.core.results_endings`). `end_chat` offers to end a chat that
+has nothing to write or send (`docs/spec/planning-sessions.md`, End chat): no plan, and never committed. What a chat does not propose is
 absent (None), never empty text.
 """
 
 import graphlib
-from datetime import datetime
 from typing import Annotated
 
 from fact.core.fact_pr import FactPR
@@ -43,7 +43,7 @@ from fact.core.plan_closes import TaskClose, closes_problem
 from fact.core.plan_subjects import SubjectFate, TaskAnswer
 from fact.core.results_endings import ProposedEnding
 from fact.core.tasks.base import parse_key
-from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
+from fact.core.types import HUMAN_TYPE, Priority
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -178,12 +178,24 @@ class Proposal(BaseModel):
     ending: ProposedEnding | None = Field(
         default=None, description="A chat on results only: the ending you propose. Left out otherwise."
     )
+    end_chat: bool = Field(
+        default=False,
+        description=(
+            "True, alone, once you answered and nothing is left to do: offers the person End chat, whose click ends a "
+            "chat that has nothing to write or send. Never with any other field. Left out otherwise."
+        ),
+    )
 
     @field_validator("decisions", "close", mode="before")
     @classmethod
     def _left_out(cls, value: object) -> object:
         # an agent's answer that leaves one out reads as null (`Agent.parse`), as a report's always does
         return [] if value is None else value
+
+    @field_validator("end_chat", mode="before")
+    @classmethod
+    def _not_offered(cls, value: object) -> object:
+        return value is not None and value  # as above
 
     @model_validator(mode="after")
     def _references(self) -> Proposal:
@@ -241,60 +253,3 @@ def _check_reference(name: str, refs: list[str]) -> None:
     except ValueError:
         msg = f"{name!r} is neither a task of the proposal nor a task key"
         raise ValueError(msg) from None
-
-
-class ApplyProposalInput(BaseModel):
-    """
-    Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
-
-    `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
-    one, and must not stay one; `human`: it is a person's, which no run follows; `gate`: the session is a gate's
-    chat, and the task its gated run's): replaced, it closes as not planned with a comment linking the tasks created; waits, it
-    is blocked by them; replaced, waits and goes_on then end it through the API (`fact.api.routers.plan_endings`).
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    run_id: str
-    project: str  # the project whose `.fact/project.yaml` names the task source
-    proposal: Proposal
-    task_key: str | None = None
-    author: str = ""  # who committed it, named in the comment on each task it closes
-    session_url: str = ""  # the session's run page, linked there; empty without `ui.url`
-    idea: bool = False  # `task_key` is an idea (`fact:idea`)
-    human: bool = False  # `task_key` is a human task (`type:human`)
-    gate: bool = False  # the session is a gate's chat, `task_key` the task whose run waits at the gate
-    # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
-    # by the started-task check (`fact.core.started_tasks`)
-    writing_since: datetime | None = None
-
-
-class ApplyResult(BaseModel):
-    """
-    What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
-
-    `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
-    a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
-    fields (`ready`, `idea`, `human`, `priority`) or the factory itself set.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    created: dict[str, str] = Field(default_factory=dict)
-    edited: list[str] = Field(default_factory=list)
-    dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
-    replaced: str | None = None  # the session's task, closed as not planned in favour of the tasks created
-    closed: list[str] = Field(default_factory=list)  # the proposal's `close`, one already closed too
-    opened: list[str] | None = None  # the PR of the chat's `.fact/` change its commit opened, None without one
-
-    def dropped_text(self) -> str | None:
-        """Say which labels were not written and why, for a person and the agent; None when none was dropped."""
-        if not self.dropped_labels:
-            return None
-        tasks = "; ".join(f"{key}: {', '.join(labels)}" for key, labels in self.dropped_labels.items())
-        return (
-            f"Labels not written, since fact does not define them or sets them itself: {tasks}. "
-            f"A task's type is one of {', '.join(f'type:{t}' for t in (*WORK_TYPES, EPIC_TYPE))}, its complexity one "
-            f"of {', '.join(f'complexity:{c}' for c in COMPLEXITIES)}; a task for a person sets `human`, never "
-            f"`type:{HUMAN_TYPE}`."
-        )

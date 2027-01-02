@@ -9,7 +9,7 @@ from fact.core.activity_contract import (
     RECORD_STEP_OUTCOME,
 )
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
-from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE, load_workflow_module

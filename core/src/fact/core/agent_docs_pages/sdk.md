@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.42.5: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.42.6: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -311,7 +311,7 @@ A PR's title and body, as the `describe` slot wrote them; the framework adds its
 ## `Proposal`
 
 ```python
-class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None) -> None
+class Proposal(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\S[^\\r\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None, end_chat: <class 'bool'> = False) -> None
 ```
 
 The tasks to create, edit and close; every ref it names is one of its tasks, with no cycle.

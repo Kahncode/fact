@@ -23,8 +23,11 @@ ChatState = Literal[
 ReadyState = Literal["your_turn", "ready_to_commit", "ready_for_pr"]
 ChatWorkflow = Literal["plan", "edit", "gate", "improve"]
 # how a chat ended: its plan was committed and created tasks, only edited some, or only changed the spec; its task or
-# gate was answered; its PR merged or closed; it started the runs it proposed; or its task closed or went on without it
-ChatOutcome = Literal["planned", "updated", "committed", "answered", "pr_merged", "pr_closed", "runs_started", "closed"]
+# gate was answered; its PR merged or closed; a person ended it, with nothing to write (`ended`); it started the runs it
+# proposed; or its task closed or went on without it
+ChatOutcome = Literal[
+    "planned", "updated", "committed", "answered", "pr_merged", "pr_closed", "ended", "runs_started", "closed"
+]
 
 
 class ChatOut(BaseModel):

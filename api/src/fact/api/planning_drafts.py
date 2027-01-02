@@ -1,7 +1,7 @@
 """
 End a planning draft: cancel its run, delete its work branch and settle its `proposal` output.
 
-Discard (`fact.api.routers.planning_drafts`) and an answer on the task (`fact.api.chat_answers`) end one with
+Discard and End chat (`fact.api.routers.planning_drafts`) and an answer on the task (`fact.api.chat_answers`) end one with
 `end_draft`; a gate's chat (`fact.api.gate_chat_ends`) takes the steps it needs.
 """
 
@@ -34,14 +34,14 @@ STOP_WAIT = 120.0  # seconds a Discard waits for the cancelled run to end (its c
 CLEANUP_FAILED = "cannot clean up the work branch on GitHub"
 
 
-class DraftDiscarded(BaseModel):
-    run_id: str  # the planning run whose draft was discarded
+class DraftEnded(BaseModel):
+    run_id: str  # the planning run whose draft was ended
     cancelled: bool  # it was open, and was cancelled
     deleted_branches: list[str]  # the repositories the work branch was deleted from
 
 
 async def mark_proposal(session: AsyncSession, run_id: str, state: str) -> None:
-    """Set the run's `proposal` output's state (`discarded`, `answered`), creating an empty one when it stored none."""
+    """Set the run's `proposal` output's state (one of `SETTLED_PROPOSALS`), creating an empty one when it stored none."""
     query = select(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
     row = await session.scalar(query)
     if row is None:
@@ -90,11 +90,11 @@ async def cancel_run(state: State, session: AsyncSession, run: Run, reason: str)
         log.debug("draft_run_ended", run_id=run.id, error=str(exc))
 
 
-async def end_draft(request: Request, session: AsyncSession, run: Run, repos: list[str], state: str) -> DraftDiscarded:
+async def end_draft(request: Request, session: AsyncSession, run: Run, repos: list[str], state: str) -> DraftEnded:
     """
     End the planning `run`'s draft, not committed: cancel the run (reason `state`), delete its work branch, mark it.
 
-    `state` is the `proposal` output's (`discarded` by Discard, `answered` by an answer on the task,
+    `state` is the `proposal` output's (`discarded` by Discard, `ended` by End chat, `answered` by an answer on the task,
     `fact.api.chat_answers`). 409 while the work branch has an open PR, before anything changes.
     """
     key = run.task_key
@@ -109,4 +109,4 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     changed(session, ChangeType.RUN, [run.id], run.project_id)  # its chat is settled: the open lists and counts drop it
     await draft_resolved(session, key)
     log.info("draft_ended", task_key=key, run_id=run.id, state=state, cancelled=cancelled, deleted=deleted)
-    return DraftDiscarded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)
+    return DraftEnded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)

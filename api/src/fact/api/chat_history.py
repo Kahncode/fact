@@ -21,7 +21,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunTrigger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.results_endings import ENDING_KEY
-from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, PROPOSAL_KEY, TASKS_KEY
+from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, ENDED, PROPOSAL_KEY, TASKS_KEY
 from fastapi import HTTPException, status
 from sqlalchemy import Row, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -149,8 +149,9 @@ def _outcome(row: HistoryRow, outputs: list[EndOutput]) -> tuple[ChatOutcome, in
     mine = {output.key: output for output in outputs if output.run_id == row.id}
     if row.outcome == RunOutcome.SUCCEEDED:
         return _committed(mine)
-    if PROPOSAL_KEY in mine and mine[PROPOSAL_KEY].state == ANSWERED:
-        return "answered", None
+    state = mine[PROPOSAL_KEY].state if PROPOSAL_KEY in mine else None
+    if state in {ANSWERED, ENDED}:
+        return ("answered" if state == ANSWERED else "ended"), None
     return "closed", None
 
 

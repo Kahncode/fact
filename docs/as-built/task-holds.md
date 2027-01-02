@@ -15,7 +15,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
 | `parent` | an ancestor is not marked ready | the ancestor is |
 | `dependency` | a dependency is not done, or a [hidden link](task-mirror.md#hidden-links) stands for one | it is, or the link is gone or readable |
-| `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered or discarded, or a person starts the task |
+| `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered, ended or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
 | `harness` | no runner pool of its project [has the harnesses its run needs](scheduler.md#which-harnesses-a-run-needs); the reason names the missing one | a pool has it, on every connected machine |
@@ -77,7 +77,7 @@ The task's state stays `Needs you`, never `Planning`, while that run goes (`web/
 
 ## A chat open on a ready task
 
-A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest counted run is a planning run that did not succeed, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` is not settled (`discarded`, or `answered` by an answer on the task): its planning run is open, or it holds a draft, paused or not. A committed, answered or discarded chat, a planning run with no message yet, or any later run holds nothing.
+A ready task whose chat has a message and is not settled waits: hold `chat_open` (`fact.api.open_chats`). Its newest counted run is a planning run that did not succeed, a message of the conversation was said in it (`task_messages.run_id`), and its `proposal` is not settled (`discarded`, `ended` by End chat, or `answered` by an answer on the task): its planning run is open, or it holds a draft, paused or not. A committed, answered, ended or discarded chat, a planning run with no message yet, or any later run holds nothing.
 
 The scheduler applies it after the run history (`fact.api.candidates`), when nothing else holds the task itself, and `scheduler_refusal` refuses a scheduled start with it. Run now is never refused by it. The task's detail line reads "a chat is open on it" and links the chat; the Queue groups it under Chat open.
 

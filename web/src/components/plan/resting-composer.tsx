@@ -12,7 +12,7 @@ import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion } from "@/lib/chat-questions";
 
 // The composer of a chat whose run ended (docs/spec/ui-chats.md, Once the run ended): Send resumes a draft (Discard
-// draft beside it), starts a session on the branch of a PR in review, or, once committed, a new chat from this one (New
+// draft and End chat behind `⋯`), starts a session on the branch of a PR in review, or, once committed or ended, a new chat from this one (New
 // chat beside it). Discarded, the field holds the default message. Nothing starts without a message.
 
 const PLACEHOLDERS: Record<Rest, string> = {
@@ -31,6 +31,7 @@ export function RestingComposer({
   buttons,
   refusal,
   discards,
+  end,
 }: {
   source: ChatSource;
   rest: Rest;
@@ -40,12 +41,14 @@ export function RestingComposer({
   requests: Schemas["ChatRequests"] | undefined;
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
-  /** What sends the answer a draft proposes. */
+  /** What sends the answer a draft proposes, or ends it when its agent offers to. */
   buttons: (() => ReactNode) | undefined;
   /** Why the API refused it. */
   refusal: Error | null;
   /** The draft holds something Discard deletes. */
   discards: boolean;
+  /** End chat, when the draft has nothing to write or send. */
+  end: ReactNode;
 }) {
   const { project, restart } = source;
   const choices = useQuery({
@@ -92,6 +95,7 @@ export function RestingComposer({
       discard={
         draft && discards && <DiscardButton discard={source.discard} label="Discard draft" />
       }
+      end={draft && end}
       model={source.offers ? { choices: choices.data, picked, onPick: setPicked } : undefined}
       beside={
         rest === "committed" && (

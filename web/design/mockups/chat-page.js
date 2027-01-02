@@ -3,7 +3,7 @@
 // panel beside it; and the narrow layout's open chat, filling the phone.
 (() => {
   // each chat's row opens its state of the `chat` screen
-  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review", "c-13": "Comparison's chat: changing .fact/", "e-8": "Plan committed", "e-7": "Plan committed", "e-5": "AI edit: Merged", "e-3": "Plan committed" };
+  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review", "c-13": "Comparison's chat: changing .fact/", "e-9": "Ended", "e-8": "Plan committed", "e-7": "Plan committed", "e-5": "AI edit: Merged", "e-3": "Plan committed" };
   const ORDER = ["c-13", "c-8", "c-12", "c-11", "c-10", "c-9", "c-7"]; // latest message first
   const STATE_COLOR = { running: "var(--status-running)", passed: "var(--status-passed)", queued: "var(--ink-muted)", paused: "var(--ink-muted)" };
   const TAG = { plan: "plan", "AI edit": "AI edit", gate: "gate", results: "improve" };
