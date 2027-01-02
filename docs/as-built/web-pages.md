@@ -122,8 +122,7 @@ a planning chat with that message, or opens the one already open on the same mes
 button stays once the item is read.
 
 Plan and Chat, on every card, start the chat with the click ([Starting a chat](web-chats.md#starting-a-chat)), or give
-its prompt
-([In fact or with your agent](web-chats.md#in-fact-or-with-your-agent)).
+its prompt ([In fact or with your agent](web-chats.md#in-fact-or-with-your-agent)).
 
 ### Refusals
 
@@ -284,8 +283,7 @@ runs. The chat's page (`web/src/components/results-chat/`) shows no panel until 
 panel holds its text and the composer's main button takes it, named with the runs it starts. Once the chat holds a plan
 or a `.fact/` change, after an ending or not, the panel and the button are those of any chat that does ([a chat's
 page](web-chats.md#a-chats-page)), and an ending waits until that is committed. A chat whose ending started runs is over
-and has no
-composer; after any other end, a message goes on as in any chat, or starts the subject's next one.
+and has no composer; after any other end, a message goes on as in any chat, or starts the subject's next one.
 
 New experiment and New scorer start a new chat with their request sent ([Starting a
 chat](web-chats.md#starting-a-chat)), for
@@ -306,8 +304,7 @@ read-only, because it is code in the home's `.fact/`. The header says so, and ed
 starts AI edit. A config fact cannot read shows its error.
 
 AI edit starts a new chat, whatever chats are open ([Starting a chat](web-chats.md#starting-a-chat)). The header shows
-it alone,
-beside Edit on GitHub: a draft or a PR in review is in Chats.
+it alone, beside Edit on GitHub: a draft or a PR in review is in Chats.
 
 Each repository is a row (`settings/repositories-section`), joined by name from the project, its setup checks and the
 confirmations waiting. One that needs something starts open. Confirm is on only for someone GitHub says is an admin of

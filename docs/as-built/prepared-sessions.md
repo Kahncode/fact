@@ -30,8 +30,7 @@ sandbox.
    work branch its run takes.
 2. For a draft, `restore_session` puts its saved agent session back, unless another harness than the one the chat would
    start on ran it: a step on [several harnesses](interactive-sessions.md#one-of-several-harnesses) asks the machine
-   which it can use, the
-   draft's own first.
+   which it can use, the draft's own first.
 3. `prepare_agent` runs `fact-harness` with `prepare`, which starts the agent's live process
    ([Harnesses](harnesses.md#a-prepared-process)). A harness without the `prepare` capability skips it.
 4. After 6 minutes (the 5 minutes a session waits, and a margin), `discard_prepared` removes the folder and its

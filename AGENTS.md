@@ -43,8 +43,7 @@ next to what it describes, in the package READMEs and `docs/`.
   tree; other files with comments removed; a whole-folder glob such as `docs/**` in a filter is not a read), and
   `no-restricted-imports` (`**/docs/**`) in the ESLint configs of `web/` and `site/` refuses an import of it.
 - **CI runs what a change touches** (`.github/workflows/ci.yaml`), every run within 10 minutes. A push to `main` and a
-  run
-  by hand run every job but `markdown`. On a pull request the `paths` job filters:
+  run by hand run every job but `markdown`. On a pull request the `paths` job filters:
   - Only docs (`docs/**`, `AGENTS.md`, `CLAUDE.md`, `README*.md`): `markdown`, and `lint` when `AGENTS.md` changed (for
     its size check).
   - Any `.md` file: `markdown`, on pull requests alone, checks the files the change touches (Quality gates).
@@ -81,8 +80,7 @@ next to what it describes, in the package READMEs and `docs/`.
     shadow, radius or spacing. Every page must work in the light and dark themes.
   - A new component or variant goes into `web/design/` in the same change (its look in `css/`, shown in `index.html`), a
     token into `tokens.json` (then `uv run python scripts/design_system.py`, which writes `web/design/css/tokens.css`
-    and
-    the token block of `web/src/styles/index.css`; never edit either by hand).
+    and the token block of `web/src/styles/index.css`; never edit either by hand).
   - Shared components live in `web/src/components/ui/` (Button
     `default`/`secondary`/`tertiary`/`destructive`/`ghost`/`link`; a status is the typed `Status` of
     `web/src/lib/status.ts`, never a `bg-status-*` class string).
@@ -161,16 +159,13 @@ next to what it describes, in the package READMEs and `docs/`.
 - Secrets live only in `.env` (git-ignored). Never commit keys or tokens.
 - **Setup installs; work never does.** Read `docs/guides/dependencies.md` before adding a tool, a package or a download.
   - *Setup* is any step whose job is to prepare a machine: building an image, `scripts/setup.py`, the install step at
-    the
-    start of a CI job, a person running `fact runner join` or `configure`. Setup may download and install, and should. A
-    person's own setup may run a tool's official installer once they agree.
+    the start of a CI job, a person running `fact runner join` or `configure`. Setup may download and install, and
+    should. A person's own setup may run a tool's official installer once they agree.
   - *Work* is everything after it: a run's steps, a test, a CI job's checks, the API, a worker or a runner serving. Work
     uses what setup put there, and when a tool is missing it fails at once, naming the command that installs it (the
-    root
-    `conftest.py` enforces it for tests).
+    root `conftest.py` enforces it for tests).
   - Where nobody watches (CI, images), setup's downloads are pinned, cached and retried: release binaries through the
-    one
-    downloader, `fact.core.release_download`, and the one install step, `scripts/install_tools.py` (CI's
+    one downloader, `fact.core.release_download`, and the one install step, `scripts/install_tools.py` (CI's
     `.github/actions/tools`); `scripts/release_downloads.py` (CI's `lint`) refuses a release download anywhere else.
   - One case still breaks the rule: `fact.core.betterleaks.binary` downloads into
     `<data_dir>/tools/betterleaks/<version>/<platform>/`, until the follow-up that requires betterleaks installed ahead
