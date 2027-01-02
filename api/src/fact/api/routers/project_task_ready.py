@@ -2,7 +2,7 @@
 Mark ready and Release on a task's page: the label writes that let the scheduler start it.
 
 Mark ready adds `fact:ready` (dropping `fact:planned` and `fact:idea`) and Release removes `fact:needs-human` (the
-hold) through the task source, then each hydrates the issue into the mirror (best effort), as every write-back does. An internal task is
+hold) through the task source, then each writes it through to the mirror (`fact.api.write_through`). An internal task is
 released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.schedule_switch`).
 
 A human task (`type:human`, `docs/spec/planning.md`, Human tasks) is never marked ready (409), and Release, its Done,
@@ -26,10 +26,10 @@ from fact.api.authors import author_of
 from fact.api.chat_answers import settle_chat
 from fact.api.mirror_writes.internal import read_internal, release_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
-from fact.api.routers.tasks import refresh_mirror
 from fact.api.schedule_switch import switch_schedule
 from fact.api.scheduler import start_ready
 from fact.api.task_schemas import TaskOut
+from fact.api.write_through import write_through
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal
@@ -37,7 +37,6 @@ from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -107,7 +106,7 @@ async def mark_ready(
             raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(view.task.key, "is never marked ready"))
         add, remove = state_labels("ready")
         await source.set_labels(view.task.key, add=add, remove=remove)
-    await _write_through(request, session, background, view.task.key)
+    await write_through(request, session, background, view.task.key, project=project, add=add, remove=remove)
     await audit.record(session, request, "task.ready", view.task.key)
     await _captured(session, request, AnalyticsEvent.TASK_MARKED_READY, project, view.task.key)
     await session.commit()
@@ -170,7 +169,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         await settle_chat(request, session, project, view.task.key)  # once nothing refuses the release
         running = await _running(session, project)  # without the chat's run, which just ended
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
-    await _write_through(request, session, background, view.task.key)
+    await write_through(request, session, background, view.task.key, project=project, remove=[NEEDS_HUMAN])
     log.info("task_released", task_key=view.task.key)
     await run_instructions.add(session, project, view.task.key, await author_of(request, session), instructions)
     await audit.record(session, request, "task.release", view.task.key)
@@ -204,7 +203,7 @@ async def _done_human(  # noqa: PLR0913 - the release's facts
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, human_refusal(key, "takes no instructions"))
     await settle_chat(request, session, project, key)
     await source.close(key)
-    await _write_through(request, session, background, key)
+    await write_through(request, session, background, key, project=project, closed="completed")
     log.info("human_task_done", task_key=key)
     await audit.record(session, request, "task.release", key)
     await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, key)
@@ -229,13 +228,3 @@ async def _open_issue(source: TaskSource, project: str, key: str, running: set[s
         detail = f"{view.task.key} is closed: reopen it in the tracker first"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     return view
-
-
-async def _write_through(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> bool:
-    """Hydrate the issue just written into the mirror (best effort: the next sync pass mirrors it); say if it was."""
-    try:
-        await refresh_mirror(request, session, background, key)
-    except (HTTPException, IntegrityError) as exc:
-        log.warning("task_write_mirror_failed", task_key=key, error=str(exc))
-        return False
-    return True

@@ -7,7 +7,7 @@ task with a run going (a planning run's included), one held for a person, one wh
 scheduled task (its Ready switch turns it off) or a planning session task (Discard ends it). A human task
 (`type:human`) is dropped held or not: its card offers Drop beside Done. It closes an issue as not
 planned through the task source, after a `fact[bot]` comment naming who dropped it (`fact.api.authors.author_of`) and
-the note, its labels left as they were, then hydrates it into the mirror before answering; a created internal task's
+the note, its labels left as they were, then writes it through to the mirror before answering; a created internal task's
 row is closed `dropped`. Either resolves the task's `task_filed`. One task at a time; nothing else changes: the tasks it
 blocks and its sub-issues stay as they are.
 
@@ -32,9 +32,9 @@ from fact.api.chat_answers import settle_chat
 from fact.api.filed_notifications import task_triaged
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror_writes.internal import internal_source, read_internal
-from fact.api.routers.project_task_ready import _write_through
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.task_schemas import TaskOut
+from fact.api.write_through import write_through
 from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType, RunTrigger
 from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
@@ -160,7 +160,7 @@ async def drop_task(  # noqa: PLR0913 - the route's parameters
             await _refuse_unless_droppable(session, project, view, chat=chat)
             await settle_chat(request, session, project, view.task.key)
             await source.drop(view.task.key, drop_comment(await author_of(request, session), note))
-        await _write_through(request, session, background, view.task.key)
+        await write_through(request, session, background, view.task.key, project=project, closed=NOT_PLANNED)
         reason = NOT_PLANNED
     await task_triaged(session, view.task.key)
     log.info("task_dropped", task_key=view.task.key, noted=bool(note.strip()))

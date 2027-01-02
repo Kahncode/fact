@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import load, to_read
 from pass_env import pass_projects, sync_pass
 from run_start_env import start
 from scheduler_env import FakeTemporal, add_run, connect_runner
@@ -175,3 +176,17 @@ async def test_what_releases_the_task_resolves_the_question(  # noqa: PLR0913, P
     assert (await _answer(client, asked)).status_code == HTTPStatus.CONFLICT
     assert await _instructions(app) == []
     assert len(temporal.started) <= 2  # noqa: PLR2004
+
+
+async def test_the_answer_releases_the_row_though_the_read_after_it_failed(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, asked: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _sync(app, github)  # the row shows the hold
+    monkeypatch.setattr(github, "_graphql", lambda _request: httpx.Response(502, json={"message": "Bad Gateway"}))
+
+    answered = await _answer(client, asked)
+
+    assert answered.status_code == HTTPStatus.OK, answered.text
+    async with app.state.sessions() as session:
+        assert NEEDS_HUMAN not in (await load(session))[TASK].labels
+    assert await to_read(app) == {TASK}

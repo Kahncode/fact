@@ -28,14 +28,11 @@ from fact.api.deps import get_session
 from fact.api.github_errors import reason_of
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.links import load_links
-from fact.api.mirror.repos import synced_repos
 from fact.api.mirror_writes.internal import internal_source
-from fact.api.mirror_writes.refresh import rehydrate
-from fact.api.projects import registered
 from fact.api.schedule_switch import is_off
 from fact.api.scheduler import start_ready
+from fact.api.write_through import read_back
 from fact.core.github import GitHubError
-from fact.core.github import app as github_app
 from fact.core.pools import pool_owner
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_issue, parse_key
@@ -107,16 +104,11 @@ async def refresh_mirror(
 
     A GitHub failure raises a 502 `HTTPException`.
     """
-    settings = request.app.state.settings
-    app = github_app.shared_app(settings)
-    synced = await synced_repos(session, settings, await registered(session))
     try:
-        refreshed = await rehydrate(session, app, synced, key)
+        row = await read_back(request, session, background, key)
     except (GitHubError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {reason_of(exc)}") from exc
-    if refreshed.changed is not None:
-        background.add_task(start_ready, request.app.state, refreshed.changed)
-    return await _out(session, refreshed.row) if refreshed.row is not None else None
+    return await _out(session, row) if row is not None else None
 
 
 class LabelsChange(BaseModel):

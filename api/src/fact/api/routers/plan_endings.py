@@ -47,12 +47,13 @@ from fact.api.human_touches import touch
 from fact.api.lookups import project_or_404
 from fact.api.routers.failed_gates import answer_failed_gate
 from fact.api.routers.human import run_handle, send_answer
-from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
-from fact.api.routers.project_task_ready import _write_through, human_refusal
+from fact.api.routers.project_task_drop import NOT_PLANNED, _refuse_unless_droppable, _working
+from fact.api.routers.project_task_ready import human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
 from fact.api.routers.tasks import RUN_WRITE
 from fact.api.task_prs import close_prs, open_prs
 from fact.api.temporal import run_client
+from fact.api.write_through import write_through
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus, RunTrigger
@@ -163,36 +164,43 @@ async def _author(session: AsyncSession, run_id: str) -> str:
 
 async def _answer(  # noqa: PLR0913 - the answer's facts
     source: TaskSource, session: AsyncSession, project: str, key: str, *, body: PlanEnding, author: str
-) -> None:
+) -> tuple[list[str], str | None]:
     """
     Give the plan's answer as the card does, through the task source, and store its instructions for the next run.
 
-    A closed task is left as it is; what the card's routes refuse is refused (409) before anything is written.
+    Return what was written on the issue: the labels removed and the close reason (`write_through`'s). A closed task is
+    left as it is; what the card's routes refuse is refused (409) before anything is written.
     """
     waits, answer = body.subject == SubjectFate.WAITS, body.answer
     instructions = answer.instructions if answer is not None else ""
     view = await _read(source, project, key, await _working(session, project))
+    removed: list[str] = []
+    close_reason = None
     if view.state == TaskState.closed:
-        return
+        return removed, close_reason
     human = is_human_task(view.labels)
     if human and instructions.strip():
         raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(key, "takes no instructions"))
     if waits:
         if not human:  # a human task's label brings it to the Inbox once the new tasks are done
-            await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+            removed = [NEEDS_HUMAN]
     elif answer is None:
-        return
+        return removed, close_reason
     elif answer.action == AnswerAction.DROP:
         await _refuse_unless_droppable(session, project, view, chat=True)
         await source.drop(key, drop_comment(author, ""))
-        return
+        return removed, NOT_PLANNED
     elif not human:
-        await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+        removed = [NEEDS_HUMAN]
     elif answer.action == AnswerAction.DONE:
         await source.close(key)
+        close_reason = "completed"
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(key, "cannot be rescheduled"))
+    if removed:
+        await source.set_labels(key, add=[], remove=removed)
     await run_instructions.add(session, project, key, author, instructions)
+    return removed, close_reason
 
 
 async def _stop_gated(request: Request, session: AsyncSession, project: str, key: str, reason: str) -> list[str]:
@@ -247,10 +255,12 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "; ".join(errors))
         ended.closed_prs = [f"{pr.repo}#{pr.number}" for pr in closed]
         ended.not_closed_prs = [f"{pr.repo}#{pr.number}" for pr in refused]
+    removed, close_reason = [], None
     if body.subject in {SubjectFate.GOES_ON, SubjectFate.WAITS}:
         async with _source(request.app.state.settings, session, project) as source:
-            await _answer(source, session, project, key, body=body, author=author)
-    await _write_through(request, session, background, key)
+            removed, close_reason = await _answer(source, session, project, key, body=body, author=author)
+    await session.commit()  # the instructions, kept though the mirror's write below meets a conflict
+    await write_through(request, session, background, key, project=project, remove=removed, closed=close_reason)
     await session.commit()
     log.info("plan_subject_ended", task_key=key, run_id=run.id, subject=body.subject, stopped=ended.stopped)
     return ended

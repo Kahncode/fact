@@ -19,10 +19,11 @@ from fact.api.gate_chats import Gate, project_of
 from fact.api.human_needs import options_of
 from fact.api.mirror_writes.internal import internal_source, read_internal
 from fact.api.notification_resolve import resolve
-from fact.api.routers.project_task_ready import _open_issue, _write_through
+from fact.api.routers.project_task_ready import _open_issue
 from fact.api.routers.project_tasks import _running, _source
 from fact.api.run_instructions import add
 from fact.api.scheduler import start_ready
+from fact.api.write_through import write_through
 from fact.core.chat_questions import named_option, option_text
 from fact.core.enums import HumanNeed
 from fact.core.gate_details import GateDetails
@@ -113,7 +114,7 @@ async def answer_failed_gate(  # noqa: PLR0913, PLR0917 - the answer's facts
             chats = await _take(session, gate, project, answer, author)
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         await session.commit()  # before the mirror shows the task released: its next start finds the instruction
-        await _write_through(request, session, background, key)
+        await write_through(request, session, background, key, project=project, remove=[NEEDS_HUMAN])
         await session.commit()
     background.add_task(end_chats, state, chats)
     log.info("failed_gate_answered", run_id=gate.run.id, gate_id=gate.gate_id, decision=answer.decision, task_key=key)

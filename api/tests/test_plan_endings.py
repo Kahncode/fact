@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 from pathlib import Path
 
+import httpx
 import pytest
 from chat_endings_env import (
     GATE,
@@ -28,6 +29,7 @@ from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
+from mirror_rows import load, to_read
 from planning_env import FakeTemporal, planner_settings, planning_app
 from run_start_env import finish, start
 from sqlalchemy import select
@@ -254,3 +256,21 @@ async def test_a_task_the_plan_closes_has_its_chat_settled_and_leaves_the_inbox(
     assert await proposal_state(app, open_chat["id"]) == "answered"
     async with app.state.sessions() as session:
         assert (await session.scalars(select(Notification.resolved_at))).one() is not None
+
+
+async def test_goes_on_closes_the_row_though_the_read_after_it_failed(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hold(acme_github)
+    assert (await client.post(f"/api/v1/tasks/{HELD.replace('#', '%23')}/hydrate")).status_code == HTTPStatus.OK
+    plan = await add_run(client, "plan-1", "plan", "running")
+    monkeypatch.setattr(acme_github, "_graphql", lambda _request: httpx.Response(502, json={"message": "Bad Gateway"}))
+
+    drop = {"run_id": plan["id"], "subject": "goes_on", "answer": {"action": "drop"}}
+    ended = await client.post(ENDING, json=drop)
+
+    assert ended.status_code == HTTPStatus.OK, ended.text
+    async with app.state.sessions() as session:
+        row = (await load(session))[HELD]
+    assert (row.state, row.close_reason) == ("closed", "not_planned")
+    assert await to_read(app) == {HELD}
