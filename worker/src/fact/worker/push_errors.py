@@ -26,7 +26,7 @@ class PushSecretError(PushError):
     def __init__(self, branch: str, findings: Sequence[PushFinding]) -> None:
         listed = "; ".join(str(finding) for finding in findings)
         super().__init__(
-            f"refusing to push {branch!r}: its commits hold a secret fact holds ({listed}); nothing was pushed, the"
+            f"refusing to push {branch!r}: the commits hold a secret fact holds ({listed}); nothing was pushed, the"
             " commits stay in the workspace: remove the secret from them by hand, and rotate it"
         )
         self.branch = branch
@@ -43,7 +43,7 @@ class PushTooLargeError(PushError):
     def __init__(self, branch: str, files: Sequence[tuple[str, str]], limit: str) -> None:
         listed = cut_text("; ".join(f"{path} ({size})" for path, size in files), LISTED_MAX_BYTES)
         super().__init__(
-            f"GitHub refused {branch!r} for files over its size limit of {limit}: {listed}. The commits since the last"
+            f"GitHub refused {branch!r} for files over the size limit of {limit}: {listed}. The commits since the last"
             " push are not on the branch. Do not commit such a file"
         )
         self.branch = branch

@@ -225,7 +225,7 @@ export function PoolCard({
       )}
       {idle && (
         <p className="text-sm text-muted-foreground">
-          The project is paused with nothing open, so its runners are not serving it. They pick it
+          The project is paused with nothing open, so the runners are not serving it. They pick it
           up again when you resume it or start something.
         </p>
       )}

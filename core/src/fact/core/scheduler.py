@@ -25,7 +25,7 @@ class Hold(StrEnum):
     """Why a ready task does not start now."""
 
     PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with Run now
-    # its project spent its daily budget (`fact.core.budget`): until 00:00 UTC, or an admin's Lift for today
+    # its project spent the daily budget (`fact.core.budget`): until 00:00 UTC, or an admin's Lift for today
     BUDGET = "budget"
     NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: held until a person releases it
     DEPENDENCY = "dependency"  # a dependency is not done

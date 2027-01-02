@@ -53,7 +53,7 @@ A hook that a worker took and did not answer in time is not a failure of the pro
 
 - **A scheduled start** keeps the call going and records it with the task in the database. The task stays in the queue, nothing held, and the scheduler's next pass reads that call's answer instead of calling the hook again: a late answer starts the task one pass later. A call that fails is a routing failure as above; one older than the config version now current is dropped, and the next pass calls the hook again.
 - **A person's start** waits the same 10 s, then says the runner was too slow to answer and to try again.
-- **While a call waits**, the scheduler's preview gives it as the reason the task waits (`waiting for its route answer, since <time>`), next to the runner that took it.
+- **While a call waits**, the scheduler's preview gives it as the reason the task waits (`waiting for the route answer, since <time>`), next to the runner that took it.
 
 Why: the [check](workflow-versions.md) already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load, not the code. Holding the task sends a person to fix code that works. Calling again on each pass would never finish on a runner slower than the wait, and would load it with calls whose answers nobody reads.
 

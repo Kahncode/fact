@@ -8,7 +8,7 @@ review requesting changes and each Comment review to the workflow; a PR fact mer
 event is acted on, `fact.sdk.heads`), `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
 `CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
 comments, answered by a reply-only round; an approval overtakes those submitted before it) or `approval_settled` (a CI
-job that waited for a person to approve its deployment, `PullRequestSteps.awaited`, has finished: the workflow reads CI
+job that waited for a person to approve the deployment, `PullRequestSteps.awaited`, has finished: the workflow reads CI
 again). `merged`, `approved`, `commented` and `approval_settled` end the wait's step passed, anything else `needs_human`; the step's `details.review_event_types` lists
 the events that ended it, which tells the API whether the review answered the run's `prs_ready` (a Comment round does
 not, `fact.api.notification_resolve`).

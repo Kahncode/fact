@@ -12,7 +12,7 @@ const POOL = { until: null, pool: "atlas/linux", machine_id: null };
 test.each<[Schemas["RunPause"], string]>([
   [
     { ...POOL, cause: "usage_reserve", until: UNTIL },
-    `Until ${AT}: pool linux reached its usage reserve`,
+    `Until ${AT}: pool linux reached the usage reserve`,
   ],
   [{ ...POOL, cause: "person" }, "Until a person resumes pool linux"],
   [{ ...POOL, cause: "misconfigured" }, "Until pool linux is fixed and resumed"],

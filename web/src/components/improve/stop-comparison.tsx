@@ -64,7 +64,7 @@ export function StopDialog({
   const stay =
     ended === 0
       ? ""
-      : `The ${String(ended)} that ended ${ended === 1 ? "stays, with its result" : "stay, with their results"}. `;
+      : `The ${String(ended)} that ended ${ended === 1 ? "stays, with the result" : "stay, with the results"}. `;
   return (
     <ConfirmDialog
       question="Stop this comparison?"

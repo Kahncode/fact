@@ -35,7 +35,7 @@ def _hold(pool: RunnerPoolSettings, runners: dict[str, list[RunnerSeen]]) -> str
     owner = pool_owner(pool.name)
     if any(pool_owner(key) == owner and seen for key, seen in runners.items()):
         return ""
-    return f"no long-lived runner of project {owner}'s pools is connected to run its workflows"
+    return f"no long-lived runner of project {owner}'s pools is connected to run the project's workflows"
 
 
 async def pool_loads(session: AsyncSession, pools: Sequence[RunnerPoolSettings]) -> list[PoolLoad]:

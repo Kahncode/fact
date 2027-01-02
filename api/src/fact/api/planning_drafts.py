@@ -67,7 +67,7 @@ async def _refuse_open_pr(app: GitHubApp, repos: list[str], branch: str) -> None
         raise _github_failed(exc) from exc
     if found:
         detail = (
-            f"The work branch {branch} has an open PR ({', '.join(found)}): its plan is being committed, or close it"
+            f"The work branch {branch} has an open PR ({', '.join(found)}): the plan is being committed, or close it"
         )
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 

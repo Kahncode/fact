@@ -43,7 +43,7 @@
   const TASKS = [["Retry flaky checks once", "#214", 3], ["Tidy the header", "#210", 1], ["Paginate the run list", "#198", 0], ["Add a health check endpoint", null, 0]];
   const PAST = [["#187", "Show a run's cost by step"], ["#176", "Cost alerts per project"], ["#169", "Sort the runs by cost"]];
   const STATES = ["Choosing", "From an experiment", "Without the default", "Two pools", "One pool", "Searching past tasks", "A past task added", "Everything already done", "No experiment declared", "Refused"];
-  const NO_EXPERIMENT = "The project declares no experiment and has one runner pool, so there is nothing to compare. Start an experiment from the Experiments view; it can be compared once its PR has merged.";
+  const NO_EXPERIMENT = "The project declares no experiment and has one runner pool, so there is nothing to compare. Start an experiment from the Experiments view; it can be compared once the PR has merged.";
   const label = (text) => `<span class="fx-label">${text}</span>`;
   const help = (text) => `<span class="fx-help">${text}</span>`;
   // each state's setups: [variant, pool], the first one the reference
@@ -89,7 +89,7 @@
     const error = state === "Refused" ? actionError("Could not start the comparison: sonnet_review no longer declares the variant haiku.") : "";
     const part = (title, html) => `<div class="stack" style="gap:4px">${label(title)}${html}</div>`;
     return `<form class="fx-form" aria-label="New comparison" style="max-width:720px;gap:20px">
-      ${part("Experiment", `<div style="display:flex">${select(blank || pools ? "None: compare pools" : "sonnet_review", { size: "", width: 280 })}</div>` + (blank || pools ? help("Choose one to compare its variants.") : help("Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.")))}
+      ${part("Experiment", `<div style="display:flex">${select(blank || pools ? "None: compare pools" : "sonnet_review", { size: "", width: 280 })}</div>` + (blank || pools ? help("Choose one to compare the variants.") : help("Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.")))}
       ${part("Setups", setups(state))}
       ${part("Benchmark tasks", `<div>${tasks.map((t, i) => taskRow(all && i < 3 ? [t[0], t[1], 9] : t, checked(i))).join("")}</div>${search(state)}`)}
       <div style="max-width:200px">${field("", { label: "Runs each", value: "3", mono: true, help: "Per setup, on each task." })}</div>

@@ -26,7 +26,7 @@ import {
 } from "@/lib/projects-search";
 
 // `/projects` (docs/spec/ui-home.md, Projects and New project): every project, found by a search over
-// its name and home repository and filtered by state, in one table sorted by what needs you, with its last 7 days. New
+// its name and home repository and filtered by state, in one table sorted by what needs you, with the last 7 days. New
 // project, the page's one primary action, sits at the right of the title.
 
 type StateFilter = NonNullable<ProjectsSearch["state"]>;
@@ -178,7 +178,7 @@ export function ProjectsPage({
       }
     >
       <p className="-mt-3 text-sm text-muted-foreground">
-        Every project the factory works on, with its last 7 days.
+        Every project the factory works on, with the last 7 days.
       </p>
       {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (

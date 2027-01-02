@@ -83,7 +83,7 @@ class RunHoldCause(StrEnum):
     """What holds a run going on (`RunHold.held_by`)."""
 
     POOL_PAUSE = "pool_pause"  # its pool's pause
-    DAILY_BUDGET = "daily_budget"  # its project spent its daily budget (`fact.core.budget`), until 00:00 UTC
+    DAILY_BUDGET = "daily_budget"  # its project spent the daily budget (`fact.core.budget`), until 00:00 UTC
 
 
 class RunHold(BaseModel):

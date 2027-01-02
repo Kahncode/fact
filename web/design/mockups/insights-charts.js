@@ -205,7 +205,7 @@ const INSIGHT_CHARTS = (() => {
   const banner = (who) =>
     who === "public"
       ? callout("neutral", "info", "Public view, read only. Sign in to interact.", btn("Sign in", { size: "sm", to: ["login"] })).replace('class="fx-callout ', 'class="fx-callout fx-banner ')
-      : callout("neutral", "user", "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here.").replace('class="fx-callout ', 'class="fx-callout fx-banner ');
+      : callout("neutral", "user", "Read only. You can view this project. Your access comes from GitHub: write access to the repository lets you act here.").replace('class="fx-callout ', 'class="fx-callout fx-banner ');
   /** The narrow layout's sidebar: one button with the current view (`Queue ▾`), opening its sheet. */
   const pickerBtn = (label, name, count) => btn(`${label}${count === undefined ? "" : ` ${mono(`<b>${count}</b>`)}`}`, { icon: name, after: "picker", size: "lg" });
   const phoneTitle = (title, actions = "") => `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">${title}</h2>${actions}</div>`;

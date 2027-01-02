@@ -109,7 +109,7 @@ A scheduled start stops waiting after the same 10 seconds, but its call goes on,
 
 The record is cleared once the call is used, failed or dropped, and when a person's start routes the task. It stays while Temporal cannot be asked. A call no worker took is ended at once and never recorded.
 
-The preview shows such a task as `waiting for its route answer, since <time>`. It has no hold: it keeps its turn.
+The preview shows such a task as `waiting for the route answer, since <time>`. It has no hold: it keeps its turn.
 
 Why the whole build id and not the config version alone: a new fact version changes it too, and a run pinned to a version that is no longer current may find no worker.
 

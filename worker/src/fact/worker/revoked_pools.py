@@ -58,7 +58,7 @@ class RevokedPools:
         for pool in pools:
             self._refused.setdefault(pool, set()).update(sent)
         removed = await asyncio.to_thread(self._remove, pools, sent)
-        why = "its token is revoked: the runner was removed in the project's Settings, or the project deleted"
+        why = "the runner's token is revoked: the runner was removed in the project's Settings, or the project deleted"
         for pool in pools:
             log.warning("runner_pool_revoked", pool=pool, reason=why, removed_from_home=pool in removed)
 

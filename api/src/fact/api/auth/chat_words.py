@@ -87,7 +87,7 @@ async def described(asked: Asked) -> Said:
 def use_project(project: Project, role: str | None) -> Words:
     """Return the words of a chat's first use of another project; `role`: its person's there, None for no role."""
     within = (
-        f"The agent will read it, and act in it within your role there: {role}. Its actions ask as they do here."
+        f"The agent will read it, and act in it within your role there: {role}. The actions ask as they do here."
         if role is not None
         else "The agent will read it, as anyone may."
     )
@@ -112,7 +112,7 @@ async def stop_run(asked: Asked) -> Said:
     """Name the run stopped, and what stays of it."""
     run = await asked.session.get(Run, str(asked.request.path_params.get("run_id", "")))
     going = run is not None and run.status in OPEN_RUN_STATUSES
-    kept = "The commits already pushed stay on its branch."
+    kept = "The commits already pushed stay on the branch."
     detail = f"{await _step_now(asked.session, run)}{kept}" if run is not None and going else "It has ended already."
     if isinstance(asked.body, dict) and asked.body.get("force"):
         detail = f"At once, with no handoff note. {kept}"
@@ -156,7 +156,11 @@ SPENDS = "It spends from the project's budget."
 async def change_visibility(asked: Asked) -> Said:
     """Say whether the project becomes public or private."""
     public = isinstance(asked.body, dict) and asked.body.get("visibility") == "public"
-    detail = "Anyone may then read its runs, logs and chats." if public else "Only its members may then read it."
+    detail = (
+        "Anyone may then read the project's runs, logs and chats."
+        if public
+        else "Only the project's members may then read it."
+    )
     to = "public" if public else "private"
     words = Words(ask=f"Make the project {{}} {to}", done=f"Made the project {{}} {to}", detail=f"{detail} {ADMIN}")
     return Said(words.model_copy(update={"object": of_project(asked.project)}))

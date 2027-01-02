@@ -43,7 +43,7 @@ log = get_logger(__name__)
 
 LOST = "lost"
 LOST_HEADING = "## Handoff from a lost run"
-PLANNING = "a planning run: its draft is kept, and a message resumes it"
+PLANNING = "a planning run: the draft is kept, and a message resumes it"
 DRY = "a dry run: never started again, as a restart is a live run"
 
 
@@ -56,7 +56,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     restart_of = await session.scalar(select(LostRun.run_id).where(LostRun.restart_run_id == run.id))
     hold_error = ""
     if restart_of is not None:  # before its end frees the task, and before the lock: it calls GitHub
-        reason = f"{LOST}: Temporal no longer has its workflow, and it was the restart of lost run {restart_of}"
+        reason = f"{LOST}: Temporal no longer has the run's workflow, and it was the restart of lost run {restart_of}"
         hold_error = await hold_stopped(state.settings, session, run, reason)
     await lock_run(session, run.id)
     await session.refresh(run)
@@ -76,7 +76,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     session.add(lost)
     await session.commit()  # recorded before the start, which may roll its own writes back
     if restart_of is not None:
-        lost.note = f"the restart of lost run {restart_of}: its task is held"
+        lost.note = f"the restart of lost run {restart_of}: the task is held"
     elif restarts:
         lost.restart_run_id, lost.note = await _restart(state, session, run)
     await session.commit()

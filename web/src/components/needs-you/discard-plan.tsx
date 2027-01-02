@@ -21,7 +21,7 @@ export function DiscardPlan({
   return (
     <ConfirmDialog
       question="Discard the chat's plan?"
-      deletes="The plan the task's chat holds is discarded, its spec changes with it, and the chat ends."
+      deletes="The plan the task's chat holds is discarded, the spec changes with it, and the chat ends."
       stays={
         runFollows
           ? "The conversation stays, and the task's next run reads it."

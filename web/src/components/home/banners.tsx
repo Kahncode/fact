@@ -210,7 +210,7 @@ export function ViewerBanner() {
   return (
     <Callout banner tone="neutral" icon="user" role="status" className="sm:px-6">
       <span className="font-semibold">Read only.</span> You can view this project. Your access comes
-      from GitHub: write access to its repository lets you act here.
+      from GitHub: write access to the repository lets you act here.
     </Callout>
   );
 }

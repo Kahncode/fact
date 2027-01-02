@@ -166,7 +166,7 @@ export function useAnswerPart(
   const { going, waiting, stale, run } = session;
   const working = going && (!waiting || stale);
   const why = working
-    ? "The agent is working: wait for its answer"
+    ? "The agent is working: wait for the answer"
     : chat.asks
       ? ANSWER_FIRST
       : undefined;

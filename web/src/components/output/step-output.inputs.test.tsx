@@ -72,7 +72,7 @@ test("an Instructions tab after Inputs lists what the step's session received, o
   );
   expect(items).toHaveLength(2);
   expect(items[0]).toHaveTextContent(
-    /^ada.*Instructions for the next run.*In its context at the start.*I rotated the key\.$/,
+    /^ada.*Instructions for the next run.*In the context at the start.*I rotated the key\.$/,
   );
   expect(items[1]).toHaveTextContent(/^octo.*Add instruction.*Sent while it ran/);
   // the text as the session got it: its lines kept, a long one scrolling sideways, never broken mid-token

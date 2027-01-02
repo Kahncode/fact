@@ -188,7 +188,7 @@ test("a stage says its session was resumed past a limit while the next stretch r
       stage_id: "implement",
       attempt: 1,
       outcome: "stopped_by_monitor",
-      outputs: limit("reached its 60 min limit, resumed (2 of 4)"),
+      outputs: limit("reached the 60 min limit, resumed (2 of 4)"),
     }),
     step({
       id: "i2",
@@ -208,7 +208,7 @@ test("a stage says its session was resumed past a limit while the next stretch r
     />,
   );
   expect(screen.getByRole("button", { name: /^Implement, Running/ })).toHaveTextContent(
-    "reached its 60 min limit, resumed (2 of 4)",
+    "reached the 60 min limit, resumed (2 of 4)",
   );
 
   const ended = step({

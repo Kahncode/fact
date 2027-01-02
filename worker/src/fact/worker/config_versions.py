@@ -135,7 +135,7 @@ class ConfigVersions:
                     await self._check_project(project, home)
                 except Exception as exc:
                     log.exception("config_check_failed", project=project)
-                    failure = RuntimeError(f"cannot load its new version: {exc}")
+                    failure = RuntimeError(f"cannot load the new version: {exc}")
                     await self._refusals.transient(refused_of(project, failure))
             await self._refusals.round_done()
         await self._drain()

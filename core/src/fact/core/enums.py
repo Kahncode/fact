@@ -185,7 +185,7 @@ class NotificationType(StrEnum):
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
     SIGN_INS_DIFFER = "sign_ins_differ"  # a machine of a pool lacks a harness another of its machines signs in to
     DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
-    BUDGET_REACHED = "budget_reached"  # the project spent its daily budget: held until 00:00 UTC or a lift
+    BUDGET_REACHED = "budget_reached"  # the project spent the daily budget: held until 00:00 UTC or a lift
     BUDGET_WARNING = "budget_warning"  # the project spent 80% of its daily budget: once a day, it informs
 
 

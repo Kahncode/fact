@@ -66,7 +66,7 @@
   function report(state) {
     const title = sectionHead("Report");
     if (going(state)) return "";
-    if (halted(state)) return `<section class="stack">${title}<div class="stack" style="align-items:center">${empty("coffee", "No report", "Half a race still has a leader.")}<p class="cap" style="font-size:14px;text-align:center">A comparison that ended before its last run is not analysed by itself.</p></div></section>`;
+    if (halted(state)) return `<section class="stack">${title}<div class="stack" style="align-items:center">${empty("coffee", "No report", "Half a race still has a leader.")}<p class="cap" style="font-size:14px;text-align:center">A comparison that ended before the last run is not analysed by itself.</p></div></section>`;
     if (state === SCORING) return `<section class="stack">${title}${callout("neutral", "time", "4 runs left to score. The report is written by itself after that.")}</section>`;
     const [pick, line, ranking] = REPORTS[state] ?? REPORT;
     const open = state === "Report open";
@@ -144,8 +144,8 @@
     const below = {
       Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 10 or more ready tasks wait too, and every 4th start goes to a background run. 1 comparison is ahead of this one."),
       "Ended early": callout("attention", "info", `<b>Ended early</b>: The project no longer declares the experiment ${NAME}. What ran is kept.`),
-      "Experiment ended": callout("neutral", "info", `The experiment has ended: the project no longer declares ${mono(NAME)} with these variants. This comparison is kept with its runs.`),
-      [GONE]: callout("neutral", "info", "The project no longer declares its experiment, one of its variants or one of its runner pools. This comparison is kept with its runs."),
+      "Experiment ended": callout("neutral", "info", `The experiment has ended: the project no longer declares ${mono(NAME)} with these variants. This comparison is kept with the runs.`),
+      [GONE]: callout("neutral", "info", "The project no longer declares the experiment, one of the variants or one of the runner pools. This comparison is kept with the runs."),
     }[state] ?? "";
     const pools = state === "Two pools";
     return I.head({

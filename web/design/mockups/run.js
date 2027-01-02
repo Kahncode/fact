@@ -5,7 +5,7 @@
   const T = (key) => DATA.tasks.find((t) => t.key === key)?.title ?? "";
   const P = (status, secs, attempts = 1, cost) => (i) => [...[["Implement", "agent"], ["Checks", "checks"], ["Review", "agent"], ["Open PR", "github"], ["Wait for CI", "github"], ["Wait for review", "github"], ["Merge", "github"]][i], status, secs, attempts, cost];
   const done = (...rows) => K.nodesOf(rows.map((make, i) => make(i)));
-  const VIEWER = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const VIEWER = "You can view this project, not change it: that needs write access to the repository on GitHub.";
   const PUBLIC = "This is a public view: it cannot be modified.";
 
   // the runs each state shows: #231 running, #228 at a gate, #226 across two repositories, #224 failed, #214 merged
@@ -19,7 +19,7 @@
   const RUNS = {
     Queued: { key: "#233", status: "queued", state: "Queued", reason: "Waiting: a free runner in pool linux", time: "—", cost: "$0.00", nodes: K.nodesOf([]) },
     Running: RUNNING,
-    "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached its 60 min limit, resumed (2 of 4)"]]) },
+    "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached the 60 min limit, resumed (2 of 4)"]]) },
     "Stopped at its limit": { ...RUNNING, status: "failed", state: "Failed", time: "2h 00m", cost: "$4.02", ago: "2 h ago", ended: true, nodes: K.nodesOf([["Implement", "agent", "failed", 7200, 2, "$4.02", "the last 60 min changed nothing"]]) },
     "A checkpoint that warned": { ...RUNNING, time: "24m 10s", cost: "$0.81", ago: "24 min ago", nodes: K.nodesOf([["Implement", "agent", "passed", 1260, 1, "$0.81", undefined, "warning: the checkpoint of acme/atlas failed, the run goes on"], P("running", 190)(1)]) },
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
@@ -27,7 +27,7 @@
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
     "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], asked: [1, "waiting", "not_started", 420], nodes: K.nodesOf([P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1)]) },
     "Waiting for a deployment approval": { ...CI, status: "waiting", state: "Waiting", prs: [CI.prs[0]], reason: `Waiting for a deployment approval: production on <a href="#">https://github.com/acme/atlas/actions/runs/812</a>`, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("passed", 640), P("waiting", 760)) },
-    "Paused: usage reserve reached": { ...RUNNING, status: "paused", state: "Paused", reason: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", time: "19m 20s", ago: "2 h ago", nodes: done(P("passed", 1160, 1, "$0.42")) },
+    "Paused: usage reserve reached": { ...RUNNING, status: "paused", state: "Paused", reason: "Until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve", time: "19m 20s", ago: "2 h ago", nodes: done(P("passed", 1160, 1, "$0.42")) },
     "Paused: runner disconnected": { ...RUNNING, status: "paused", state: "Paused", reason: "Runner build-01 is disconnected", nodes: done(P("paused", 362, 1, "$0.42")) },
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,
@@ -59,7 +59,7 @@
   const instructionForm = () =>
     `<form class="fx-ractform" aria-label="Add instruction">${field("", { label: "Your instruction for the agent", help: "The agent step running now gets it as soon as it can, without losing its work. With none running, the next step gets it." }).replace(/<input[^>]*>/, textarea("", { rows: 3, value: "Keep the form's field names as the API has them: no camelCase." }))}<div class="row" style="gap:8px">${btn("Send instruction", { variant: "default", size: "sm", icon: "instruct" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   const stopForm = () =>
-    `<form class="fx-ractform" aria-label="Stop run"><div class="stack" style="gap:4px"><span class="fx-label">Reason</span>${textarea("", { rows: 3, value: "The API's settings routes change in #229 first." })}<span class="fx-help">The next run reads it in its handoff note.</span></div>${checkbox("Terminate at once, only when no worker runs this run's version. No handoff note is written and the workspace stays")}<div class="row" style="gap:8px">${btn("Stop run", { variant: "destructive", size: "sm", icon: "stop" })}${btn("Cancel", { size: "sm" })}</div></form>`;
+    `<form class="fx-ractform" aria-label="Stop run"><div class="stack" style="gap:4px"><span class="fx-label">Reason</span>${textarea("", { rows: 3, value: "The API's settings routes change in #229 first." })}<span class="fx-help">The next run reads it in the handoff note.</span></div>${checkbox("Terminate at once, only when no worker runs this run's version. No handoff note is written and the workspace stays")}<div class="row" style="gap:8px">${btn("Stop run", { variant: "destructive", size: "sm", icon: "stop" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   const queued = () =>
     `<section aria-label="Queued instructions" class="stack" style="gap:4px"><h3 style="font-size:16px;line-height:24px">Queued for the next agent step</h3><ul class="stack" style="gap:8px;list-style:none;margin:0;padding:0"><li class="fx-instr queued"><span class="meta"><b>ada</b><span>2 minutes ago</span></span><div class="text">Keep the form's field names as the API has them: no camelCase.</div></li><li class="fx-instr queued"><span class="meta"><b>grace</b><span>just now</span></span><div class="text">The save button stays disabled until a field changed:
   web/src/components/settings/settings-form.tsx, useDirty() already exists in web/src/lib/use-dirty.ts and returns a boolean.</div></li></ul></section>`;
@@ -145,7 +145,7 @@
   const banner = (state) =>
     ({
       "Public visitor": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#"${go("login")} style="margin-left:auto">Sign in</a></div>`,
-      "Read viewer": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("info")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`,
+      "Read viewer": `<div class="fx-callout" role="status" style="border-radius:0;border-width:0 0 1px">${icon("info")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to the repository lets you act here.</span></div>`,
     })[state] ?? "";
 
   function main(state) {

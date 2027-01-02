@@ -61,7 +61,7 @@ def unreadable_text(task_key: str, ref: str) -> str:
     return (
         f"fact cannot tell whether {ref} is done: it is in {repo}, a repository no fact project syncs, so the "
         f"scheduler will not start this task on its own. To release {task_key}, remove "
-        f"its `{NEEDS_HUMAN}` label."
+        f"the `{NEEDS_HUMAN}` label."
     )
 
 

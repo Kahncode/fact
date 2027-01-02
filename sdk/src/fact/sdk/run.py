@@ -185,7 +185,7 @@ class Run(RunWorkspace, RunMachine):
         """Return an interactive step's harness, or its list of them: its `own`, else its workflow's, else the SDK's default."""
         declared = own or type(self.workflow).harness or HARNESS
         if not isinstance(declared, (Harness, FirstUsable)):
-            msg = "an interactive step needs a harness value or `first_usable([...])`: its turns resume one session"
+            msg = "an interactive step needs a harness value or `first_usable([...])`: the turns resume one session"
             raise TypeError(msg)
         return declared
 

@@ -58,7 +58,7 @@ test("a quiet project's runners are idle, whatever their heartbeat says, and nee
   renderWithRouter(<RunnersSection project={{ ...PROJECT, paused: true, quiet: true }} />);
 
   const card = await screen.findByRole("region", { name: "Pool default" });
-  expect(card).toHaveTextContent("so its runners are not serving it");
+  expect(card).toHaveTextContent("so the runners are not serving it");
   expect(card).not.toHaveTextContent(/Disconnected|not served/i);
   const row = within(card).getByRole("listitem", { name: "kryopc" });
   expect(row).toHaveTextContent("Idle");

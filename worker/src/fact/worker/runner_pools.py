@@ -58,7 +58,7 @@ def pools_problem(settings: Settings, named: tuple[str, ...]) -> str:
     if missing := [key for key, entry in entries.items() if pool_token(entry) is None]:
         return (
             f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
-            "(`--token`, or the variable its entry's `token_env` names)"
+            "(`--token`, or the variable the entry's `token_env` names)"
         )
     return ""
 
@@ -148,7 +148,7 @@ class RunnerPools:
             self.pools[key] = entry
         elif self._next.get(key) != entry:
             self._next[key] = entry
-            self.switching[key] = f"Changing to run {entry.type} once its runs here have ended"
+            self.switching[key] = f"Changing to run {entry.type} once the runs here have ended"
             log.info("runner_pool_type_changing", pool=key, type=entry.type)
 
     def _forget_switch(self, key: str) -> None:

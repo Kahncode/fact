@@ -69,7 +69,7 @@ def schema_error(answer: dict[str, Any], schema: dict[str, Any] | None) -> str |
     if error is None:
         return None
     where = "/".join(str(p) for p in error.absolute_path) or "the answer"
-    return f"the structured answer does not match its schema at {where}: {error.message}"
+    return f"the structured answer does not match the schema at {where}: {error.message}"
 
 
 def _judge_end(result: HarnessResult, schema: dict[str, Any] | None) -> tuple[StepOutcome, str]:  # noqa: PLR0911

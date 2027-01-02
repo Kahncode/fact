@@ -39,7 +39,7 @@
 
   /** Connect a runner: the panel of Settings without Close, then Connect later or Open; a member is sent to the project. */
   function runnerBody(state) {
-    if (state === "Live: a member") return `<p class="cap" style="font-size:14px">An admin of the project connects a runner, then fact starts on its tasks.</p><div>${btn(`Open ${NAME}`, { variant: "default", icon: "enter", to: ["project-home"] })}</div>`;
+    if (state === "Live: a member") return `<p class="cap" style="font-size:14px">An admin of the project connects a runner, then fact starts on the tasks.</p><div>${btn(`Open ${NAME}`, { variant: "default", icon: "enter", to: ["project-home"] })}</div>`;
     const connected = state === "Live: runner connected";
     const panel = P ? P.connectPanel({ where: "A Linux server", connected }).replace(/<button[^>]*aria-label="Close"[^]*?<\/button>/, "").replaceAll(DATA.project + " / docker", `${NAME} / docker`).replaceAll(`${DATA.project}/docker`, `${NAME}/docker`) : note("neutral", "info", "Connect a runner: the panel of Settings.");
     const next = connected
@@ -61,7 +61,7 @@
 
   const title = (state, size) => {
     const isLive = LIVE.includes(state);
-    const sub = isLive && state !== "Live: a member" ? `<p class="cap" style="font-size:14px;line-height:20px">Connect a runner, and fact starts on its tasks.</p>` : "";
+    const sub = isLive && state !== "Live: a member" ? `<p class="cap" style="font-size:14px;line-height:20px">Connect a runner, and fact starts on the tasks.</p>` : "";
     return `<div class="stack" style="gap:4px"><h1 style="font-size:${size}px;line-height:${size + 6}px">${isLive ? `${NAME} is live` : `Set up ${NAME}`}</h1>${sub}</div>`;
   };
   const body = (state, size) => {

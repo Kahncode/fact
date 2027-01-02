@@ -39,7 +39,7 @@ function taskOptions(home: string): RadioCardOption<Choices["task_source"]>[] {
       ),
       help: (
         <>
-          fact runs the issues you label <code>fact:ready</code>, and creates its labels on the
+          fact runs the issues you label <code>fact:ready</code>, and creates the labels on the
           repository.
         </>
       ),

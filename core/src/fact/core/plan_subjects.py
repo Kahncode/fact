@@ -72,6 +72,6 @@ class PlanEnding(BaseModel):
 
 # the stop reasons of a run a plan's commit ends at its gate: its task is replaced, or waits for the tasks created; the
 # run's end reports nothing to its task and notifies no one (`fact.sdk.lifecycle`)
-REPLACED_STOP = "its task was replaced by a plan"
-WAITS_STOP = "its task waits for the tasks a plan created"
+REPLACED_STOP = "the task was replaced by a plan"
+WAITS_STOP = "the task waits for the tasks a plan created"
 PLAN_STOPS = frozenset({REPLACED_STOP, WAITS_STOP})

@@ -112,7 +112,7 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
             words.says(
                 "Mark {} planned",
                 "Marked {} planned",
-                f"It ignores its schedule until it is ready again. {words.AGAIN}",
+                f"It ignores the schedule until it is ready again. {words.AGAIN}",
             ),
         ),
     ],
@@ -121,7 +121,7 @@ async def mark_planned(project: str, key: str, request: Request, session: Sessio
     """Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task."""
     _check_key(key)
     if not is_internal(key):
-        detail = f"{key} is an issue: Mark planned turns a scheduled task off, and an issue is planned in its tracker"
+        detail = f"{key} is an issue: Mark planned turns a scheduled task off, and an issue is planned in the tracker"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     row = await switch_schedule(session, project, key, on=False)
     await audit.record(session, request, "task.planned", row.key)

@@ -59,7 +59,7 @@ class RunnerSeen(BaseModel):
 
 def not_running_hold(project: str) -> str:
     """Return the `hold` of a runner sending no `serving_state` on which no version of `project` runs, told by its text."""
-    return f"it could not get the {project} project running, its log says why"
+    return f"it could not get the {project} project running, the runner's log says why"
 
 
 def free_slots(runners: list[RunnerSeen]) -> int:

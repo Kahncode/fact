@@ -100,5 +100,5 @@ test("a workflow code error starts a chat saying a run raised it", async () => {
   });
 
   expect(message).toContain(error);
-  expect(message).toContain("raised an error in its code");
+  expect(message).toContain("raised an error in the code");
 });

@@ -9,7 +9,7 @@ import { expect, roleCookie, test, type Role, type SeededApi } from "./fixtures"
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const VIEWER_HINT =
-  "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  "You can view this project, not change it: that needs write access to the repository on GitHub.";
 
 async function signInAs(page: Page, role: Role, api: SeededApi) {
   await page.context().addCookies([roleCookie(api, role)]);
@@ -27,7 +27,7 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
   await page.goto("/projects/vault");
   await expect(page).toHaveURL(/\/projects\/vault$/);
   await expect(page.getByRole("status").filter({ hasText: "Read only." })).toContainText(
-    "Your access comes from GitHub: write access to its repository lets you act here.",
+    "Your access comes from GitHub: write access to the repository lets you act here.",
   );
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(tabs(page)).toHaveText([

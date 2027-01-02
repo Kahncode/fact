@@ -61,9 +61,9 @@ class DaySpend(BaseModel):
         return self.reached_at is not None and created_at < self.reached_at
 
     def detail(self, project: str) -> str:
-        """`project fact reached its daily budget of $20.00 ($20.41 spent today): held until 2026-12-18 00:00 UTC`."""
+        """`project fact reached the daily budget of $20.00 ($20.41 spent today): held until 2026-12-18 00:00 UTC`."""
         return (
-            f"project {project} reached its daily budget of ${self.budget_usd:.2f} (${self.spent_usd:.2f} spent today):"
+            f"project {project} reached the daily budget of ${self.budget_usd:.2f} (${self.spent_usd:.2f} spent today):"
             f" held until {self.resets_at:%Y-%m-%d %H:%M} UTC"
         )
 

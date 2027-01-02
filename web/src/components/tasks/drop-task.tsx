@@ -74,7 +74,7 @@ export function DropForm({
     <form aria-label="Drop task" onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       <Field
         label="Reason (optional)"
-        help="fact closes the task as not planned, with your reason in its comment."
+        help="fact closes the task as not planned, with your reason in a comment."
         limit={{ value: note, max: LIMITS.DropIn.note }}
       >
         <Writes className="flex w-full flex-col">

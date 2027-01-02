@@ -82,7 +82,7 @@ async def register_active(
 
 
 async def delete_namespace(connection: TemporalConnection, project: str) -> None:
-    """Delete `project`'s namespace (its project is gone, no run of it open), best effort; a missing one is fine."""
+    """Delete `project`'s namespace (the project is gone, no run of it open), best effort; a missing one is fine."""
     namespace = project_namespace(project)
     try:
         client = await connection.client()

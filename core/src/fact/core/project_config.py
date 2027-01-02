@@ -168,12 +168,12 @@ def incompatible(config: ProjectConfig, version: str = VERSION) -> RangeMismatch
     if range_above(config.fact, version):
         reason = (
             f"project {config.name} declares fact {config.fact!r} in {where}, newer than this factory's fact "
-            f"{version}: upgrade the factory to a version its range includes"
+            f"{version}: upgrade the factory to a version the project's range includes"
         )
         return RangeMismatch("above", reason)
     reason = (
         f"project {config.name} declares fact {config.fact!r} in {where}; this factory runs fact {version}: move "
-        f"its range in {where} and its workflows to it"
+        f"the range in {where} and the workflows to it"
     )
     return RangeMismatch("below", reason)
 

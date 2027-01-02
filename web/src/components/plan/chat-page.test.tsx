@@ -58,7 +58,7 @@ test("a .fact/ change alone offers Open PR, off with why while its check fails",
   expect(await screen.findByRole("region", { name: "Changes" })).toHaveTextContent(FACT.path);
   const open = screen.getByRole("button", { name: "Open PR" });
   expect(open).toBeDisabled();
-  expect(await tooltipOf(open)).toBe(".fact/ does not pass its checks yet");
+  expect(await tooltipOf(open)).toBe(".fact/ does not pass the checks yet");
 });
 
 test("committed with its PR, the chat is in review in its header and its row, and ends with the PR", async () => {

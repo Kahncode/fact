@@ -50,7 +50,7 @@ export function ReconnectRunner({
             The runner's token still works.{" "}
             {local
               ? "Start fact dev in your checkout of fact, on this machine:"
-              : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}
+              : "Check that the machine is on and online, then start the runner there, signed in as the account the runner uses:"}
           </p>
           <Code text={local ? "uv run fact dev" : "fact runner start"} label="The start command" />
           <p className="text-sm">

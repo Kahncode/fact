@@ -8,7 +8,7 @@
   // DATA's runs, then the older ones only this tab shows: two paused runs, a stopped one, one whose PR a
   // reviewer closed, one with nothing to do
   const RUNS = [
-    { id: "run_01JF3R1A", task: "#233", workflow: "standard", status: "paused", step: "Paused", started: "2 h ago", time: "19m", cost: "$0.42", held: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve" },
+    { id: "run_01JF3R1A", task: "#233", workflow: "standard", status: "paused", step: "Paused", started: "2 h ago", time: "19m", cost: "$0.42", held: "Until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve" },
     { id: "run_01JF3R0C", task: "#241", workflow: "standard", status: "paused", step: "Paused", started: "3 h ago", time: "31m", cost: "$0.77", held: "Runner build-01 is disconnected" },
     ...DATA.runs.map((r) => ({ ...r, step: r.status === "passed" || r.status === "failed" ? ENDED[r.status] : r.step })),
     { id: "run_01JEZQ2B", task: "#236", workflow: "standard", status: "queued", step: "Stopped", started: "3 days ago", time: "12m", cost: "$0.31" },

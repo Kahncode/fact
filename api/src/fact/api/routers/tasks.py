@@ -144,7 +144,9 @@ async def _internal_row(session: AsyncSession, key: str) -> MirroredTask:
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not is_internal(key):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an internal task: write its tracker")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an internal task: write to the tracker"
+        )
     row = await mirror_store.find(session, key)
     if row is None or row.minimal:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task {key} is not in the mirror")

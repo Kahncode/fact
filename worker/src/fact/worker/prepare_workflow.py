@@ -70,7 +70,7 @@ async def turn_harness(
     if isinstance(declared, Harness):
         return declared
     if not isinstance(declared, FirstUsable):  # `fact.sdk.check` refuses any other chooser for an `Interactive` step
-        msg = f"{step.id} needs a harness value or `first_usable([...])`: its turns resume one session"
+        msg = f"{step.id} needs a harness value or `first_usable([...])`: the turns resume one session"
         raise TypeError(msg)
     saved = run.resumed_session.harness if run.resumed_session is not None else None
     listed = sorted(declared.harnesses, key=lambda each: each.name != saved)  # a draft's own first

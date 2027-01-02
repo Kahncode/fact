@@ -55,8 +55,8 @@ function DeleteDialog({
   return (
     <Dialog title={`Delete ${project}`} onClose={onClose} initialFocus={input}>
       <p className="text-sm">
-        This deletes {project} from fact at once, with its runs (with their steps, logs and outputs)
-        and tasks, its costs and its notifications. It cannot be undone.
+        This deletes {project} from fact at once, with the runs (with their steps, logs and outputs)
+        and tasks, the costs and the notifications. It cannot be undone.
       </p>
       <p className="text-sm text-muted-foreground">
         Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation
@@ -133,7 +133,7 @@ export function DeleteRow({
           <span className="text-sm text-muted-foreground">
             {busy
               ? "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project."
-              : "Deletes its runs, tasks, costs and notifications from fact; GitHub keeps everything."}
+              : "Deletes the runs, tasks, costs and notifications from fact; GitHub keeps everything."}
           </span>
         </div>
         {busy && !project.paused ? (

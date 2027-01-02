@@ -95,8 +95,8 @@ def test_an_instruction_over_the_limit_is_dropped_never_cut(
 
 def test_status_says_why_the_run_waits() -> None:
     flow = FactWorkflow()
-    flow.fact_run.human.note_waiting("waiting for a free slot of its runner pool")
-    assert flow.status().waiting == "waiting for a free slot of its runner pool"
+    flow.fact_run.human.note_waiting("waiting for a free slot of the runner pool")
+    assert flow.status().waiting == "waiting for a free slot of the runner pool"
     flow.fact_run.human.note_waiting(None)
     assert flow.status().waiting is None
 

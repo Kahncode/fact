@@ -14,7 +14,8 @@ import {
 // has none. Absent where no device can be notified: signed out, on a factory with no session secret.
 
 const WHY_NOT: Partial<Record<DeviceState, string>> = {
-  blocked: "This browser blocks fact's notifications. Allow them in its settings for this site.",
+  blocked:
+    "This browser blocks fact's notifications. Allow them in the browser's settings for this site.",
   home_screen:
     "Here, only an app on the Home Screen can notify you. Tap Share, then Add to Home Screen, and open fact from there.",
   unsupported: "This browser cannot show fact's notifications.",

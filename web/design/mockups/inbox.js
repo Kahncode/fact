@@ -67,10 +67,10 @@ const INBOX = (() => {
 
   /** `StopForm` in the card, as the run page's: a reason, or terminate at once. */
   const stopForm = () =>
-    card(`<label class="fx-label">Reason</label>${textarea("", { rows: 2 })}<span class="fx-help">The next run reads it in its handoff note.</span>${checkbox("Terminate at once, only when no worker runs this run's version. No handoff note is written and the workspace stays")}<div class="row" style="gap:8px">${btn("Stop run", { variant: "destructive", size: "sm", icon: "stop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
+    card(`<label class="fx-label">Reason</label>${textarea("", { rows: 2 })}<span class="fx-help">The next run reads it in the handoff note.</span>${checkbox("Terminate at once, only when no worker runs this run's version. No handoff note is written and the workspace stays")}<div class="row" style="gap:8px">${btn("Stop run", { variant: "destructive", size: "sm", icon: "stop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
 
   /** The viewer's tooltip over a disabled answer (`ReadOnlyHint`, VIEWER_HINT of lib/access.ts). */
-  const VIEWER_HINT = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const VIEWER_HINT = "You can view this project, not change it: that needs write access to the repository on GitHub.";
 
   /** `FIELDS` of gate.tsx: each need's reason, field and primary action. */
   const FIELDS = {

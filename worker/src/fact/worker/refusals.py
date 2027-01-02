@@ -99,8 +99,8 @@ def _title(item: Refused, who: Who) -> str:
         return _factory_title(item)
     if item.refusal_class == RefusalClass.ACCESS:
         what = "base" if item.cause == BASE else "home"  # `extends`: the base it is laid over
-        return f"Project {item.project}: GitHub refuses the factory its {what}"
-    return f"Project {item.project}: the worker refused its version"
+        return f"Project {item.project}: GitHub refuses the factory the project's {what}"
+    return f"Project {item.project}: the worker refused the project's version"
 
 
 def refusal_of(item: Refused, who: Who) -> Refusal:

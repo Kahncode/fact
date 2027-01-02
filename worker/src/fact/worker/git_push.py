@@ -123,7 +123,7 @@ async def refuse_unsafe_clone(git: WorkspaceGit, url: str, action: str) -> None:
     if unsafe := await unsafe_settings(git):
         msg = (
             f"refusing to {action}: the clone's git config sets {', '.join(unsafe)}, which could take the push"
-            " and its token over; remove them from its .git/config"
+            " and the token over; remove them from the clone's .git/config"
         )
         raise PushRefusedError(msg)
 

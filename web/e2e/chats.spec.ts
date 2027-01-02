@@ -283,7 +283,7 @@ test.describe("on a phone", () => {
     const commit = page.getByRole("button", { name: "Commit plan" });
     await expect(commit).toBeInViewport({ ratio: 1 });
     await commit.locator("..").tap();
-    const why = page.locator("[data-side]").filter({ hasText: "has not finished its plan" });
+    const why = page.locator("[data-side]").filter({ hasText: "has not finished the plan" });
     await expect(why).toBeInViewport({ ratio: 1 });
     await expect(field).toHaveValue("Not sent yet"); // nothing was sent
   });

@@ -110,9 +110,9 @@ async def _refusal(session: AsyncSession, project: str, view: TaskView, *, chat:
     if is_internal(key):
         row = await mirror_store.find(session, key)
         if row is None or row.cron is not None:
-            return "it is a scheduled task: its Ready switch turns it off"
+            return "it is a scheduled task: the Ready switch turns it off"
     if await _in_review(session, project, key):
-        return "its change set is open: close or merge its PR on GitHub"
+        return "the change set is open: close or merge the PR on GitHub"
     return None
 
 

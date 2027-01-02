@@ -54,7 +54,7 @@ def checked_redescribe(agent: Agent[Any] | None) -> Agent[Any] | None:
         msg = "`redescribe` is an `Agent` with `answer=ChangeDescription`"
         raise TypeError(msg)
     if agent.writes or agent.ask:
-        msg = "`redescribe` only reads the change and asks no one: give its `Agent` `writes=False` and `ask=False`"
+        msg = "`redescribe` only reads the change and asks no one: give the `Agent` `writes=False` and `ask=False`"
         raise TypeError(msg)
     return agent
 
@@ -89,11 +89,11 @@ async def describe_again(
     try:
         step = await read_only_session(run, agent.id, prompt, _described(run), harness or agent.harness)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
-        return f"the PR may not describe the final change, its session failed: {exc.cause or exc}", None
+        return f"the PR may not describe the final change, the session failed: {exc.cause or exc}", None
     result = agent.parse(step)
     if result.answer is None:
         run.assumptions = assumptions  # a session refused after it passed had added its own
-        why = f"the PR may not describe the final change, its session ended {result.outcome}: {result.summary}"
+        why = f"the PR may not describe the final change, the session ended {result.outcome}: {result.summary}"
         return why, step
     return result.answer, step
 

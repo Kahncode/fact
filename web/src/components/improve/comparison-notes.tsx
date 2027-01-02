@@ -66,7 +66,7 @@ function Undeclared({ project, comparison }: { project: string; comparison: Comp
       <span className="font-mono">{comparison.experiment}</span> with these variants.
     </>
   );
-  return <Callout>{what} This comparison is kept with its runs.</Callout>;
+  return <Callout>{what} This comparison is kept with the runs.</Callout>;
 }
 
 /** Why it waits, why it ended early, or that it can no longer be compared again. */

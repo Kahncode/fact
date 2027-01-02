@@ -224,7 +224,7 @@ async def pause_project(project: str, request: Request, session: Session, backgr
             words.says(
                 "Resume the project {}",
                 "Resumed the project {}",
-                f"fact starts its work by itself again. {words.ADMIN}",
+                f"fact starts the project's work by itself again. {words.ADMIN}",
             ),
         ),
     ],

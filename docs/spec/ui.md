@@ -195,7 +195,7 @@ A signed-in person sees what their role on the project allows, decided in the sa
 | `member` | Every call to action, the Inbox and the project's problems |
 | `admin` | Also Settings with its Danger zone, and the admin actions (Resume, Abandon) |
 
-A viewer's banner offers no sign-in: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." A disabled action's tooltip says: "You can view this project, not change it: that needs write access to its repository on GitHub."
+A viewer's banner offers no sign-in: "Read only. You can view this project. Your access comes from GitHub: write access to the repository lets you act here." A disabled action's tooltip says: "You can view this project, not change it: that needs write access to the repository on GitHub."
 
 ## Frontend tech
 

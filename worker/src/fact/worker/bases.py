@@ -67,7 +67,7 @@ def _store_name(repo: str) -> str:
 
 def _access_error(project: str, repo: str, detail: str) -> WorkflowLoadError:
     msg = (
-        f"project {project}: cannot read its base {repo} ({detail}). fact reads a public base without a token and a "
+        f"project {project}: cannot read the base {repo} ({detail}). fact reads a public base without a token and a "
         "private one only through the GitHub App installation of the home's own account: make the base public, "
         "or move it to that account and give the App access to it"
     )

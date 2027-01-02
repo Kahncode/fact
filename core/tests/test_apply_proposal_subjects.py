@@ -80,7 +80,7 @@ APPROVE = ProposedAnswer(decision="approve", instructions="Keep the old names.")
     [
         (SUBJECT, Proposal(gate_answer=APPROVE), "does not say what becomes of"),  # no plan: the person sends it
         (SUBJECT, Proposal(subject="stays", create=[A]), None),
-        (SUBJECT, Proposal(subject="goes_on", create=[A]), "gives its gate no answer"),
+        (SUBJECT, Proposal(subject="goes_on", create=[A]), "gives the gate no answer"),
         (SUBJECT, Proposal(subject="goes_on", create=[A], gate_answer=APPROVE), None),
         (SUBJECT, Proposal(subject="stays", create=[A], gate_answer=APPROVE), "goes with goes_on"),
         (SUBJECT, Proposal(subject="goes_on", gate_answer=APPROVE, answer=RESCHEDULE), "answered with gate_answer"),
