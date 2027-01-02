@@ -28,7 +28,7 @@ A button that calls the API passes `pending`: it is disabled and shows a spinner
 A button that changes the project, or opens the form that does, passes `writes`. For a viewer who may only read, it stays visible, disabled, with a tooltip saying why:
 
 - an anonymous visitor of a public project: "This is a public view: it cannot be modified.";
-- a signed-in viewer: "You can view this project, not change it: that needs write access to its repository on GitHub."
+- a signed-in viewer: "You can view this project, not change it: that needs write access to the repository on GitHub."
 
 A switch, select or answer field gets the same through `Writes` (`read-only`).
 

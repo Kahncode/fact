@@ -122,7 +122,7 @@ def started_refusal(
     working = next((r for r in runs.get(task_key or "", []) if r.open and not r.waiting), None)
     if _ends(proposal, task_key) and proposal.subject is not None and working is not None:
         problems.append(
-            f"{task_key} cannot be {_ENDED[proposal.subject]} while its run {_run_label(working)} is working: send the run "
+            f"{task_key} cannot be {_ENDED[proposal.subject]} while the run {_run_label(working)} is working: send the run "
             "an instruction, or stop it before committing again"
         )
     if _drops(proposal, task_key) and (dropped := _drop_refusal(runs.get(task_key or "", []))) is not None:
@@ -157,9 +157,9 @@ def _drops(proposal: Proposal, task_key: str | None) -> bool:
 def _drop_refusal(runs: list[StartedRun]) -> str | None:
     """Say why a task with these runs may not be dropped, as its card's Drop does; None when it may."""
     if (going := next((r for r in runs if r.open), None)) is not None:
-        return f"its run {_run_label(going)} is going: stop the run first"
+        return f"the run {_run_label(going)} is going: stop the run first"
     if (review := next((r for r in runs if r.in_review), None)) is not None:
-        return f"the change set of its run {_run_label(review)} is open: close or merge its PR on GitHub"
+        return f"the change set of the run {_run_label(review)} is open: close or merge the PR on GitHub"
     return None
 
 

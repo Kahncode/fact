@@ -63,9 +63,9 @@ def workflow_harnesses(cls: type[FactWorkflow]) -> list[Harness]:
 def _listed_problems(step: Interactive[Any], chooser: HarnessChooser) -> list[str]:
     """Return what is wrong with an `Interactive` step's chooser."""
     if not isinstance(chooser, FirstUsable):
-        return [f"{step.id}: `harness` must be a harness value or `first_usable([...])`: its turns resume a session"]
+        return [f"{step.id}: `harness` must be a harness value or `first_usable([...])`: the turns resume a session"]
     return [
-        f"{step.id}: harness {each.name!r} cannot resume a session (its turns resume it): declare {RESUME!r}"
+        f"{step.id}: harness {each.name!r} cannot resume a session (the turns resume it): declare {RESUME!r}"
         for each in chooser.harnesses
         if not each.can(RESUME)
     ]
@@ -92,14 +92,14 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
             found.append(f"{agent.id}: `harness` must be a harness value, such as `claude_code()`")
             continue
         if agent.needs_resume and not harness.can(RESUME):
-            why = "its turns resume the session" if isinstance(agent, Interactive) else "a question's answer resumes it"
+            why = "the turns resume the session" if isinstance(agent, Interactive) else "a question's answer resumes it"
             found.append(
-                f"{agent.id}: harness {harness.name!r} cannot resume a session ({why}): declare {RESUME!r} in its "
+                f"{agent.id}: harness {harness.name!r} cannot resume a session ({why}): declare {RESUME!r} in the harness's "
                 f"`capabilities`, or give the step a harness that can (`ask=False` for an `Agent` that never asks)"
             )
         if isinstance(agent, Interactive):  # the default is its `harness`, checked above
             found += [
-                f"{agent.id}: choice {name!r} cannot resume a session (its turns resume it): declare {RESUME!r}"
+                f"{agent.id}: choice {name!r} cannot resume a session (the turns resume it): declare {RESUME!r}"
                 for name, choice in list(agent.choices.items())[1:]
                 if not choice.can(RESUME)
             ]

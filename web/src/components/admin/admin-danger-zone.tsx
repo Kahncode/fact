@@ -92,7 +92,7 @@ function StopAllForm({ onDone }: { onDone: (notice?: string) => void }) {
     <ActionForm
       name="Stop all open runs"
       label="Reason"
-      help="Each run's next run reads it in its handoff note."
+      help="Each run's next run reads it in the handoff note."
       max={MAX}
       submitLabel="Stop all open runs"
       submitIcon="stop"
@@ -105,7 +105,7 @@ function StopAllForm({ onDone }: { onDone: (notice?: string) => void }) {
             const refused =
               failed.length > 0 ? ` ${String(failed.length)} could not be asked.` : "";
             onDone(
-              `Asked ${String(stopped.length)} runs to stop: each ends stopped once its handoff note is written.${refused}`,
+              `Asked ${String(stopped.length)} runs to stop: each ends stopped once the handoff note is written.${refused}`,
             );
           },
         });
@@ -204,7 +204,7 @@ function StopAllRow() {
   return (
     <Row
       title="Stop all open runs"
-      help="Each run pushes its work, writes its handoff note with your reason and holds its task. Halt the factory first, or new runs start in their place."
+      help="Each run pushes its work, writes the handoff note with your reason and holds the task. Halt the factory first, or new runs start in their place."
       action={
         !open && (
           <Button

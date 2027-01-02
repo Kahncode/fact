@@ -20,7 +20,7 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   resolved conflict or a rework changed the code, the step's `redescribe` session answers the PRs' text and criteria
   from the final diff. An unmet criterion is a reason for review, and like a `review_before_merge` signal it holds the
   change set under `merge_all` too. Without a usable answer the text stays and a person's review is asked for.
-- **A deployment approval is a person's**: CI settles without a job waiting for a person to approve its deployment
+- **A deployment approval is a person's**: CI settles without a job waiting for a person to approve the deployment
   (a GitHub environment's required reviewers; `outputs.awaiting_approval` of the CI wait), and the change set goes to
   `human_review` under any `on_green` (`hold_for_approval`), its reasons, its `prs_ready` and its PRs' `## Review`
   saying which environment waits and where to approve it. An approval of the PR merges it only once CI is green with

@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
-CLOSED = "the gate is closed: its question was answered, or its task released since the run failed"
+CLOSED = "the gate is closed: the question was answered, or the task released since the run failed"
 # what approving a gate says, by its need; an instruction's answer is its note
 _APPROVED = {HumanNeed.ACTION: "Done", HumanNeed.RETRY: "Try again", HumanNeed.INSTRUCTION: ""}
 # what a next run reads before the question

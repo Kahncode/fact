@@ -81,7 +81,7 @@ async def read_results_chat(  # noqa: PLR0913, PLR0917 - the route's parameters
         return await _read(settings, session, row, chat_of(key), await find_chat(session, row.name, key))
     if subject is None or name is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Name the chat: its `subject` and `name`, or its `key`"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Name the chat: the `subject` and `name`, or the `key`"
         )
     task = await open_chat(session, row.name, subject, name)
     return await _read(settings, session, row, ResultsChatKey(row.name, subject, name, 0), task)

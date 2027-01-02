@@ -36,7 +36,7 @@ import { formatUsd } from "@/lib/format";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // A comparison's page (docs/spec/benchmarks.md, The Comparisons view), `improve/comparisons/<id>`: how far it is and why
-// it waits, Chat, Stop comparison while it goes, Compare again once it ended and Analyze when it ended before its last run, then its result, its report, the same per
+// it waits, Chat, Stop comparison while it goes, Compare again once it ended and Analyze when it ended before the last run, then its result, its report, the same per
 // task and its runs.
 
 type Comparison = Schemas["ComparisonOut"];
@@ -94,7 +94,7 @@ function Facts({ project, comparison }: { project: string; comparison: Compariso
 /** Why it cannot be compared again; undefined when it can. */
 function whyNotAgain({ declared, task_results: tasks }: Comparison): string | undefined {
   if (!declared) return UNDECLARED;
-  if (tasks.some((task) => task.deleted)) return "One of its benchmark tasks was deleted.";
+  if (tasks.some((task) => task.deleted)) return "One of the benchmark tasks was deleted.";
   return undefined;
 }
 

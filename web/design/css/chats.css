@@ -19,7 +19,7 @@
 
 /* the session's header: where it is, its title, its turns and cost, its state (PlanHeader) */
 .fx-shead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding-bottom: 16px; }
-.fx-shead .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .fx-shead h1 { font-size: 30px; line-height: 36px; }
+.fx-shead .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .fx-shead h1 { font-size: 30px; line-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-crumbs, .fx-shead .facts { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-crumbs a, .fx-shead .facts a { color: var(--sage-ink); text-decoration: none; } .fx-shead .facts .m { font-family: var(--font-mono); }
 
 /* the conversation: oldest first, scrolling over the docked composer (Conversation) */

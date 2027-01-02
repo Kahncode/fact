@@ -171,7 +171,7 @@ async def list_comparison_runs(  # noqa: PLR0913, PLR0917 - the route's paramete
             words.says(
                 "Stop a comparison of {}",
                 "Stopped a comparison of {}",
-                "Its runs in progress are stopped; those that ended stay.",
+                "The runs in progress are stopped; those that ended stay.",
             ),
         ),
     ],
@@ -188,7 +188,7 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
     try:
         await stop_unneeded(request.app.state, row.id)
     except RPCError as exc:
-        detail = f"The comparison is stopped, but Temporal refused to stop its runs: stop it again ({exc})"
+        detail = f"The comparison is stopped, but Temporal refused to stop the runs: stop it again ({exc})"
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
     await session.refresh(row)
     return await comparison_out(request.app.state.settings, session, owner, row)

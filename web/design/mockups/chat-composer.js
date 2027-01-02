@@ -9,7 +9,7 @@
   const BEFORE = "Add anything it should know…";
   const HANDLE = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M5 1 9 5"/></svg>';
   /** A `read` viewer's reason, on every control that writes. */
-  const READ_ONLY = "You can view this project, not change it: that needs write access to its repository on GitHub.";
+  const READ_ONLY = "You can view this project, not change it: that needs write access to the repository on GitHub.";
 
   /** The model picker's menu: grouped by harness, the default marked, the pick ticked, a choice off with its reason. */
   function models({ off = "No runner pool has Codex" } = {}) {

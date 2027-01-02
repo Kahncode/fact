@@ -109,7 +109,7 @@ class HttpUpgradeApi:
         the project's budget hold it, and the new run keeps that run's forced variant (`RunStart.restart_of`).
 
         A refused start is not retried: the task already has a run (started before a crash), was closed meanwhile, or
-        cannot start (its project's config is broken, its project is gone). A server error raises: tried again later.
+        cannot start (its project's config is broken, the project is gone). A server error raises: tried again later.
         """
         body = {
             "task_key": task_key,

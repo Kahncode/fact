@@ -199,7 +199,7 @@ async def _timeout(client: Client, hook_id: str) -> RoutingError:
     seconds = int(ROUTE_TIMEOUT.total_seconds())
     if not await _taken(client, hook_id):
         return RoutingError(f"nothing ran the project's `route` hook within {seconds} s", timeout=True, unserved=True)
-    msg = f"the project's runner took longer than {seconds} s to answer its `route` hook. Try again in a few minutes."
+    msg = f"the project's runner took longer than {seconds} s to answer the `route` hook. Try again in a few minutes."
     return RoutingError(msg, timeout=True)
 
 

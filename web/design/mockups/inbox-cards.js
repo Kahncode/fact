@@ -9,16 +9,16 @@
 
   /** `DropForm`, under the buttons: an optional reason, then Drop. */
   const dropForm = () =>
-    card(`<label class="fx-label">Reason (optional)</label>${textarea("Done elsewhere, out of scope, a duplicate…", { rows: 2 })}<span class="fx-help">fact closes the task as not planned, with your reason in its comment.</span><div class="row" style="gap:8px">${btn("Drop", { variant: "destructive", size: "sm", icon: "drop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
+    card(`<label class="fx-label">Reason (optional)</label>${textarea("Done elsewhere, out of scope, a duplicate…", { rows: 2 })}<span class="fx-help">fact closes the task as not planned, with your reason in a comment.</span><div class="row" style="gap:8px">${btn("Drop", { variant: "destructive", size: "sm", icon: "drop" })}${btn("Cancel", { variant: "ghost", size: "sm" })}</div>`, "compact");
 
   INBOX.cards = {
-    /** `HeldCard` after a run's end: the stage that ended it (or `reason`, no stage's), a failed run's `error`, Reschedule, the last run, the step, Chat. */
+    /** `HeldCard` after a run's end: the stage that ended it (or `reason`, no stage's), a failed run's `error`, Reschedule, the step, Chat. */
     heldByRun: (o) =>
       needsCard({
         look: "instruction",
         reason: o.reason ?? "<b>Wait for CI</b> still not passing after 2 attempts.",
         body: (o.error ? `<p class="fx-reading">${o.error}</p>` : "") + instructions(o),
-        actions: cardActions(btn("Reschedule", { variant: "default", size: "sm", icon: "retry", disabled: o.readOnly }), btn("Open the last run", { size: "sm", icon: "runs", to: ["run"] }) + (o.reason && !o.error ? "" : btn("Open the step", { size: "sm", icon: "failed", to: ["run"] })), chat(o), o),
+        actions: cardActions(btn("Reschedule", { variant: "default", size: "sm", icon: "retry", disabled: o.readOnly }), (o.reason && !o.error ? "" : btn("Open the step", { size: "sm", icon: "failed", to: ["run"] })), chat(o), o),
       }),
 
     /** `HeldCard` with no run: a hold set by hand, Done and Chat. */
@@ -34,13 +34,13 @@
         actions: cardActions(btn("Done", { variant: "default", size: "sm", icon: "done", disabled: o.readOnly }), o.dropping ? "" : btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly }), chat(o), o),
       }),
 
-    /** `ReviewCard`: its reasons, Review PR #n on GitHub, the run. */
+    /** `ReviewCard`: its reasons, Review PR #n on GitHub. */
     review: (reasons, o) =>
       needsCard({
         look: "prs_ready",
         reason: "The pull request waits for your review.",
         body: reasons,
-        actions: cardActions(btn("Review PR #418", { variant: "default", size: "sm", icon: "pr" }), btn("Open the run", { size: "sm", icon: "runs", to: ["run"] }), "", o),
+        actions: btn("Review PR #418", { variant: "default", size: "sm", icon: "pr" }),
       }),
 
     /** `ChatOpenCard`: a chat nobody wrote in for 24 hours keeps a ready task from starting. */

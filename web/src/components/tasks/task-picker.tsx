@@ -60,7 +60,7 @@ export function TaskPicker({
   openOnly = false,
   benchmarkable = false,
   hideLabel = false,
-  placeholder = "A number, or words of its title",
+  placeholder = "A number, or words of the title",
   listLabel = "Tasks",
   autoFocus = true,
   disabled = false,

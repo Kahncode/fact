@@ -142,7 +142,7 @@ class InteractiveSaveSteps(InteractiveRecords):
         listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
         paths = allowed(self.run.input, session)
         note = (
-            f"Your turn changed paths outside {paths}, so its changes were undone and nothing was pushed: {listed}. "
+            f"Your turn changed paths outside {paths}, so the changes were undone and nothing was pushed: {listed}. "
             f"Change only {paths}, and make this turn's changes again."
         )
         session.notes.append(note)

@@ -156,7 +156,7 @@ test("a usage reserve's pause says its end from its own field, in the local time
       case: "pool_reserve",
       severity: "warning",
       title:
-        "Runner pool `docker` paused by its usage reserve until 2026-12-10 18:51 UTC: five_hour 90%",
+        "Runner pool `docker` paused by the usage reserve until 2026-12-10 18:51 UTC: five_hour 90%",
       detail: "",
       pool: "acme/docker",
       paused_until: until,
@@ -168,7 +168,7 @@ test("a usage reserve's pause says its end from its own field, in the local time
   const banner = await screen.findByRole("status");
   const local = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   expect(banner).toHaveTextContent(
-    `Runner pool docker paused by its usage reserve until ${local.format(new Date(until))}: five_hour 90% (reserve 10%)`,
+    `Runner pool docker paused by the usage reserve until ${local.format(new Date(until))}: five_hour 90% (reserve 10%)`,
   );
   expect(banner).not.toHaveTextContent("UTC");
 });

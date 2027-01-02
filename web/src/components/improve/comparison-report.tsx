@@ -13,7 +13,7 @@ import { Surface } from "@/components/ui/surface";
 import { counted, isHalted, NEXT_STEPS } from "@/lib/comparisons";
 
 // A comparison's report (docs/spec/benchmarks.md, Results: The report): the next step an agent recommends, if any, its line,
-// the setups ranked, the next steps as buttons, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
+// the setups ranked, the next steps as buttons, and the whole of it on demand; before it, what it waits for. One that ended before the last run has none by itself.
 
 type Report = Schemas["ComparisonReportOut"];
 
@@ -116,7 +116,7 @@ export function ComparisonReport({
             Half a race still has a leader.
           </Empty>
           <p className="text-center text-sm text-muted-foreground">
-            A comparison that ended before its last run is not analysed by itself.
+            A comparison that ended before the last run is not analysed by itself.
           </p>
         </div>
       )}

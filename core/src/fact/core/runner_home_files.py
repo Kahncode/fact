@@ -64,7 +64,7 @@ class Home:
         try:
             self._lock.acquire()
         except Timeout as exc:
-            msg = f"another process is changing {self.folder} (its lock: {self.data_dir / LOCK}): try again"
+            msg = f"another process is changing {self.folder} (the lock: {self.data_dir / LOCK}): try again"
             raise HomeError(msg) from exc
         try:
             yield

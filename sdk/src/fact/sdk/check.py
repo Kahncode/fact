@@ -148,7 +148,8 @@ def sandbox_args_problems(workflows: Sequence[type[FactWorkflow]]) -> list[Probl
     """
     return [
         Problem(
-            f"workflow {cls.__name__}", f"sandbox_args: {refused} is refused by a runner unless its owner allows it"
+            f"workflow {cls.__name__}",
+            f"sandbox_args: {refused} is refused by a runner unless the runner's owner allows it",
         )
         for cls in workflows
         for refused in refused_sandbox_args(cls.sandbox_args, None)

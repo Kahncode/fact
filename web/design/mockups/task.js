@@ -53,7 +53,7 @@
     paused: {
       key: "gh:acme/atlas#231", title: "Wire the settings form to the API", tone: "paused", state: "Paused", main: OPEN_RUN,
       body: desc("The settings form is drawn but saves nothing. Connect it to the API and show what was refused beside its field."),
-      figures: ["19m", "$0.42"], runs: [["paused", "Paused", "standard", "2 h ago", "19m", "$0.42", ""]], place: "Until Dec 24, 2026, 4:01 AM: pool linux reached its usage reserve", ready: true, priority: "medium", type: "feature", complexity: "standard",
+      figures: ["19m", "$0.42"], runs: [["paused", "Paused", "standard", "2 h ago", "19m", "$0.42", ""]], place: "Until Dec 24, 2026, 4:01 AM: pool linux reached the usage reserve", ready: true, priority: "medium", type: "feature", complexity: "standard",
     },
     gate: {
       key: "gh:acme/atlas#228", title: "Retry failed webhook deliveries with backoff", tone: "waiting", state: "Needs you", main: OPEN_RUN, needs: "gate",
@@ -98,7 +98,7 @@
       key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, second: CHAT, sheet: [...CHAT_ROWS],
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
       figures: ["1h 44m", "$4.34"], runs: [["passed", "Succeeded", "explore", "22 days ago", "41m", "$2.10", ""], ["passed", "Succeeded", "explore", "2 months ago", "1h 3m", "$2.24", ""]],
-      place: "Waiting for its next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
+      place: "Waiting for the next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
     },
     done: {
       key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "gh:acme/atlas#214 is closed: reopen it to run it again", more: [BENCH], sheet: [["benchmark", "Add to benchmarks"]],

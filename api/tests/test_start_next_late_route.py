@@ -23,7 +23,7 @@ from temporalio.client import WorkflowExecutionStatus
 
 KEY, RUN = "gh:acme/app#1", "run-gh-acme-app-1-1"
 ERROR = "route raised ValueError: nowhere to go"
-WAITING = "waiting for its route answer, since "
+WAITING = "waiting for the route answer, since "
 ANSWERED = Closed(
     WorkflowExecutionStatus.COMPLETED, None, result=HookOutput(result='"standard"', build_id="a" * 12 + "+answered")
 )

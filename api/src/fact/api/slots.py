@@ -57,14 +57,14 @@ async def grant(state: State, request: SlotRequest, pool: RunnerPoolSettings) ->
         except (HTTPException, RPCError) as exc:
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
             log.warning("slot_grant_failed", run_id=run.id, error=detail)
-            return f"cannot signal its workflow: {detail}"
+            return f"cannot signal the run's workflow: {detail}"
         answered = update(Run).where(Run.id == run.id, Run.wants_slot_at == run.wants_slot_at)
         marked = await changed_rows(session, answered.values(holds_slot=True, wants_slot_at=None, pool=pool.name))
         if marked:
             await record_grant(session, pool.name, utcnow())
         await session.commit()
         if marked == 0:
-            return "withdrew its request for a slot"
+            return "withdrew the request for a slot"
         await capacity.take(session, pool.name, utcnow())
     log.info("slot_granted", run_id=request.run_id, pool=pool.name, task_key=request.task_key)
     return ""

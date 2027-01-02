@@ -48,11 +48,11 @@ async def _draft_run(session: AsyncSession, project_id: int, key: str) -> Run:
     run = await last_open_or_started(session, key, project_id=project_id)
     if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f"{key} has no planning draft: its last run is no uncommitted plan"
+            status.HTTP_409_CONFLICT, f"{key} has no planning draft: the last run is no uncommitted plan"
         )
     if await proposal_settled(session, run.id):
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f"{key}'s planning draft is gone: discarded, or its task answered"
+            status.HTTP_409_CONFLICT, f"{key}'s planning draft is gone: discarded, or the task answered"
         )
     return run
 
@@ -82,7 +82,7 @@ async def discard(
             words.says(
                 "Discard the draft of {}",
                 "Discarded the draft of {}",
-                "Its work branch and its proposal are deleted. This cannot be undone.",
+                "The work branch and the proposal are deleted. This cannot be undone.",
             ),
             own=True,
         ),

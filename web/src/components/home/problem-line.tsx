@@ -57,7 +57,7 @@ function PausedLine({ project, problem }: { project: string; problem: Problem })
 function ReserveLine({ until, pool, reason }: { until: Date; pool: string; reason: string }) {
   return (
     <>
-      Runner pool <code>{pool}</code> paused by its usage reserve until{" "}
+      Runner pool <code>{pool}</code> paused by the usage reserve until{" "}
       <time dateTime={until.toISOString()} title={formatExact(until)}>
         {formatDateTime(until)}
       </time>

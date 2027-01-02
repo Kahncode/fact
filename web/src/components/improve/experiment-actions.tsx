@@ -96,7 +96,7 @@ export function useExperimentActions({
             <p role="status" className="text-sm text-muted-foreground">
               {scoring !== null
                 ? scoringText(scoring)
-                : "Analysis started: its report shows here once recorded."}
+                : "Analysis started: the report shows here once recorded."}
             </p>
           )}
         </>

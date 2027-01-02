@@ -1,7 +1,7 @@
 """
 An approval held for a deployment approval, a part of the review wait (`fact.sdk.review_wait`).
 
-An approved PR whose CI job still waits for a person to approve its deployment keeps its approval until the job
+An approved PR whose CI job still waits for a person to approve the deployment keeps its approval until the job
 finished: fact comments on the PR, sends one `deployment_approval` notification linking the Actions run, and the wait's
 step says which environment to approve instead of asking for a review (`wait_details`). While it is held, another
 approval of the same head is no event.
@@ -64,8 +64,8 @@ class DeploymentWaits(ReviewRequests):
         self._held_approvals[pr.repo, pr.number] = event
         lines = "\n".join(f"- `{w.environment}` ({w.check}): **Review deployments** on {w.url}" for w in waits)
         body = (
-            f"Approved by {event.reviewer}. fact merges this once CI is green on its head, the jobs below included: "
-            f"each waits for a person to approve its deployment.\n\n{lines}"
+            f"Approved by {event.reviewer}. fact merges this once CI is green on the head commit, the jobs below included: "
+            f"each waits for a person to approve the deployment.\n\n{lines}"
         )
         await self.post_comment(event.pr, body, f"approval_pending:{event.review_id}")
         environments = ", ".join(dict.fromkeys(w.environment for w in waits))

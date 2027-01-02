@@ -76,7 +76,7 @@ export interface GraphNode {
   status?: NodeStatus;
   attempts: Step[]; // in attempt order
   seconds: number | null; // every attempt's duration added up; null before the first starts
-  /** What a limit did to the stage: "reached its 60 min limit, resumed (2 of 4)", or why it ended there. */
+  /** What a limit did to the stage: "reached the 60 min limit, resumed (2 of 4)", or why it ended there. */
   limitNote?: string;
   /** What the steps folded into its latest attempt warned of. */
   warnings: string[];

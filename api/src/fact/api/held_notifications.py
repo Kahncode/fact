@@ -61,7 +61,7 @@ def held_body(row: MirroredTask, due: Due | None = None) -> str:
     if distrust is None:
         return BODY
     return (
-        f"fact will not run this task: {describe(distrust)}. A maintainer reads its title and body, then applies "
+        f"fact will not run this task: {describe(distrust)}. A maintainer reads the title and body, then applies "
         f"`{READY_LABEL}` again or edits the text on GitHub, then chooses Done."
     )
 
@@ -105,7 +105,7 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
     if (is_human_task(row.labels or []) and due is None) or await _covered(session, row.key):
         return False
     name = row.title or row.key
-    reason = "its text is not trusted" if row.trust_held_for and distrust_of(row) else None
+    reason = "the text is not trusted" if row.trust_held_for and distrust_of(row) else None
     title = held_title(name, reason) if reason else f"{name} waits for you"
     session.add(
         Notification(

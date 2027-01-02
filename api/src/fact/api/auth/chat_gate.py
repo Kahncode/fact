@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 RUNS_FREE = 10  # the runs a chat starts before each further one asks again, even with Allow all actions on
-NEVER = "a chat's agent never does this: its person does it in fact"
+NEVER = "a chat's agent never does this: the chat's person does it in fact"
 DENIED = "your person denied this: go on without it"
 CALL_MAX_BYTES = 1_000_000  # of a chat's call: it is kept whole
 

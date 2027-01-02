@@ -31,7 +31,7 @@
     const ended = state === "Ended";
     const n = state === "Not analysed yet" ? [["default", 5], ["tool", 2]] : [["default", 24], ["tool", 22], ...(several(state) ? [["tool_strict", 18]] : [])];
     const exposed = `<span class="cap" style="font-size:14px">${mono(n.reduce((all, arm) => all + arm[1], 0))} exposed runs: ${n.map(([arm, runs]) => `${mono(arm)} ${runs}`).join(", ")}</span>`;
-    const said = { [SCORING]: "12 runs left to score. The analysis starts by itself.", "Analysis started": "Analysis started: its report shows here once recorded." }[state];
+    const said = { [SCORING]: "12 runs left to score. The analysis starts by itself.", "Analysis started": "Analysis started: the report shows here once recorded." }[state];
     const below = (said ? `<p role="status" class="cap" style="margin:0;font-size:14px">${said}</p>` : "") + (state.startsWith("Run on a task") ? runForm(state) : "");
     return I.head({
       above: "Experiment",

@@ -54,7 +54,7 @@ async def sync_task(
     _check_key(key)
     await ref_or_404(session, project)
     if not is_issue(key):
-        detail = f"{key} is not an issue: an internal task's row is its truth, there is nothing to sync"
+        detail = f"{key} is not an issue: an internal task's row is the truth, there is nothing to sync"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     task = await refresh_mirror(request, session, background, key)
     log.info("task_synced", task_key=key, project=project, mirrored=task is not None)

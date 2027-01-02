@@ -125,7 +125,7 @@ function machineFix(cause: string, machine: string): string {
     case "docker":
       return `start Docker Desktop on ${machine}`;
     case "git":
-      return `check that ${machine} reaches GitHub (its network, its git)`;
+      return `check that ${machine} reaches GitHub (the network, git)`;
     case "filesystem":
       return `free disk space or fix the file system on ${machine}`;
     default:

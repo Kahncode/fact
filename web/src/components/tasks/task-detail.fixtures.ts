@@ -25,7 +25,7 @@ export const HELD: Schemas["TaskDetail"] = {
   task_hold: "needs_human",
   task_hold_detail: "",
   run_now_refusal:
-    "gh:acme/app#1 needs you: answer it on its Needs you card (your inbox, or the task's page)",
+    "gh:acme/app#1 needs you: answer it on the Needs you card (your inbox, or the task's page)",
   body: "",
   acceptance_criteria: [],
   needs: null,

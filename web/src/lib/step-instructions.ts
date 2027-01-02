@@ -25,7 +25,7 @@ const SOURCES: Record<Received["source"], string> = {
 };
 
 const DELIVERIES: Record<Received["delivery"], string> = {
-  context: "In its context at the start",
+  context: "In the context at the start",
   running_session: "Sent while it ran",
 };
 

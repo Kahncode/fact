@@ -105,7 +105,7 @@ function columns(project: string): Column<Scorer>[] {
     {
       id: "used-by",
       header: "Used by",
-      hint: "What asks for it beside its sample: the experiments that list it, and the benchmarks.",
+      hint: "What asks for it beside the sample: the experiments that list it, and the benchmarks.",
       cell: (scorer) =>
         scorer.used_by.length === 0 ? (
           <span className="text-muted-foreground">—</span>

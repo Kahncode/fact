@@ -4,7 +4,7 @@
 // is a chip under the stage it leaves from: an arrow into its left and one back out of its right once a run took it, a
 // dashed line until then; a check that failed sends an arrow back from under it, "Failed ×N" beside it; asking a person is a chip under the stage that asked. A node is
 // [label, executor, status, seconds, attempts, cost, limit, warning], status one of the graph's, `limit` what a step's
-// limit did to the stage ("reached its 60 min limit, resumed (2 of 4)"), which makes that node taller, `warning` what
+// limit did to the stage ("reached the 60 min limit, resumed (2 of 4)"), which makes that node taller, `warning` what
 // the checkpoint after it warned of, a mark with the text in its title.
 const RUN_GRAPH = (() => {
   /** formatDuration (lib/format.ts): 45s, 6m 02s, 1h 10m. */

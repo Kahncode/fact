@@ -168,7 +168,7 @@ async def runner_stopped(request: Request, session: Session, background: Backgro
     """Count the caller's machine as gone from its pools now: its runner was stopped."""
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is None or caller.pools is None or caller.machine_id is None:
-        raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token says its runner stopped")
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token says that a runner stopped")
     await capacity.stopped(session, caller.machine_id, caller.pools)
     await _hint_changed(request, session, sorted(caller.pools))
     for owner in sorted({pool_owner(p) for p in caller.pools}):  # a pool may have a harness only it lacked

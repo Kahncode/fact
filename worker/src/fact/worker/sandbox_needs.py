@@ -41,7 +41,7 @@ NO_SHELL_MISSING = (
     f"{user_requirement()} and {workspace_requirement()}"
 )
 RECOMMENDATION = (
-    f"build it on fact's stock image, which has all of it: start its Dockerfile with `ARG {STOCK_ARG}` and "
+    f"build it on fact's stock image, which has all of it: start the Dockerfile with `ARG {STOCK_ARG}` and "
     f"`FROM ${{{STOCK_ARG}}}`, then add only what the project needs"
 )
 

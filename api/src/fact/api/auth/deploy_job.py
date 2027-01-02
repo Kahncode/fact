@@ -17,7 +17,7 @@ from fastapi import HTTPException
 
 REF = "refs/heads/main"
 GITHUB = "https://github.com/"
-NOT_A_DEPLOY = "only fact's deploy job prepares a breaking upgrade, with its GitHub OIDC token"
+NOT_A_DEPLOY = "only fact's deploy job prepares a breaking upgrade, with the job's GitHub OIDC token"
 
 
 def deploy_repository(settings: Settings) -> str:

@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 // A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
 // card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
 // once they did it; held by a run's end (failed, needs_human, out of fixes, the failure cap), it needs an instruction:
-// Reschedule, with the last run to open. Neither has Stop: no run is open but a chat's. Both release the hold
+// Reschedule, with the step that ended it to open. Neither has Stop: no run is open but a chat's. Both release the hold
 // (`POST .../release`), with the optional instructions for the task's next run written above their buttons (one card
 // wherever it shows). Chat, the card's last action, is for a person who would rather discuss the task than do what it
 // asks: it starts the task's chat, sending what the field holds, else its default message, or it gives the
@@ -99,7 +99,6 @@ export function HeldCard({
   runId,
   reason,
   body,
-  showRun = true,
   handoffNote,
   run,
 }: {
@@ -110,8 +109,6 @@ export function HeldCard({
   reason: string | undefined;
   /** Why a hold no run made holds the task (its notification's body); none says to do what the task says. */
   body?: string | undefined;
-  /** Open the last run, unless this is its page. */
-  showRun?: boolean;
   /** The note its run's end left for the next run, shown on the card unless the run's error is. */
   handoffNote?: string | null | undefined;
   /** The run that held it, once loaded: its `end` says which stage ended it and how. */
@@ -200,29 +197,17 @@ export function HeldCard({
   const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
   const failure = failureOf(run);
   const stepId = failure?.stepId ?? ended?.stepId;
-  const links = (showRun || stepId) && (
-    <>
-      {showRun && (
-        <Button size="sm" variant="secondary" asChild>
-          <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
-            <Icon name="runs" />
-            Open the last run
-          </Link>
-        </Button>
-      )}
-      {stepId && (
-        <Button size="sm" variant="secondary" asChild>
-          <Link
-            to="/projects/$project/runs/$runId"
-            params={{ project, runId }}
-            search={{ step: stepId }}
-          >
-            <Icon name="failed" />
-            Open the step
-          </Link>
-        </Button>
-      )}
-    </>
+  const openStep = stepId && (
+    <Button size="sm" variant="secondary" asChild>
+      <Link
+        to="/projects/$project/runs/$runId"
+        params={{ project, runId }}
+        search={{ step: stepId }}
+      >
+        <Icon name="failed" />
+        Open the step
+      </Link>
+    </Button>
   );
   return (
     <NeedsYouCard
@@ -238,7 +223,7 @@ export function HeldCard({
         </>
       }
       error={release.error}
-      more={links}
+      more={openStep}
       chat={chatButton}
     >
       <Button

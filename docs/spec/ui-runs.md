@@ -20,7 +20,7 @@ A paused run says why, under or beside its status:
 
 | What paused it | It says |
 | --- | --- |
-| Its pool, by a runner's usage reserve or a limit reached | Until Dec 30, 2026, 4:01 AM: pool linux reached its usage reserve |
+| Its pool, by a runner's usage reserve or a limit reached | Until Dec 30, 2026, 4:01 AM: pool linux reached the usage reserve |
 | Its pool, by a person | Until a person resumes pool linux |
 | Its pool, by fact: a machine not set up, or an error of a workflow's code | Until pool linux is fixed and resumed |
 | Its project's daily budget | Until Dec 31, 2026, 1:00 AM: the daily budget is spent |

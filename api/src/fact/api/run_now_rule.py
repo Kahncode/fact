@@ -21,11 +21,11 @@ def closed_refusal(key: str) -> str:
 def never_run_refusal(key: str, labels: list[str] | tuple[str, ...]) -> str | None:
     """Why no start but a chat's ever runs the task: a planning session's, a gate's or results' chat's or a person's own."""
     if is_session_task(key):
-        return f"{key} is a planning session: it only runs its planning (Plan on its page)"
+        return f"{key} is a planning session: it only runs the planning (Plan on the task's page)"
     if gate_of_chat(key) is not None:
-        return f"{key} is a gate's chat: Chat on its gate's card opens it"
+        return f"{key} is a gate's chat: Chat on the gate's card opens it"
     if results_chat_of(key) is not None:
-        return f"{key} is a chat on results: its page continues it"
+        return f"{key} is a chat on results: the chat's page continues it"
     if is_human_task(labels):
         return f"{key} is a task for a person (type:human): fact never runs it, Done closes it"
     return None
@@ -43,7 +43,7 @@ def own_refusal(key: str, labels: list[str] | tuple[str, ...], *, closed: bool) 
         return reason
     have = {label.lower() for label in labels}
     if NEEDS_HUMAN in have:
-        return f"{key} needs you: answer it on its Needs you card (your inbox, or the task's page)"
+        return f"{key} needs you: answer it on the Needs you card (your inbox, or the task's page)"
     if not is_issue(key) or READY_LABEL in have:
         return None
     if IDEA_LABEL.lower() in have:

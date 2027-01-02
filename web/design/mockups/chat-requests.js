@@ -12,7 +12,7 @@
   const TIDY = M.user("The queue's words change with this. Start what is ready, and stop what would conflict.");
   const THINKING = M.live("Thinking", "48s");
 
-  const CONSEQUENCES = { at: 1, of: 2, text: `Stop the run of <a href="#"${go("run")}>#228</a>`, why: "Implement is running, 24 min in. The commits already pushed stay on its branch." };
+  const CONSEQUENCES = { at: 1, of: 2, text: `Stop the run of <a href="#"${go("run")}>#228</a>`, why: "Implement is running, 24 min in. The commits already pushed stay on the branch." };
   const EASY = { text: `Change the labels of ${LINK("#250")}`, why: "Adds type:chore. Changing labels will not ask again in this chat.", allow: "Allow in this chat" };
   const PROJECT = { text: `Use the project <a href="#">ledger</a> in this chat`, why: "The agent will read it, and act in it within your role there: member. Its actions ask as they do here." };
   const ADMIN = { text: `Pause the project <a href="#">atlas</a>`, why: "Nothing starts by itself until someone resumes it. Runs already going continue. Admin actions always ask." };

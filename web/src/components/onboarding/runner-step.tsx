@@ -47,7 +47,7 @@ export function RunnerStep({ project }: { project: string }) {
     return (
       <>
         <p className="text-sm text-ink-muted">
-          An admin of the project connects a runner, then fact starts on its tasks.
+          An admin of the project connects a runner, then fact starts on the tasks.
         </p>
         <Button asChild className="self-start">
           <Link to="/projects/$project" params={{ project }}>

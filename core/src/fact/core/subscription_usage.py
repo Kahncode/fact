@@ -39,7 +39,7 @@ class SubscriptionUsage(BaseModel):
         """One warning per window fact does not know, so that it gets a reserve of its own."""
         held = "which fact does not know: it has no reserve, and pauses the runner's pools only once it is used up"
         claude = [
-            f"warning: Claude reported a usage window `{w.name}`, its length not given, {held}"
+            f"warning: Claude reported a usage window `{w.name}`, the length not given, {held}"
             for w in self.claude.windows
             if w.reserve_field is None
         ]

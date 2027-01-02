@@ -80,7 +80,7 @@ def superseded_marker(run_id: str) -> str:
 def superseded_comment(run_id: str, created: list[str]) -> str:
     """Return the comment closing a superseded task: the tasks that replace it, then its marker."""
     lines = "\n".join(f"- {key}" for key in created)
-    return f"Replaced by the tasks its planning session created:\n\n{lines}\n\n{superseded_marker(run_id)}\n"
+    return f"Replaced by the tasks the planning session created:\n\n{lines}\n\n{superseded_marker(run_id)}\n"
 
 
 def with_criteria(body: str, criteria: list[str]) -> str:

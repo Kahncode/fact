@@ -86,7 +86,7 @@ export function OnboardingPage({
   return (
     <Page
       title={live ? `${project} is live` : `Set up ${project}`}
-      subtitle={live && admin ? "Connect a runner, and fact starts on its tasks." : undefined}
+      subtitle={live && admin ? "Connect a runner, and fact starts on the tasks." : undefined}
       width="narrow"
     >
       {onboarding.isPending ? (

@@ -56,9 +56,9 @@ def dry_stub[T](name: str, result_type: type[T]) -> T:
         try:
             return cast("T", origin())
         except ValidationError as exc:
-            msg = f"{name} is external and its result {origin.__name__} has required fields: skip it in a dry run"
+            msg = f"{name} is external and the result {origin.__name__} has required fields: skip it in a dry run"
             raise NoDryStubError(msg) from exc
-    msg = f"{name} is external and its result {result_type!r} has no dry stub: skip it in a dry run"
+    msg = f"{name} is external and the result {result_type!r} has no dry stub: skip it in a dry run"
     raise NoDryStubError(msg)
 
 

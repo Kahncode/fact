@@ -119,7 +119,7 @@ async def check_docker(cwd: Path) -> None:
         detail = " ".join(lines[-TAIL_LINES:]).strip()
         msg = (
             f"Docker is not available (`docker info` exited {code}: {detail}); a project uses the docker runner pool, "
-            "so start Docker on this machine (Docker Desktop on Windows and macOS): the runner holds its docker pool's "
+            "so start Docker on this machine (Docker Desktop on Windows and macOS): the runner holds the docker pool's "
             "slots until `docker info` answers, and tries it again each config round"
         )
         raise DockerUnavailableError(msg)

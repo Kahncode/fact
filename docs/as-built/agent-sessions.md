@@ -147,7 +147,7 @@ The design is in [the spec](../spec/observability.md#a-limit-pauses-an-agent-ses
 
 1. `agent_step` counts the time limit from its own start. At the limit it asks the harness to stop ([harnesses.md](harnesses.md#stopping)) and gives it 30 seconds to write its result, then kills it. The turn limit is the harness's to enforce, and its result says so.
 2. It compares every clone's head and uncommitted files with what they were when the stretch started (`fact.worker.step_limits`). A state git cannot read counts as changed, since the bound still holds.
-3. It writes `outputs.limit`: the limit's value, `resumes`, and a `note`. The step's log and its node in the run graph show the note: `reached its 60 min limit, resumed (2 of 4)`, or why it ended: `ran 4 × 60 min`, `the last 60 min changed nothing`.
+3. It writes `outputs.limit`: the limit's value, `resumes`, and a `note`. The step's log and its node in the run graph show the note: `reached the 60 min limit, resumed (2 of 4)`, or why it ended: `ran 4 × 60 min`, `the last 60 min changed nothing`.
 4. When it resumes, the workflow makes a checkpoint and resumes the session with a note (`fact.sdk.session_limits`). The next stretch is a new attempt of the stage, with the whole limits again.
 
 A step limited to some paths commits only those at the pause, and what it changed outside them is undone ([pushes.md](pushes.md#path-limits)). A read-only or `writes=False` session is resumed with nothing committed. A harness that cannot `resume` ends at its first limit. After a person answers a question, the count of resumes starts again.

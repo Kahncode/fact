@@ -94,7 +94,7 @@ test.each(READERS)(
     renderWithRouter(as(<ComparisonView project={PROJECT} id={1} />));
 
     expect(
-      await screen.findByText(/one of its runner pools\. This comparison is kept/),
+      await screen.findByText(/one of the runner pools\. This comparison is kept/),
     ).toBeVisible();
     expect(screen.queryByText(/The experiment has ended/)).toBeNull();
   },

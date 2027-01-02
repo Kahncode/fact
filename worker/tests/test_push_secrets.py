@@ -111,7 +111,7 @@ async def test_a_secret_in_a_commit_message_refuses_the_push(
     result = await _checkpoint(push, handle, repos)
 
     assert result.secret is not None
-    assert f"commit {head[:12]}, its message, line 3: Claude Code OAuth token" in result.secret
+    assert f"commit {head[:12]}, the commit message, line 3: Claude Code OAuth token" in result.secret
     assert _remote_head(remote) == ""
 
 

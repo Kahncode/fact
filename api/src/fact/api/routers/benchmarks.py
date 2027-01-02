@@ -162,7 +162,7 @@ async def read_benchmark_task(project: str, key: str, session: Session) -> Bench
         chat_act(
             ChatLevel.CONSEQUENCES,
             words.says(
-                "Delete the benchmark task {}", "Deleted the benchmark task {}", "It runs no more. Its runs stay."
+                "Delete the benchmark task {}", "Deleted the benchmark task {}", "It runs no more. The past runs stay."
             ),
         ),
     ],

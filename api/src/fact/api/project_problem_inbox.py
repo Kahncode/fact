@@ -97,7 +97,7 @@ async def warn_budget(session: AsyncSession, project: Project, spend: DaySpend |
             project_id=project.id,
             notification_type=NotificationType.BUDGET_WARNING,
             severity=NotificationSeverity.WARNING,
-            title=f"{project.name} spent {share}% of its daily budget today",
+            title=f"{project.name} spent {share}% of the daily budget today",
             body=(
                 f"${spend.spent_usd:.2f} of ${spend.budget_usd:.2f} since 00:00 UTC. At the budget, no new task starts"
                 f" and runs in progress hold until 00:00 UTC.{unknown}"

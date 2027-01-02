@@ -49,7 +49,7 @@ test("a filed task already ready offers neither Plan nor Drop", async () => {
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   await within(pane).findByRole("region", { name: "Description" });
   await waitFor(() => {
-    expect(within(pane).queryByText("Loading its runs…")).toBeNull(); // the task as its tracker has it now
+    expect(within(pane).queryByText("Loading the runs…")).toBeNull(); // the task as its tracker has it now
   });
   expect(within(pane).queryByRole("button", { name: "Drop" })).toBeNull();
   expect(within(pane).queryByRole("button", { name: "Plan" })).toBeNull();

@@ -47,7 +47,7 @@ class Home:
 
     def _refused(self, why: str) -> WorkflowLoadError:
         msg = (
-            f"project {self.project}: cannot read its home {self.repo} ({why}). Neither this machine's git login nor "
+            f"project {self.project}: cannot read the home {self.repo} ({why}). Neither this machine's git login nor "
             "fact's GitHub App reaches it: give the App access to the repository"
         )
         return WorkflowLoadError(msg, refusal_class=RefusalClass.ACCESS, subject=self.repo)
@@ -81,7 +81,7 @@ async def default_branch_sha(home: Home, cwd: Path) -> str:
         sha, _, ref = line.partition("\t")
         if ref.strip() == "HEAD" and _SHA.match(sha):
             return sha
-    msg = f"{home.url} has no default branch (empty repository?): push a default branch with its {FACT_DIR}/ folder"
+    msg = f"{home.url} has no default branch (empty repository?): push a default branch with the {FACT_DIR}/ folder"
     raise WorkflowLoadError(msg, refusal_class=RefusalClass.PROJECT)
 
 

@@ -170,7 +170,7 @@ class Policy:
                 HTTPStatus.FORBIDDEN, "only a GitHub runners job's OIDC token exchanges for credentials"
             )
         if job and self.policy_type not in JOBS:
-            raise HTTPException(HTTPStatus.FORBIDDEN, "a GitHub OIDC token only exchanges for its run's credentials")
+            raise HTTPException(HTTPStatus.FORBIDDEN, "a GitHub OIDC token only exchanges for the run's credentials")
         if (
             caller is not None
             and caller.run_id is not None

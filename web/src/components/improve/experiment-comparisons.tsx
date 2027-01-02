@@ -97,10 +97,10 @@ export function ExperimentComparisons({
       title="Comparisons"
       count={pages.data ? (pages.data.pages.at(-1)?.total ?? 0) : undefined}
     >
-      {pages.isPending && <Loading label="Loading its comparisons…" />}
+      {pages.isPending && <Loading label="Loading the comparisons…" />}
       {pages.isError && !pages.data && (
         <ErrorState
-          message="Could not load its comparisons."
+          message="Could not load the comparisons."
           onRetry={() => void pages.refetch()}
         />
       )}

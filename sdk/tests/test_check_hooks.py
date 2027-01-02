@@ -15,7 +15,7 @@ def test_a_fact_dir_without_route_fails(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path, route=None)
 
     assert _messages(fact_dir) == [
-        ".fact/hooks/route.py: is missing: every project routes its tasks with a `@route` function there"
+        ".fact/hooks/route.py: is missing: every project routes tasks with a `@route` function there"
     ]
 
 

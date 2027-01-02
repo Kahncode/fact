@@ -60,7 +60,7 @@ def token_problem(settings: Settings) -> str:
     if missing:
         return (
             f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
-            "(`--token`, or the variable its `token_env` names)"
+            "(`--token`, or the variable `token_env` names)"
         )
     return ""
 

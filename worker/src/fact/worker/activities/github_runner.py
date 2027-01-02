@@ -102,7 +102,7 @@ class GitHubRunnerActivities:
         """Dispatch the run's job unless an earlier attempt did; return the id of its Actions run."""
         with bind_run(spec.run_id):
             if self._home_sha is None:
-                msg = f"run {spec.run_id} has no home SHA to dispatch its job with"
+                msg = f"run {spec.run_id} has no home SHA to dispatch the job with"
                 raise ApplicationError(msg, non_retryable=True)
             dispatched = DISPATCHED in previous_details()
             retry = activity.in_activity() and activity.info().attempt > 1

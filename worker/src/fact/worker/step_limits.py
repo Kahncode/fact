@@ -85,7 +85,7 @@ def session_limit(spec: AgentStepInput, value: str, *, session_id: str | None, c
     if len(reached) > spec.max_continuations:
         return LimitReached(value=value, note=f"ran {_stretches(reached)}")
     of = f"{len(reached) + 1} of {spec.max_continuations + 1}"
-    return LimitReached(value=value, resumes=True, note=f"reached its {_named(value)}, resumed ({of})")
+    return LimitReached(value=value, resumes=True, note=f"reached the {_named(value)}, resumed ({of})")
 
 
 async def after_limit(
@@ -102,9 +102,9 @@ def session_summary(spec: AgentStepInput, limit: LimitReached) -> str:
         return limit.note
     ran = f"ran {_stretches([*spec.limits_reached, limit.value])}"
     why = ran if limit.note == ran else f"{ran}; {limit.note}"
-    return f"reached its {_named(limit.value)}, not resumed: {why}"
+    return f"reached the {_named(limit.value)}, not resumed: {why}"
 
 
 def shell_limit(timeout_s: float) -> LimitReached:
     value = minutes(timeout_s)
-    return LimitReached(value=value, note=f"ran past its {_named(value)}")
+    return LimitReached(value=value, note=f"ran past the {_named(value)}")

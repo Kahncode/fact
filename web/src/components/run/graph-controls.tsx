@@ -76,8 +76,8 @@ export function ViewControls({
           !followable
             ? "Center the view on the workflow"
             : follow
-              ? "Following the run: the view pans to keep its stage centered. Click to stop"
-              : "Follow the run: center on its stage and keep it centered"
+              ? "Following the run: the view pans to keep the stage centered. Click to stop"
+              : "Follow the run: center on the stage and keep it centered"
         }
         {...(followable && { pressed: follow })}
         onClick={() => {

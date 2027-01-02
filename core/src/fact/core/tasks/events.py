@@ -69,7 +69,7 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
         case (
             "failed_asking"
         ):  # added again: the gate's own report is best effort, and nothing may start before the answer
-            where = f"[its Needs you card in fact]({spec.run_url})" if spec.run_url else "its Needs you card in fact"
+            where = f"[the Needs you card in fact]({spec.run_url})" if spec.run_url else "the Needs you card in fact"
             text = (
                 f"Run {_run_link(spec)} failed while it waited for an answer. The question is still open: answer it on"
                 f" {where}. No run reads the answers given here any more; the task's next run gets the one given in fact."

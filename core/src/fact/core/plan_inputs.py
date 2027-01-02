@@ -110,7 +110,7 @@ class MergePlanPRResult(_Input):
     What a poll of the merge found: it merged, failed, waits, or the PR is behind its base.
 
     `merged`: the commit the default branch got. `problem`: why the merge failed. `waiting`: what GitHub's rules still
-    wait for, so the workflow polls again. `behind`: the PR is behind its base or conflicts with it, so the default
+    wait for, so the workflow polls again. `behind`: the PR is behind the base branch or conflicts with it, so the default
     branch is merged into the work branch again before it can merge.
     """
 

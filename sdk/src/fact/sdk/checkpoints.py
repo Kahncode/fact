@@ -281,7 +281,7 @@ class CheckpointSteps(PathLimitSteps):
         self.fact_tree = result.fact_tree if result.fact_tree is not None else self.fact_tree
         if spec.before_wait and result.outside:  # undone, the rest pushed: nothing to refuse
             workflow.logger.warning(
-                "run %s: undone before the wait, outside its paths: %s", spec.run_id, result.outside
+                "run %s: undone before the wait, outside the allowed paths: %s", spec.run_id, result.outside
             )
         else:
             self._note_outside(result.outside)

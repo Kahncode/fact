@@ -39,7 +39,7 @@ class DevHome(Home):
         self.logins = runner_home()  # where every runner of this account reads Codex's login
         self.api = settings.api_url
         self.named = f"Settings: {self.config}"
-        self.not_connected = "What `fact dev` prints says what its runner is doing."
+        self.not_connected = "What `fact dev` prints says what the runner is doing."
 
     def write(self, data: dict[str, Any]) -> None:
         """Write the `runner` section of `data`, once it validates; the rest of the file stays as written."""

@@ -24,7 +24,7 @@ function deploymentText(jobs: readonly HeldDeployment[]): string {
 }
 
 const PAUSE_WORDS: Record<Schemas["PauseCause"], (pause: Pause) => string> = {
-  usage_reserve: (pause) => `${untilOf(pause)}: pool ${poolOf(pause)} reached its usage reserve`,
+  usage_reserve: (pause) => `${untilOf(pause)}: pool ${poolOf(pause)} reached the usage reserve`,
   person: (pause) => `Until a person resumes pool ${poolOf(pause)}`,
   misconfigured: (pause) => `Until pool ${poolOf(pause)} is fixed and resumed`,
   daily_budget: (pause) => `${untilOf(pause)}: the daily budget is spent`,
@@ -67,7 +67,7 @@ export function waitReason(run: Run, live: Live | undefined): string | null {
   const deployments = awaitedDeployments(run);
   if (deployments.length > 0) return deploymentText(deployments);
   const latest = run.steps.findLast((step) => step.status !== "finished");
-  if (latest?.stage_id === "wait_for_review") return "Waiting for a review of its PRs";
+  if (latest?.stage_id === "wait_for_review") return "Waiting for a review of the PRs";
   if (latest?.executor === "gate") return "Waiting for you at a gate";
   return "Waiting";
 }

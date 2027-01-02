@@ -46,8 +46,8 @@ function MakePublicDialog({ project, onClose }: { project: string; onClose: () =
       className="max-h-[85vh] overflow-y-auto"
     >
       <p className="text-sm">
-        Anyone, signed in or not, can then see all of {project}, read only, its whole history
-        included. Only its settings, setup, runners, usage and problems stay private.
+        Anyone, signed in or not, can then see all of {project}, read only, the whole history
+        included. Only the settings, setup, runners, usage and problems stay private.
       </p>
       <p className="text-sm">
         Agents echo whatever they read or run: environment values, file contents, command output. A
@@ -120,8 +120,8 @@ export function VisibilityRow({ project }: { project: Schemas["ProjectOut"] }) {
           </span>
           <span className="text-sm text-muted-foreground">
             {isPublic
-              ? "Anyone, signed in or not, reads its runs, logs, transcripts and tasks. Making it private stops that from now on."
-              : "Anyone, signed in or not, could read its runs, logs, transcripts and tasks. Every repository must be public on GitHub."}
+              ? "Anyone, signed in or not, reads the runs, logs, transcripts and tasks. Making it private stops that from now on."
+              : "Anyone, signed in or not, could read the runs, logs, transcripts and tasks. Every repository must be public on GitHub."}
           </span>
         </div>
         {isPublic ? (

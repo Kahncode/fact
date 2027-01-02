@@ -35,7 +35,7 @@ async def refuse_active(session: AsyncSession, found: FoundTask, *, waiting: str
     """Refuse (409) a start of a task with an active run, naming it, unless it is `waiting`, the one the start completes."""
     active = await active_run_id(session, found.ref.name, found.check.task.key)
     if active is not None and active != waiting:
-        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
+        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on the run's page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
@@ -56,9 +56,9 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
-        return f"project {found.ref.name} is paused: resume it, or start {key} with Run now on its Tasks page"
+        return f"project {found.ref.name} is paused: resume it, or start {key} with Run now on the project's Tasks page"
     if found.scheduled and found.due_since is None:
-        return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
+        return f"{key} is not due: it starts at the next fire, or with Run now on the project's Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {RELEASE_HINT}"
     return await _history_refusal(session, settings, key, found)
@@ -71,10 +71,10 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
     if not offered:
         return f"{key} already has a run"
     if await open_chat(session, history):
-        return f"{key} has a chat open on it: settle or discard the chat, or start it with Run now on its Tasks page"
+        return f"{key} has a chat open on it: settle or discard the chat, or start it with Run now on the project's Tasks page"
     last = newest_counted(history)
     if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
-        return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
+        return f"{key} failed {failed} runs in a row: start it with Run now on the project's Tasks page"  # unless a person removed its label
     return ""
 
 
@@ -99,6 +99,6 @@ def _planning(found: FoundTask) -> FoundTask:
     """Return the task to run with the project's chat workflow, on a branch of its own; 422 when the project names none."""
     workflow = found.config.workflows.chat
     if workflow is None:
-        detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in its .fact/project.yaml"
+        detail = f"Project {found.ref.name} names no chat workflow: set `workflows.chat` in .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     return replace(found, workflow=workflow, planning=True)

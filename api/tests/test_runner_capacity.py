@@ -171,7 +171,7 @@ async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_ho
         async with app.state.sessions() as session:
             return (await pool_loads(session, pools))[0].hold
 
-    missing = "no long-lived runner of project acme's pools is connected to run its workflows"
+    missing = "no long-lived runner of project acme's pools is connected to run the project's workflows"
     assert await hold(github, local) == missing
 
     await connect_runner(app.state, pool="beta/local")  # another project's runner hosts nothing of acme's

@@ -27,7 +27,7 @@ async def _refuse(client: AsyncClient) -> None:
     body = {
         "notification_type": "error",
         "project": "fact",
-        "title": "Project fact: the worker refused its version",
+        "title": "Project fact: the worker refused the project's version",
         "body": "fact-check failed: .fact/project.yaml line 3",
         "dedupe_key": f"version_refused:fact:{'a' * 40}:",
         "refusal": REFUSAL,

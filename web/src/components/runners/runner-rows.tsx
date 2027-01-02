@@ -31,7 +31,7 @@ type Row =
   | { id: string; runner: Runner; token?: undefined }
   | { id: string; runner?: undefined; token: Token };
 
-const REMOVES = "Remove: its token stops working, and the runner drops the pool within seconds.";
+const REMOVES = "Remove: the token stops working, and the runner drops the pool within seconds.";
 
 /** What a row of a runner not connected opens, given its token; undefined while a panel is open. */
 export type OpenRunner = ((row: Row) => void) | undefined;

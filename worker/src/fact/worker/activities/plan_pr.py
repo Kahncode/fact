@@ -173,7 +173,9 @@ class PlanPRActivities:
                 summary = f"merged {pr.url} as {result.merged[:12]}"
                 step.finish(StepOutcome.PASSED, summary, outputs={"merged": result.merged})
             elif result.behind:
-                summary = f"{pr.url} is behind its base or conflicts with it: the default branch is merged in again"
+                summary = (
+                    f"{pr.url} is behind the base branch or conflicts with it: the default branch is merged in again"
+                )
                 step.log(summary)
                 step.finish(StepOutcome.PASSED, summary, outputs={"behind": True})
             else:

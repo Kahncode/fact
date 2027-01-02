@@ -78,7 +78,7 @@ async def read_schedules(ref: ProjectRef, app: GitHubApp | None) -> list[Schedul
         if path is not None:
             return _parse(str(path), await asyncio.to_thread(_local_texts, path))
         if app is None:
-            msg = "no local checkout and no GitHub App to read its home with"
+            msg = "no local checkout and no GitHub App to read the project's home with"
             raise HomeError(msg)
         return _parse(ref.home, await _home_texts(app, ref.home))
     except GitHubAppConfigError as exc:
@@ -103,7 +103,7 @@ async def read_prompt(ref: ProjectRef, app: GitHubApp | None, name: str) -> str:
         if path is not None:
             return await asyncio.to_thread((path / rel).read_text, "utf-8")
         if app is None:
-            msg = "no local checkout and no GitHub App to read its home with"
+            msg = "no local checkout and no GitHub App to read the project's home with"
             raise HomeError(msg)
         return await _home_prompt(app, ref.home, rel)
     except GitHubAppConfigError as exc:

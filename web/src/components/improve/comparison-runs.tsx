@@ -23,7 +23,7 @@ type Task = Schemas["ComparedTask"];
 
 const NOT_COUNTED: Record<Schemas["NotCounted"], string> = {
   stopped: "Counts in no result",
-  task_left_out: "Counts in no result: its task is left out",
+  task_left_out: "Counts in no result: the task is left out",
 };
 
 function noteOf(run: Run): string {
@@ -125,9 +125,9 @@ export function ComparisonRuns({
   if (pages.data && rows.length === 0) return null; // the result says there are none yet
   return (
     <Section id="runs" title="Runs" count={pages.data?.pages.at(-1)?.total}>
-      {pages.isPending && <Loading label="Loading its runs…" />}
+      {pages.isPending && <Loading label="Loading the runs…" />}
       {pages.isError && !pages.data && (
-        <ErrorState message="Could not load its runs." onRetry={() => void pages.refetch()} />
+        <ErrorState message="Could not load the runs." onRetry={() => void pages.refetch()} />
       )}
       {rows.length > 0 && (
         <>

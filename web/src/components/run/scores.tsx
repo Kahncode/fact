@@ -67,7 +67,7 @@ function columns(project: string | undefined): Column<Score>[] {
     {
       id: "scorer",
       header: "Scorer",
-      hint: "The scorer that wrote it and its version: a changed scorer starts a new series.",
+      hint: "The scorer that wrote it, with the version: a changed scorer starts a new series.",
       cell: scorer,
       sort: (score) => scorer(score),
       className: "whitespace-nowrap",

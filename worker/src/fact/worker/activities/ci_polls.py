@@ -107,7 +107,7 @@ class CIPolls:
             notes.append(f"reading the PR failed, polling again: {type(exc).__name__}: {exc}")
             return None
         if state == "dirty":
-            summary = f"{pr.url} conflicts with its base branch, so no CI runs on {pr.head_sha[:12]}"
+            summary = f"{pr.url} conflicts with the base branch, so no CI runs on {pr.head_sha[:12]}"
 
             async def conflict(step: StepContext) -> None:
                 step.log(summary)

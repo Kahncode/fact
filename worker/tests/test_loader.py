@@ -194,7 +194,7 @@ def test_files_that_map_to_one_module_name_are_refused(tmp_path: Path) -> None:
     (workflows_dir / "a-b.py").write_text("", encoding="utf-8")
     (workflows_dir / "a_b.py").write_text("", encoding="utf-8")
 
-    with pytest.raises(WorkflowLoadError, match=r"a_b\.py: its module name .* is taken by .*a-b\.py"):
+    with pytest.raises(WorkflowLoadError, match=r"a_b\.py: the module name .* is taken by .*a-b\.py"):
         load_workflows(_project(), tmp_path, "e" * 40)
 
 

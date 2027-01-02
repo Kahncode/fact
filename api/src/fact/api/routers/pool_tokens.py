@@ -262,7 +262,7 @@ async def rename_pool_token(  # noqa: PLR0913, PLR0917 - the path, the body and 
             words.says(
                 "Revoke a runner token of {}",
                 "Revoked a runner token of {}",
-                f"Its runner stops serving the project. {words.ADMIN}",
+                f"The runner stops serving the project. {words.ADMIN}",
             ),
         ),
     ],

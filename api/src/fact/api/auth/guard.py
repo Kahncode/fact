@@ -88,7 +88,7 @@ async def identify(request: Request) -> Caller | None:
     except BadCredentialError:
         raise unauthorized(INVALID) from None
     except NoMachineIdError:
-        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
+        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names the machine in {MACHINE_HEADER}") from None
     except OtherMachineError as exc:
         raise HTTPException(HTTPStatus.FORBIDDEN, str(exc)) from None
     if caller is not None and caller.revoked_pools:

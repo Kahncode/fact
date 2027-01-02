@@ -35,7 +35,7 @@ export function NewProjectPage({
         <>
           {first && (
             <p className="reading text-muted-foreground">
-              A project is a GitHub repository fact works on: it reads its issues as tasks and opens
+              A project is a GitHub repository fact works on: it reads the issues as tasks and opens
               pull requests for them.
             </p>
           )}

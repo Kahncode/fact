@@ -246,5 +246,5 @@ class CIActivities(CIPolls):
         try:
             return await rejection(client, spec.pr.repo, check.job_id)
         except (GitHubError, httpx.HTTPError) as exc:
-            step.log(f"{check.name}: its deployment approvals could not be read ({exc})")
+            step.log(f"{check.name}: the deployment approvals could not be read ({exc})")
             return None

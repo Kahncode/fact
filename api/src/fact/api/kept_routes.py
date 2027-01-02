@@ -93,7 +93,7 @@ async def _answer(client: Client, project: str, call: KeptCall) -> Routed | None
         log.info("route_call_dropped", workflow_id=call.workflow_id, reason="Temporal does not have it")
         return None
     if status == WorkflowExecutionStatus.RUNNING:
-        msg = "the project's runner has not answered its `route` hook yet"
+        msg = "the project's runner has not answered the `route` hook yet"
         raise RoutingError(msg, timeout=True, kept=call)
     if status in NO_ANSWER:
         log.info("route_call_dropped", workflow_id=call.workflow_id, reason=f"it ended {status}")

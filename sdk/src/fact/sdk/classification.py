@@ -40,7 +40,7 @@ MAX_LISTED_PATHS = 5  # per signal, in a reason
 
 def approval_reasons(waits: Iterable[ApprovalWait]) -> list[str]:
     """
-    Say, once per environment and Actions run, that a CI job waits for a person to approve its deployment, with where.
+    Say, once per environment and Actions run, that a CI job waits for a person to approve the deployment, with where.
 
     `waits` are a CI wait's `awaiting_approval` outputs.
     """

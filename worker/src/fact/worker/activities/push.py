@@ -212,7 +212,7 @@ class PushActivities(PlanPushActivities):
             if not on_branch or await stopped_merge(git) is not None:
                 lines.append(f"## {repo.full_name}: uncommitted work left as it is: a merge in progress or off {name}")
                 continue
-            lines.append(f"## {repo.full_name}: committing its uncommitted work")
+            lines.append(f"## {repo.full_name}: committing the uncommitted work")
             try:
                 made, large = await commit_pending(git, lines.append, spec.wip)
                 if large:

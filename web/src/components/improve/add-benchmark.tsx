@@ -60,7 +60,7 @@ function WriteFields({
         />
       </Field>
       {repositories.map((name) => (
-        <Field key={name} label={`Base commit of ${name}`} help="The full SHA its runs start at.">
+        <Field key={name} label={`Base commit of ${name}`} help="The full SHA the runs start at.">
           <Input
             mono
             value={written.bases[name] ?? ""}

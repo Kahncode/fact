@@ -72,7 +72,7 @@ const HOME_PARTS = (() => {
   const banner = (tone, name, html, action = "") => `<div class="fx-callout fx-banner ${tone === "neutral" ? "" : tone}" role="status"><span class="grow">${icon(name)}<span>${html}</span></span>${action}</div>`;
   const BANNERS = {
     public: banner("neutral", "makePublic", "<b>Public view, read only.</b> Sign in to interact.", `<a href="#"${go("login")}>Sign in</a>`),
-    viewer: banner("neutral", "user", "<b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here."),
+    viewer: banner("neutral", "user", "<b>Read only.</b> You can view this project. Your access comes from GitHub: write access to the repository lets you act here."),
   };
 
   /**

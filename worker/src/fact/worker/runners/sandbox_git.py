@@ -33,6 +33,6 @@ FACT_GIT = FactGit(
 AGENT_HELPER = [GIT, "config", "--global", "credential.https://github.com.helper", CREDENTIAL_HELPER]
 # at prepare: the image has both, else prepare fails saying so
 _CHECK = (
-    'test -x "$0" && test -x "$1" || { echo "the sandbox image lacks $0 or $1, which fact runs its git with"; exit 1; }'
+    'test -x "$0" && test -x "$1" || { echo "the sandbox image lacks $0 or $1, which fact runs git with"; exit 1; }'
 )
 CHECK_GIT = ["/bin/sh", "-c", _CHECK, ENV, GIT]

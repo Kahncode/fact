@@ -38,19 +38,19 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         "--role",
         choices=ROLES,
         required=True,
-        help="runner: its pools' projects; github-job: one run in a GitHub runners job",
+        help="runner: the pools' projects; github-job: one run in a GitHub runners job",
     )
     parser.add_argument("--generation", help="the worker generation to serve (`<data_dir>/run/generations/<id>.json`)")
     parser.add_argument(
         "--pool",
         action="append",
         default=[],
-        help="runner: a pool to serve, <project>/<pool>, beside `runner.pools` (repeatable; its token in its entry)",
+        help="runner: a pool to serve, <project>/<pool>, beside `runner.pools` (repeatable; the token in the pool's entry)",
     )
     parser.add_argument(
-        "--slots", type=int, help="runner: workspaces held at once per pool (default: its entry's, else 1)"
+        "--slots", type=int, help="runner: workspaces held at once per pool (default: the pool entry's, else 1)"
     )
-    parser.add_argument("--machine-id", help="runner: this machine's id in its queue (default: the host name)")
+    parser.add_argument("--machine-id", help="runner: this machine's id in the queue (default: the host name)")
     parser.add_argument("--run-id", help="github-job: the run it serves")
     parser.add_argument("--factory-sha", help="github-job: the run's factory SHA, the fact it runs")
     parser.add_argument("--home-sha", help="github-job: the run's home SHA, checked out at --checkout")

@@ -49,7 +49,7 @@ class QueueGroup(StrEnum):
     open_sub_issues = "open_sub_issues"  # a parent waiting only on its own open sub-issues
     parent_not_ready = "parent_not_ready"
     chat_open = "chat_open"
-    budget = "budget"  # its project spent its daily budget
+    budget = "budget"  # its project spent the daily budget
     incompatible = "incompatible"
     factory = "factory"
     not_started = "not_started"  # the scheduler does not offer it, or every pool is paused

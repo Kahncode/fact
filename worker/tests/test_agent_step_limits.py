@@ -95,22 +95,22 @@ async def test_a_session_at_its_turn_limit_goes_through_the_same_guard(env: Env,
     assert (limit.value, limit.resumes, limit.note) == (
         "100 turns",
         True,
-        "reached its 100 turn limit, resumed (2 of 2)",
+        "reached the 100 turn limit, resumed (2 of 2)",
     )
 
 
 @pytest.mark.parametrize(
     ("reached", "value", "changed", "resumes", "summary"),
     [
-        ([], "60 min", True, True, "reached its 60 min limit, resumed (2 of 4)"),
-        (["60 min"] * 2, "300 turns", True, True, "reached its 300 turn limit, resumed (4 of 4)"),
-        (["60 min"] * 3, "60 min", True, False, "reached its 60 min limit, not resumed: ran 4 × 60 min"),  # noqa: RUF001
+        ([], "60 min", True, True, "reached the 60 min limit, resumed (2 of 4)"),
+        (["60 min"] * 2, "300 turns", True, True, "reached the 300 turn limit, resumed (4 of 4)"),
+        (["60 min"] * 3, "60 min", True, False, "reached the 60 min limit, not resumed: ran 4 × 60 min"),  # noqa: RUF001
         (
             ["60 min"],
             "60 min",
             False,
             False,
-            "reached its 60 min limit, not resumed: ran 2 × 60 min; the last 60 min changed nothing",  # noqa: RUF001
+            "reached the 60 min limit, not resumed: ran 2 × 60 min; the last 60 min changed nothing",  # noqa: RUF001
         ),
     ],
 )

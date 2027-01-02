@@ -149,7 +149,7 @@ def hook_file_problems(fact_dir: Path, *, route: bool = True) -> list[Problem]:
         if p.stem not in HOOKS
     ]
     if route and not (fact_dir / ROUTE_FILE).is_file():
-        message = "is missing: every project routes its tasks with a `@route` function there"
+        message = "is missing: every project routes tasks with a `@route` function there"
         problems.append(Problem(f"{FACT_DIR}/{ROUTE_FILE}", message))
     return problems
 
