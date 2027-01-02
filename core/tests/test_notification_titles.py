@@ -1,7 +1,7 @@
 import pytest
 from fact.core.enums import HumanNeed
 from fact.core.gate_details import GateDetails
-from fact.core.notification_titles import gate_title, merge_refused_title, prs_ready_title, run_failed_title, task_name
+from fact.core.notification_titles import gate_title, not_merged_title, prs_ready_title, run_failed_title, task_name
 from fact.core.types import PRRef
 
 PRS = [PRRef(repo="acme/app", number=n, url=f"https://github.com/acme/app/pull/{n}", head_sha="abc") for n in (7, 8)]
@@ -20,7 +20,7 @@ PRS = [PRRef(repo="acme/app", number=n, url=f"https://github.com/acme/app/pull/{
         (prs_ready_title("Export runs", PRS[:1]), "Export runs: PR #7 is ready for your review"),
         (prs_ready_title("Export runs", PRS), "Export runs: 2 PRs are ready for your review"),
         (prs_ready_title("Export runs", []), "Export runs is ready for your review"),
-        (merge_refused_title("Export runs", PRS[0]), "Export runs: PR #7 is approved, but GitHub refused the merge"),
+        (not_merged_title("Export runs", PRS[0]), "Export runs: PR #7 is approved, but was not merged"),
         (run_failed_title("Export runs", "needs_human"), "Export runs stopped and needs you"),
         (run_failed_title("Export runs", "failed"), "Export runs: the run failed"),
     ],

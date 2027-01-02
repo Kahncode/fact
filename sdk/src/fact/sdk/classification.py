@@ -38,6 +38,11 @@ SIGNAL_REASONS: dict[SignalName, str] = {
 MAX_LISTED_PATHS = 5  # per signal, in a reason
 
 
+def reviewed_before_merge(classification: Classification) -> bool:
+    """Whether the change set touches a `review_before_merge_paths` glob: it waits for a person even under `merge_all`."""
+    return any(signal.name == "review_before_merge" for signal in classification.signals)
+
+
 def approval_reasons(waits: Iterable[ApprovalWait]) -> list[str]:
     """
     Say, once per environment and Actions run, that a CI job waits for a person to approve the deployment, with where.

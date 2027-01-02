@@ -18,12 +18,12 @@ from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult
-from fact.sdk.change_set_flow import MERGE_REFUSED
+from fact.sdk.change_set_flow import NOT_MERGED
 from fact.sdk.review_wait import REVIEW_STAGE
 from standard_fakes import FakeActivities
 from standard_harness import STANDARD, change_set_states, finished, run_standard
 from standard_inputs import PR, REPO
-from standard_variants import Rebased, Reviewed, ReviewsAmbiguous
+from standard_variants import OwnMerge, Rebased, Reviewed, ReviewsAmbiguous
 from temporalio.client import WorkflowFailureError
 
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
@@ -131,12 +131,21 @@ async def test_a_refused_merge_falls_back_to_needs_review_and_notifies() -> None
     first, relabel = fakes.of(LABEL_CHANGE_SET)
     assert first.change_set.classification.route == "auto_merge"
     assert relabel.change_set.classification.route == "human_review"
-    assert relabel.change_set.classification.reasons == [MERGE_REFUSED]
+    assert relabel.change_set.classification.reasons == [fakes.merge_reason]
     (ready,) = _prs_ready(fakes)
     assert ready.review_reasons is not None
-    assert MERGE_REFUSED in ready.review_reasons
+    assert fakes.merge_reason in ready.review_reasons
     names = [n for n, _ in fakes.calls]
     assert names.index(MERGE_CHANGE_SET) < names.index(NOTIFY) < names.index(WAIT_FOR_REVIEW)
+    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
+
+
+async def test_a_slot_s_bare_refusal_shows_no_reason_of_an_earlier_merge() -> None:
+    fakes = FakeActivities(merge_script=["out_of_date"])
+    result, _ = await run_standard(fakes, "run-own-merge", workflow_cls=OwnMerge)
+
+    assert len(fakes.of(MERGE_CHANGE_SET)) == 1
+    assert fakes.of(LABEL_CHANGE_SET)[-1].change_set.classification.reasons == [NOT_MERGED]
     assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
 
 

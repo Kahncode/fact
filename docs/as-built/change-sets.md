@@ -166,13 +166,15 @@ A PR with more files than GitHub lists (3,000) is an error, since a check must n
 
 `merge_change_set` merges a PR only at the commit CI passed on. It checks again that the PR's head is still that commit and that every check the default branch's rules count there is complete and passing: the required ones, else GitHub Actions' ([Which checks count](ci-and-review.md#which-checks-count)). A check they do not count never stops the merge. The merge call names the commit too, so GitHub refuses a push in between. This closes the window between the wait for CI and the merge.
 
-Each call is a step, stage `merge`, reported by the activity (`worker/src/fact/worker/activities/merge.py`). Its inputs are the PRs and `merge_method`; its outputs the `result` below and, when a PR did not merge, the `reason`. Only `merged` passes, the others end `failed_error`. The attempt comes from the workflow, so a Temporal retry reports the same step again. A `merge` slot of a project's own records the step when it calls `run.pull_requests.merge_change_set`.
+Each call is a step, stage `merge`, reported by the activity (`worker/src/fact/worker/activities/merge.py`). Its inputs are the PRs and `merge_method`; its outputs the `result` below and, when a PR did not merge, the `reason`: the check that is not green, the head that moved, or GitHub's answer. Only `merged` passes, the others end `failed_error`. The attempt comes from the workflow, so a Temporal retry reports the same step again. A `merge` slot of a project's own records the step when it calls `run.pull_requests.merge_change_set`.
 
 | Result | When | What follows |
 | --- | --- | --- |
 | `merged` | every PR merged; one already merged counts | the run ends |
 | `out_of_date` | the PR conflicts with or is behind its base, or GitHub says the base was modified during the merge | take the base, CI again, merge again |
 | `refused` | anything else: branch protection, a moved head, CI not green | a person decides |
+
+The activity answers the result and the reason (`MergeAnswer`). `run.pull_requests.merge_change_set` returns the result, as a `merge` slot does, and keeps the reason in `run.pull_requests.merge_reason`, which the flow clears before it calls the slot, so an older reason is never shown. On `refused`, that reason is what a person reads: in the PR's `## Review` and `prs_ready`, or, for an approved PR, in the notification that it was not merged. A slot that gave none reads "the merge did not happen". Why not in the slot's result: a project's slot answers a bare result.
 
 A change set fact does not merge after all (`auto_merge` off, a refusal, still out of date after `max_base_syncs`) is relabelled `fact:needs-review` with the reason added, so a PR that waits for a person never reads `fact:auto-merge`.
 

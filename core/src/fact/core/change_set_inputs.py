@@ -21,6 +21,13 @@ class _Input(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class MergeAnswer(_Input):
+    """What `merge_change_set` answers: its result and, when a PR did not merge, why."""
+
+    result: MergeResult
+    reason: str = ""
+
+
 class PRDescription(_Input):
     """A PR's title and body, as the `describe` slot wrote them; the framework adds its footer to the body."""
 

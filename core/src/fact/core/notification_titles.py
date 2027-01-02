@@ -58,8 +58,8 @@ def deployment_approval_title(name: str, pr: PRRef) -> str:
     return f"{name}: PR #{pr.number} waits for a deployment approval"
 
 
-def merge_refused_title(name: str, pr: PRRef) -> str:
-    return f"{name}: PR #{pr.number} is approved, but GitHub refused the merge"
+def not_merged_title(name: str, pr: PRRef) -> str:
+    return f"{name}: PR #{pr.number} is approved, but was not merged"
 
 
 def run_failed_title(name: str, outcome: str) -> str:
