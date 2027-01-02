@@ -50,6 +50,7 @@ async def runs(client: AsyncClient, app: FastAPI) -> None:
     [
         ({"project": "remote"}, ["b"]),
         ({"status": "queued"}, ["b"]),
+        ({"open": "false"}, ["d", "c", "a"]),
         ({"outcome": "succeeded"}, ["d", "c"]),
         ({"started_by": "scheduler"}, ["b"]),
         ({"workflow_type": "plan"}, ["c"]),

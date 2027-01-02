@@ -29,7 +29,7 @@ from fact.api.run_predicates import (
     needed_no_person,
     needed_person,
 )
-from fact.core.enums import RunOutcome, StartedBy
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, StartedBy
 from fact.core.model_columns import as_utc
 from fact.core.models import Project, Run
 from pydantic import BaseModel, Field, model_validator
@@ -49,6 +49,7 @@ class ProjectRunFilter(BaseModel):
     """The Runs page's filters (`docs/spec/ui-runs.md`, Runs: Runs); all are ANDed."""
 
     status: str | None = None  # a `RunStatus`, or `paused`; the open ones leave the paused runs out
+    open: bool | None = None  # runs not finished, the paused ones included (false: the finished ones)
     outcome: RunOutcome | None = None
     started_by: StartedBy | None = None
     # one value or several (`?workflow_type=a&workflow_type=b`), matching any; `str` keeps the published type
@@ -112,6 +113,8 @@ def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
     for column, value in equal.items():
         if value is not None:
             query = query.where(column == value)
+    if scope.open is not None:
+        query = query.where(Run.status.in_(OPEN_RUN_STATUSES) if scope.open else Run.status.not_in(OPEN_RUN_STATUSES))
     if scope.workflow_type is not None:
         types = [scope.workflow_type] if isinstance(scope.workflow_type, str) else scope.workflow_type
         query = query.where(Run.workflow_type.in_(types))

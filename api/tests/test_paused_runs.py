@@ -120,6 +120,23 @@ async def test_a_run_reads_paused_once_it_stopped_in_its_paused_pool_though_anot
     assert (why["cause"], why["pool"], datetime.fromisoformat(why["until"])) == ("usage_reserve", POOL, UNTIL)
 
 
+async def test_the_open_runs_are_those_of_every_status_but_finished_and_the_paused_ones(
+    app: FastAPI, client: AsyncClient, run_id: str
+) -> None:
+    await _pause(app, client)
+    await _ask(client, run_id)
+    ids = {}
+    for status in ("queued", "running", "waiting", "finished"):
+        fields = {"workflow_id": status, "project": PROJECT, "task_key": f"task:{status}", "workflow_type": "task"}
+        ids[status] = (await client.post("/api/v1/run-records", json=fields)).json()["id"]
+        await client.patch(f"/api/v1/runs/{ids[status]}", json={"status": status})
+    assert await _paused(client, run_id) is not None
+
+    listed = (await client.get("/api/v1/runs", params={"open": True})).json()
+
+    assert {row["id"] for row in listed} == {run_id, ids["queued"], ids["running"], ids["waiting"]}
+
+
 async def test_of_several_paused_pools_the_one_that_ends_first_is_named(
     app: FastAPI, client: AsyncClient, run_id: str
 ) -> None:
