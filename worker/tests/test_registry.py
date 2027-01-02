@@ -16,7 +16,6 @@ async def test_an_onboarding_project_is_not_loaded() -> None:
     async with httpx.AsyncClient(transport=transport) as http:
         registry = ApiRegistry(http, API)
         assert [r.name for r in await registry.projects()] == ["acme"]
-        assert await registry.get("beta") is None
 
 
 async def test_the_recorded_pushes_are_kept_for_the_projects_the_api_answers_them_for() -> None:

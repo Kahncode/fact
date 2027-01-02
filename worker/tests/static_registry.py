@@ -13,6 +13,3 @@ class StaticRegistry:
 
     async def projects(self) -> list[ProjectRef]:
         return list(self._refs)
-
-    async def get(self, name: str) -> ProjectRef | None:
-        return next((r for r in self._refs if r.name == name), None)

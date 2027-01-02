@@ -27,7 +27,6 @@ ONBOARDING = "onboarding"
 
 class Registry(Protocol):
     async def projects(self) -> list[ProjectRef]: ...
-    async def get(self, name: str) -> ProjectRef | None: ...
 
 
 def _ref(body: dict) -> ProjectRef:
@@ -51,7 +50,3 @@ class ApiRegistry:
         listed = [p for p in response.json() if p.get("status") != ONBOARDING]
         self.pushes = {p["name"]: RecordedPushes.of(p["config_pushes"]) for p in listed if p.get("config_pushes")}
         return [_ref(p) for p in listed]
-
-    async def get(self, name: str) -> ProjectRef | None:
-        # the list, not `GET /projects/{project}`: that one also reads the project's settings, maybe from GitHub
-        return next((r for r in await self.projects() if r.name == name), None)

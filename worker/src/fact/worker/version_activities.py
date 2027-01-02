@@ -274,7 +274,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     workspace = _workspace_activities(runner, reporter_on(http), default_sandbox, slots, extra)
     if control is None:
         return workspace
-    # for a project registered without a path; never the built-ins' folder, which holds no `.fact/` of the project's
+    # the checkout of the version this worker serves; never the built-ins' folder, which holds no project's `.fact/`
     checkouts = {project.project: project.checkout} if project and not project.built_in else {}
     side = _Control(settings, control.http, control.github, reporter_on(control.http), checkouts, project)
     fire = [FireActivities(settings.api_url, http).fire_scheduled_task] if project and project.built_in else []
