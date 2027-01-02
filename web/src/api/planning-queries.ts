@@ -256,11 +256,25 @@ export function usePause(runId: string) {
  * discarded and a session task closed; the conversation and the runs stay.
  */
 export function useDiscardDraft(project: string) {
+  return useDraftAction(project, "/api/v1/projects/{project}/tasks/{key}/draft/discard");
+}
+
+/** End chat: the chat, which has nothing to write or send, ends and goes to History; an open run is cancelled. */
+export function useEndChat(project: string) {
+  return useDraftAction(project, "/api/v1/projects/{project}/tasks/{key}/draft/end");
+}
+
+/** What ends the draft of a task's chat (`POST .../draft/<action>`), its run open or over. */
+type DraftPath =
+  | "/api/v1/projects/{project}/tasks/{key}/draft/discard"
+  | "/api/v1/projects/{project}/tasks/{key}/draft/end";
+
+function useDraftAction(project: string, path: DraftPath) {
   const refetch = useRefetchTasks(); // the task's state, its runs, the chats
   return useMutation({
     mutationFn: (key: string) =>
       answered(
-        api.POST("/api/v1/projects/{project}/tasks/{key}/draft/discard", {
+        api.POST(path, {
           params: { path: { project, key } },
         }),
       ),

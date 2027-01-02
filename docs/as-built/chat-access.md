@@ -53,7 +53,7 @@ The agent hears the answer once, one way (`chat_requests.told_at` is claimed fir
 
 - **It waits.** `GET .../{request_id}/answer` holds up to 50 seconds a call, and says to call again until 10 minutes have passed since the request. Then it says to end the turn, and the request stays open. Why 50 seconds: a proxy or the agent's own command gives up on a longer one.
 - **It replied before the answer.** The API sends the session the `answered` action. It starts a turn as that person, or waits behind the one that runs, before any queued message. No message is recorded, since the conversation shows the answer as a row.
-- **The chat's run ended.** The answer starts the draft's next run, as a message to it does (`fact.api.chat_answered.start_next_run`), and so does turning Allow all actions on when it answers a request. A chat that was committed, answered or discarded takes no answer (409).
+- **The chat's run ended.** The answer starts the draft's next run, as a message to it does (`fact.api.chat_answered.start_next_run`), and so does turning Allow all actions on when it answers a request. A chat that was committed, answered, ended or discarded takes no answer (409).
 
 A request answered between the agent's last look and its reply is told as the reply is recorded (`tell_answered`).
 

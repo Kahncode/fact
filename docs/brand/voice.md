@@ -112,7 +112,7 @@ Use them as they are, or as the measure for new ones:
 - "fact has built 100% of its code itself."
 - "fact produces great applications because we apply state-of-the-art software engineering to it: steering architecture, improving security and controlling the amount of slop."
 - "Be the creative engineer you always wanted to be." (the hero's promise) / "Stay in your flow; fact asks you only for what matters."
-- Candidates, not final (`docs/spec/landing-page.md`, Open questions): "Write the spec. fact does the rest." / "Your whole development team, run as a process." / "Every signal becomes work."
+- Candidates, not final (`docs/spec/landing-page.md`, Still open): "Write the spec. fact does the rest." / "Your whole development team, run as a process." / "Every signal becomes work."
 - Footer: "Built by Kahncode", linking to kahncode.com. The founder appears nowhere else on sofact.dev.
 
 fact is calm, never laid-back: the calm is in how it talks, not in how hard it works. Meme-ish lines in the spirit of "keep calm and steer your agents" fit.

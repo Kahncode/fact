@@ -27,7 +27,7 @@ from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
-from runner_github_env import runner_headers
+from runner_github_env import EMPTY_VERSION, runner_headers
 from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
@@ -149,7 +149,7 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
     app: FastAPI, client: AsyncClient, github: FakeGitHub
 ) -> None:
     await _active(app, github, HOME_ONLY)
-    version = {"repositories": [{"full_name": HOME, "role": "app"}, {"full_name": LIB, "role": "lib"}]}
+    version = {**EMPTY_VERSION, "repositories": [{"full_name": HOME, "role": "app"}, {"full_name": LIB, "role": "lib"}]}
     github.asked.clear()
     runner = await runner_headers(app, f"{NAME}/local")
 
@@ -160,7 +160,7 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
     github.permissions[LIB] = {"ada": "admin"}
     async with _as(app, await person(app, "ada-again", {NAME: "admin"}, login="ada")) as ada:
         assert (await ada.post(CONFIRM)).status_code == HTTPStatus.OK
-    renamed = {"repositories": [{"full_name": HOME, "role": "web"}, {"full_name": LIB, "role": "lib"}]}
+    renamed = {**EMPTY_VERSION, "repositories": [{"full_name": HOME, "role": "web"}, {"full_name": LIB, "role": "lib"}]}
     again = await client.put(REPOSITORIES, json=renamed, headers=runner)
 
     assert again.status_code == HTTPStatus.OK, again.text

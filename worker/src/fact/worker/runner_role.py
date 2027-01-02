@@ -58,7 +58,7 @@ from pathlib import Path
 import httpx
 from fact.core import generations
 from fact.core.dev_home_files import home_of
-from fact.core.logging import configure_logging, get_logger
+from fact.core.logging import configure_logging
 from fact.core.runner_auth import default_machine_id, runner_headers, serves_a_pool
 from fact.core.settings import Settings, config_file, get_settings
 from fact.worker.bases import Bases
@@ -88,8 +88,6 @@ from fact.worker.secrets import runner_secrets
 from fact.worker.serving_holds import holds_of, replaces_older, serving_of
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
-
-logger = get_logger(__name__)
 
 
 @dataclass(frozen=True)

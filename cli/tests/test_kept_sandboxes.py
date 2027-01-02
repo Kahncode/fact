@@ -34,7 +34,7 @@ class RecordedDocker(DockerCli):
 
     def __init__(self, info: str = SYSTEM) -> None:
         self.info = info
-        self.containers_: dict[str, str] = {}  # name -> its `docker inspect` line
+        self.containers_: dict[str, tuple[str, str]] = {}  # name -> (its label, its `docker inspect` line)
         self.volumes_: dict[str, tuple[str, str]] = {}  # name -> its labels as `volume ls` prints them, its creation
         self.folders: dict[str, list[str]] = {}  # shared light container -> its session folders
         self.failing: set[str] = set()  # what Docker refuses to remove
@@ -44,7 +44,8 @@ class RecordedDocker(DockerCli):
         """Add a container made, started and (else running) ended so many days ago, with its volume."""
         made, started, ended = days
         times = [_ago(made), _ago(started), NEVER if ended is None else _ago(ended)]
-        self.containers_[name] = "\t".join([f"/{name}", run, light, str(ended is None).lower(), *times])
+        line = "\t".join([f"/{name}", run, str(ended is None).lower(), *times])
+        self.containers_[name] = (run + light, line)
         self.volumes_[volume] = (f"{run}\t\t\t{light}", _ago(made))
 
     def _docker(self, *args: str) -> list[str]:  # noqa: PLR0911 - one answer per command
@@ -52,10 +53,9 @@ class RecordedDocker(DockerCli):
             case ["info", "--format", "{{json .}}"]:
                 return [self.info]
             case ["ps", *_, fmt] if "{{.ID}}" in fmt:
-                rows = {name: line.split("\t") for name, line in self.containers_.items()}
-                return [f"{name}\t{row[1]}{row[2]}" for name, row in rows.items()]
+                return [f"{name}\t{label}" for name, (label, _) in self.containers_.items()]
             case ["container", "inspect", "--format", _, *names]:
-                return [self.containers_[name] for name in names]
+                return [self.containers_[name][1] for name in names]
             case ["volume", "ls", *_]:
                 return [f"{name}\t{labels}" for name, (labels, _) in self.volumes_.items()]
             case ["volume", "inspect", "--format", _, *names]:

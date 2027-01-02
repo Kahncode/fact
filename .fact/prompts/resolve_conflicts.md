@@ -22,6 +22,8 @@ $context
 - A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 $shared_waiting
 
+$shared_markdown
+
 ## Final answer
 
 No one can answer questions or approve anything during this session: a tool call that would need approval is refused. Work around a refusal if you can; otherwise stop.

@@ -6,7 +6,7 @@ A session task is never in the tracker. It is created with the person's first me
 (`fact.api.mirror.compute.is_ready`), and lives as long as its session (`docs/spec/planning-sessions.md`, Drafts):
 `session_run_ended` closes it `completed` once a run of it succeeded (the session committed; its page lists the tasks
 created, the run's `tasks` output). Any other end (idle, paused, stopped, failed) leaves it open, listed in the Tasks
-tab, while it holds a draft (`latest_draft`); Discard closes it `dropped` (`fact.api.routers.planning_drafts`). A
+tab, while it holds a draft (`latest_draft`); Discard closes it `dropped`, and End chat `completed` (`fact.api.routers.planning_drafts`). A
 closed session task stays as the record of its session, hidden from the Tasks tab's default list.
 
 Resume planning (Plan on a task with a draft) starts a new run with the stored proposal and the agent session the last
@@ -33,7 +33,7 @@ from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.run_output_keys import CHANGE_SET_KEY, PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
+from fact.core.run_output_keys import CHANGE_SET_KEY, ENDED, PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
 from fact.core.saved_sessions import SavedSession
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
@@ -205,9 +205,9 @@ async def _output_state(session: AsyncSession, run_id: str, key: str) -> str | N
 
 async def proposal_settled(session: AsyncSession, run_id: str) -> bool:
     """
-    Whether the draft of run `run_id` is gone: Discard deleted it, or an answer on its task settled the chat.
+    Whether the draft of run `run_id` is gone: Discard deleted it, End chat ended it, or an answer on its task settled the chat.
 
-    Its `proposal` output's state is then `discarded` or `answered` (`SETTLED_PROPOSALS`).
+    Its `proposal` output's state is then one of `SETTLED_PROPOSALS`.
     """
     return await _output_state(session, run_id, PROPOSAL_KEY) in SETTLED_PROPOSALS
 
@@ -219,6 +219,12 @@ class Draft:
     run: Run  # the task's last run: a planning run that ended uncommitted
     proposal: dict[str, Any] | None  # its `proposal` output
     saved: SavedSession | None  # the agent session it saved as it stopped (its `session` output)
+
+
+async def chat_ended(session: AsyncSession, project_id: int, task_key: str) -> bool:
+    """Whether the task's last run is a chat that End chat ended."""
+    run = await _last_run(session, project_id, task_key)
+    return run is not None and await _output_state(session, run.id, PROPOSAL_KEY) == ENDED
 
 
 async def latest_draft(session: AsyncSession, project_id: int, task_key: str) -> Draft | None:
@@ -242,7 +248,7 @@ async def latest_draft(session: AsyncSession, project_id: int, task_key: str) ->
 
 
 async def session_committed(session: AsyncSession, row: MirroredTask) -> bool:
-    """Whether the closed session task `row` was committed: closed so, or dropped as the PR its commit opened closed unmerged."""
+    """Whether the closed session task `row` was committed, or ended by End chat: closed so, or dropped as the PR its commit opened closed unmerged."""
     if row.close_reason == COMPLETED:
         return True
     project_id = await session.scalar(select(Project.id).where(Project.name == row.project))
@@ -252,13 +258,15 @@ async def session_committed(session: AsyncSession, row: MirroredTask) -> bool:
 
 async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
     """
-    Return the first context of a session continuing the committed session of `row`: its conversation, the keys created.
+    Return the first context of a session continuing the committed, or ended, session of `row`: its conversation, the keys created.
 
     The keys are its last planning run's `tasks` output; the conversation is the session task's, across its runs.
     """
     project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == (row.project or "").lower()))
     created: list[str] = []
+    ended = False
     if project_id is not None and (run := await _last_run(session, project_id, row.key)) is not None:
+        ended = await _output_state(session, run.id, PROPOSAL_KEY) == ENDED
         tasks = await _output(session, run.id, TASKS_KEY) or {}
         created = list(dict.fromkeys(tasks.get("created", {}).values()))
     query = (
@@ -267,7 +275,7 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         .order_by(TaskMessage.at, TaskMessage.id)
     )
     messages = (await session.scalars(query)).all() if project_id is not None else []
-    lines = [
+    committed = [
         (
             f"Continues the committed planning session {row.key} ({row.title}). Its plan was committed: propose edits "
             "to the tasks it created, or new ones."
@@ -276,10 +284,11 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         "## The tasks it created",
         "",
         *([f"- {key}" for key in created] or ["None."]),
-        "",
-        "## Its conversation",
-        "",
     ]
+    opening = (
+        [f"Continues the chat {row.key} ({row.title}), which ended with nothing to write."] if ended else committed
+    )
+    lines = [*opening, "", "## Its conversation", ""]
     if row.body and (not messages or messages[0].body != row.body):  # a first message with files is recorded too
         lines.append(f"**person**: {row.body}")
     for message in messages:

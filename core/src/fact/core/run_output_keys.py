@@ -18,7 +18,8 @@ DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's st
 # the stop reason of a chat an answer on its task settled (a gate's chat: its gate closed), and its `proposal` output's
 # state: the plan is discarded, the conversation stays (`fact.api.chat_answers`, `fact.api.gate_chats`)
 ANSWERED = "answered"
-SETTLED_PROPOSALS = (DISCARDED, ANSWERED)  # a `proposal` output's states once its chat is settled uncommitted
+ENDED = "ended"  # End chat's, both: the chat had nothing to write, and stays in Chats' History
+SETTLED_PROPOSALS = (DISCARDED, ANSWERED, ENDED)  # a `proposal` output's states once its chat is settled uncommitted
 SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 

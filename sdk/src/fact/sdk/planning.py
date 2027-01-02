@@ -57,7 +57,8 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import APPLY_PROPOSAL, READ_STARTED_TASKS
     from fact.core.change_set_inputs import PRDescription
-    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
+    from fact.core.proposal import Proposal
+    from fact.core.proposal_writes import ApplyProposalInput, ApplyResult
     from fact.core.started_tasks import (
         STARTED_TASK_ERROR,
         CheckedTasks,

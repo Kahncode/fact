@@ -1771,7 +1771,7 @@
         "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None",
         "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None, descriptions: Mapping[str, str] | None = None) -> None"
+      "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 5, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None, descriptions: Mapping[str, str] | None = None) -> None"
     },
     "ChangeSetFacts": {
       "entry_type": "class",
@@ -2247,7 +2247,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None) -> None"
+      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.plan_subjects.SubjectFate | None = None, answer: fact.core.plan_subjects.TaskAnswer | None = None, commit_title: typing.Annotated[str | None, MaxLen(max_length=256), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')] = None, decisions: list[typing.Annotated[str, FieldInfo(annotation=NoneType, required=True, metadata=[MaxLen(max_length=500), _PydanticGeneralMetadata(pattern='^\\\\S[^\\\\r\\\\n]*$')])]] = <factory>, gate_answer: fact.core.gates.ProposedAnswer | None = None, close: list[fact.core.plan_closes.TaskClose] = <factory>, fact_pr: fact.core.fact_pr.FactPR | None = None, ending: fact.core.results_endings.ProposedEnding | None = None, end_chat: <class 'bool'> = False) -> None"
     },
     "ProposedAnswer": {
       "entry_type": "class",
@@ -2975,5 +2975,5 @@
       "passed": 0
     }
   },
-  "version": "0.42.6"
+  "version": "0.43.1"
 }

@@ -215,10 +215,6 @@ def attempts_between(stage_id: str, least: int | None = None, most: int | None =
     return and_(count >= max(least or 1, 1), *([count <= most] if most is not None else []))
 
 
-def reached(stage_id: str) -> ColumnElement[bool]:
-    return attempts_between(stage_id)
-
-
 @dataclass(frozen=True)
 class RunFacts:
     """What Insights counts of one run, read through the expressions above."""

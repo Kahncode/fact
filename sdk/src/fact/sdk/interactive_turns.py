@@ -6,7 +6,8 @@ from typing import Annotated, Any
 
 from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion
 from fact.core.enums import OutputType
-from fact.core.proposal import ApplyResult, Proposal
+from fact.core.proposal import Proposal
+from fact.core.proposal_writes import ApplyResult
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput

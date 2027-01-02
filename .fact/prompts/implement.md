@@ -72,6 +72,8 @@ $shared_human_task_body
 
 $shared_removing
 
+$shared_markdown
+
 $shared_testing
 
 ## Final answer

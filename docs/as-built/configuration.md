@@ -6,7 +6,7 @@ Nothing is ever in both sets. Step limits, runner pools and routing are project 
 
 ## Factory settings
 
-Every process reads its settings once through `fact.core.settings.get_settings()`. The object is frozen. `override_settings_class()` lets an app load its own subclass, once, before the first use.
+Every process reads its settings once through `fact.core.settings.get_settings()`. The object is frozen.
 
 ### Where a value comes from
 

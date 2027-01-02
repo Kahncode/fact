@@ -261,31 +261,17 @@ class Settings(BaseSettings):
         )
 
 
-_settings_class: type[Settings] = Settings
 _settings_instance: Settings | None = None
-
-
-def override_settings_class(new_class: type[Settings]) -> None:
-    """Let an app (API, worker) load its own `Settings` subclass. Call once, before the first `get_settings()`."""
-    global _settings_class  # noqa: PLW0603
-    if _settings_instance is not None:
-        msg = "Settings already loaded; cannot override the class"
-        raise RuntimeError(msg)
-    if _settings_class is not Settings:
-        msg = "Settings class can only be overridden once"
-        raise RuntimeError(msg)
-    _settings_class = new_class
 
 
 def get_settings() -> Settings:
     global _settings_instance  # noqa: PLW0603
     if _settings_instance is None:
-        _settings_instance = _settings_class()
+        _settings_instance = Settings()
     return _settings_instance
 
 
 def reset_settings() -> None:
-    """Drop the cached instance and any class override so the next `get_settings()` reloads (for tests)."""
-    global _settings_class, _settings_instance  # noqa: PLW0603
-    _settings_class = Settings
+    """Drop the cached instance so the next `get_settings()` reloads (for tests)."""
+    global _settings_instance  # noqa: PLW0603
     _settings_instance = None

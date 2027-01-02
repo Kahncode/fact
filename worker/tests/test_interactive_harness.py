@@ -1,5 +1,5 @@
 """
-A chat on the first of several harnesses its machine can use (`fact.sdk.interactive_harness`), as fact's built-in `edit`.
+A chat on the first of several harnesses its machine can use (`fact.sdk.interactive_harness`).
 
 It stays on the one it started on, and on a machine without that one a new session takes over with the whole context.
 """

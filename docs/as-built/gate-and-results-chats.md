@@ -12,6 +12,7 @@ Each is about something that is not its own task, an internal task of the projec
 | `POST /projects/{project}/planning-sessions` with `results: {subject, name}` | Starts a chat on results. 409 while the subject has one open. Its `about` is another thing: what a chat [opened over a page](planning.md#session-tasks) is about, a session task's with no endings. |
 | `POST /projects/{project}/chat/prepare` with `task_key` | Prepares its session while the person types ([prepared sessions](interactive-sessions.md#prepared-sessions)). |
 | `POST /projects/{project}/tasks/{key}/draft/discard` | [Discards](interactive-sessions.md#discard) its draft. |
+| `POST /projects/{project}/tasks/{key}/draft/end` | [Ends](interactive-sessions.md#end-chat) a chat that has nothing to write or send. |
 | `GET /runs/{run_id}/gates/{gate_id}/chat` | A gate's chat: its task, its last run (none before it started) and its gate, with the question, the `human_need` and the names a choice's workflow gave its two buttons. |
 | `GET /projects/{project}/results-chat` | The open chat of `?subject=&name=`, `none` when it has none; with `?key=`, that chat, ended or not. |
 | `POST /runs/{run_id}/ending/start` and `/ending/change` | Takes the [ending](#the-endings-of-a-chat-on-results) its agent proposes. |
@@ -31,7 +32,7 @@ It plans about another task than its own. The start (`fact.api.run_start_interna
 
 The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need, a choice's two button names and the question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
 
-Discard leaves the chat's task open: the gate still waits, and the next message starts afresh.
+Discard and End chat leave the chat's task open: the gate still waits. The next message starts afresh after a discard, and with the ended conversation after End chat.
 
 ### How a gate's chat ends
 
@@ -49,7 +50,7 @@ A run that failed leaves its [question open](gates-and-notifications.md#a-run-th
 
 ## A chat on results
 
-Its task is `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks.results_keys`): `comparison.12`, `experiment.short_plan` or `benchmark.bench-3`, then which of the subject's chats it is. The key names the subject, so nothing else stores it. A subject has one open chat, the newest open task of its keys, which Chat opens (where it stands: `fact.api.results_chat_states`). A message to one that ended starts the subject's next, with the old conversation when that one was committed.
+Its task is `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks.results_keys`): `comparison.12`, `experiment.short_plan` or `benchmark.bench-3`, then which of the subject's chats it is. The key names the subject, so nothing else stores it. A subject has one open chat, the newest open task of its keys, which Chat opens (where it stands: `fact.api.results_chat_states`). A message to one that ended starts the subject's next, with the old conversation when that one was committed or ended by [End chat](interactive-sessions.md#end-chat), which closes its task `completed`.
 
 The API builds its first context (`fact.api.results_chat_context`): the results as the analysis reads them, the latest reports, the endings this chat may propose, and the experiments, variants and benchmark tasks they may name.
 

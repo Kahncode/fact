@@ -194,7 +194,7 @@ export function output(
 
 /**
  * Serve the session task and its planning run (`run`), waiting for the person with `session`; record each action the
- * page posts (`commit`, `pause`, `discard` of the draft, `messages` with its text or its answers) and each edit of the proposal.
+ * page posts (`commit`, `pause`, `discard` or `end` of the draft, `messages` with its text or its answers) and each edit of the proposal.
  */
 export function serve(
   session: Schemas["SessionStatus"] = SESSION,
@@ -237,6 +237,10 @@ export function serve(
     ),
     http.post("/api/v1/projects/{project}/tasks/{key}/draft/discard", ({ response }) => {
       calls.push("discard");
+      return response(200).json({ run_id: run.id, cancelled: true, deleted_branches: [] });
+    }),
+    http.post("/api/v1/projects/{project}/tasks/{key}/draft/end", ({ response }) => {
+      calls.push("end");
       return response(200).json({ run_id: run.id, cancelled: true, deleted_branches: [] });
     }),
   );

@@ -71,7 +71,7 @@ class ProposedAnswer(BaseModel):
 
 class OpenGate(_Model):
     gate_id: str
-    stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
+    stage: str  # the gate's stage id, such as `needs_human`
     stage_id: str  # the gate's step is this stage, at `attempt`
     attempt: int
     details: GateDetails = Field(default_factory=GateDetails)
@@ -173,7 +173,7 @@ AGENT_PHASE_DETAIL = 2
 
 
 def agent_phase(details: Sequence[Any]) -> SessionPhase | None:
-    """Return the phase an agent step's heartbeat details report; None for details without one (an older worker)."""
+    """Return the phase an agent step's heartbeat details report; None for an early heartbeat, which has none yet."""
     if len(details) <= AGENT_PHASE_DETAIL:
         return None
     try:

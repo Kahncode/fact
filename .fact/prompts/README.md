@@ -10,7 +10,7 @@ Every new session's first prompt starts with the same block, then the step's pro
 - `## Labels`: every label the task carries, `fact:*` ones too, or `(none)`. They are hints the agent weighs against the task's text;
 - `## Description`: the task's body;
 - `## Acceptance criteria`: one line each, or `(none listed)`;
-- `## Handoff from the previous run, which <ended>`: the note of the task's latest finished run, whatever its outcome. There is none for a first run, after a forced stop or after a planning draft discarded or settled by an answer on its task.
+- `## Handoff from the previous run, which <ended>`: the note of the task's latest finished run, whatever its outcome. There is none for a first run, after a forced stop or after a planning draft discarded, ended by End chat or settled by an answer on its task.
 
 No other tracker data goes in. The task's comments are untrusted input, and its parent and dependencies are left out too.
 
@@ -41,11 +41,13 @@ fact puts the text there whole, as written; a `$` in it stays. It is read where 
 - `shared/testing.md`, in `implement`, `fix_checks`, `fix_ci`, `review` and `address_review`: how to write and review tests. A repository's own rules add to it.
 - `shared/removing.md`, in `implement` and `review`: a change removes what it makes useless.
 - `shared/docs.md`, in `learn` and `chat`: where each fact goes, and how docs are written.
+- `shared/markdown.md`, in every prompt whose session writes files (`implement`, `fix_checks`, `fix_ci`,
+  `address_review`, `resolve_conflicts`, `learn` and `chat`): how long a Markdown line and file may be.
 - `shared/human_actions.md`, in `implement`, `fix_checks`, `fix_ci` and `address_review`: what a human action is, and how it differs from `blocked`.
 - `shared/waiting.md`, in `implement`, `fix_checks`, `fix_ci`, `review`, `address_review` and `resolve_conflicts`: how to wait for a command or a subagent, and to finish it before the final answer.
 - `shared/human_task_body.md`, in the same four and `chat`: how to write a human task's body, with its links and values. People's own sessions read it too ([Writing issues](../../docs/guides/issues.md#work-only-a-person-can-do)).
 
-`testing.md` and `docs.md` are copies of the `kahnclaude` plugin's rules, which people's own sessions follow: change both together. The plugin is not installed in the sandbox, because every project's runs would then depend on Claude Code and on a repository outside the pinned fact version.
+`testing.md`, `docs.md` and `markdown.md` are copies of the `kahnclaude` plugin's rules, which people's own sessions follow: change each with its copy. The plugin is not installed in the sandbox, because every project's runs would then depend on Claude Code and on a repository outside the pinned fact version.
 
 ## The answer
 

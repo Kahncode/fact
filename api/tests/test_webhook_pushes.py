@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO
-from runner_github_env import runner_headers
+from runner_github_env import EMPTY_VERSION, runner_headers
 
 SECRET = "webhook-secret-for-tests"  # noqa: S105
 BASE = "acme/shared"
@@ -83,7 +83,7 @@ async def test_a_push_to_the_reported_base_ref_is_recorded_until_the_base_change
 ) -> None:
     runner = await runner_headers(app, f"{PROJECT}/local")
     await _push(github_client, "d-1", BASE, "refs/heads/v1", OTHER_SHA)  # not its base yet: nothing
-    body = {"repositories": [], "base": {"repo": BASE, "ref": "v1"}}
+    body = {**EMPTY_VERSION, "base": {"repo": BASE, "ref": "v1"}}
     (await client.put(f"/api/v1/runner/projects/{PROJECT}/repositories", json=body, headers=runner)).raise_for_status()
 
     await _push(github_client, "d-2", BASE, "refs/heads/main", OTHER_SHA)  # another ref of the base
@@ -93,11 +93,7 @@ async def test_a_push_to_the_reported_base_ref_is_recorded_until_the_base_change
     assert (pushes["base_repo"], pushes["base_ref"], pushes["base_sha"]) == (BASE, "v1", BASE_SHA)
     assert pushes["home_sha"] is None  # the base's default branch is not the home's
 
-    (
-        await client.put(f"/api/v1/runner/projects/{PROJECT}/repositories", json={"repositories": []}, headers=runner)
-    ).raise_for_status()
-    assert (await _pushes(client))["base_sha"] == BASE_SHA  # a body naming no base leaves it as it was
-    body = {"repositories": [], "base": None}
+    body = {**EMPTY_VERSION, "base": None}
     (await client.put(f"/api/v1/runner/projects/{PROJECT}/repositories", json=body, headers=runner)).raise_for_status()
     pushes = await _pushes(client)
     assert pushes is not None

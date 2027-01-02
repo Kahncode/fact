@@ -11,9 +11,8 @@ from pathlib import Path
 from typing import Self
 
 from croniter import croniter
-from fact.core.config_files import ConfigError, load_config_file
+from fact.core.config_files import ConfigError
 from fact.core.cron import cron_error
-from fact.core.project_config import FACT_DIR
 from fact.core.types import PROMPT_NAME, Complexity, Priority, TaskType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -56,10 +55,6 @@ class ScheduleConfig(BaseModel):
             raise ValueError(msg)
         return self
 
-    def next_fire(self, after: datetime) -> datetime:
-        """Return the first time strictly after `after` the schedule fires, in UTC."""
-        return next_fire(self.cron, after)
-
 
 def next_fire(cron: str, after: datetime) -> datetime:
     """Return the first time strictly after `after` (timezone-aware) that `cron`, read in UTC, fires; in UTC."""
@@ -77,19 +72,12 @@ def schedule_files(fact_dir: Path) -> list[Path]:
     return sorted(folder.glob(f"*{SCHEDULE_SUFFIX}"))
 
 
-def load_schedules(home_path: Path) -> dict[str, ScheduleConfig]:
-    """Load every `<home_path>/.fact/schedules/<name>.yaml`, by name (the file's stem); a bad file raises `ConfigError`."""
-    files = schedule_files(Path(home_path) / FACT_DIR)
-    return {p.name.removesuffix(SCHEDULE_SUFFIX): load_config_file(p, ScheduleConfig) for p in files}
-
-
 __all__ = [
     "SCHEDULES_DIR",
     "SCHEDULE_SUFFIX",
     "ConfigError",
     "ScheduleConfig",
     "cron_error",
-    "load_schedules",
     "next_fire",
     "schedule_files",
 ]

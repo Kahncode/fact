@@ -29,6 +29,8 @@ $shared_human_actions
 
 $shared_human_task_body
 
+$shared_markdown
+
 $shared_testing
 
 ## Final answer

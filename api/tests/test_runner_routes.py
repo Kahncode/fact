@@ -17,6 +17,7 @@ from fact.api.auth import pool_tokens
 from fact.core.auth_models import PoolToken
 from fastapi import FastAPI
 from httpx import AsyncClient
+from runner_github_env import EMPTY_VERSION
 from sqlalchemy import select
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -44,7 +45,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
         ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]}),
         ("POST", "/api/v1/runner/notifications", REFUSAL),
-        ("PUT", "/api/v1/runner/projects/fact/repositories", {"repositories": []}),
+        ("PUT", "/api/v1/runner/projects/fact/repositories", EMPTY_VERSION),
         ("PUT", "/api/v1/runner/projects/fact/version-needs", {"version": "abc+def", "needs": []}),
         ("POST", "/api/v1/runner/refusals/resolve", {"project": "fact"}),
         ("POST", "/api/v1/runner/projects/fact/route-holds/release", {"build_id": "abc+def"}),
@@ -141,7 +142,7 @@ async def test_a_runner_records_its_projects_versions_and_resolves_their_refusal
     """It serves its pools' projects' versions: their repositories and refusals are its to record and resolve."""
     own = await _runner(app, OWN)
     await client.post("/api/v1/runner/notifications", json=REFUSAL, headers=own)
-    version = {"repositories": [{"full_name": "Kahncode/fact", "role": "factory"}]}
+    version = {**EMPTY_VERSION, "repositories": [{"full_name": "Kahncode/fact", "role": "factory"}]}
 
     recorded = await client.put("/api/v1/runner/projects/fact/repositories", json=version, headers=own)
     resolved = await client.post("/api/v1/runner/refusals/resolve", json={"project": "fact"}, headers=own)
@@ -155,6 +156,16 @@ async def test_a_runner_records_its_projects_versions_and_resolves_their_refusal
     machine_key = {"dedupe_key": "machine_refused:runner:pc:git"}
     refused = await client.post("/api/v1/runner/refusals/resolve", json=machine_key, headers=own)
     assert refused.status_code == HTTPStatus.BAD_REQUEST
+
+
+@pytest.mark.parametrize("missing", ["base", "scorers", "config_version", "chat_choices"])
+async def test_a_versions_report_lacking_a_field_is_refused(app: FastAPI, client: AsyncClient, missing: str) -> None:
+    version = {name: value for name, value in EMPTY_VERSION.items() if name != missing}
+    url = "/api/v1/runner/projects/fact/repositories"
+
+    refused = await client.put(url, json=version, headers=await _runner(app, OWN))
+
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, refused.text
 
 
 async def _factory_held(client: AsyncClient) -> list[str]:

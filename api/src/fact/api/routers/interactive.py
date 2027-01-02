@@ -6,7 +6,7 @@ turn runs after the response (a message sent while a turn runs is queued as the 
 person's message carries who sent it, from their sign-in. Each message joins the task's conversation
 (`fact.api.routers.conversation`).
 
-Discard, which ends a planning session and deletes its draft, is a task's route (`fact.api.routers.planning_drafts`).
+Discard and End chat, which end a planning session without a commit, are a task's routes (`fact.api.routers.planning_drafts`).
 """
 
 from typing import Annotated, Any
@@ -39,11 +39,12 @@ from fact.core.gates import (
 )
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.params import Depends as DependsParam
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import (
+    WorkflowHandle,
     WorkflowQueryFailedError,
     WorkflowUpdateFailedError,
     WorkflowUpdateRPCTimeoutOrCancelledError,
@@ -55,7 +56,6 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-Key = Annotated[str, Path(max_length=100)]
 
 
 class MessageIn(BaseModel):
@@ -269,6 +269,12 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
 
     While a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).
     """
+    handle, live = await live_session(request, session, run_id)
+    return await with_agent_phase(handle, live, WORKER_TIMEOUT)
+
+
+async def live_session(request: Request, session: AsyncSession, run_id: str) -> tuple[WorkflowHandle, SessionStatus]:
+    """Ask the run's workflow for its interactive step's state; 409 when it is in none."""
     run, handle = await run_handle(request, session, run_id)
     try:
         live = await handle.query(STATUS, result_type=WorkflowStatus, rpc_timeout=WORKER_TIMEOUT)
@@ -278,4 +284,4 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
         raise rpc_error(run, exc) from exc
     if live.session is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not in an interactive step")
-    return await with_agent_phase(handle, live.session, WORKER_TIMEOUT)
+    return handle, live.session

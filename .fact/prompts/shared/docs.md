@@ -59,4 +59,5 @@ a new one supersedes it, the old one's status set to `superseded by <file name>`
 ### Writing
 
 One owner per fact, linked from elsewhere. State what is, in the present tense, with no filler. Every doc is reachable
-from `AGENTS.md` through an index. Keep each file under 300 lines: cut first, then split at a topic boundary.
+from `AGENTS.md` through an index. Keep each file within the Markdown limits below: cut first, then split at a topic
+boundary.

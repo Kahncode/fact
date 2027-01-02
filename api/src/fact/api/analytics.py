@@ -3,9 +3,8 @@ Product analytics (`docs/spec/telemetry.md`, Product analytics): fact's product 
 
 `capture(session, event, person=, project=, properties=)` queues an event of the catalog (`AnalyticsEvent`) on the
 session's transaction; the session class (`fact.api.events.session_class`, through `listen`) sends what a commit
-recorded once it committed and drops what a rollback undid. `capture(COMMITTED, ...)` sends at once, for a caller
-whose transaction committed already. Sending is best effort: PostHog's client queues and sends from its own thread, and
-a failure logs, never failing the request.
+recorded once it committed and drops what a rollback undid. Sending is best effort: PostHog's client queues and sends
+from its own thread, and a failure logs, never failing the request.
 
 Nothing is sent, and no PostHog client is created, without `posthog.api_key` (`start`): dev, self-hosted factories and
 tests send nothing. The event's person is fact's user id (never an email), None for work the scheduler or the factory
@@ -82,13 +81,6 @@ class Client(Protocol):
     def shutdown(self) -> None: ...
 
 
-class _Committed:
-    """The marker of `capture`'s first argument for a caller whose transaction committed already."""
-
-
-COMMITTED: Final = _Committed()
-
-
 @dataclass
 class _State:
     client: Client | None = None
@@ -139,20 +131,17 @@ def enabled() -> bool:
 
 
 def capture(
-    session: AsyncSession | Session | _Committed,
+    session: AsyncSession | Session,
     analytics_event: AnalyticsEvent,
     *,
     person: int | None,
     project: int | None,
     properties: Mapping[str, object] | None = None,
 ) -> None:
-    """Send the event once `session` commits (`COMMITTED`: now); nothing without a client."""
+    """Send the event once `session` commits; nothing without a client."""
     if _STATE.client is None:
         return
     captured = Captured(analytics_event, person, project, _cleaned(analytics_event, properties or {}))
-    if isinstance(session, _Committed):
-        _send(captured)
-        return
     sync = session.sync_session if isinstance(session, AsyncSession) else session
     sync.info.setdefault(PENDING, []).append(captured)
 

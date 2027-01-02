@@ -250,7 +250,7 @@ Below `lg` a page's sidebar (`Page`'s or `WithSidebar`'s `sidebar`) is one secon
 
 ### StatTile and StatTiles
 
-`ui/stat-tile`, `insights/stat-tiles`. A headline number: its label (Label style), its value (Stat style), and a note (Small; `status-passed` or `status-failed` for a change).
+`ui/stat-tile`, `insights/stat-tiles`. A headline number: its label (Label style), its value (Stat style), and a note (Small).
 
 A page shows tiles only through `StatTiles`, a row of them. `layout="page"` puts six, three or two in a row. `layout="panel"`, for a narrow side panel, puts four or two, with the value at 18 px (`size="sm"`). `StatTile` takes no `className`, so no page restyles a tile.
 

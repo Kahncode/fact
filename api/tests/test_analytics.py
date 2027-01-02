@@ -9,12 +9,13 @@ from typing import Any
 import pytest
 from analytics_stub import StubPostHog
 from fact.api import analytics
-from fact.api.analytics import COMMITTED, DEFAULT_HOST, AnalyticsEvent, capture
+from fact.api.analytics import DEFAULT_HOST, PENDING, AnalyticsEvent, capture
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.settings_sections import PostHogSettings
 from fastapi import FastAPI
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 
 class _Refused:
@@ -43,9 +44,11 @@ def test_without_a_key_no_client_is_created_and_nothing_is_sent(
     monkeypatch.setattr(analytics, "Posthog", _Refused)
 
     assert analytics.start(settings) is None
-    capture(COMMITTED, AnalyticsEvent.RUN_STARTED, person=1, project=1)  # a no-op, no client to send through
+    session = Session()
+    capture(session, AnalyticsEvent.RUN_STARTED, person=1, project=1)  # a no-op, no client to send through
 
     assert not analytics.enabled()
+    assert PENDING not in session.info
 
 
 def test_with_a_key_the_client_sends_to_posthog_eu_without_geoip(
@@ -90,17 +93,21 @@ async def test_a_rolled_back_transaction_sends_nothing(app: FastAPI, posthog: St
     assert posthog.sent == []
 
 
-async def test_scheduler_work_has_its_project_and_no_person(posthog: StubPostHog) -> None:
-    capture(COMMITTED, AnalyticsEvent.RUN_STARTED, person=None, project=3, properties={"trigger": "scheduler"})
+async def test_scheduler_work_has_its_project_and_no_person(app: FastAPI, posthog: StubPostHog) -> None:
+    async with app.state.sessions() as session:
+        capture(session, AnalyticsEvent.RUN_STARTED, person=None, project=3, properties={"trigger": "scheduler"})
+        await session.commit()
 
     sent = posthog.one(AnalyticsEvent.RUN_STARTED)
     assert (sent.person, sent.project) == (None, 3)
 
 
-async def test_free_text_never_leaves_fact(posthog: StubPostHog) -> None:
+async def test_free_text_never_leaves_fact(app: FastAPI, posthog: StubPostHog) -> None:
     properties = {"title": "Fix the login page", "body": {"text": "secret"}, "outcome": "failed", "steps": 4}
 
-    capture(COMMITTED, AnalyticsEvent.RUN_ENDED, person=None, project=3, properties=properties)
+    async with app.state.sessions() as session:
+        capture(session, AnalyticsEvent.RUN_ENDED, person=None, project=3, properties=properties)
+        await session.commit()
 
     assert posthog.one(AnalyticsEvent.RUN_ENDED).properties == {"outcome": "failed", "steps": 4}
 
@@ -116,7 +123,9 @@ class _Failing(StubPostHog):
         raise RuntimeError(msg)
 
 
-async def test_a_failure_to_send_never_fails_the_caller() -> None:
+async def test_a_failure_to_send_never_fails_the_caller(app: FastAPI) -> None:
     analytics.use(_Failing())
 
-    capture(COMMITTED, AnalyticsEvent.RUN_STARTED, person=None, project=3)  # logs, raises nothing
+    async with app.state.sessions() as session:
+        capture(session, AnalyticsEvent.RUN_STARTED, person=None, project=3)
+        await session.commit()  # logs, raises nothing

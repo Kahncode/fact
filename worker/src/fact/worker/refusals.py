@@ -35,7 +35,7 @@ from fact.core.refusals import (
     machine_key,
 )
 from fact.core.version import VERSION
-from fact.worker.load_errors import BASE, DOCKER, FILESYSTEM, GIT, LOAD, SECRET, Refused
+from fact.worker.load_errors import BASE, DOCKER, FILESYSTEM, GIT, LOAD, Refused
 
 log = get_logger(__name__)
 
@@ -173,7 +173,7 @@ async def sweep_runner(http: httpx.AsyncClient, api_url: str, who: Who, failing:
     Docker's is `fact.worker.docker_watch`'s: resolved at its first check that passes.
     """
     url = api_path(api_url, "/runner/notifications/resolve")
-    for cause in (GIT, FILESYSTEM, LOAD, SECRET):
+    for cause in (GIT, FILESYSTEM, LOAD):
         key = machine_key(who.machine_id, cause)
         if key not in failing:
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()

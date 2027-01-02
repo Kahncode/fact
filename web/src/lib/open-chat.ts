@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import type { ResultsChat } from "@/api/results-chat-queries";
 import type { ChatWord } from "@/lib/chat-state";
 import type { FileChange } from "@/lib/plan-changes";
-import { isAnswered, isDiscarded } from "@/lib/planning-draft";
+import { isAnswered, isDiscarded, isEnded } from "@/lib/planning-draft";
 import { hasPlan, taskCount, type Applied, type Proposal } from "@/lib/proposal";
 import { endedInRuns } from "@/lib/results-chat";
 
@@ -47,6 +47,8 @@ export interface ChatHolds {
   /** The files its work branch changes: the spec's and backlog's, and those of `.fact/`, which open as a PR. */
   spec: FileChange[];
   fact: FileChange[];
+  /** Its work branch changes a file, also one only an earlier run of a resumed draft recorded (`changed_file`). */
+  changed: boolean;
   /** It proposes an answer (to a gate, a held task) or an ending of a chat on results. */
   answer: boolean;
   /** The agent asked something nobody answered yet. */
@@ -85,6 +87,12 @@ export function holdsPlan({ proposal, spec }: Pick<ChatHolds, "proposal" | "spec
 /** Whether its answer is sent by itself: with a plan the commit gives it, and a `.fact/` change is committed first. */
 export function answersAlone(chat: Omit<ChatHolds, "answer" | "asks">): boolean {
   return !holdsPlan(chat) && chat.fact.length === 0;
+}
+
+/** Whether it holds nothing to write or send, so that End chat may end it (`fact.api.chat_ends`). */
+export function holdsNothing(chat: ChatHolds): boolean {
+  const { proposal, answer, changed } = chat;
+  return answersAlone(chat) && !changed && !answer && !proposal?.fact_pr && !proposal?.ending;
 }
 
 export type PanelTab = "spec" | "tasks" | "fact";
@@ -137,6 +145,7 @@ export function endedWord(
   if (run?.status !== "finished") return undefined;
   if (isDiscarded(run)) return { status: "queued", word: "Discarded" };
   if (isAnswered(run)) return { status: "passed", word: "Answered" };
+  if (isEnded(run)) return { status: "passed", word: "Ended" };
   const { results } = about.subject === "results" ? about : {};
   if (results && endedInRuns(results)) return { status: "passed", word: "Answered" };
   if (pr?.state === "open") return undefined;

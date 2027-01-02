@@ -6,22 +6,18 @@ import { splitLinks } from "@/lib/text-links";
 
 /**
  * Plain text with its links clickable: every web address opens in a new tab, and every task key it names is a task link
- * (fact's page and the tracker's), as the Task column shows one. The project and task repository default to the page's
+ * (fact's page and the tracker's), as the Task column shows one. The project and task repository are the page's
  * (`TaskTextScopeContext`). `mark` renders the plain text and the addresses (a search's matches marked).
  */
 export function LinkifiedText({
   text,
-  project,
-  repo,
   mark,
 }: {
   text: string;
-  project?: string | undefined;
-  repo?: string | undefined;
   mark?: ((text: string) => ReactNode) | undefined;
 }) {
   const scope = useTaskTextScope();
-  const parts = splitLinks(text, repo ?? scope.repo);
+  const parts = splitLinks(text, scope.repo);
   return (
     <>
       {parts.map((part, index) =>
@@ -45,7 +41,7 @@ export function LinkifiedText({
         ) : (
           <TaskLink
             key={index} // the parts never reorder: their position is their identity
-            project={project ?? scope.project}
+            project={scope.project}
             taskKey={part.key}
             label={part.text}
             inline

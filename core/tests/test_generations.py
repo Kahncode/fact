@@ -1,6 +1,5 @@
 """Worker generation records: numbered in creation order, the newest last."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -41,15 +40,11 @@ def test_a_new_generation_is_starting_until_its_worker_marks_it_started(tmp_path
     assert generations.newest(tmp_path) == first
 
 
-def test_a_record_from_before_config_versions_keeps_its_home_sha_build_ids(tmp_path: Path) -> None:
-    (tmp_path / "1-aaaaaaaaaaaa.json").write_text(
-        json.dumps({"factory": "a" * 40, "projects": {"acme": "c" * 40}}), encoding="utf-8"
-    )  # as an older pin's worker wrote it: no `configs`
+def test_a_project_without_a_recorded_config_version_has_no_build_id() -> None:
+    generation = Generation("1-aaaaaaaaaaaa", "a" * 40, {"acme": "c" * 40})
 
-    old = generations.read(tmp_path, "1-aaaaaaaaaaaa")
-
-    assert old.build_id("acme") == f"{'a' * 12}+{'c' * 40}"  # the build id its runs are pinned to
-    assert old.versions() == [("wf-acme", f"{'a' * 12}+{'c' * 40}")]
+    assert generation.build_id("acme") is None
+    assert generation.versions() == []
 
 
 def test_a_generation_supersedes_an_older_one_with_the_same_build_ids() -> None:

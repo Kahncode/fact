@@ -181,9 +181,9 @@ function sideNav(items, current) {
 /** `ContentTabs`: `contentTabs(["Prompt", "Transcript"], "Transcript")`. */
 const contentTabs = (labels, current) =>
   `<div class="fx-ctabs" role="tablist">${labels.map((l) => `<button role="tab" aria-selected="${l === current}">${l}</button>`).join("")}</div>`;
-/** A `StatTile`: `stat("Runs", "48", "+6 vs last week", "up")`. */
-const stat = (label, value, note = "", trend = "", sm = false) =>
-  `<div class="fx-stat ${sm ? "sm" : ""}"><span class="k">${label}</span><span class="v">${value}</span>${note ? `<span class="n ${trend}">${note}</span>` : ""}</div>`;
+/** A `StatTile`: `stat("Runs", "48", "+6 vs last week")`. */
+const stat = (label, value, note = "", sm = false) =>
+  `<div class="fx-stat ${sm ? "sm" : ""}"><span class="k">${label}</span><span class="v">${value}</span>${note ? `<span class="n">${note}</span>` : ""}</div>`;
 /** `KeyValue` groups: `keyValue([["State", [["Priority", "high"]]]])`. */
 const keyValue = (groups) =>
   `<div class="fx-kv">${groups.map(([title, pairs]) => `<div><h5>${title}</h5><dl>${pairs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div>`).join("")}</div>`;

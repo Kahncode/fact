@@ -15,7 +15,6 @@ when it changed; Claude Code's own `<synthetic>` messages name none).
 """
 
 import json
-from collections.abc import Iterable
 from typing import Any
 
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
@@ -219,15 +218,6 @@ def parse_line(line: str) -> dict[str, Any] | None:
     except ValueError:
         return None
     return message if isinstance(message, dict) else None
-
-
-def result_from_messages(
-    messages: Iterable[dict[str, Any]], exit_code: int, stderr: str = "", *, fresh: bool = True
-) -> ClaudeResult:
-    collector = Collector(fresh=fresh)
-    for message in messages:
-        collector.add(message)
-    return collector.build(exit_code, stderr)
 
 
 def session_end(result: ClaudeResult) -> SessionEnd:

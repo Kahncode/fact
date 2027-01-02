@@ -40,7 +40,7 @@ function Crumbs({ chat }: { chat: GateChatOut }) {
 
 function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
   const started = useStartedChat(chat.key);
-  const { restart, discard } = useTaskChat(chat.project, chat.key);
+  const { restart, discard, end } = useTaskChat(chat.project, chat.key);
   // the task the gate is about names its chat
   const task = useTask(chat.gate_project, chat.task_key).data;
   return (
@@ -63,6 +63,7 @@ function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
         offers: true,
         ends: "answer",
         discard: { ...discard, needsPlan: true }, // its answer ends with its gate
+        end,
         rest: (run) => (chat.gate_open ? restOfRun(run) : undefined),
         restart: { ...restart, first: HELP_ANSWER },
       }}
