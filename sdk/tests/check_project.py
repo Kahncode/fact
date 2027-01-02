@@ -80,5 +80,7 @@ class Talk(Workflow):
     plan = Interactive("Plan", prompt="talk", output=Proposal)
 
     async def steps(self) -> None:
-        await self.plan()
+        await self.plan(commit=self.commit)
+
+    async def commit(self, proposal: Proposal) -> None: ...
 """

@@ -153,5 +153,5 @@ class _App:
 
 
 def source(tracker: FakeTracker) -> GitHubIssuesSource:
-    """Return a fresh source on the tracker, as each Apply (each activity attempt) makes one."""
+    """Return a fresh source on the tracker, as each activity attempt makes one."""
     return GitHubIssuesSource(REPO, _App(tracker))

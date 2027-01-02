@@ -1,7 +1,7 @@
 """
-The `Interactive` step: turns, Apply and Finish through `send_message`.
+The `Interactive` step: its turns and its commit, through `send_message`.
 
-Turns resume one session, and every message joins the conversation (the idle window: `test_interactive_release.py`).
+Turns resume one session, and every message joins the conversation (the idle window and Pause: `test_plan_pause_resume.py`).
 """
 
 import pytest
@@ -33,7 +33,7 @@ def _assert_same_instructions(specs: list[AgentStepInput], context: str) -> None
     assert RULE in rules  # how the agent shows a file, which no project's prompt says
 
 
-async def test_an_interactive_step_converses_applies_and_returns_the_last_output_at_finish() -> None:
+async def test_an_interactive_step_converses_and_returns_the_last_output_at_its_commit() -> None:
     turns = Turns()
     env = await time_skipping_env()
     async with workers(env.client, FakeActivities(), Planning, real=[turns.agent_step, turns.record_message]):
@@ -42,34 +42,26 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
         )
         try:
             opened = await _waiting(handle, 1)
-            assert (opened.reply, opened.output, opened.can_apply) == ("What should it do?", None, False)
-            with pytest.raises(WorkflowUpdateFailedError):  # nothing to apply yet
-                await _act(handle, SessionActionType.APPLY)
+            assert (opened.reply, opened.output, opened.can_commit) == ("What should it do?", None, False)
             await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
             await _act(handle, SessionActionType.SEND, "Split it")
             split = await _waiting(handle, 3)
-            assert (split.output, split.can_apply, split.session_id) == ({"tasks": ["a", "b"]}, True, "s-1")
-            await _act(handle, SessionActionType.APPLY)
-            await _waiting(handle, 3)
-            await _act(handle, SessionActionType.SEND, "One more")
-            await _waiting(handle, 4)
-            await _act(handle, SessionActionType.FINISH)
+            assert (split.output, split.can_commit, split.session_id) == ({"tasks": ["a", "b"]}, True, "s-1")
+            await _act(handle, SessionActionType.COMMIT)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)
 
-    assert result.summary == "a,b,c"
+    assert result.summary == "a,b"
     opening, *replies = turns.specs
     assert (opening.prompt_name, opening.resume_session_id, opening.context) == ("plan", None, OPENING)
     _assert_same_instructions(turns.specs, "an idea")
     assert "output" in (opening.output_schema or {})["properties"]
-    assert [(t.resume_session_id, t.message) for t in replies] == [("s-1", True)] * 3
+    assert [(t.resume_session_id, t.message) for t in replies] == [("s-1", True)] * 2
     # Claude Code keeps the session's agent alive for the idle window, from the opening turn on
     assert {t.keep_alive_s for t in turns.specs} == {run_input().idle_stop.total_seconds()}
-    assert [t.context for t in replies[:2]] == ["Plan the widget", "Split it"]
-    assert "created a, b" in replies[2].context  # the agent hears of the Apply with the next message
-    assert replies[2].context.endswith("One more")
+    assert [t.context for t in replies] == ["Plan the widget", "Split it"]
     said = [(m.author_type, m.author, m.body) for m in turns.messages]
     assert said == [
         (AuthorType.AGENT, "Plan", "What should it do?"),
@@ -78,8 +70,6 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
         (AuthorType.PERSON, "Ada", "Split it"),
         (AuthorType.AGENT, "Plan", "Two tasks."),
         (AuthorType.FACT, "fact", "created a, b"),
-        (AuthorType.PERSON, "Ada", "One more"),
-        (AuthorType.AGENT, "Plan", "Three tasks."),
     ]
     assert {m.source for m in turns.messages} == {MessageSource.SESSION}
     assert len({m.key for m in turns.messages}) == len(turns.messages)
@@ -106,10 +96,10 @@ async def test_an_edit_replaces_the_output_and_the_agent_hears_of_it_with_the_ne
                 handle, lambda s: s.session is not None and s.session.output == {"tasks": ["a", "z"]}
             )
             assert edited.session is not None
-            assert (edited.session.state, edited.session.can_apply) == (SessionState.WAITING, True)
+            assert (edited.session.state, edited.session.can_commit) == (SessionState.WAITING, True)
             await _act(handle, SessionActionType.SEND, "Looks right?")
             await _waiting(handle, 3)
-            await _act(handle, SessionActionType.FINISH)
+            await _act(handle, SessionActionType.COMMIT)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -146,7 +136,7 @@ async def test_a_failed_turn_is_said_then_checkpointed_and_the_person_may_try_ag
             assert len(fakes.of(CHECKPOINT)) == 1  # the failed turn's work is pushed all the same
             await _act(handle, SessionActionType.SEND, "Try again")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionType.FINISH)
+            await _act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -169,7 +159,7 @@ async def test_a_checkpoints_merge_conflict_is_said_after_the_reply_and_to_the_a
             opened = await _waiting(handle, 1)
             await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionType.FINISH)
+            await _act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -193,7 +183,7 @@ async def test_a_harness_that_keeps_no_session_alive_runs_each_turn_as_a_batch_s
             await _waiting(handle, 1)
             await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionType.FINISH)
+            await _act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)

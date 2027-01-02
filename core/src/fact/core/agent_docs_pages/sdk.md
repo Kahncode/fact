@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.43.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.44.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -54,7 +54,7 @@ Members:
 class ApplyResult(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, replaced: str | None = None, closed: list[str] = <factory>, opened: list[str] | None = None) -> None
 ```
 
-What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
+What applying a proposal wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited and closed.
 
 `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
 a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
@@ -243,7 +243,7 @@ An async function of the run that returns the harness of the session about to st
 class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, chat_paths: bool = False, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, description: str | None = None, folded: bool = False, hidden_until_started: bool = False) -> None
 ```
 
-A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
+A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person commits it.
 
 Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`. It may be
 `first_usable([...])`, each of which must: the chat stays on the one it started on while its machine can use it.
@@ -263,7 +263,7 @@ its plan is complete). With `chat_paths` it runs after a turn that changed `.fac
 Members:
 
 - `asks`: `attribute: bool`
-- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
+- `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; `TypeError` without a `commit`, naming what to pass: nothing else writes what it proposes.
 - `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
@@ -273,7 +273,7 @@ Members:
 - `needs_workspace`: `attribute: bool`
 - `place`: `attribute: StagePlace`
 - `prompt`: `property -> str`
-- `run_on`: `async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None`. Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`.
+- `run_on`: `async def (self, run: Run, context: str = '', *, commit: Commit[O]) -> O | None`. Converse until the person commits: `commit` runs on the current output, which is then returned.
 - `shares_stages`: `attribute: bool`
 
 ## `MissingSecretError`
@@ -455,7 +455,7 @@ Members:
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `scorer_spec`: `attribute: ClassVar[ScorerSpec | None]`
-- `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
+- `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit or pause (`fact.sdk.interactive`).
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
 - `started_by_person`: `property -> bool`
@@ -606,7 +606,7 @@ Members:
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
-- `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
+- `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit or pause (`fact.sdk.interactive`).
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
 - `started_by_person`: `property -> bool`

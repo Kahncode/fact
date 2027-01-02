@@ -20,7 +20,7 @@ from fact.worker.loader import sandbox_runner
 from gate_harness import until_status
 from interactive_env import Turns, _waiting
 from interactive_holds import Holds, act, held
-from interactive_workflows import DraftPlanning, LightPlanning, OwnHarnessPlanning, Planning, PreparedPlanning
+from interactive_workflows import LightPlanning, OwnHarnessPlanning, Planning, PreparedPlanning
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import workers
 from standard_inputs import run_input
@@ -95,7 +95,7 @@ async def test_messages_before_the_first_reply_are_one_request_with_one_reply_ac
             queued = await act(handle, SessionActionType.SEND, "Then the gadget.")
             turns.release.set()
             await _waiting(handle, 3)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
             history = await handle.fetch_history()
         finally:
@@ -132,7 +132,7 @@ async def test_a_message_during_a_restored_drafts_first_turn_is_queued() -> None
             sent = await act(handle, SessionActionType.SEND, "And the widget.")
             turns.release.set()
             await _waiting(handle, 2)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.COMMIT)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -165,7 +165,7 @@ async def test_a_message_sent_before_a_chats_step_opens_joins_its_first_turn() -
             await act(handle, SessionActionType.SEND, "It is urgent.")
             start.release.set()
             await _waiting(handle, 1)
-            await act(handle, SessionActionType.FINISH)
+            await act(handle, SessionActionType.PAUSE)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -181,9 +181,9 @@ async def test_messages_while_a_draft_is_restored_queue_and_the_replaced_one_is_
     env = await time_skipping_env()
     saved = SavedSession(run_id="r-0", stage_id="plan", session_id="s-0")
     run = run_input().model_copy(update={"resumed_session": saved, "resume_message": _first("Go on.")})
-    async with workers(env.client, fakes, DraftPlanning, real=[turns.agent_step, turns.record_message]):
+    async with workers(env.client, fakes, PreparedPlanning, real=[turns.agent_step, turns.record_message]):
         handle = await env.client.start_workflow(
-            DraftPlanning.run, run, id=f"run-draft-{while_running}", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            PreparedPlanning.run, run, id=f"run-draft-{while_running}", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             await held(hold)

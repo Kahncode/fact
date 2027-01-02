@@ -177,10 +177,10 @@ class LifecycleSteps(Component):
 
     async def record_step_tasks(self, created: list[str], edited: list[str], closed: Sequence[str] = ()) -> None:
         """
-        Add tasks an Apply created, edited and closed to the `tasks` output of the step that applied (`run.last_step`).
+        Add tasks a proposal created, edited and closed to the `tasks` output of the step that proposed (`run.last_step`).
 
-        The planning view's Apply runs after the turn that proposed, and a report's after its agent step: the run's last
-        agent step is the one that produced them, and its side panel lists them. Nothing when the Apply wrote none.
+        A planning session's commit runs after the turn that proposed, and a report's writes after its agent step: the run's last
+        agent step is the one that produced them, and its side panel lists them. Nothing when it wrote none.
         """
         step = self.run.last_step
         if step is None or step.step_id is None or not (created or edited or closed):

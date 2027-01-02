@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// The tasks a step filed: an Apply (a planning run's, a report's) or the follow-ups step records the keys it created,
+// The tasks a step filed: a proposal's writes (a planning run's commit, a report's) or the follow-ups step records the keys it created,
 // edited and closed in the step's `outputs.tasks`.
 
 export interface StepTaskKeys {

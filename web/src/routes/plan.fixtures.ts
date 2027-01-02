@@ -80,7 +80,6 @@ export const SESSION: Schemas["SessionStatus"] = {
   turns: 2,
   reply: "Here is a breakdown.",
   output: PROPOSAL,
-  can_apply: false,
   plan_complete: false,
   can_commit: false,
   joins_turn: false,

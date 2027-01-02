@@ -21,7 +21,7 @@ export const SAFETY_NET_MS = 5 * MINUTE_MS;
 
 // What no hint tells is polled, as slowly as the table allows, and never in a hidden tab.
 
-/** A session while a turn, an Apply or a commit runs: its phase and its action's steps. */
+/** A session while a turn or a commit runs: its phase and its action's steps. */
 export const SESSION_POLL_MS = WINDOW_MS.chat;
 /** An open run's live status: an instruction delivered, why it waits. */
 export const RUN_STATUS_POLL_MS = WINDOW_MS.open;

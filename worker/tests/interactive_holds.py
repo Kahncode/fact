@@ -1,8 +1,8 @@
 """
 The `Interactive` step's test world with activities held: a turn stays where a test looks at it until released.
 
-`Holds` holds the workspace's activities (prepare, restore, checkpoint) named in `holding`; `HeldTurns` holds the turns
-after the opening one, heartbeating the agent step's phase as the worker does.
+`Holds` holds the workspace's activities (prepare, restore, checkpoint) named in `holding`; `HeldTurns` holds each turn,
+heartbeating the agent step's phase as the worker does.
 """
 
 import asyncio
@@ -60,7 +60,7 @@ class Holds(FakeActivities):
 
 
 class HeldTurns(Turns):
-    """Each turn after the opening one heartbeats `requesting`, then `answering` once `answer` is set, then waits."""
+    """Each turn heartbeats `requesting`, then `answering` once `answer` is set, then waits."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -68,13 +68,12 @@ class HeldTurns(Turns):
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
-        if self.specs:
-            activity.heartbeat(f"{spec.stage_id}: 0 turns", None, "requesting")
-            self.requesting.set()
-            await self.answer.wait()
-            activity.heartbeat(f"{spec.stage_id}: 1 turns", "s-1", "answering")
-            self.answering.set()
-            await self.release.wait()
+        activity.heartbeat(f"{spec.stage_id}: 0 turns", None, "requesting")
+        self.requesting.set()
+        await self.answer.wait()
+        activity.heartbeat(f"{spec.stage_id}: 1 turns", "s-1", "answering")
+        self.answering.set()
+        await self.release.wait()
         return await super().agent_step(spec)
 
 

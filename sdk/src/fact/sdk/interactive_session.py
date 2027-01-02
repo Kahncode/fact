@@ -33,13 +33,12 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
     from fact.sdk.run_machine import HarnessChooser
 
-type Apply[O: BaseModel] = Callable[[O], Awaitable[object]]
 type Commit[O: BaseModel] = Callable[[O], Awaitable[object]]
 
 
 class Interactive[O: BaseModel](Step):
     """
-    A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
+    A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person commits it.
 
     Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`. It may be
     `first_usable([...])`, each of which must: the chat stays on the one it started on while its machine can use it.
@@ -111,11 +110,16 @@ class Interactive[O: BaseModel](Step):
     def prompt(self) -> str:
         return self._prompt or self.id
 
-    async def run_on(
-        self, run: Run, context: str = "", *, apply: Apply[O] | None = None, commit: Commit[O] | None = None
-    ) -> O | None:
-        """Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`."""
-        return await run.interactive.converse(self, context, apply, commit)
+    async def call(self, run: Run, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        """Run the step; `TypeError` without a `commit`, naming what to pass: nothing else writes what it proposes."""
+        if kwargs.get("commit") is None:
+            msg = f"Interactive {self.label!r}: its call needs a commit, such as `commit=self.commit_plan`"
+            raise TypeError(msg)
+        return await super().call(run, *args, **kwargs)
+
+    async def run_on(self, run: Run, context: str = "", *, commit: Commit[O]) -> O | None:
+        """Converse until the person commits: `commit` runs on the current output, which is then returned."""
+        return await run.interactive.converse(self, context, commit)
 
 
 @dataclass
@@ -123,15 +127,13 @@ class Session[O: BaseModel]:
     """The state of the interactive step the run is in."""
 
     step: Interactive[O]
-    apply: Apply[O] | None
-    commit: Commit[O] | None = None
+    commit: Commit[O]
     state: SessionState = SessionState.THINKING
     turns: int = 0
     reply: str = ""
     output: O | None = None
     session_id: str | None = None
-    applied: dict[str, Any] | None = None  # what the last Apply wrote, when its result is a model
-    notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
+    notes: list[str] = field(default_factory=list)  # for the agent, with the next message: edits, bad outputs
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
     complete_before: bool = False  # `plan_complete` before the last message cleared it: a command turn puts it back
     questions: list[ChatQuestion] = field(default_factory=list)  # asked and open: a person's message closes them
@@ -155,7 +157,7 @@ class Session[O: BaseModel]:
     attached: AttachedFiles = field(default_factory=AttachedFiles)  # the files of the chat's messages
     access: ChatAccess = field(default_factory=ChatAccess)  # whose message the turn answers: it reads fact as them
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
-    # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
+    # the work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
     spec_changed: bool = False
     title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
@@ -208,10 +210,8 @@ class Session[O: BaseModel]:
             reply=self.reply,
             output=None if self.output is None else self.output.model_dump(mode="json"),
             session_id=self.session_id,
-            can_apply=self.apply is not None and self.output is not None,
-            applied=self.applied,
             plan_complete=self.plan_complete,
-            can_commit=self.commit is not None and not self.saving and self.refusal(run) is None,
+            can_commit=not self.saving and self.refusal(run) is None,
             commit_error=self.commit_error,
             check_passed=self.check_passed,
             check_summary=self.check_summary,
@@ -229,7 +229,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
     A message while a turn runs is taken (queued, `Session.queued`, or joining the first turn, `Session.early`); Cancel only while one is queued. One a button made (`SessionAction.label`) waits for the turn's end. While the last
-    turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
+    turn's save runs, a message and an edit are taken, Commit and Pause refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
     if action.action == SessionActionType.SEND and not action.text.strip() and not action.files:
@@ -255,7 +255,7 @@ def _beside_refusal(session: Session, action: SessionActionType) -> str | None:
 
 
 # what waits for the last turn's save (`fact.sdk.interactive_saves`): a message, an edit and Cancel do not
-_AFTER_SAVE = {SessionActionType.COMMIT, SessionActionType.PAUSE, SessionActionType.APPLY, SessionActionType.FINISH}
+_AFTER_SAVE = {SessionActionType.COMMIT, SessionActionType.PAUSE}
 
 
 def _saving_refusal(session: Session, action: SessionActionType) -> str:
@@ -265,21 +265,13 @@ def _saving_refusal(session: Session, action: SessionActionType) -> str:
     return f"the last turn's changes are being saved{checked}: {what} waits until then"
 
 
-def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> str | None:  # noqa: PLR0911
+def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> str | None:
     """Say why the step, waiting for the person, cannot take `action`; None when it can."""
     if session.saving and action.action in _AFTER_SAVE:
         return _saving_refusal(session, action.action)
     match action.action:
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
-        case SessionActionType.COMMIT if session.commit is None:
-            return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:
             return session.refusal(run)
-        case SessionActionType.APPLY | SessionActionType.FINISH if session.commit is not None:
-            return f"a planning session ends with {session.step.commit_label}: it takes no Apply or Finish"
-        case SessionActionType.APPLY if session.apply is None:
-            return f"{session.step.id} has nothing to apply"
-        case SessionActionType.APPLY if session.output is None:
-            return "there is no output to apply yet"
     return None

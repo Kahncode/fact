@@ -21,7 +21,7 @@ AUTHOR_MAX_CHARS = 200
 class AuthorType(StrEnum):
     PERSON = "person"  # a person, named by their sign-in (`author`)
     AGENT = "agent"  # the agent of a step, named by its stage's label
-    FACT = "fact"  # fact itself, such as what an Apply did
+    FACT = "fact"  # fact itself, such as what a commit wrote
 
 
 class MessageSource(StrEnum):

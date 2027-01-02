@@ -24,7 +24,7 @@ from fact.worker.activities.attached_files import AttachedFileActivities
 from fact.worker.reporting import StepReporter
 from fastapi import FastAPI
 from interactive_env import _waiting
-from interactive_workflows import DraftPlanning, LightPlanning, Planning
+from interactive_workflows import LightPlanning, Planning, PreparedPlanning
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import workers
@@ -163,9 +163,9 @@ async def test_a_resumed_draft_gets_its_earlier_files_back_and_is_told_once_of_t
     earlier = AttachedFile(**NOTES.model_dump(), run_id="r-0", deleted=gone)
     run: RunInput = run_input().model_copy(update=_resuming(earlier))
     real = [turns.agent_step, turns.record_message, placing.place_attached]
-    async with workers(env.client, FakeActivities(), DraftPlanning, real=real):
+    async with workers(env.client, FakeActivities(), PreparedPlanning, real=real):
         handle = await env.client.start_workflow(
-            DraftPlanning.run, run, id=f"run-attached-draft-{gone}", task_queue=WORKFLOW_QUEUE
+            PreparedPlanning.run, run, id=f"run-attached-draft-{gone}", task_queue=WORKFLOW_QUEUE
         )
         try:
             await _waiting(handle, 1)

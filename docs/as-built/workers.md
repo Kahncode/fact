@@ -142,7 +142,9 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 
 A failure to record a run's start or end is a warning, never the run's failure. `record_output` and `record_message` write by key, so a retry is harmless.
 
-`record_step_outcome` corrects a step after its activity reported it: the outcome and outputs of a `Script` whose result does not match its output model, the tasks an Apply filed, or an interactive turn's timings, which it also logs as one `interactive_turn_timing` event.
+`record_step_outcome` corrects a step after its activity reported it: the outcome and outputs of a `Script` whose result
+does not match its output model, the tasks a proposal filed, or an interactive turn's timings, which it also logs as one
+`interactive_turn_timing` event.
 
 Both `record_step_*` activities find the row by `StepResult.step_id`, which the worker sets on every reported step's result, apart from its `outputs`. It is `None` when the API could not create the row, and the correction is then skipped.
 

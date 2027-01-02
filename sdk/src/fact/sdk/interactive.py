@@ -19,46 +19,38 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
-- **Pause**: a planning session's run ends at once, as after `idle_stop` (below), with the reason `paused`; any other
-  step releases its slot and workspace (the long wait) and waits, and the next message resumes the session on a fresh
-  workspace.
+- **Commit**: the call's `commit` callable runs on the current output, and the step ends.
+- **Pause**: the run ends at once, as after `idle_stop` (below), with the reason `paused`.
 
-A step called with `commit` is a planning session (`docs/spec/planning-sessions.md`, Proposal and commit): its current
-output is the run's `proposal` output after every turn and every edit (a continued session starts from the stored one,
-`RunInput.proposal`, which its opening turn reads), and the person ends it with **Commit**, which the step takes only
+Every call passes its `commit`, the one thing that writes what the session proposes (`docs/spec/planning-sessions.md`,
+Proposal and commit). The current output is the run's `proposal` output after every turn and every edit (a continued
+session starts from the stored one, `RunInput.proposal`, which its opening turn reads). The step takes a commit only
 when the agent's last answer said `plan_complete` (any message clears it). The callable runs on the current output
 (`FactWorkflow.commit_plan`: land the spec, write the tasks); done, the step returns the output. One that raises
 `fact.sdk.planning.CommitError` (or whose activity fails) is said in the conversation and in the status
 (`commit_error`), and the session stays open: committing again retries; a conflict of the merge of the default branch
-into the work branch sends the agent a turn to resolve it. Such a step takes neither Apply nor Finish. Any other step:
+into the work branch sends the agent a turn to resolve it.
 
-- **Apply**, any number of times: the call's `apply` callable runs on the current output; its result (and what it did
-  not write, `ApplyResult.dropped_labels`) joins the conversation, and the agent hears of it with the next message.
-- **Finish**: the step ends and returns the last output (None if the agent never gave one).
-
-One action at a time (`fact.sdk.interactive_actions`): while a turn, an Apply or a commit runs, the update is refused,
+One action at a time (`fact.sdk.interactive_actions`): while a turn or a commit runs, the update is refused,
 but a message: one sent before the first reply joins the first turn (`fact.sdk.interactive_early`), a later one is held
 (`SessionStatus.queued`, one at most: another replaces it, and the update's `SessionAck` says so) and is the next
 turn's; Cancel drops it. The turn ends with its reply: its checkpoint
 and check run in the background (`fact.sdk.interactive_saves`), the session `waiting` with `saving` on its status. A
-message sent then is recorded at once and its turn starts once they ended; Commit, Pause, Apply and Finish are
-refused until then. A check that failed starts the agent's own turn on it, twice at most per message of the person
-(a message sent first goes first, the failure with it), and no message of fact's says it. A running
+message sent then is recorded at once and its turn starts once they ended; Commit and Pause are refused until then.
+A check that failed starts the agent's own turn on it, twice at most per message of the person (a message sent first goes first, the failure with it), and no message of fact's says it. A running
 turn says where it is (`SessionStatus.phase`: the slot, the workspace, the restored session, the agent starting, the
 checkpoint, set here through `Run.activity`; the agent step's heartbeat says when it requests and answers). A turn that
 fails is said in the conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
-turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
-run ends (`docs/spec/planning-sessions.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the
+turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then the run ends
+(`docs/spec/planning-sessions.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the
 run's `session` output, `SavedSession`) and ends `stopped` with the reason `idle` (or `paused`), keeping its draft: the
 proposal, the conversation, the work branch and that file; it notifies no one (the draft waits in Chats). A message sent
 to the draft starts the next run with `RunInput.resumed_session` and the message (`RunInput.resume_message`): the step
 records the message in the conversation, restores the file and resumes that session with the message as its first
 turn's prompt (else, the file missing, it opens a new one from the stored proposal and the handoff, the message after
 that context); the run's instructions (`RunInput.instructions`) go into that resumed opening turn, as a new session
-gets them in its context. Any other step takes the long
-wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
-the session. Each turn records how long each of its phases took, from the person's message (the opening turn's from
-the run's start), on its agent step (`outputs.timings`, `fact.sdk.turn_clock`). A planning checkpoint finding
+gets them in its context. Each turn records how long each of its phases took, from the person's message (the opening
+turn's from the run's start), on its agent step (`outputs.timings`, `fact.sdk.turn_clock`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
 session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
 On a harness declaring `instructions`, the context is the session's instructions on every turn and each prompt the
@@ -83,16 +75,14 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_fact import resumed_prompt
     from fact.sdk.interactive_harness import takes_instructions
     from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
-    from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
+    from fact.sdk.interactive_session import Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
 
 
 class InteractiveSteps(InteractiveCommitSteps):
-    async def converse[O: BaseModel](
-        self, step: Interactive[O], context: str, apply: Apply[O] | None, commit: Commit[O] | None = None
-    ) -> O | None:
-        """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
-        session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
+    async def converse[O: BaseModel](self, step: Interactive[O], context: str, commit: Commit[O]) -> O | None:
+        """Run the opening turn, then each action of the person's until a commit; return the output it wrote."""
+        session = Session(step=step, commit=commit, choice=opening_choice(step, self.run.input))
         session.access.user_id = self.run.input.started_by_user  # the first turn answers who started the run
         self._session = session
         # the opening turn answers the request that started the run: its draft's restore counts in it
@@ -110,22 +100,16 @@ class InteractiveSteps(InteractiveCommitSteps):
                     await self._own_turn(session)
                     continue
                 session.commit_error = None
-                if action.action == SessionActionType.FINISH:
-                    return session.output
                 if action.action == SessionActionType.COMMIT:
                     self.run.plan_commit.committed_by = action.author
                     if await self._commit(session):
                         return session.output
                     continue
-                if action.action == SessionActionType.APPLY:
-                    await self._apply(session)
-                    continue
                 if action.action == SessionActionType.EDIT:
                     await self._edit(session, action)
                     continue
                 if action.action == SessionActionType.PAUSE:
-                    await self._pause(session)
-                    continue
+                    await stop_draft(self.run, session, PAUSED, self._message)
                 await (self._answered if action.action == SessionActionType.ANSWERED else self._send)(session, action)
         finally:
             await self._drain()  # a stop during the last turn's save: its push ends first
@@ -163,17 +147,15 @@ class InteractiveSteps(InteractiveCommitSteps):
 
     async def _opening(self, session: Session, context: str) -> str:
         """
-        Return the opening turn's prompt (`fact.sdk.interactive_prompts`); a planning session starts from its proposal.
+        Return the opening turn's prompt (`fact.sdk.interactive_prompts`); a continued session starts from its proposal.
 
         A restored draft resumes the agent's own session. A harness declaring `instructions` takes the context as them,
         on every turn (`Session.instructions`).
         """
         run = self.run
-        restored = False
-        if session.commit is not None:  # a continued planning session starts from its stored proposal
-            context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
-            session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
-            restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
+        context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
+        session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
+        restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
         context = with_access_rule(run, with_rule(context))
         takes = takes_instructions(run, session)
         session.context, session.instructions = context, context if takes else None
@@ -188,31 +170,13 @@ class InteractiveSteps(InteractiveCommitSteps):
         return status.model_copy(update={"conflict": self.run.checkpoints.conflict, "action": self.run.actions.current})
 
     async def _wait(self, session: Session) -> None:
-        """
-        Wait for the person's next action; idle past `idle_stop`, a planning session's run ends (`stop_draft`).
-
-        Any other step releases its slot and workspace instead (the long wait), then waits without a timer: the next
-        turn asks for a slot again, in a fresh workspace with the session restored.
-        """
+        """Wait for the person's next action; idle past `idle_stop`, the run ends, keeping its draft (`stop_draft`)."""
         run = self.run
-        if session.commit is not None or run.slots.holding:
-            try:
-                await workflow.wait_condition(lambda: bool(self._actions), timeout=run.input.idle_stop)
-            except TimeoutError:
-                workflow.logger.info("%s: idle for %s", session.step.id, run.input.idle_stop)
-                if session.commit is not None:
-                    await stop_draft(self.run, session, IDLE, self._message)
-                await run.long_waits.enter(session.step.id, session.session_id)
-            else:
-                return
-        await workflow.wait_condition(lambda: bool(self._actions))
-
-    async def _pause(self, session: Session) -> None:
-        """End a planning session's run now, keeping its draft; any other step takes the long wait at once."""
-        if session.commit is not None:
-            await stop_draft(self.run, session, PAUSED, self._message)
-        if self.run.slots.holding:
-            await self.run.long_waits.enter(session.step.id, session.session_id)
+        try:
+            await workflow.wait_condition(lambda: bool(self._actions), timeout=run.input.idle_stop)
+        except TimeoutError:
+            workflow.logger.info("%s: idle for %s", session.step.id, run.input.idle_stop)
+            await stop_draft(run, session, IDLE, self._message)
 
     async def _next(self, session: Session) -> SessionAction | None:
         """

@@ -6,7 +6,7 @@ A chat's state (`ChatState`; `docs/spec/ui-chats.md`, The list): what its run, i
 - the chat has a request open (`fact.api.chat_requests`): `your_turn`, whatever its run does;
 - its run succeeded, which leaves a chat in the list only while its PR is open: `in_review`; it ended otherwise: `draft`;
 - nobody spoke yet in this run, or the person spoke last: `answering`;
-- the session's turn (one the agent started by itself included) or its Apply runs: `answering`; its commit runs:
+- the session's turn (one the agent started by itself included) runs: `answering`; its commit runs:
   `committing_plan`, or `opening_pr` when it opens a PR and writes nothing else (`_opens_pr_alone`); it saves its draft: `saving_draft`;
 - the run is in no session any more, its step ended: it finishes its commit, `committing_plan` or `opening_pr`;
 - the session waits and may commit: `ready_to_commit` or `ready_for_pr`, unless its last commit failed (`commit_error`,
@@ -78,7 +78,7 @@ def _session_state(status: WorkflowStatus | None) -> ChatState:
     pr_alone = live is not None and _opens_pr_alone(live)
     if live is None or live.state == SessionState.COMMITTING:
         return "opening_pr" if pr_alone else "committing_plan"
-    if live.state in {SessionState.THINKING, SessionState.APPLYING}:
+    if live.state == SessionState.THINKING:
         return "answering"
     if live.state == SessionState.STOPPING:
         return "saving_draft"

@@ -57,7 +57,7 @@ function sessionState(session: Exclude<ChatReads["session"], undefined>): ChatSt
   const prAlone = session !== "none" && opensPrAlone(session);
   if (session === "none" || session.state === "committing")
     return prAlone ? "opening_pr" : "committing_plan";
-  if (session.state === "thinking" || session.state === "applying") return "answering";
+  if (session.state === "thinking") return "answering";
   if (session.state === "stopping") return "saving_draft";
   if (session.can_commit && session.commit_error == null)
     return prAlone ? "ready_for_pr" : "ready_to_commit";

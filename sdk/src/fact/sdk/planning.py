@@ -275,12 +275,12 @@ def _written(result: ApplyResult) -> str:
 
 
 def _started_refusal(exc: ActivityError) -> str | None:
-    """Return why Apply refused the proposal for a started task (`started_refusal`); else None."""
+    """Return why `apply_proposal` refused the proposal for a started task (`started_refusal`); else None."""
     refused = isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR
     return exc.cause.message if refused else None
 
 
 def _refused_at_once(exc: ActivityError) -> bool:
-    """Whether Apply's first attempt was refused, so nothing was written: an attempt before a later one may have."""
+    """Whether `apply_proposal`'s first attempt was refused, so nothing was written: an attempt before a later one may have."""
     cause = exc.cause
     return isinstance(cause, ApplicationError) and cause.type == STARTED_TASK_ERROR and tuple(cause.details) == (1,)

@@ -57,7 +57,6 @@ const SESSION: Schemas["SessionStatus"] = {
   state: "waiting",
   turns: 1,
   reply: "",
-  can_apply: false,
   plan_complete: false,
   can_commit: false,
   joins_turn: false,
