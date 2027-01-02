@@ -44,6 +44,9 @@ def _git(root: Path, *args: str) -> list[str]:
 def _listed(root: Path, changed_since: str | None) -> list[str]:
     if changed_since is None:
         return _git(root, "ls-files", "-z")
+    if not changed_since:  # git reads `...HEAD` as `HEAD...HEAD`: no committed change, and no error
+        msg = "--changed-since: the ref is empty"
+        raise GitError(msg)
     diff = ("diff", "--name-only", "-z", "--relative", "--no-ext-diff", "--end-of-options")
     try:
         committed = _git(root, *diff, f"{changed_since}...HEAD", "--")

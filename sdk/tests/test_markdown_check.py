@@ -80,10 +80,13 @@ def test_changed_since_checks_what_the_change_touches(tmp_path: Path, capsys: py
     assert [line.split(":")[0] for line in lines] == ["committed.md", "edited.md", "new.md"]
 
 
-def test_changed_since_a_ref_git_cannot_read_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    code, lines = run(capsys, repository(tmp_path, {"a.md": "a\n"}), "--changed-since", "no-such-ref")
+@pytest.mark.parametrize("ref", ["no-such-ref", ""])
+def test_changed_since_a_ref_git_cannot_read_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], ref: str
+) -> None:
+    code, lines = run(capsys, repository(tmp_path, {"a.md": "a\n"}), "--changed-since", ref)
     assert code > 1  # not the code of a problem found
-    assert "--changed-since no-such-ref" in lines[0]
+    assert f"--changed-since {ref}".strip() in lines[0]
 
 
 def test_fix_breaks_prose_and_leaves_every_other_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
