@@ -23,7 +23,7 @@ for (const theme of THEMES) {
     const finished = await runOf(page, "task:seed-loop");
     await writeHandoffNote(request, finished, `Read from ${"x".repeat(200)}`);
     for (const id of [
-      await runOf(page, "task:seed-live"),
+      await runOf(page, "fact:demo/seed-live"),
       await runOf(page, "task:seed-failed"),
       finished,
     ]) {
@@ -94,7 +94,7 @@ test("a step opens full screen, its URL reopens it, and Back returns to the run 
 });
 
 test("the run's actions open their forms inside the window", async ({ page }) => {
-  await page.goto(`/projects/demo/runs/${await runOf(page, "task:seed-live")}`);
+  await page.goto(`/projects/demo/runs/${await runOf(page, "fact:demo/seed-live")}`);
   await page.getByRole("button", { name: "Add instruction" }).click();
   const instruction = page.getByRole("form", { name: "Add instruction" });
   await instruction.getByRole("textbox").fill("Keep the field names.");

@@ -13,7 +13,7 @@ test("the runs list filtered to failed runs shows only those, and the filter sta
   await page.goto("/projects/demo/runs");
   const table = page.getByRole("table", { name: "Runs" });
   await expect(table.getByRole("row")).toHaveCount(34); // the header and thirty-three runs
-  await expect(table.getByRole("row").nth(1)).toContainText("task:seed-live"); // in progress first, newest first
+  await expect(table.getByRole("row").nth(1)).toContainText("demo/seed-live"); // in progress first, newest first
 
   await page.getByLabel("Outcome").selectOption("failed");
 

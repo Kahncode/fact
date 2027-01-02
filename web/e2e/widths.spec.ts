@@ -119,7 +119,7 @@ for (const theme of CHECKED) {
 
   test(`a run, its graph and its open step hold (${theme})`, async ({ page }) => {
     await withSystemTheme(page, theme);
-    await open(page, `/projects/demo/runs/${await runOf(page, "task:seed-live")}`);
+    await open(page, `/projects/demo/runs/${await runOf(page, "fact:demo/seed-live")}`);
     await expectFits(page, "run", theme);
     await page.getByRole("button", { name: "Graph", exact: true }).click();
     await expectFits(page, "run-graph", theme);
