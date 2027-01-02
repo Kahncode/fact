@@ -70,7 +70,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
-    409 when the task has an active run. The check and the insert are one step: both are under the task's lock
+    409 when the task has an active run of the same sort. The check and the insert are one step: both are under the task's lock
     (`fact.api.task_start_lock`), which this function's commit or rollback ends. The caller's transaction must be
     committed already.
 
@@ -152,7 +152,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
 
 
 async def _claim(session: AsyncSession, found: FoundTask, project_id: int) -> None:
-    """Take the task's start lock, then refuse (409) a task with an active run, the lock let go."""
+    """Take the task's start lock, then refuse (409) a task with an active run of the same sort, the lock let go."""
     await lock_task_start(session, project_id, found.check.task.key)
     try:
         await refuse_active(session, found)

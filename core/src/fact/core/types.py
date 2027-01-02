@@ -201,6 +201,7 @@ class RunInput(_Model):
     handoff_run_id: str | None = None
     # a planning run's: the branch the task's last run that was no planning run worked on, fetched to read, never written
     task_branch: str | None = None
+    task_closed: bool = False  # a chat's that goes on after its task closed: its plan leaves the task as it is
     plan_task: str | None = None  # a gate's chat's: the gated run's task, which its plan is about; None: the run's own
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it

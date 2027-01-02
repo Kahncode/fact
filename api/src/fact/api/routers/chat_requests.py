@@ -27,7 +27,7 @@ from fact.api.chat_requests import (
     requests_of,
     wait_for,
 )
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.deps import get_session
 from fact.api.lookups import run_or_404
 from fact.core.chat_request_models import ChatRequest
@@ -95,7 +95,7 @@ async def answer_request(
     project, with the requests already open that it covers. A chat whose run ended starts its next one with the answer, refused as a message to it would be.
     """
     asked = await run_or_404(session, run_id)
-    run = await last_open_or_started(session, asked.task_key, project_id=asked.project_id) or asked
+    run = await last_planning_run(session, asked.task_key, project_id=asked.project_id) or asked
     row = await found_request(session, asked, request_id, request.state.viewer.user_id)
     if not await goes_on(session, run):
         raise HTTPException(HTTPStatus.CONFLICT, "This chat has ended")
@@ -127,7 +127,7 @@ async def set_allow_all(run_id: str, body: AllowAll, request: Request, session: 
     if user_id is None:
         raise HTTPException(HTTPStatus.CONFLICT, "Only a person allows a chat's actions")
     asked = await run_or_404(session, run_id)
-    run = await last_open_or_started(session, asked.task_key, project_id=asked.project_id) or asked
+    run = await last_planning_run(session, asked.task_key, project_id=asked.project_id) or asked
     covers, resumes, told = body.on and await goes_on(session, run), run.status == RunStatus.FINISHED, []
     if covers and resumes and (told := await covered_by_all(session, asked, user_id)):
         await start_next_run(request, session, run, told, allow=True)

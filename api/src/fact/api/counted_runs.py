@@ -30,13 +30,15 @@ def open_or_started(run: type[Run] = Run) -> ColumnElement[bool]:
     return or_(run.status.in_(OPEN_RUN_STATUSES), run.started_at.is_not(None))
 
 
-async def last_open_or_started(
-    session: AsyncSession, key: str, *, project_id: int | None = None, trigger: RunTrigger | None = None
-) -> Run | None:
-    """Return the newest `open_or_started` run of task `key`, of the project `project_id` and with `trigger` when given."""
-    query = select(Run).where(func.lower(Run.task_key) == key.lower(), open_or_started())
+async def last_planning_run(session: AsyncSession, key: str, *, project_id: int | None = None) -> Run | None:
+    """
+    Return the last run of the chat on task `key`: its newest planning run that is open or started.
+
+    Whatever work run followed it: a chat and its task's work go side by side. `project_id` narrows it to that project.
+    """
+    query = select(Run).where(
+        func.lower(Run.task_key) == key.lower(), Run.trigger == RunTrigger.PLAN, open_or_started()
+    )
     if project_id is not None:
         query = query.where(Run.project_id == project_id)
-    if trigger is not None:
-        query = query.where(Run.trigger == trigger)
     return await session.scalar(query.order_by(Run.created_at.desc(), Run.id.desc()).limit(1))

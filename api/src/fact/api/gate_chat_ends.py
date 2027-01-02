@@ -16,7 +16,7 @@ A failed run's question also resolves with no answer (its task released, closed 
 ended): each of the foreman's passes ends the chats still open on a gate that is not (`end_closed_gates`).
 """
 
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.draft_branches import delete_branches
 from fact.api.gate_chats import chat_key, find_gate
 from fact.api.mirror.store import find
@@ -59,7 +59,7 @@ async def close_chats(session: AsyncSession, run_id: str, gate_id: str | None = 
     runs: list[str] = []
     for row in rows:
         await close_session_task(session, row, COMPLETED)
-        chat = await last_open_or_started(session, row.key)
+        chat = await last_planning_run(session, row.key)
         if chat is not None and await _unsettled(session, chat):
             runs.append(chat.id)
     return runs

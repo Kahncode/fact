@@ -20,7 +20,9 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
 ) -> None:
     await _mirror(app, github)
     await connect_runner(app.state, f"{PROJECT}/local")
-    await _add_run(client, 1, "gh:acme/app#6", trigger="plan")  # a planning run: the UI shows the task Planning
+    await _add_run(
+        client, 1, "gh:acme/app#6", trigger="plan"
+    )  # a chat's: it runs nothing of the task, whose state stays
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
     pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}
     change_set = {"output_type": "change_set", "state": "closed", "data": {"prs": [pr]}}
@@ -34,7 +36,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
         "#3": ("blocked", ["gh:acme/app#4"]),
         "#4": ("planned", []),
         "#5": ("needs_human", []),
-        "#6": ("running", []),
+        "#6": ("ready", []),
         "#10": ("planned", ["gh:acme/app#11"]),  # its open sub-issue
         "#11": ("blocked", ["gh:acme/app#10"]),  # its parent is not marked ready
         "#12": ("idea", []),
@@ -51,9 +53,9 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     prs = next(t for t in tasks if t["id"] == "1")["last_run"]["prs"]
     assert [(p["number"], p["state"]) for p in prs] == [(9, "closed")]  # its change set's
     places = [(t["id"], t["queue"], t["position"], t["hold"]) for t in tasks]
-    assert places == [  # the order the page lists them: running, the queue in start order, held, not ready
-        ("6", "running", None, None),
+    assert places == [  # the order the page lists them: the queue in start order, held, not ready
         ("1", "next", 1, None),
+        ("6", "next", 2, None),
         ("3", "held", None, "dependency"),
         ("5", "held", None, "needs_human"),
         ("11", "held", None, "parent"),

@@ -250,13 +250,14 @@ async def apply(  # noqa: PLR0913 - the session's task and what it is, who commi
     idea: bool = False,
     human: bool = False,
     gate: bool = False,
+    closed: bool = False,
     author: str = "",
     session_url: str = "",
 ) -> ApplyResult:
     """
     Write `proposal` through `writer`: the tasks to create in dependency order, the edits, the closes, then its subject.
 
-    `task_key` is the planning session's own task (`idea`, `human`: it is one; `gate`: a gate's chat's,
+    `task_key` is the planning session's own task (`idea`, `human`, `closed`: it is one; `gate`: a gate's chat's,
     the gated run's): a proposal whose subject does not fit it is refused (`ValueError`, `subject_refusal`) before
     anything is written; one that replaces it closes it last, one that makes it wait links it to each task created.
     `author` and `session_url` are who committed it and where, for the comment on each task it closes.
@@ -264,7 +265,7 @@ async def apply(  # noqa: PLR0913 - the session's task and what it is, who commi
     if task_key is None:
         problem = close_refusal(proposal.close, None)
     else:
-        problem = subject_refusal(proposal, task_key, idea=idea, human=human, gate=gate)
+        problem = subject_refusal(proposal, task_key, idea=idea, human=human, gate=gate, closed=closed)
     if problem is not None:
         raise ValueError(problem)
     keys: dict[str, str] = {}

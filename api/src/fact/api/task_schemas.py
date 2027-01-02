@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class TaskRun(BaseModel):
-    """The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only)."""
+    """The last run of a task (`TaskOut.last_run`), as a row of the Tasks page shows it, with its change set's PRs (in the list only)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -65,8 +65,8 @@ class TaskOut(BaseModel):
     One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.
 
     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
-    newest run (None for a task fact never ran, and in Mark ready's answer). Its place in the
+    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is the
+    run its state is read from: a work run going, else a chat's going, else its newest (None for a task fact never ran, and in Mark ready's answer). Its place in the
     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's
     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are

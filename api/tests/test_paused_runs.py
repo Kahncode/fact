@@ -102,7 +102,7 @@ async def _read(client: AsyncClient, run_id: str) -> dict[str, Any]:
     whys = [row["paused"], task["last_run"]["paused"], page["last_run"]["paused"], page["runs"][0]["paused"]]
     assert whys == [await _paused(client, run_id)] * 4
     [listed_as] = [status for status, ids in listed.items() if ids == [run_id]]
-    [state], [group] = states, going
+    [state], [group] = states, going or [None]
     return {"runs": listed_as, "task": state, "group": group, "counts": (activity["running"], activity["paused"])}
 
 
@@ -210,7 +210,10 @@ async def test_a_chats_run_on_a_gone_machine_leaves_its_task_planning(
 
     await connect_runner(app.state, POOL, machine=MACHINE, seen=datetime.now(UTC) - GONE_AFTER)
 
-    assert await _read(client, run_id) == PAUSED | {"task": "planning", "group": "running"}
+    assert await _read(client, run_id) == PAUSED | {
+        "task": "planning",
+        "group": None,
+    }  # the Queue has the task's own work
 
 
 async def _beat(app: FastAPI, client: AsyncClient, pool: str, *runs: str, machine: str = MACHINE) -> dict[str, Any]:

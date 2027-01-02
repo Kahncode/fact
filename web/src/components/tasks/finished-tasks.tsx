@@ -14,7 +14,7 @@ import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { Column } from "@/lib/table";
 import { useReadingTasksContext } from "@/lib/reading-tasks";
-import { taskStatus } from "@/lib/task-status";
+import { mergedPR, taskStatus } from "@/lib/task-status";
 import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
 import { useSettledFilters } from "@/lib/use-settled-filters";
 
@@ -28,7 +28,7 @@ type Task = Schemas["TaskOut"];
 
 /** How the task closed: merged when its last run's PRs were, else its state (Done, Dropped or Closed). */
 function outcome(task: Task): string {
-  if (task.last_run?.prs?.some((pr) => pr.state === "merged")) return "Merged";
+  if (mergedPR(task)) return "Merged";
   return taskStatus(task).label;
 }
 

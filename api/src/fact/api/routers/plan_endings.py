@@ -47,9 +47,9 @@ from fact.api.human_touches import touch
 from fact.api.lookups import project_or_404
 from fact.api.routers.failed_gates import answer_failed_gate
 from fact.api.routers.human import run_handle, send_answer
-from fact.api.routers.project_task_drop import NOT_PLANNED, _refuse_unless_droppable, _working
+from fact.api.routers.project_task_drop import NOT_PLANNED, _refuse_unless_droppable
 from fact.api.routers.project_task_ready import human_refusal
-from fact.api.routers.project_tasks import _check_key, _read, _source
+from fact.api.routers.project_tasks import _check_key, _read, _running, _source
 from fact.api.routers.tasks import RUN_WRITE
 from fact.api.task_prs import close_prs, open_prs
 from fact.api.temporal import run_client
@@ -173,7 +173,7 @@ async def _answer(  # noqa: PLR0913 - the answer's facts
     """
     waits, answer = body.subject == SubjectFate.WAITS, body.answer
     instructions = answer.instructions if answer is not None else ""
-    view = await _read(source, project, key, await _working(session, project))
+    view = await _read(source, project, key, await _running(session, project))
     removed: list[str] = []
     close_reason = None
     if view.state == TaskState.closed:

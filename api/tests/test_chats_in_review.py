@@ -134,7 +134,8 @@ async def test_once_its_pr_closed_the_next_chat_on_the_task_starts_without_the_r
     again = await plan(client, ISSUE, "Something else.")
     assert again.status_code == HTTPStatus.CREATED, again.text
     after = temporal.started[-1][1]
-    assert ({r.branch for r in after.repos}, after.opening_context) == ({branch}, "")
+    assert {r.branch for r in after.repos} == {branch}
+    assert str(PR["url"]) not in after.opening_context
 
 
 async def test_a_pr_that_closed_keeps_the_branch_a_newer_session_left_its_draft_on(

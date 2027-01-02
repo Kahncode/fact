@@ -123,8 +123,25 @@ async def test_a_ready_task_holding_a_draft_waits_for_its_chat_until_discarded(
     assert await _hold(app, settings, ISSUE) is None
 
 
-async def test_run_now_starts_a_ready_task_whose_chat_is_open(client: AsyncClient) -> None:
-    await finish(client, await _chat(client, ISSUE), "stopped")
+async def test_a_chat_opened_during_a_run_that_failed_holds_the_task_from_the_scheduler(
+    app: FastAPI, client: AsyncClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = (await start(client, task_key=ISSUE)).json()["run_id"]
+    chat = await _chat(client, ISSUE)
+    await finish(client, work, "failed")
+
+    assert await _hold(app, settings, ISSUE) == Hold.CHAT_OPEN
+    await finish(client, chat, "stopped")
+    fake_github(monkeypatch)
+    assert (await discard(client, ISSUE)).status_code == HTTPStatus.OK
+    assert await _hold(app, settings, ISSUE) is None
+
+
+@pytest.mark.parametrize("goes", [True, False], ids=["going", "a draft"])
+async def test_run_now_starts_a_ready_task_whose_chat_is_open(client: AsyncClient, *, goes: bool) -> None:
+    chat = await _chat(client, ISSUE)
+    if not goes:
+        await finish(client, chat, "stopped")
 
     started = await start(client, task_key=ISSUE)
 

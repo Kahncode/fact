@@ -6,7 +6,7 @@ import { isHumanTask, isMarkedPlanned } from "@/lib/task-labels";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
 // A task's one state (docs/spec/ui-tasks.md, Task state), the same on the Tasks list, its page and the
-// Queue: Idea, Planning (a planning run open on it), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped,
+// Queue: Idea, Planning (a planning run open on it and no work run), Planned, Ready, Running, Paused, Needs you, In review, Done or Dropped,
 // written by the UI from the API's structured fields (never a hold sentence from the API). What holds a ready task
 // (the tasks it waits on, a parent not ready, a paused project, a full pool, ...) is its detail line, never a state;
 // Needs you is a task held for a person (`fact:needs-human`, the failure cap). The detail line holds a few words,
@@ -189,12 +189,18 @@ function heldStatus(task: Task): TaskStatus {
 /** Why a task closed without being done: not planned, a duplicate, or dropped (an internal task's, from fact). */
 const DROPPED_REASONS = new Set(["not_planned", "duplicate", "dropped"]);
 
+/** The merged PR of the task's last work run; a chat after it changes nothing of how the task ended. */
+export function mergedPR(task: Task): PR | undefined {
+  const run = task.last_work_run ?? task.last_run;
+  return run?.prs?.find((pr) => pr.state === "merged");
+}
+
 /**
  * A closed task: Done when completed (or, with no reason known, its PR merged), Dropped when closed without being done,
  * else Closed (its tracker deleted it or moved it elsewhere).
  */
 function closedStatus(task: Task): TaskStatus {
-  const merged = task.last_run?.prs?.find((pr) => pr.state === "merged");
+  const merged = mergedPR(task);
   const reason = task.close_reason ?? "";
   if (DROPPED_REASONS.has(reason)) return status("dropped");
   if (reason === "completed" || (!reason && merged)) {

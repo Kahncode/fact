@@ -25,15 +25,19 @@ log = get_logger(__name__)
 async def refuse_start(
     settings: Settings, session: AsyncSession, found: FoundTask, *, scheduled: bool, waiting: str | None = None
 ) -> None:
-    """Refuse (409) a start the scheduler may no longer make, or a task with an active run (another than `waiting`)."""
+    """Refuse (409) a start the scheduler may no longer make, or one while a run of its sort is active (another than `waiting`)."""
     if scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
     await refuse_active(session, found, waiting=waiting)
 
 
 async def refuse_active(session: AsyncSession, found: FoundTask, *, waiting: str | None = None) -> None:
-    """Refuse (409) a start of a task with an active run, naming it, unless it is `waiting`, the one the start completes."""
-    active = await active_run_id(session, found.ref.name, found.check.task.key)
+    """
+    Refuse (409) a start while a run of the same sort is active on the task, naming it: a work run, or its chat's.
+
+    Not when it is `waiting`, the one the start completes. A chat and the task's work never refuse each other.
+    """
+    active = await active_run_id(session, found.ref.name, found.check.task.key, planning=found.planning)
     if active is not None and active != waiting:
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on the run's page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
@@ -50,7 +54,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     Why the scheduler may no longer start this task; "" if it may.
 
-    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress, a chat open on
+    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a work run in progress, a chat open on
     it (`fact.api.open_chats`) or the failure cap: the API stays the authority even when the mirror is stale. Whether a
     pool takes it is its pick's (`fact.api.start_pools`).
     """

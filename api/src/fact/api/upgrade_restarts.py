@@ -36,7 +36,7 @@ from fact.api.versions import current_build
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.db import changed_rows
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunTrigger
 from fact.core.generations import SHORT_SHA
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -246,6 +246,7 @@ async def _started_since(session: AsyncSession, run: Run, claimed_at: datetime) 
         Run.project_id == run.project_id,
         Run.task_key == run.task_key,
         Run.dry.is_(False),
+        Run.trigger != RunTrigger.PLAN,
         Run.created_at >= claimed_at,
         Run.id != run.id,
     )

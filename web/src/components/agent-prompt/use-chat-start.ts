@@ -54,7 +54,7 @@ async function openOrStart(
   }
 }
 
-/** Send `message` to the chat of task `key`, no run of it going: it starts, or goes on from its draft or its PR. */
+/** Send `message` to the chat of task `key`, none of its runs going: it starts, or goes on from its draft or its PR. */
 async function sendTo(
   client: QueryClient,
   project: string,

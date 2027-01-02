@@ -27,7 +27,7 @@ from fact.api.benchmark_fills import RUN, NoKeyError, fill
 from fact.api.chat_starts import ChatStart, Said
 from fact.api.comparison_asks import start
 from fact.api.comparison_steps import settle
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.deps import get_session
 from fact.api.gate_chat_ends import end_chats
 from fact.api.planning_drafts import mark_proposal
@@ -77,7 +77,7 @@ async def _open_task(session: AsyncSession, project: Project, run: Run) -> Mirro
         .options(undefer(MirroredTask.body))
     )
     task = await session.scalar(query.with_for_update())
-    newest = await last_open_or_started(session, run.task_key, project_id=project.id)
+    newest = await last_planning_run(session, run.task_key, project_id=project.id)
     if task is None or task.state != "open" or newest is None or newest.id != run.id:
         _refuse("This chat has ended or gone on in another run: open it again")
     if await taken_ending(session, run.task_key) is not None:

@@ -11,13 +11,14 @@ type TaskDetail = Schemas["TaskDetail"];
 
 /**
  * Run now on `task`: `runNow` opens the form, `begin` starts the run, then opens its page; why it cannot (`hint`),
- * and its run going if any.
+ * and its work run going if any.
  */
 export function useRunNow(project: string, task: TaskDetail) {
   const navigate = useNavigate();
   const start = useStartRun(project);
   const [open, setOpen] = useState(false);
-  const going = task.runs.find((run) => run.status !== "finished");
+  // a chat open on the task holds no person's start back
+  const going = task.runs.find((run) => run.status !== "finished" && run.trigger !== "plan");
   // the API says whether a person may start it, in the words `POST /runs` refuses with
   const hint = going ? undefined : (task.run_now_refusal ?? undefined);
   const runNow = () => {

@@ -1986,13 +1986,14 @@ export interface paths {
         put?: never;
         /**
          * Plan Task
-         * @description Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.
+         * @description Plan: start the project's chat workflow on the task, or go on with its chat; 409 while the chat has a run going.
          *
          *     A draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a
          *     new session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is
          *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
          *     conversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the
-         *     gate is closed) and one on results take a message, never a blank one.
+         *     gate is closed) and one on results take a message, never a blank one. The task's own run goes on beside it. A closed
+         *     task takes only the next session of a chat it has (409 else).
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
         delete?: never;
@@ -10089,8 +10090,8 @@ export interface components {
          * @description One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.
          *
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
-         *     newest run (None for a task fact never ran, and in Mark ready's answer). Its place in the
+         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is the
+         *     run its state is read from: a work run going, else a chat's going, else its newest (None for a task fact never ran, and in Mark ready's answer). Its place in the
          *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's
          *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
          *     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
@@ -10223,7 +10224,7 @@ export interface components {
         };
         /**
          * TaskRun
-         * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
+         * @description The last run of a task (`TaskOut.last_run`), as a row of the Tasks page shows it, with its change set's PRs (in the list only).
          */
         TaskRun: {
             /** Chat Open */

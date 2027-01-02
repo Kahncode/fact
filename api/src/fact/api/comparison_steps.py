@@ -24,7 +24,7 @@ from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkTask, Forced
 from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
 from fact.core.db import changed_rows
-from fact.core.enums import OPEN_RUN_STATUSES
+from fact.core.enums import OPEN_RUN_STATUSES, RunTrigger
 from fact.core.experiments import DEFAULT_VARIANT
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -195,8 +195,9 @@ async def startable(
 
 
 async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
-    """Return those of the tasks with a run in progress: a task has one at a time."""
-    query = select(Run.task_key).where(Run.task_key.in_(keys), Run.status.in_(OPEN_RUN_STATUSES)).distinct()
+    """Return those of the tasks with a work run in progress: a task has one at a time."""
+    going = (Run.status.in_(OPEN_RUN_STATUSES), Run.trigger != RunTrigger.PLAN)
+    query = select(Run.task_key).where(Run.task_key.in_(keys), *going).distinct()
     return set(await session.scalars(query))
 
 

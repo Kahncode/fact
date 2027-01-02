@@ -12,7 +12,7 @@ conversation stay, as history.
 
 The work branch is the draft's own (`fact.core.tasks.planning_branch`), `fact/plan/<...>`, never the task's branch,
 which Discard never touches. Refused (409) unless the
-task's last run is an uncommitted planning run (open or ended, not discarded already), and while the work branch has
+task's last planning run is uncommitted (open or ended, not discarded already), whatever work run followed it, and while the work branch has
 an open PR.
 
 End chat ends a chat that has nothing to write or send, in the same steps, with the state `ended`: the chat is kept, in
@@ -29,7 +29,7 @@ from fact.api.auth.chat_acts import ChatLevel, chat_act
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.chat_ends import refuse_end
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.mirror.store import find
@@ -37,7 +37,7 @@ from fact.api.planning_drafts import DraftEnded, end_draft
 from fact.api.planning_sessions import COMPLETED, DROPPED, close_session_task, proposal_settled
 from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.interactive import live_session
-from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
 from fact.core.models import Run
 from fact.core.run_output_keys import DISCARDED, ENDED
 from fact.core.tasks import is_session_task, parse_key, results_chat_of
@@ -50,11 +50,11 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def _draft_run(session: AsyncSession, project_id: int, key: str) -> Run:
-    """Return the run holding the task's draft; 409 when its last run is not an uncommitted planning run."""
-    run = await last_open_or_started(session, key, project_id=project_id)
-    if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
+    """Return the run holding the task's draft; 409 when its last planning run is committed, or it has none."""
+    run = await last_planning_run(session, key, project_id=project_id)
+    if run is None or run.outcome == RunOutcome.SUCCEEDED:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f"{key} has no planning draft: the last run is no uncommitted plan"
+            status.HTTP_409_CONFLICT, f"{key} has no planning draft: its last chat committed, or it has none"
         )
     if await proposal_settled(session, run.id):
         raise HTTPException(

@@ -3,8 +3,8 @@ An answer on a task settles its chat (`docs/spec/planning-sessions.md`, How a ch
 
 Done, Reschedule and Drop are the same routes whether a person clicks them on the task's card or in its chat
 (`fact.api.routers.project_task_ready`, `fact.api.routers.project_task_drop`): before writing anything, each settles the
-task's chat when one is open (`settle_chat`). The task's newest counted run is then a planning run not committed and
-not settled already: it is ended as Discard ends a draft (`fact.api.planning_drafts.end_draft`), its run
+task's chat when one is open (`settle_chat`). The task's last planning run is then not committed and not settled
+already, whatever work run followed it: it is ended as Discard ends a draft (`fact.api.planning_drafts.end_draft`), its run
 cancelled and waited for, its work branch deleted, but its `proposal` output marked `answered`, not `discarded`. The
 plan is gone, the conversation stays: the chat leaves the Chats list and the scheduler's hold (`fact.api.open_chats`),
 its page still shows it, and the task's next run reads it as it reads every conversation of its task. The card asks
@@ -14,11 +14,11 @@ A session task's chat, or a results chat, is never settled so: Discard ends it, 
 being committed) refuses the answer (409), before anything is written.
 """
 
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.planning_drafts import end_draft
 from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import project_repositories
-from fact.core.enums import RunOutcome, RunTrigger
+from fact.core.enums import RunOutcome
 from fact.core.models import Project
 from fact.core.run_output_keys import ANSWERED
 from fact.core.tasks import is_session_task, results_chat_of
@@ -34,8 +34,8 @@ async def settle_chat(request: Request, session: AsyncSession, project: str, key
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:
         return None
-    run = await last_open_or_started(session, key, project_id=row.id)
-    if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
+    run = await last_planning_run(session, key, project_id=row.id)
+    if run is None or run.outcome == RunOutcome.SUCCEEDED:
         return None
     if await proposal_settled(session, run.id):
         return None

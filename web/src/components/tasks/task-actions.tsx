@@ -11,7 +11,7 @@ import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
-import { hasDraft, planLabel } from "@/lib/planning-draft";
+import { planLabel } from "@/lib/planning-draft";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -20,10 +20,22 @@ type RunNow = ReturnType<typeof useRunNow>;
 // none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
 
 /** The Run now button, off with why in its tooltip while the task cannot start; it opens Run now's form. */
-export function RunNowButton({ runNow }: { runNow: RunNow }) {
+export function RunNowButton({
+  runNow,
+  variant = "default",
+}: {
+  runNow: RunNow;
+  variant?: "default" | "secondary";
+}) {
   const { hint, start } = runNow;
   const button = (
-    <Button writes disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
+    <Button
+      writes
+      variant={variant}
+      disabled={hint !== undefined}
+      pending={start.isPending}
+      onClick={runNow.runNow}
+    >
       <Icon name="start" />
       Run now
     </Button>
@@ -40,7 +52,7 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
 
 /**
  * Plan (Chat once the task is past `Planned`, Open chat once its chat started, `planLabel`): start the task's chat, or
- * open the one started. Off while a run goes. The main action while the task holds a draft.
+ * open the one started.
  */
 export function PlanButton({
   project,
@@ -56,41 +68,40 @@ export function PlanButton({
       project={project}
       taskKey={task.key}
       label={planLabel(task)}
-      variant={primary || hasDraft(task) ? "default" : "secondary"}
+      variant={primary ? "default" : "secondary"}
     />
   );
 }
 
-/** Where the run going is followed: a planning run's chat with its page beside it, any other run's page. */
-export function GoingRun({
+/** Where the run going is followed: its page. */
+export function OpenRun({
   project,
-  task,
   run,
+  variant = "default",
 }: {
   project: string;
-  task: TaskDetail;
   run: { id: string };
+  variant?: "default" | "secondary";
 }) {
-  const planning = task.runs.some((each) => each.id === run.id && each.trigger === "plan");
-  const openRun = (
-    <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
-      <Icon name="runs" />
-      Open the run
-    </Link>
-  );
-  if (!planning) return <Button asChild>{openRun}</Button>;
   return (
-    <>
-      <Button asChild>
-        <ChatLink project={project} chatKey={task.key}>
-          <Icon name="ai" />
-          Open chat
-        </ChatLink>
-      </Button>
-      <Button variant="secondary" asChild>
-        {openRun}
-      </Button>
-    </>
+    <Button variant={variant} asChild>
+      <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
+        <Icon name="runs" />
+        Open the run
+      </Link>
+    </Button>
+  );
+}
+
+/** The chat going on the task, beside its page. */
+export function OpenChat({ project, taskKey }: { project: string; taskKey: string }) {
+  return (
+    <Button asChild>
+      <ChatLink project={project} chatKey={taskKey}>
+        <Icon name="ai" />
+        Open chat
+      </ChatLink>
+    </Button>
   );
 }
 

@@ -39,7 +39,7 @@ from fact.api.run_holds import paused_runs
 from fact.api.run_outputs import outputs_by_run
 from fact.api.run_schemas import RunOut
 from fact.api.scheduler import start_ready
-from fact.api.task_chat_runs import open_chat_runs, task_run
+from fact.api.task_chat_runs import last_run, open_chat_runs, task_run
 from fact.api.task_list import one_task
 from fact.api.task_needs import task_needs
 from fact.api.task_planned_by import planned_by
@@ -92,21 +92,21 @@ async def _source(settings: Settings, session: AsyncSession, project: str) -> As
 
 
 async def _running(session: AsyncSession, project: str) -> set[str]:
-    """Keys of the project's tasks with a run queued, running or waiting."""
+    """Keys of the project's tasks with a work run queued, running or waiting; a chat's planning run is none."""
     query = (
         select(Run.task_key)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES))
+        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES), Run.trigger != RunTrigger.PLAN)
     )
     return set((await session.scalars(query)).all())
 
 
-def _newest(runs: Sequence[Run]) -> tuple[Run | None, Run | None]:
-    """Return the newest of a task's `runs` (newest first) and, when it is a chat's, the newest that is not."""
-    newest = runs[0] if runs else None
-    if newest is None or newest.trigger != RunTrigger.PLAN:
-        return newest, None
-    return newest, next((r for r in runs if r.trigger != RunTrigger.PLAN), None)
+def _last(runs: Sequence[Run]) -> tuple[Run | None, Run | None]:
+    """Return the run of a task's `runs` (newest first) its state is read from and, when it is a chat's, the newest that is not."""
+    last = last_run(runs)
+    if last is None or last.trigger != RunTrigger.PLAN:
+        return last, None
+    return last, next((r for r in runs if r.trigger != RunTrigger.PLAN), None)
 
 
 def _check_key(key: str) -> None:
@@ -226,11 +226,12 @@ async def get_task(
     ]
     totals = await task_totals(session, project, [task_key])
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
-    newest, work = _newest(found)
-    chats = await open_chat_runs(session, found[:1])
+    last, work = _last(found)
+    shown = [last] if last is not None else []
+    chats = await open_chat_runs(session, shown)
     fields: dict[str, Any] = out.model_dump() | {
-        "last_run": task_run(newest, outputs, await run_waits(session, found[:1]), chats, paused.get(newest.id))
-        if newest
+        "last_run": task_run(last, outputs, await run_waits(session, shown), chats, paused.get(last.id))
+        if last
         else None,
         "last_work_run": task_run(work, outputs, {}) if work else None,
         "totals": totals.get(task_key.lower(), TaskTotals()),
