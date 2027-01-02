@@ -26,7 +26,8 @@ Deleting the last project lands there too, with its notice.
 ### The user home
 
 The user home (`/`) is the Overview of every project: your projects, then what needs you, and nothing else. It has no
-lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
+lists of running or finished work, no charts, no banner for a paused pool. Numbers across projects have [a tab of their
+own](ui-insights.md#insights-across-projects), so the Overview stays about what needs you.
 
 Why the projects first: with many projects running, their cards are the best place to see what is going on, and each
 says how many of its tasks need you.
@@ -77,8 +78,16 @@ Home's cards, the rows of both lists on a narrow window and the table of `/proje
 - its name and its state: Active, Onboarding or Paused;
 - how many of its tasks need you;
 - its runs going, its paused ones counted apart, and next up;
-- the change sets merged in the last 7 days, with a bar per day and when it last merged;
+- the change sets merged in the last 7 days, with a bar per day, and when it last merged;
 - its cost over the same 7 days.
+
+The merges and the cost of the 7 days are [Insights' numbers](ui-insights.md#computed-once-up-to-yesterday): read from
+the day summaries, they end yesterday and count a run on the day it was created. When it last merged, its runs and next
+up are live.
+
+Why: these overviews can refresh every 30 seconds while they are open, and adding up every project's runs each time is a
+large read for two numbers that move slowly. A merge of today shows at once in when it last merged, and in the bars
+tomorrow.
 
 An onboarding project shows its home repository in place of its numbers, and opens its setup. Any other opens the
 project.
@@ -125,7 +134,7 @@ lists them all:
 | Inbox | The Inbox tab |
 | Queue | The Tasks page's Queue |
 | Recently finished | The Tasks page's Finished view |
-| Last 7 days | The Insights tab over the same 7 days |
+| Last 7 days | The Insights tab over the same 7 days, which end [yesterday](ui-insights.md#computed-once-up-to-yesterday) |
 
 An Inbox row opens that item in the Inbox, where its Needs you card holds the action. A Running, Paused, Next up or
 Finished row opens the task's page.

@@ -6,7 +6,7 @@
   const N = 7;
   const LABELS = C.days(N);
   const VERSIONS = [
-    { n: 3, first: "Dec 19", days: "Dec 19 – Dec 23", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "21m", tries: "1.18", index: 2 },
+    { n: 3, first: "Dec 19", days: "Dec 19 – Dec 22", changed: "Added Verify · Removed Lint", runs: 54, ok: "86%", time: "21m", tries: "1.18", index: 2 },
     { n: 2, first: "Dec 18", days: "Dec 18", changed: "Added Checks", runs: 32, ok: "81%", time: "24m", tries: "1.24", index: 1 },
     { n: 1, first: "Nov 12", days: "Nov 12 – Dec 17", changed: "", runs: 10, ok: "70%", time: "27m", tries: "1.31", index: -1 },
   ];

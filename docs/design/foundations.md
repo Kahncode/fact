@@ -80,6 +80,12 @@ A status dot is never the only carrier: pair it with its word or a tooltip.
 | `chart-failed` | `oklch(0.46 0.16 28)` | `oklch(0.64 0.16 28)` | Failed runs. |
 | `chart-opened` | `oklch(0.647 0.119 57)` | `oklch(0.76 0.12 57)` | Human actions opened. |
 | `chart-resolved` | `oklch(0.528 0.104 251)` | `oklch(0.72 0.1 251)` | Human actions resolved. |
+| `chart-project-1` | `#3b73c4` | `#5a92dd` | Insights across projects: a project, by its cost rank. |
+| `chart-project-2` | `#d9713a` | `#d9713a` | Insights across projects: a project, by its cost rank. |
+| `chart-project-3` | `#0f9f8a` | `#14a08c` | Insights across projects: a project, by its cost rank. |
+| `chart-project-4` | `#cf9412` | `#c08a1a` | Insights across projects: a project, by its cost rank. |
+| `chart-project-5` | `#cf6a98` | `#cf5f92` | Insights across projects: a project, by its cost rank. |
+| `chart-project-6` | `#3d7f2e` | `#4c9a3c` | Insights across projects: a project, by its cost rank. |
 | `graph-dot` | `#c8bea9` | `#3a382f` | The run graph canvas's dots; the canvas is `paper-raised`. |
 | `graph-taken` | `sage-ink` | `sage-ink` | Edges a run took. |
 | `graph-untaken` | `#a49d8e` | `#6e695d` | Edges a run did not take, dashed; the scrollbars' thumb. |

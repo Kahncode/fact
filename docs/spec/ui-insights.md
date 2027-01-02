@@ -1,13 +1,13 @@
 # Insights
 
-What the Insights tab measures and how it is read: the project's overview, one dashboard per workflow, and the links
-from a number to the runs behind it. The colours and shapes of the charts are in [the design
-system](../design/README.md).
+What the Insights tab measures and how it is read: the project's overview, one dashboard per workflow, the comparison of
+projects on Home, and the links from a number to the runs behind it. The colours and shapes of the charts are in [the
+design system](../design/README.md).
 
 ## Insights
 
 Insights answers four questions: what does the work cost, how long does it take, where does it fail, and what waits on a
-person. It exists per project and per workflow, later per organization.
+person. It exists per project, per workflow and [across projects](#insights-across-projects), later per organization.
 
 Usage windows of a model account are not shown, because the factory stores none ([runner-pools.md](runner-pools.md)).
 
@@ -16,32 +16,32 @@ tasks done, and the cost in total and per task done. Under them:
 
 | Chart | Shows |
 | --- | --- |
-| Change sets merged per day | The headline chart: split by whether a person acted on the run before the merge |
+| Change sets merged per day | The headline chart: the runs created each day whose change set merged, split by whether a person acted on the run before the merge |
 | Runs per day | The runs created each day, by outcome |
-| Cost per day | The known cost of the steps that ended that day, as an area under its 7-day average |
+| Cost per day | The known cost of the runs created each day, as an area under its 7-day average |
 | Human actions per day | What waits on a person at each day's end, with what was opened and resolved |
 | Tokens | A table per harness and served model |
 
 A project's [Home](ui-home.md) shows the same charts over 7 days, without Tokens. Each workflow's dashboard shows the
 first two and Tokens, scoped to it.
 
-**Change sets merged per day** counts each change set once, on the day it merged, however many PRs it holds, so its
-count matches the runs it links to. A person acted when they answered a question or gate, added an instruction, stopped
-the run, or had to review, approve or merge.
+**Change sets merged per day** counts each change set once, on the day its run was created, however many PRs it holds,
+so its count matches the runs it links to. A person acted when they answered a question or gate, added an instruction,
+stopped the run, or had to review, approve or merge.
 
 **Cost per day** is headed by the window's total, the average per day and the peak day. A day with steps that reported
 no cost is marked under the axis, as an unknown cost is never 0.
 
 **Human actions per day** counts the notifications that ask a person to act, never the informational ones.
 
-- It is headed by what waits now, opened and resolved.
+- It is headed by what waited at the end of the last day, opened and resolved.
 - Its main chart is what is still open at each day's end, so whether it accumulates shows.
 - A strip under it has opened above a zero line and resolved below, on its own scale.
 
-**Tokens** has a row per harness and [served model](experiments.md#runtime-versions) over the window's finished steps:
-steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no cost. Its last
-row totals the window. A cost neither reported nor [estimated](harnesses.md#configured-per-step-in-project-code) is
-unknown.
+**Tokens** has a row per harness and [served model](experiments.md#runtime-versions) over the finished steps of the
+window's runs: steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no
+cost. Its last row totals the window. A cost neither reported nor
+[estimated](harnesses.md#configured-per-step-in-project-code) is unknown.
 
 A step whose harness reported no served model counts under the model its code asked for.
 
@@ -50,17 +50,90 @@ alias would add up two models and hide what each costs.
 
 Charts have no table view. How an experiment's variants split them is in [experiments.md](experiments.md).
 
-### Fresh enough
+### One rule for the day
 
-The numbers load when a person opens the page or changes the period, the workflow or the version. While the page stays
-open they refresh at most once every 5 minutes, however many runs change, and only when one did. Coming back to the
-browser tab does not refresh them sooner. The charts on a project's [Home](ui-home.md) follow the same rule.
+Every number about runs counts a run on the UTC day it was created: its cost, its outcome, its merge, its time, its
+tokens. A period is the runs created in it, on every Insights page and in every chart, so a headline number is always
+the sum of its chart.
 
-Why: every load reads all the runs of the window and their steps, and trends over days do not move with one run.
-Refreshing them on each run change made an open page a large part of the hosted database's egress. A run that just ended
-can take 5 minutes to show in the charts; the Runs list shows it at once.
+The recent days therefore still change: a run created on Monday that merges on Wednesday adds its merge and its whole
+cost to Monday.
 
-A load reads only the columns its numbers use, never a step's inputs, outputs or instructions.
+Why one rule: cost counted by the day a step ended and runs by the day they were created made a total and the chart
+under it disagree, and each chart needed its own filter in Runs. The price: a day's cost is what its runs cost, not what
+was spent that day. The [daily budget](runner-pools.md#budgets) counts what was spent, and is read apart.
+
+Human actions are not runs: they count on the day they were opened or resolved.
+
+### Computed once, up to yesterday
+
+Insights ends at yesterday, in UTC. The periods are the last 7, 30 or 90 full days, and the page names the first and the
+last one. What goes on today is on Home, in the Inbox and in Runs, which are live.
+
+**A day is computed the first time somebody opens a page that needs it, then stored** as a [day
+summary](glossary.md#measuring). Nothing computes it ahead: there is no cron, and a project nobody looks at costs
+nothing.
+
+- **A settled day is never computed again.** A day is settled when it is over, all its runs have ended and none has a
+  change set still open.
+- **A day that is not settled** is computed again at most once per UTC day, when somebody opens it.
+- A page open overnight does not refresh by itself. Opening it or changing what it shows loads the numbers.
+- Two people who open a day at once store one summary.
+
+**A day summary** is kept per project, day, workflow and workflow version. It holds counts and sums, tokens and cost per
+harness and served model, each stage's figures, and the cost and times of each run, which medians and percentiles need.
+A project's numbers add up its workflows', and the numbers across projects add up the projects'. Human actions have a
+summary per project and day.
+
+A summary is a copy, never the record: it can be deleted and computed again from the runs. It says which version of
+fact's definitions it was computed with, and one of an older version is computed again when it is next read. Deleting a
+project deletes its summaries.
+
+A load reads summaries alone once they exist, and a computation reads only the columns its numbers use, never a step's
+inputs, outputs or instructions.
+
+Why: every load read all the runs of the period and their steps, which made Insights a large part of the hosted
+database's egress, for days that no longer change. Why lazily: a cron would compute days nobody reads. Why not up to
+now: a live day would be read from its runs on each load, and half a day beside full ones reads as a drop.
+
+Until a project's first day is over, its Insights is an `Empty` that says the first numbers show tomorrow.
+
+## Insights across projects
+
+Home's **Insights** tab (`/insights`) compares projects: which one costs, runs, merges and waits on a person the most,
+and when. It covers every project the person can read, as Home's cards do.
+
+Every chart is split by project. How runs ended and whether a person acted stay on a project's own Insights, so the two
+pages do not repeat each other.
+
+From top to bottom:
+
+1. **Headline numbers**: total cost, runs, change sets merged, tasks done, average cost per task, and the human actions
+   opened.
+2. **By project**: a sortable table, the highest cost first, with each project's cost and its share of the total, runs,
+   change sets merged, average cost per task, the shares auto merged and needing a human, and the human actions opened.
+   A row opens that project's Insights over the same period.
+3. Four charts per day, stacked by project: **Cost**, **Runs**, **Change sets merged**, and **Waiting for you at each
+   day's end**.
+4. **Tokens**: the overview's table per harness and served model over every project picked, with each row's share of the
+   cost.
+
+Why Tokens here: several projects can share one model account, and no project's page shows what a model costs in all.
+
+**The project filter** picks one or more projects, all of them at first, and filters the whole page. It sits beside the
+period, and both are search parameters.
+
+**Six projects have a colour**, those with the highest cost. The rest are one series, "N other projects", and the table
+lists each. Why six: more hues cannot be told apart in a stack.
+
+**A bar's segment or a legend entry opens that project's Runs**, filtered as from its own charts. A total across
+projects, the other projects' series and what waits on a person are not links, since [no page lists runs across
+projects](ui.md#pages-and-urls).
+
+Merges are counted in change sets, never in PRs, here as on every page.
+
+**A project keeps its colour** whatever the period and the filter: the six are the highest costs of the last 90 days
+that have a summary.
 
 ## Workflow dashboard
 
@@ -87,9 +160,9 @@ From top to bottom:
 6. **Versions**: one row per workflow version.
 7. **Tokens**, as on the overview.
 
-**How long a run takes** plots, for each day, the median of the runs that ended that day, with a band holding the middle
-half of them (25th to 75th percentile). A day without a run leaves a gap. A dashed line marks the day each workflow
-version first ran; a click on it picks that version.
+**How long a run takes** plots, for each day, the median of the finished runs created that day, with a band holding the
+middle half of them (25th to 75th percentile). A day without a run leaves a gap. A dashed line marks the day each
+workflow version first ran; a click on it picks that version.
 
 **What a run costs** plots the finished runs whose cost is known. Runs with a step that reported no cost stay out of the
 band, and each day with one is marked under the axis, its tooltip saying how many. A day opens its runs, the most
@@ -170,30 +243,28 @@ The pick is a search parameter (`?workflow=`, `?version=`, `?range=`). How sideb
 [ui.md](ui.md).
 
 The date range switch sits at the right of the bar pinned to the top of the window: a workflow's version bar, or the
-overview's own. It opens on 7 days, the same as Home: every load reads the runs of its window, so a longer one is read
-only when asked for.
+overview's own. It opens on 7 days on every Insights page, the same as Home: a longer period computes more days the
+first time, so it is read only when asked for.
 
 ### Drill-down
 
 Every count with runs behind it is a link to [Runs](ui-runs.md), filtered to them. A click on a bar, a segment or its
 legend entry goes there: a legend entry for the whole window, a bar for its day.
 
-The total Runs shows is the number clicked. The count and the filter share one rule in code, so they cannot disagree.
+The count and the filter share one rule in code, so for a settled day the total Runs shows is the number clicked. For a
+day that is not settled, Runs is live and can be ahead of the summary.
 
 | From | To |
 | --- | --- |
 | The tiles Runs, Needed a human, Auto merged | Those runs |
 | Runs per day | A day's outcome; a legend entry's outcome |
-| Change sets merged per day | The runs whose change set merged that day, with or without a human action |
+| Change sets merged per day | The day's runs whose change set merged, with or without a human action |
 | Cost per day | The day's runs, most expensive first |
 | How long a run takes | The day's runs, slowest first |
 | What a run costs | The day's runs, most expensive first |
 | The stage panel's attempts | The runs with that many, or with more than one |
 
-A link from the merged chart filters Runs by the day of the merge, not of the run's creation, since a day's merges hold
-runs started on other days. In the same way, the links of How long a run takes and What a run costs filter by the run's
-end, and those of Cost per day by the days its steps cost something, for a day and for a legend entry's whole window
-alike: a run created before the window and ended in it is counted, so it is listed.
+Every link filters Runs by the day the run was created, for a day and for a legend entry's whole window alike.
 
 There is no link where a number does not count runs, or where a click already does something else: tasks done, the cost
 tiles, human actions (notifications), tokens (steps), the stage graph's nodes (they open the panel), and a version's row
@@ -204,8 +275,7 @@ tiles, human actions (notifications), tokens (steps), the stage graph's nodes (t
 Every per-day tooltip says how many runs or change sets its figure counts, so a day computed from one or two runs is not
 read as an outlier. Runs of unknown cost stay on a line of their own, No cost reported.
 
-The current day is not over, so its tooltip is titled `<date>, so far`. Days are UTC. A day with few runs is never
-faded, hidden or flagged.
+Days are UTC. A day with few runs is never faded, hidden or flagged.
 
 ### Compact numbers
 
@@ -224,9 +294,3 @@ The merged change sets chart says "No human action" and "Human action" instead, 
 on the run.
 
 Which words name a sum and an average is in the [design patterns](../design/patterns.md).
-
-## Still open
-
-- Whether the numbers are added up in SQL rather than in Python over the window's rows. A load still grows with the runs
-  of its window. SQL would keep it flat, but the medians and the per-stage numbers would need writing for both SQLite
-  and Postgres. Reconsider when a 30-day window holds thousands of runs.

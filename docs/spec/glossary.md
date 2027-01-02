@@ -241,6 +241,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 ### Measuring
 
 - **Measure**: a number about a run: one fact records for every run, or a score.
+- **Day summary**: a project's stored numbers for one UTC day, per workflow and version, which Insights reads in place
+  of the runs ([ui-insights](ui-insights.md#computed-once-up-to-yesterday)).
 - **Score**: a number a scorer gives a finished run.
 - **Scorer**: project code that scores finished runs.
 - **Scoring run**: one run of a scorer over a batch of runs.

@@ -29,6 +29,12 @@
   --chart-failed: oklch(0.46 0.16 28);
   --chart-opened: oklch(0.647 0.119 57);
   --chart-resolved: oklch(0.528 0.104 251);
+  --chart-project-1: #3b73c4;
+  --chart-project-2: #d9713a;
+  --chart-project-3: #0f9f8a;
+  --chart-project-4: #cf9412;
+  --chart-project-5: #cf6a98;
+  --chart-project-6: #3d7f2e;
   --graph-dot: #c8bea9;
   --graph-taken: var(--sage-ink);
   --graph-untaken: #a49d8e;
@@ -103,6 +109,12 @@
   --color-chart-failed: var(--chart-failed);
   --color-chart-opened: var(--chart-opened);
   --color-chart-resolved: var(--chart-resolved);
+  --color-chart-project-1: var(--chart-project-1);
+  --color-chart-project-2: var(--chart-project-2);
+  --color-chart-project-3: var(--chart-project-3);
+  --color-chart-project-4: var(--chart-project-4);
+  --color-chart-project-5: var(--chart-project-5);
+  --color-chart-project-6: var(--chart-project-6);
   --color-graph-dot: var(--graph-dot);
   --color-graph-taken: var(--graph-taken);
   --color-graph-untaken: var(--graph-untaken);

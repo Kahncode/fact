@@ -67,6 +67,7 @@ At the root there are only fixed words:
 | `/` | Home's Overview: your projects first, then what needs you |
 | `/inbox` | Home's Inbox: every project's inbox; `?item=<id>` opens an item |
 | `/chats` | Home's Chats: every project's chats |
+| `/insights` | Home's Insights: [the projects compared](ui-insights.md#insights-across-projects) |
 | `/projects` | Every project |
 | `/new/project` | New project; `/new/<resource>` for what is created later, such as an organization |
 | `/github/installed` | No page: the GitHub App's Setup URL, where GitHub returns after an install or a change of its repositories. It goes at once to the page the install link was on (GitHub's `state`), or Home without one |
@@ -98,8 +99,8 @@ Runs are read per project; no page lists runs across projects. Home is what span
 Navigation is GitHub-like: a project is the first level, as a repository is on GitHub, and most things live under it.
 Settings layer the same way: organization, project, then user.
 
-A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has three
-tabs: Overview, Inbox and Chats.
+A project's tabs are Home, Inbox, Chats, Tasks, Runs, Insights and Improve, with Settings a little apart. Home has four
+tabs: Overview, Inbox, Chats and Insights.
 
 **The Inbox and Chats tabs carry their counts**, in the tab row as in the bottom bar: Inbox how many tasks need you
 ([ui-inbox.md](ui-inbox.md#inbox)), Chats the Your turn count ([ui-chats.md](ui-chats.md)). A public visitor sees no
@@ -160,11 +161,11 @@ closest parent, and Home is the last resort.
 | A scorer | The scorer of that name, else Scorers |
 | A benchmark task, a comparison, a new comparison, an experiment | Its list |
 | Settings | Settings, else the project's Home for who is not its admin |
-| Home's Inbox or Chats | The project's Inbox or Chats |
+| Home's Inbox, Chats or Insights | The project's Inbox, Chats or Insights |
 | Home's Overview, or any other page outside a project | The project's Home |
 
-Picking Home follows the same rule: a project's Inbox or Chats opens Home's, and any other page Home's Overview. A
-project being set up opens its setup.
+Picking Home follows the same rule: a project's Inbox, Chats or Insights opens Home's, and any other page Home's
+Overview. A project being set up opens its setup.
 
 **Filters stay when they mean the same in every project**: a view, a range, dates, a status, a type, a priority, an
 order. A workflow, and what Insights filters the runs of it by, stays when the project has that workflow. What names
@@ -281,7 +282,7 @@ What a person has open refreshes fast, what surrounds it slowly, and what nobody
 | The run or the task that is open | 5 seconds |
 | The inbox, and every count (Inbox, Chats) | 10 seconds |
 | Lists: tasks, runs, chats, projects, Home's sections | 30 seconds |
-| The Insights numbers, on the Insights tab and a project's Home | [5 minutes](ui-insights.md#fresh-enough) |
+| The Insights numbers, on every Insights page and a project's Home | [The next day](ui-insights.md#computed-once-up-to-yesterday) |
 
 - **What the person does shows at once.** Sending, answering, rescheduling or editing refetches what it changed without
   waiting.
