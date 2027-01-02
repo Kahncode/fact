@@ -45,7 +45,7 @@ What holds the whole project (it is paused, its fact version is out of range) is
 
 The Queue has no filters: it is the whole queue, held tasks grouped under a heading per reason, such as Needs you, Waiting on other tasks, Parent not ready, and Parents with open sub-issues.
 
-The tasks the [daily budget](runner-pools.md#daily-budget) holds are under **Paused** too, a group of their own after Next up: they are paused for another reason, which each row says.
+The tasks the [daily budget](runner-pools.md#budgets) holds are under **Paused** too, a group of their own after Next up: they are paused for another reason, which each row says.
 
 A group shows only when it has a task: Needs you, Running, Paused, Next up and each held one. With none of them, the view says "The queue is empty", or "No open tasks" when the project has none.
 
