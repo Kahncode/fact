@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { projectQuery, runQuery, versionQuery } from "@/api/queries";
+import { projectQuery, versionQuery } from "@/api/queries";
+import { runQuery } from "@/api/run-queries";
 import { taskQuery } from "@/api/task-queries";
 import { AgentPrompt } from "@/components/agent-prompt/agent-prompt";
 import { chatPrompt, type ChatSubject } from "@/components/agent-prompt/chat-prompts";

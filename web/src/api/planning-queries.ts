@@ -14,6 +14,7 @@ import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 import { useWhileMounted } from "@/lib/while-mounted";
+import { runsKey } from "@/api/runs-key";
 
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state
 // (the conversation is `conversation-queries.ts`), New task and Plan (Continue), and the person's actions in the session (Send, edit the
@@ -24,7 +25,7 @@ import { useWhileMounted } from "@/lib/while-mounted";
 /** The step's state, last reply, output and what the last Apply wrote; only while its run goes. */
 export function sessionQuery(runId: string, active: boolean) {
   return queryOptions({
-    queryKey: ["runs", "session", runId],
+    queryKey: runsKey("session", runId),
     queryFn: () =>
       answered(
         api.GET("/api/v1/runs/{run_id}/session", {
@@ -220,7 +221,7 @@ export function useEditProposal(runId: string) {
           body: { output: { ...proposal } },
         }),
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "session", runId] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: runsKey("session", runId) }),
   });
 }
 

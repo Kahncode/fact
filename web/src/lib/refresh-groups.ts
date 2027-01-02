@@ -1,6 +1,7 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
+import type { OwnRunRead, RunGroupName } from "@/api/runs-key";
 import type { RefreshGroup } from "@/lib/refresh-times";
 import { isScorerKey } from "@/lib/task-key";
 
@@ -14,10 +15,11 @@ type TaskRef = { last_run?: RunRef; runs?: { id: string }[] } | undefined;
 type ChatRef = { run_id?: string | null; running?: boolean } | undefined;
 
 /** The second level of the `runs` keys that are no run's own read. */
-const RUN_GROUPS: Record<string, RefreshGroup> = {
+const RUN_GROUPS: Record<RunGroupName, RefreshGroup> = {
   session: "chat",
   conversation: "chat",
   "gate-chat": "chat",
+  "results-chat": "chat",
   "chat-choices": "chat",
   "chat-requests": "chat",
   "chat-count": "count",
@@ -29,6 +31,11 @@ const RUN_GROUPS: Record<string, RefreshGroup> = {
   improve: "list",
   "project-activity": "list",
 };
+/** The group of a `runs` key: a run's own read is the open run's, as is a name no `runsKey` built. */
+function runGroup(name: unknown): RefreshGroup | undefined {
+  return (RUN_GROUPS as Partial<Record<string, RefreshGroup>>)[String(name)];
+}
+
 /** The `projects` keys a person watches while they set something up: the onboarding page, a runner connecting. */
 const WATCHED = new Set<unknown>(["onboarding", "pools"]);
 
@@ -37,8 +44,8 @@ export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
   const [root, second, third] = key;
   switch (root) {
     case "runs":
-      if (second === "artifact") return undefined; // written once
-      return RUN_GROUPS[String(second)] ?? "open";
+      if (second === ("artifact" satisfies OwnRunRead)) return undefined; // written once
+      return runGroup(second) ?? "open";
     case "tasks":
       return third === "one" ? "open" : "list";
     case "notifications":
@@ -68,7 +75,9 @@ export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup 
 function projectOf([root, second, third]: QueryKey): unknown {
   if (root === "notifications") return second === "asks" ? third : undefined;
   if (root !== "runs") return second;
-  return ["chats", "chat-count", "chat-history", "active", "improve"].includes(String(second))
+  return ["chats", "chat-count", "chat-history", "results-chat", "active", "improve"].includes(
+    String(second),
+  )
     ? third
     : undefined;
 }
@@ -116,6 +125,8 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
     case "detail":
     case "status":
       return third === run;
+    case "results-chat": // `third`: the project; the key names no run, so any run may be its chat's
+      return !step;
     case "gate-chat": // `third`: the gated run, whose gate step says whether the gate is open
       return third === run || (!step && aboutChat(query, run));
     case "session":
@@ -128,9 +139,10 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
       const runs = query.state.data as { id: string }[] | undefined;
       return !step && (runs?.some((each) => each.id === run) ?? true);
     }
-    default:
-      // a list of runs, else the inbox's copy of a run's detail (`["runs", <id>]`)
-      return RUN_GROUPS[String(second)] === undefined ? second === run : !step;
+    case "artifact": // written once
+      return false;
+    default: // a list of runs
+      return !step;
   }
 }
 
@@ -140,9 +152,14 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
  */
 function staleByTask([, second, , view, , part]: QueryKey, task: string): boolean {
   if (second === "improve") return view === "scorers" && part === undefined && isScorerKey(task);
-  return ["chats", "chat-count", "chat-history", "gate-chat", "project-activity"].includes(
-    String(second),
-  );
+  return [
+    "chats",
+    "chat-count",
+    "chat-history",
+    "gate-chat",
+    "results-chat",
+    "project-activity",
+  ].includes(String(second));
 }
 
 /** Whether the hint makes the query stale. */

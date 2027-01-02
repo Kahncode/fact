@@ -8,6 +8,7 @@ import {
 
 import { api, type Schemas } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import { runsKey } from "@/api/runs-key";
 
 // The reads and writes of comparisons (docs/spec/benchmarks.md, Comparisons). Every key starts with `runs`, as the rest
 // of the Improve tab's (`improve-queries.ts`), so each run of a comparison that starts or ends reads them again.
@@ -44,7 +45,7 @@ export function loadedRows<T extends { id: string | number }>(
 /** The project's comparisons, or one `experiment`'s, newest first, a page at a time. */
 export function comparisonsQuery(project: string, experiment?: string) {
   return infiniteQueryOptions({
-    queryKey: ["runs", "improve", project, "comparisons", { experiment }],
+    queryKey: runsKey("improve", project, "comparisons", { experiment }),
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET("/api/v1/projects/{project}/comparisons", {
         params: {
@@ -62,7 +63,7 @@ export function comparisonsQuery(project: string, experiment?: string) {
 
 export function comparisonQuery(project: string, id: number) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "comparisons", id],
+    queryKey: runsKey("improve", project, "comparisons", id),
     queryFn: async () => {
       const { data, error, response } = await api.GET(
         "/api/v1/projects/{project}/comparisons/{comparison_id}",
@@ -77,7 +78,7 @@ export function comparisonQuery(project: string, id: number) {
 /** The comparison's runs, newest first, a page at a time. */
 export function comparisonRunsQuery(project: string, id: number) {
   return infiniteQueryOptions({
-    queryKey: ["runs", "improve", project, "comparisons", id, "runs"],
+    queryKey: runsKey("improve", project, "comparisons", id, "runs"),
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET(
         "/api/v1/projects/{project}/comparisons/{comparison_id}/runs",
@@ -100,7 +101,7 @@ export function comparisonRunsQuery(project: string, id: number) {
 export function comparisonPreviewQuery(project: string, ask: PreviewAsk) {
   const { setups = [], ...rest } = ask;
   return queryOptions({
-    queryKey: ["runs", "improve", project, "comparison-preview", ask],
+    queryKey: runsKey("improve", project, "comparison-preview", ask),
     queryFn: async () => {
       const { data, error, response } = await api.GET(
         "/api/v1/projects/{project}/comparison-preview",
@@ -130,7 +131,7 @@ export function useStartComparison(project: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "improve", project] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: runsKey("improve", project) }),
   });
 }
 
@@ -146,7 +147,7 @@ export function useAnalyzeComparison(project: string, id: number) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "improve", project] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: runsKey("improve", project) }),
   });
 }
 
@@ -163,6 +164,6 @@ export function useStopComparison(project: string) {
       return data;
     },
     // read again when refused too: the comparison may be stopped while one of its runs could not be
-    onSettled: () => client.invalidateQueries({ queryKey: ["runs", "improve", project] }),
+    onSettled: () => client.invalidateQueries({ queryKey: runsKey("improve", project) }),
   });
 }

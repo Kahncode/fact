@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { api, type Schemas } from "@/api/client";
 import { answered, retryUnrefused } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
+import { runsKey } from "@/api/runs-key";
 
 // What a chat's agent asks to be allowed (docs/spec/chat-access.md, How it asks): the open requests, those answered or
 // done, and the reader's own Allow all actions. The key starts with `runs`, so its run's hint refetches it as it does the
@@ -12,7 +13,7 @@ type ChatRequests = Schemas["ChatRequests"];
 
 export function chatRequestsQuery(runId: string) {
   return queryOptions({
-    queryKey: ["runs", "chat-requests", runId],
+    queryKey: runsKey("chat-requests", runId),
     queryFn: () =>
       answered(
         api.GET("/api/v1/runs/{run_id}/chat/requests", { params: { path: { run_id: runId } } }),

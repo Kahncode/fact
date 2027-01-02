@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
 import { inboxHoldsQuery, placeOf, type InboxRow } from "@/api/inbox-queries";
-import { notificationQuery, runQuery } from "@/api/queries";
+import { notificationQuery } from "@/api/queries";
+import { runQuery } from "@/api/run-queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { type Notification } from "@/components/inbox/model";
 import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";

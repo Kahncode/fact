@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.auth.webhook import signature
+from fact.api.event_topics import HOME, ChangeEvent, ChangeType, Subscription, Topic
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
@@ -90,6 +91,16 @@ async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
     return outputs[0]["state"], len([n for n in items if n["run_id"] == run_id])
 
 
+def _run_hints(subscription: Subscription) -> list[ChangeEvent]:
+    """Take the run hints published since the last call."""
+    seen = []
+    while not subscription.queue.empty():
+        change = subscription.queue.get_nowait()
+        if change is not None and change.type == ChangeType.RUN:
+            seen.append(change)
+    return seen
+
+
 @pytest.mark.parametrize("via", ["sync", "webhook"])
 @pytest.mark.parametrize("ended", ["merged", "closed"])
 async def test_prs_ready_resolves_once_every_pr_ended_on_github(
@@ -97,15 +108,21 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
 ) -> None:
     github.pulls[5] = "merged"
     run_id = await _ended_with_prs_open(client, 5, 6)
+    hints = app.state.broker.subscribe([Topic(topic_type=HOME)])
 
     await (_closed_webhook(app, 5) if via == "webhook" else _sync(app, github))
     assert await _state(client, run_id) == ("open", 1)  # one PR still open
+    assert _run_hints(hints) == []
 
     github.pulls[6] = ended
     await (_closed_webhook(app, 6) if via == "webhook" else _sync(app, github))
     assert await _state(client, run_id) == (ended, 0)
     merge_review = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"][0]["data"].get("merge_review")
     assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
+    assert _run_hints(hints) == [ChangeEvent(type=ChangeType.RUN, id=run_id, project=RUN["project"], run=run_id)]
+
+    await (_closed_webhook(app, 5) if via == "webhook" else _sync(app, github))
+    assert _run_hints(hints) == []  # recorded ended already
 
 
 @pytest.mark.parametrize("via", ["sync", "webhook"])

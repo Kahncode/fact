@@ -13,6 +13,7 @@ task holds in a change set recorded `merged` (a later run that reused and merged
 the App's bot user merged that no run recorded yet is left for a later pass, the run that merged it records it once its
 step returns; any other was merged by a person after its run ended, a human review (`MergeReview.HUMAN_REVIEW`).
 Recording the end resolves the run's `prs_ready` if it sent one (`fact.api.notification_resolve.output_recorded`), and
+sends the run's hint, so an open page shows it, and
 closes the session task of a chat that opened a `.fact/` PR, `completed` once it merged and `dropped`
 once it was closed unmerged with no plan written
 (`fact.api.planning_sessions.chat_change_set_ended`). That chat's work branch is deleted first
@@ -29,6 +30,8 @@ from typing import Any
 import httpx
 from fact.api import analytics_runs
 from fact.api.chat_branches import delete_ended_branch
+from fact.api.event_topics import ChangeType
+from fact.api.events import changed
 from fact.api.notification_resolve import output_recorded
 from fact.api.planning_sessions import chat_change_set_ended
 from fact.api.repository_confirmations import outside_project
@@ -192,7 +195,14 @@ async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
     await output_recorded(ctx.session, row.run_id, row.output_type, state)
     await analytics_runs.change_set_merged(ctx.session, row, was)
     await chat_change_set_ended(ctx.session, row.run_id, state)
+    await _hint_run(ctx.session, row.run_id)
     return True
+
+
+async def _hint_run(session: AsyncSession, run_id: str) -> None:
+    """Have open pages read the run again: its output is a table no hint tracks, and a finished run is not polled."""
+    project_id = await session.scalar(select(Run.project_id).where(Run.id == run_id))
+    changed(session, ChangeType.RUN, [run_id], project_id)
 
 
 async def read_pull_requests(ctx: SyncContext) -> PullRequests:

@@ -9,6 +9,7 @@ import { api, type Schemas } from "@/api/client";
 import { useRefetchImprove } from "@/api/improve-queries";
 import { answered, refusal } from "@/api/refusal";
 import type { ScoredOrder } from "@/lib/scorer-search";
+import { runsKey } from "@/api/runs-key";
 
 // A project's scorers, and what a scorer's page reads (docs/spec/experiments.md, Scorers): the scorer, one of its scores
 // per week, and the runs it scored a page at a time. Their keys start as the Improve tab's others do
@@ -16,7 +17,7 @@ import type { ScoredOrder } from "@/lib/scorer-search";
 
 export function scorersQuery(project: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "scorers"],
+    queryKey: runsKey("improve", project, "scorers"),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/scorers", {
@@ -31,7 +32,7 @@ export class NoScorerError extends Error {}
 
 export function scorerQuery(project: string, name: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "scorers", name],
+    queryKey: runsKey("improve", project, "scorers", name),
     queryFn: async () => {
       const { data, error, response } = await api.GET("/api/v1/projects/{project}/scorers/{name}", {
         params: { path: { project, name } },
@@ -47,7 +48,7 @@ export function scorerQuery(project: string, name: string) {
 /** Each week of the last 90 days, oldest first, with its live runs' median, lowest and highest `score`. */
 export function scoreWeeksQuery(project: string, name: string, score: string) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "scorers", name, "weeks", score],
+    queryKey: runsKey("improve", project, "scorers", name, "weeks", score),
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/scorers/{name}/weeks", {
@@ -63,7 +64,7 @@ export const SCORED_PAGE = 30;
 /** The runs that have the scorer's `score`, in `order`, a page at a time. */
 export function scoredRunsQuery(project: string, name: string, score: string, order: ScoredOrder) {
   return infiniteQueryOptions({
-    queryKey: ["runs", "improve", project, "scorers", name, "runs", score, order],
+    queryKey: runsKey("improve", project, "scorers", name, "runs", score, order),
     queryFn: ({ pageParam }) =>
       answered(
         api.GET("/api/v1/projects/{project}/scorers/{name}/runs", {
