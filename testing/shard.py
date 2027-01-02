@@ -10,10 +10,15 @@ xdist worker in it) computes the same one, whatever the pytest-randomly seed: ea
 `pytest --store-durations` writes the run's files into `durations.json`, each file's setup, call and teardown time
 summed, keeping the other files' entries while their file exists. Refresh it from a full run when the shards' times
 drift apart; a stale table still runs every test once.
+
+On GitHub Actions a shard that took more than 5 minutes ends with a warning on the run's page, and passes or fails on
+its tests alone: runners vary too much for a time limit to judge a shard's speed.
 """
 
 import json
+import os
 import re
+import time
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
@@ -22,6 +27,8 @@ import pytest
 
 DURATIONS = Path(__file__).with_name("durations.json")
 ROOT = DURATIONS.parent.parent  # the test ids' root
+SLOW_SHARD_SECONDS = 5 * 60
+_STARTED = pytest.StashKey[float]()
 
 
 def parse_shard(value: str) -> tuple[int, int]:
@@ -53,6 +60,17 @@ def split(tests: dict[str, int], durations: dict[str, float], shards: int) -> li
     return parts
 
 
+def slow_shard_warning(shard: str, seconds: float) -> str | None:
+    """Return the GitHub warning for shard `K/N` that took `seconds`, or None within the budget."""
+    if seconds <= SLOW_SHARD_SECONDS:
+        return None
+    minutes, rest = divmod(int(seconds), 60)
+    return (
+        f"::warning title=Slow test shard::Shard {shard} took {minutes} min {rest} s, over its budget of "
+        f"{SLOW_SHARD_SECONDS // 60} min. Speed up the slowest tests listed by --durations, or add a shard."
+    )
+
+
 def _file(nodeid: str) -> str:
     return nodeid.split("::", 1)[0]
 
@@ -68,6 +86,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    config.stash[_STARTED] = time.monotonic()
     value = config.getoption("shard")
     if value:
         parse_shard(value)  # a malformed value fails before collection
@@ -89,6 +108,17 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = [item for item in items if _file(item.nodeid) in mine]
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
+    """Warn of a slow shard; only the xdist controller has a terminal, so it is said once."""
+    value = config.getoption("shard")
+    if not value or os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    warning = slow_shard_warning(value, time.monotonic() - config.stash[_STARTED])
+    if warning:
+        terminalreporter.ensure_newline()  # GitHub reads a command only at the start of a line
+        terminalreporter.write_line(warning)
 
 
 class DurationRecorder:
