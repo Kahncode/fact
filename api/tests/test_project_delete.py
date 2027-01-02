@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 from fact.api.events import Topic
+from fact.api.pool_pauses import effective_pauses, set_pause
+from fact.api.projects import sync_projects
 from fact.core.access_models import User
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, run_prefix
@@ -13,17 +15,22 @@ from fact.core.auth_models import ApiToken, ChatWriter
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.chat_request_models import ChatGrant, ChatRequest
 from fact.core.comparisons import Comparison, ComparisonTask
-from fact.core.conversation_models import PendingInstruction, TaskMessage
+from fact.core.conversation_models import ChatRead, PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.pools import RunnerPoolSettings, keyed, pool_key
+from fact.core.prepared_session_models import PreparedSession
+from fact.core.runner_models import PoolPause
+from fact.core.scheduler_models import PoolGrant, ProjectLock, ProjectRequest
 from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 
 GONE, KEPT = "remote", "fact"  # the two projects the test fact.yaml lists
+LONGER = f"{GONE}-b"  # a name starting with the deleted one's
 
 
 async def _delete(client: AsyncClient, project: str, name: str | None = None) -> Response:
@@ -105,8 +112,22 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         at = datetime.now(UTC)
         session.add(ChatRequest(**asks, **call, run_id=run.id, about_id=project_id, starts_run=False, created_at=at))
         session.add(ChatGrant(**asks, route="r", granted_at=at))
+        session.add_all(_by_name(project, user.id))
         await session.commit()
         return run.id
+
+
+def _by_name(project: str, user_id: int) -> list[object]:
+    """Return a row of `project` in each table that names it, its pool or its task without a foreign key."""
+    pool, at = pool_key(project, "local"), datetime.now(UTC)
+    return [
+        PoolPause(pool=pool, paused_until=at, reason="r", set_by="fact", set_at=at),
+        PoolGrant(pool=pool, granted_at=at),
+        ProjectLock(project=project, holder="h", expires_at=at),
+        ProjectRequest(project=project),
+        PreparedSession(run_id=f"prepared-{project}", project=project, user_id=user_id, workflow="chat", created_at=at),
+        ChatRead(user_id=user_id, task_key=f"gh:acme/{project}#1", read_at=at),
+    ]
 
 
 async def _upload(client: AsyncClient, project: str) -> str:
@@ -117,6 +138,19 @@ async def _upload(client: AsyncClient, project: str) -> str:
 
 def _files(settings: Settings, run_id: str) -> list[bool]:
     return [(settings.artifacts_dir / run_prefix(run_id)).exists(), (settings.data_dir / STEP_LOGS / run_id).exists()]
+
+
+def _name_counts(project: str) -> dict[str, Select[tuple[int]]]:
+    pools = {
+        model.__tablename__: select(func.count()).where(model.pool.startswith(f"{project}/", autoescape=True))
+        for model in (PoolPause, PoolGrant)
+    }
+    named = {
+        model.__tablename__: select(func.count()).select_from(model).where(model.project == project)
+        for model in (ProjectLock, ProjectRequest, PreparedSession)
+    }
+    reads = select(func.count()).where(ChatRead.task_key == f"gh:acme/{project}#1")
+    return {**pools, **named, "chat_reads": reads}
 
 
 async def _counts(app: FastAPI, project: str) -> dict[str, int]:
@@ -140,6 +174,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "chat_writers": select(func.count()).where(ChatWriter.run_id.in_(runs)),
             "api_tokens": select(func.count()).where(ApiToken.run_id.in_(runs)),
             "scoring_run_targets": select(func.count()).where(ScoringRunTarget.run_id.in_(runs)),
+            **_name_counts(project),
             **{
                 model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)
                 for model in (
@@ -165,7 +200,10 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
         app.state.artifacts.put_bytes(f"{run_prefix(run_id)}/implement/1/output.log", b"x")
         (settings.data_dir / STEP_LOGS / run_id / "implement").mkdir(parents=True)
     uploads = [await _upload(client, project) for project in (GONE, KEPT)]
-    before = await _counts(app, KEPT)
+    async with app.state.sessions() as session:  # a third project's, which no foreign key ties to a project row
+        session.add_all(_by_name(LONGER, await session.scalar(select(func.min(User.id)))))
+        await session.commit()
+    before, longer = await _counts(app, KEPT), await _counts(app, LONGER)
     async with app.state.sessions() as session:  # an unlabelled issue, kept in the mirror for the run alone
         unlabelled = MirroredTask(key="gh:acme/lib#9", repo="acme/lib", minimal=True, labels=[])
         session.add(unlabelled)
@@ -180,6 +218,7 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
     assert answer.status_code == HTTPStatus.NO_CONTENT, answer.text
     assert await _counts(app, GONE) == dict.fromkeys(before, 0)
     assert await _counts(app, KEPT) == before
+    assert await _counts(app, LONGER) == longer
     async with app.state.sessions() as session:
         assert await session.scalar(select(MirroredTask.id).where(MirroredTask.minimal.is_(True))) is None
     assert [app.state.artifacts.exists(each) for each in uploads] == [False, True]
@@ -190,6 +229,21 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
             published.add((hint.type, hint.id))
     assert {("project", str(project_id)), ("run", gone)} <= published
     assert (await client.get(f"/api/v1/projects/{GONE}")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_a_project_created_again_does_not_start_with_its_old_pools_paused(
+    app: FastAPI, client: AsyncClient, settings: Settings
+) -> None:
+    pool = keyed(GONE, RunnerPoolSettings(name="local"))
+    async with app.state.sessions() as session:
+        await set_pause(session, pool.name, None, "r", "person ada", only_later=False)
+
+    assert (await _delete(client, GONE)).status_code == HTTPStatus.NO_CONTENT
+    await sync_projects(settings, app.state.sessions)  # fact.yaml still lists it
+
+    assert (await client.get(f"/api/v1/projects/{GONE}")).status_code == HTTPStatus.OK
+    async with app.state.sessions() as session:
+        assert await effective_pauses([pool], session) == {}
 
 
 async def test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_and_an_open_run(
