@@ -1,7 +1,7 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import type { OwnRunRead, RunGroupName } from "@/api/runs-key";
+import { type OwnRunRead, type RunGroupName, runsKey } from "@/api/runs-key";
 import type { RefreshGroup } from "@/lib/refresh-times";
 import { isScorerKey } from "@/lib/task-key";
 
@@ -65,7 +65,7 @@ export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
 export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup | undefined {
   const [root, second, run] = queryKey;
   if (root === "runs" && second === "detail") {
-    const chat = client.getQueryCache().find({ queryKey: ["runs", "conversation", run] });
+    const chat = client.getQueryCache().find({ queryKey: runsKey("conversation", run) });
     if (chat?.isActive()) return "chat";
   }
   return refreshGroup(queryKey);
