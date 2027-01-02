@@ -18,7 +18,7 @@ export interface Usage {
   attempt: number;
   /** `harness / model` (`route`), or `—` for a step that ran no model. */
   route: string;
-  /** Wall time in seconds; null while the step has not ended. */
+  /** Total time in seconds; null while the step has not ended. */
   durationS: number | null;
   /** Every prompt token; the cache counts are part of it. */
   tokensIn: number;
@@ -171,7 +171,7 @@ export function byRoute<T extends Usage>(steps: readonly T[]): Map<string, T[]> 
  * What each column of the usage tables means, shown once, on the column's header.
  */
 export const USAGE_HINTS = {
-  duration: "Wall time, including time spent waiting for a human.",
+  duration: "Total time, including time spent waiting for you.",
   turns: "The model calls of the whole session, including the parts Claude Code woke again.",
   peakContext:
     "The largest single turn's input (uncached input, cache read and cache write). A total shows the largest step's, not a sum.",

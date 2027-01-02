@@ -57,9 +57,9 @@ export function useProjectSummaries() {
   return { projects, summaries };
 }
 
-/** The PRs merged over the activity's 7 days. */
+/** The change sets merged over the activity's 7 days. */
 export function mergedCount(activity: ProjectActivity): number {
-  return activity.merged_days.reduce((sum, day) => sum + day.prs, 0);
+  return activity.merged_days.reduce((sum, day) => sum + day.change_sets, 0);
 }
 
 export type ProjectState = "Active" | "Onboarding" | "Paused";

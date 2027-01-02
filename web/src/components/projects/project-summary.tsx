@@ -41,7 +41,7 @@ function Load({ summary }: { summary: ProjectSummary }) {
   );
 }
 
-/** The switcher's line of the merged PRs. */
+/** The switcher's line of the merged change sets. */
 function Merged({ summary }: { summary: ProjectSummary }) {
   const { activity } = summary;
   if (!activity) return null;
@@ -62,7 +62,7 @@ function Merged({ summary }: { summary: ProjectSummary }) {
   );
 }
 
-/** The merged PRs, when the last one merged, and the cost at the right. */
+/** The merged change sets, when the last one merged, and the cost at the right. */
 function Week({ summary }: { summary: ProjectSummary }) {
   const { activity } = summary;
   if (!activity) return null;

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { inFlightQuery } from "@/components/home/home-data";
 import {
   CHATS,
   HISTORY,
@@ -115,17 +116,19 @@ test.each(["run", "notification"] as const)(
   },
 );
 
-test("a notification's hint reads Home's runs, which say whether their task waits on a person", async () => {
+test("a notification's hint reads Home's Running and Paused, which leave out what waits on a person", async () => {
   const { reads } = await page([
-    { key: ["runs", "active", "demo"], data: [] },
-    { key: ["runs", "active", "other"], data: [] },
+    { key: inFlightQuery("demo", "running").queryKey },
+    { key: inFlightQuery("demo", "paused").queryKey },
+    { key: inFlightQuery("other", "running").queryKey },
+    { key: ["tasks", "demo", "first", { queue_group: "next" }, 5] },
     { key: ["runs", "list", "demo"], data: [] },
   ]);
 
   hint({ type: "notification", id: "7", project: "demo" });
   await pass(WINDOW_MS.list);
 
-  expect(reads()).toEqual([1, 0, 0]);
+  expect(reads()).toEqual([1, 1, 0, 0, 0]);
 });
 
 test("a task's hint reads Home's rows that need a person, which its priority orders, not another project's", async () => {

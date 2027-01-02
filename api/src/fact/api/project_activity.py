@@ -7,9 +7,9 @@ New project).
 - `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler_preview`): its active runs but the paused
   ones, which `paused` counts (`fact.api.run_holds.paused_runs`), and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
-- `merged_days` counts the PRs merged on each of the last 7 UTC days (today included), by the day their change set
-  merged, the change sets Insights' change sets merged per day finds (`fact.api.insight_merges`), counting each PR;
-  `last_merged_at` is the latest merge, ever.
+- `merged_days` counts the change sets merged on each of the last 7 UTC days (today included), each once however many
+  PRs it holds, as Insights' change sets merged per day does (`fact.api.insight_merges`); `last_merged_at` is the
+  latest merge, ever.
 - `failed_runs` and `cost_usd` count the runs created in the same 7 days, as Insights does: failed is outcome `failed`
   or `needs_human`, and cost adds the known costs, `cost_unknown_steps` counting the steps that reported none.
 
@@ -29,7 +29,6 @@ from fact.api.run_predicates import FAILED
 from fact.api.scheduler_preview import WAITING_TURN, SchedulerPreview, preview
 from fact.api.task_facts import run_held
 from fact.api.task_groups import startable
-from fact.core.change_set_data import change_set_prs
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
@@ -46,7 +45,7 @@ DAYS = 7
 
 class DayMerged(BaseModel):
     day: date
-    prs: int = 0
+    change_sets: int = 0
 
 
 class ProjectActivity(BaseModel):
@@ -72,9 +71,9 @@ def _start(days: list[date]) -> datetime:
 
 
 async def _merged(session: AsyncSession, start: datetime) -> dict[int, dict[date, int]]:
-    """PRs merged since `start`, per project and UTC day."""
+    """Change sets merged since `start`, per project and UTC day."""
     query = (
-        select(Run.project_id, RunOutputRow.updated_at, RunOutputRow.data)
+        select(Run.project_id, RunOutputRow.updated_at)
         .join(Run, Run.id == RunOutputRow.run_id)
         .where(
             RunOutputRow.output_type == OutputType.CHANGE_SET,
@@ -83,9 +82,8 @@ async def _merged(session: AsyncSession, start: datetime) -> dict[int, dict[date
         )
     )
     found: dict[int, dict[date, int]] = defaultdict(lambda: defaultdict(int))
-    for project_id, merged_at, data in (await session.execute(query)).all():
-        day = merged_at.date()
-        found[project_id][day] += max(1, len(change_set_prs(data)))
+    for project_id, merged_at in (await session.execute(query)).all():
+        found[project_id][merged_at.date()] += 1
     return found
 
 
@@ -175,7 +173,7 @@ async def project_activity(
                 running=max(0, running.get(name, 0) - paused.get(project_id, 0)),
                 paused=paused.get(project_id, 0),
                 next_up=next_up.get(name, 0),
-                merged_days=[DayMerged(day=day, prs=per_day.get(day, 0)) for day in days],
+                merged_days=[DayMerged(day=day, change_sets=per_day.get(day, 0)) for day in days],
                 last_merged_at=last.get(project_id),
                 failed_runs=failed,
                 cost_usd=cost,

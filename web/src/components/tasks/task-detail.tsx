@@ -16,7 +16,7 @@ import { useRunNow } from "@/components/tasks/use-run-now";
 import { StatusChip } from "@/components/ui/chip";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
-import { formatDuration, formatUsd, taskRunSeconds } from "@/lib/format";
+import { formatDuration, formatUsd } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
 import { taskStatus } from "@/lib/task-status";
 import { useNow } from "@/lib/use-now";
@@ -32,14 +32,13 @@ type Detail = Schemas["TaskDetail"];
 // happens in the task tracker.
 
 /** Its runs added up, as the run page's figures: machine time and known cost, once it has a run. */
-function Totals({ task, now }: { task: Detail; now: Date }) {
+function Totals({ task }: { task: Detail }) {
   const totals = task.totals;
   if (!totals?.runs) return null;
-  const seconds = taskRunSeconds(task.runs, now);
   return (
     <>
       <Figure label="Run time" icon="time">
-        {formatDuration(seconds)}
+        {formatDuration(totals.machine_seconds)}
       </Figure>
       <Figure label="Total cost" icon="cost">
         {formatUsd(totals.cost_usd)}
@@ -55,17 +54,7 @@ function TaskStateChip({ task }: { task: Detail }) {
   return <StatusChip status={status.tone}>{status.label}</StatusChip>;
 }
 
-function Header({
-  project,
-  task,
-  note,
-  now,
-}: {
-  project: string;
-  task: Detail;
-  note: ReactNode;
-  now: Date;
-}) {
+function Header({ project, task, note }: { project: string; task: Detail; note: ReactNode }) {
   const runNow = useRunNow(project, task);
   const [dropping, setDropping] = useState(false);
   const closeDrop = () => {
@@ -104,7 +93,7 @@ function Header({
       facts={
         <>
           <TaskStateChip task={task} />
-          <Totals task={task} now={now} />
+          <Totals task={task} />
         </>
       }
     />
@@ -142,7 +131,7 @@ export function TaskDetail({
   const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <Header project={project} task={task} note={note} now={now} />
+      <Header project={project} task={task} note={note} />
       {/* The main column, then the sidebar at its right from 1280 px (under it below; the narrow layout's Details card). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">

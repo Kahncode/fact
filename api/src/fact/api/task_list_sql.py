@@ -17,6 +17,7 @@ from fact.api.mirror.conditions import (
 from fact.api.task_facts import ProjectFacts
 from fact.api.task_filter import CLOSED_SHOWN, QueueGroup, TaskFilter, TaskSort
 from fact.api.task_groups import among, queue_group, shown_state
+from fact.api.task_needs import task_needing_you
 from fact.core.model_columns import as_utc
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
@@ -87,6 +88,9 @@ def listed(project: str, filters: TaskFilter, facts: ProjectFacts, joined: Colle
         found.append(shown_state(facts) == filters.shown_state.value)
     if filters.queue_group is not None:
         found.append(queue_group(facts, joined) == filters.queue_group.value)
+    if filters.needs_you is not None:
+        waiting = task_needing_you(project)
+        found.append(waiting if filters.needs_you else not_(waiting))
     return found + _fields(filters)
 
 

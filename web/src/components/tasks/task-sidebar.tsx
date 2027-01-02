@@ -9,8 +9,7 @@ import { TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskFields } from "@/components/tasks/task-fields";
 import { ScheduleFacts } from "@/components/tasks/task-schedule";
 import { TotalCost } from "@/components/tasks/task-totals";
-import { formatDuration, taskRunSeconds } from "@/lib/format";
-import { useNow } from "@/lib/use-now";
+import { formatDuration } from "@/lib/format";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { pauseText } from "@/lib/run-wait";
 import { isInternalKey, shortKey } from "@/lib/task-key";
@@ -173,13 +172,10 @@ function Relations({ project, task }: { project: string; task: Detail }) {
   );
 }
 
-/** Every run of the task added up: how many, their machine time (and human wait), their cost. */
+/** Every run of the task added up: how many, their machine time (and how long they waited for a person), their cost. */
 function Totals({ task }: { task: Detail }) {
-  const now = useNow();
   const totals = task.totals;
   if (!totals?.runs) return <span className="text-muted-foreground">Never run</span>;
-  // Wall time, as the page header counts it (the stored machine time moves only when a step ends).
-  const machine = taskRunSeconds(task.runs, now);
   return (
     <KeyValue
       label="Run totals"
@@ -190,11 +186,11 @@ function Totals({ task }: { task: Detail }) {
           mono: false,
           value: (
             <>
-              <span className="font-mono">{formatDuration(machine)}</span>
+              <span className="font-mono">{formatDuration(totals.machine_seconds)}</span>
               {totals.human_wait_seconds > 0 && (
                 <span className="text-xs text-muted-foreground">
                   {" "}
-                  · human wait {formatDuration(totals.human_wait_seconds)}
+                  · waiting for you {formatDuration(totals.human_wait_seconds)}
                 </span>
               )}
             </>

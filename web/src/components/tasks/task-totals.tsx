@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration, formatUsd } from "@/lib/format";
 
-// A task's totals over every run of it (`TaskOut.totals`): its run count, machine time, human wait and cost. The cost
+// A task's totals over every run of it (`TaskOut.totals`): its run count, machine time, time waiting for a person and cost. The cost
 // is the known costs' sum, with the steps whose cost is unknown counted apart, never read as 0.
 
 type Totals = Schemas["TaskTotals"];
@@ -32,7 +32,7 @@ export function RunTotalsCell({ totals }: { totals: Totals | null | undefined })
   const unknown = totals.cost_unknown_steps;
   const detail = [
     `${plural(totals.runs, "run")} · machine time ${formatDuration(totals.machine_seconds)}`,
-    `human wait ${formatDuration(totals.human_wait_seconds)}`,
+    `waiting for you ${formatDuration(totals.human_wait_seconds)}`,
     unknown > 0 ? `${plural(unknown, "step")} with an unknown cost, not counted` : "",
   ]
     .filter(Boolean)

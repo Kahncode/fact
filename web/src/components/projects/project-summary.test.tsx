@@ -63,7 +63,7 @@ beforeEach(() => {
         activity("atlas", {
           running: 2,
           next_up: 5,
-          merged_days: [{ day: "2026-11-29", prs: 7 }],
+          merged_days: [{ day: "2026-11-29", change_sets: 7 }],
           last_merged_at: "2026-11-29T10:00:00Z",
           cost_usd: "38.4",
         }),

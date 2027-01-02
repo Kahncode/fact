@@ -26,6 +26,7 @@ class TaskRun(BaseModel):
     status: RunStatus
     outcome: RunOutcome | None
     created_at: datetime
+    started_at: datetime | None = None  # None until it starts
     trigger: RunTrigger | None = None  # `plan` for a planning run: the UI shows its task `Planning` while it goes
     prs: list[RunPR] = Field(default_factory=list)
     # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)

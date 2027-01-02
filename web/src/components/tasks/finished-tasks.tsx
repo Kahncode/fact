@@ -20,7 +20,7 @@ import { useSettledFilters } from "@/lib/use-settled-filters";
 
 // Finished (docs/spec/ui-home.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
 // first, in a table like the Tasks page's: the task, its project across projects, how it closed (Merged, else its
-// state: Done, Dropped or Closed, `@/lib/task-status`), its priority, its runs' totals (machine time, never wall time, and the known cost) and when it closed.
+// state: Done, Dropped or Closed, `@/lib/task-status`), its priority, its runs' totals (machine time, never total time, and the known cost) and when it closed.
 // The Tasks page's Finished view searches and filters them in the API and loads the next page as you scroll; Home shows
 // the few closed last (`HomeFinished`).
 

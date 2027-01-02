@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 type Run = Schemas["RunDetail"];
 
 // The run's details (its header shows its outcome, duration, cost and outputs; its usage table its tokens): who
-// started it and how, the workflow and its build, when, its machine time and human wait, and its id. Harness and model
+// started it and how, the workflow and its build, when, its machine time and its time waiting for a person, and its id. Harness and model
 // are per step; under its id, the link to its workflow in Temporal (a factory admin's only: the API gives no one else one). In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
 // the 1280 px page, which keeps its width), in the window's right margin as a sidebar like the task page's: sections
 // separated by thin rules. The run page passes `beside` only while no step is open, as the step's panel takes that room.
@@ -94,7 +94,7 @@ export function RunSummary({ run, beside = false }: { run: Run; beside?: boolean
         <Item term="Total machine time">
           <span className="font-mono">{formatDuration(run.machine_seconds)}</span>
           <span className="block text-xs text-muted-foreground">
-            human wait {formatDuration(run.human_wait_seconds)}
+            waiting for you {formatDuration(run.human_wait_seconds)}
           </span>
         </Item>
         <Item term="Run id">

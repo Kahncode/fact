@@ -14,7 +14,7 @@ Deleting a project lands here with a notice.
 
 A project's Home shows its Inbox, its queue, its last 7 days and the tasks finished last. Each list shows its first few rows, and its heading opens the page that has them all. What needs nobody, such as a failed run's notice, is left out: its Inbox reads its rows as Needs you does.
 
-The queue leaves out the tasks that wait on the person, as each run's row says (`needs_you`, [the runs list](api.md#the-runs-list)). It names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
+The queue reads the Queue view's Running, Paused and Next up groups, 5 rows of each ([task lists](task-lists.md)); each heading's count is the API's `total`, whatever the rows shown. Running and Paused leave out the tasks that wait on the person (`needs_you=false`), so a notification's hint makes them stale, as an answer moves a task in or out. No hint tells that a machine went silent, which moves a task from Running to Paused: both are read again every 30 seconds while either has a task (`home/home-data.ts`). The queue names no pool, cap or slot: a run asking for its slot back is shown running unless it is [paused](runner-pools.md#a-paused-run), when it is under Paused with why, and a task waiting for a slot is simply next.
 
 ## Inbox
 
@@ -91,7 +91,7 @@ Run now is off with its reason while the task cannot start: the API's `run_now_r
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
-A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+A task's run time is its runs' stored machine time (`totals.machine_seconds`), the same on its row, its page's header and its sidebar. It moves when a step ends and does not tick. A cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 ## Runs
 

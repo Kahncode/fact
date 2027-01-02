@@ -26,6 +26,8 @@ What blocks a task is stored on its row (`gated_by`, `waiting_on`, `waits_on_hid
 
 What SQL cannot decide of runs is read first as small sets of keys (`task_facts.py`): the tasks whose run waits at a gate or for a review, those whose run is [paused](runner-pools.md#a-paused-run), those at the failure cap, and those a chat is open on. The rules stay the scheduler's own in Python, over the few tasks whose newest run can hold them.
 
+`needs_you` keeps the tasks that wait on a person, or the others: an open notification of the task, or of one of its runs, in the same project, asks something and is no [project problem](project-problems.md). It is one subquery (`task_needs.task_needing_you`) over the notifications the runs list's `needs_you` reads, so the two agree.
+
 ## The queue
 
 A task among the preview's first 50 has the position the preview gives it. A ready task past them has its holds decided the same way (`candidates.held_tasks`) and no position.

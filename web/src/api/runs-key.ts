@@ -17,7 +17,6 @@ export type RunGroupName =
   | "chat-history"
   | "list"
   | "preview"
-  | "active"
   | "improve"
   | "project-activity";
 

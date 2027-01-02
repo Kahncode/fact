@@ -45,7 +45,7 @@ const IDLE = {
 };
 
 function seed() {
-  const days = ["27", "28", "29"].map((day) => ({ day: `2026-11-${day}`, prs: 0 }));
+  const days = ["27", "28", "29"].map((day) => ({ day: `2026-11-${day}`, change_sets: 0 }));
   server.use(
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
@@ -64,7 +64,7 @@ function seed() {
           running: 2,
           paused: 1,
           next_up: 3,
-          merged_days: [{ day: "2026-11-29", prs: 4 }],
+          merged_days: [{ day: "2026-11-29", change_sets: 4 }],
           failed_runs: 1,
           cost_usd: "12.5",
           cost_unknown_steps: 1,

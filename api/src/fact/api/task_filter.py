@@ -74,6 +74,10 @@ class TaskFilter(BaseModel):
     state: TaskState | None = None
     shown_state: ShownState | None = Field(None, description="Its one state as the UI shows it")
     queue_group: QueueGroup | None = Field(None, description="Its group in the Queue view")
+    needs_you: bool | None = Field(
+        None,
+        description="Only the tasks that wait on a person, as the runs list's `needs_you` says, or only the others",
+    )
     scheduled: bool | None = Field(None, description="Only the scheduled tasks, or only the others")
     key: list[str] = Field(default_factory=list, max_length=PAGE_ROWS, description="Only these keys, case-insensitive")
     type: str | None = None  # the work type (`feature`, `bug`, ...), or `human`: only a person can do it

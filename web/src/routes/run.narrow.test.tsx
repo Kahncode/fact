@@ -78,6 +78,6 @@ test("a gate's page shows its details, with no output to pick", async () => {
   const row = await screen.findByRole("button", { name: /Approve/ });
   fireEvent.click(row);
   const page = await screen.findByRole("main", { name: "Step Approve" });
-  expect(within(page).getByText("Human wait")).toBeInTheDocument();
+  expect(within(page).getByText("Waiting for you")).toBeInTheDocument();
   expect(within(page).queryByRole("button", { name: /^Output/ })).not.toBeInTheDocument();
 });
