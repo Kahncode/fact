@@ -32,6 +32,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.change_set_inputs import (
         CIPoll,
+        MergeAnswer,
         MergeChangeSetInput,
         MergeResult,
         PRDescription,
@@ -75,6 +76,7 @@ class PullRequestSteps(Component):
         super().__init__(run)
         # by PR, as the last wait for CI on it read them: its head, and its jobs waiting for a deployment approval
         self._approvals: dict[tuple[str, int], tuple[PRRef, list[ApprovalWait]]] = {}
+        self.merge_reason = ""  # why the last `merge_change_set` did not merge; `ChangeSet` clears it before its slot
 
     def approvals(self, prs: Sequence[PRRef]) -> list[ApprovalWait]:
         """Return the CI jobs of `prs` waiting for a deployment approval at the last CI read."""
@@ -267,9 +269,10 @@ class PullRequestSteps(Component):
 
         `out_of_date`: the PR conflicts with or is behind its base, which `sync_with_base` fixes; `refused`: anything
         else (branch protection, the head moved on), so wait for a person. What it merged is in
-        `Run.fact_merged`. Each call is the next attempt of the stage `merge`, whose step did not pass
-        unless every PR merged; its outcome decides nothing here, the result does.
+        `Run.fact_merged`, why it did not merge in `merge_reason`. Each call is the next attempt of the stage
+        `merge`, whose step did not pass unless every PR merged; its outcome decides nothing here, the result does.
         """
+        self.merge_reason = ""
         if not prs:
             return "refused"
         run = self.run
@@ -277,7 +280,8 @@ class PullRequestSteps(Component):
         spec = MergeChangeSetInput(
             run_id=run.input.run_id, prs=list(prs), method=method, stage_id=MERGE_STAGE, attempt=attempt
         )
-        merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # ty: ignore[invalid-assignment] - the activity returns a `MergeResult`, which is no class to ask for
+        answer = await run.activity(MERGE_CHANGE_SET, spec, MergeAnswer)
+        merged, self.merge_reason = answer.result, answer.reason
         run.human.note_outcome(
             MERGE_STAGE, attempt, StepOutcome.PASSED if merged == "merged" else StepOutcome.FAILED_ERROR
         )

@@ -15,7 +15,8 @@ merging the base, else `refused` (branch protection, head moved on), so the work
 transient GitHub error is retried by Temporal; bad credentials or a missing PR or App fail without a retry.
 
 Each call is reported as a step (stage `merge`): its inputs the PRs and the merge method, its outputs the `result` and,
-when a PR did not merge, the `reason`: the checks not green, the head that moved, or GitHub's answer.
+when a PR did not merge, the `reason`: the checks not green, the head that moved, or GitHub's answer. It answers the
+same two (`MergeAnswer`), which the workflow tells a person.
 It passed only when every PR merged. A retry reports the same attempt again.
 """
 
@@ -23,7 +24,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import MERGE_CHANGE_SET
-from fact.core.change_set_inputs import MergeChangeSetInput, MergeResult
+from fact.core.change_set_inputs import MergeAnswer, MergeChangeSetInput, MergeResult
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import GitHubAccess, GitHubError
 from fact.core.github.checks import list_checks
@@ -66,7 +67,7 @@ class MergeActivities:
         self._delay_s = merge_state_delay_s
 
     @activity.defn(name=MERGE_CHANGE_SET)
-    async def merge_change_set(self, spec: MergeChangeSetInput) -> MergeResult:
+    async def merge_change_set(self, spec: MergeChangeSetInput) -> MergeAnswer:
         """Merge every PR of `spec.prs` with `spec.method`; at the first refusal, say why and stop."""
         inputs = {"prs": [pr.model_dump() for pr in spec.prs], "merge_method": spec.method}
         async with self._reporter.step(
@@ -81,10 +82,10 @@ class MergeActivities:
                 if result != "merged":
                     step.log(reason)
                     step.finish(StepOutcome.FAILED_ERROR, reason, {"result": result, "reason": reason})
-                    return result
+                    return MergeAnswer(result=result, reason=reason)
             urls = ", ".join(pr.url for pr in spec.prs)
             step.finish(StepOutcome.PASSED, f"merged {urls} ({spec.method})", {"result": "merged"})
-        return "merged"
+        return MergeAnswer(result="merged")
 
     async def _merge(self, github: GitHubAccess, pr: PRRef, method: str, step: StepContext) -> tuple[MergeResult, str]:
         """Merge one PR; return the result and, when it did not merge, why."""

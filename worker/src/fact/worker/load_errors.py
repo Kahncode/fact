@@ -17,7 +17,7 @@ from fact.core.refusals import SETTLED_CLASSES, RefusalClass
 # what git prints when GitHub refuses the credential, or the repository is out of its reach (GitHub answers "not
 # found" for a private repository it does not show)
 _ACCESS = re.compile(
-    r"authentication failed|permission denied|repository not found|could not read username|"
+    r"authentication failed|permission denied \(publickey|repository not found|could not read username|"
     r"invalid username or password|access denied|the requested url returned error: 40[13]|"
     r"write access to repository not granted",
     re.IGNORECASE,

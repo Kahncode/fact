@@ -46,6 +46,7 @@ from collections.abc import Sequence
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.change_set_inputs import MergeResult
     from fact.core.classification import Classification, both_ask_for_review
     from fact.core.enums import RunEndCause
     from fact.core.review_inputs import ReviewEvent
@@ -53,7 +54,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import PRRef, RunOutput
     from fact.sdk.base_sync import SYNC_STAGE
     from fact.sdk.change_set_ci import ChangeSetCI, heads
-    from fact.sdk.classification import approval_reasons
+    from fact.sdk.classification import approval_reasons, reviewed_before_merge
     from fact.sdk.converse import Conversation
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.redescribe import describe_again, keep, unmet_reasons
@@ -63,12 +64,7 @@ with workflow.unsafe.imports_passed_through():
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
 AUTO_MERGE_OFF = "auto-merge is off for this workflow"
-MERGE_REFUSED = "GitHub refused the merge (such as branch protection requiring an approval, or CI not green)"
-
-
-def reviewed_before_merge(classification: Classification) -> bool:
-    """Whether the change set touches a `review_before_merge_paths` glob: it waits for a person even under `merge_all`."""
-    return any(signal.name == "review_before_merge" for signal in classification.signals)
+NOT_MERGED = "the merge did not happen"  # the reason of a `merge` slot that gave none
 
 
 class ChangeSetFlow(ChangeSetCI):
@@ -143,11 +139,11 @@ class ChangeSetFlow(ChangeSetCI):
         if classification.route == "auto_merge" and not self.step.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)
         while classification.route == "auto_merge":
-            merged = await self.step.merge_slot(self.step, run, prs)
+            merged, why = await self.merge(prs)
             if merged == "merged":
                 return
             if merged != "out_of_date" or syncs == self.step.max_base_syncs:
-                reason = MERGE_REFUSED if merged == "refused" else f"still out of date after {syncs} base merges"
+                reason = why if merged == "refused" else f"still out of date after {syncs} base merges"
                 classification = await run.classifier.route_to_review(prs, classification, reason)
                 break
             syncs += 1
@@ -159,6 +155,13 @@ class ChangeSetFlow(ChangeSetCI):
             prs = list(run.prs)
             classification = await self.route_on_green(prs, classification)
         await self.until_closed(prs, reasons=classification.reasons)
+
+    async def merge(self, prs: list[PRRef]) -> tuple[MergeResult, str]:
+        """Merge by the step's `merge` slot; return its result and why it did not merge (a reason of this call only)."""
+        pulls = self.run.pull_requests
+        pulls.merge_reason = ""
+        merged = await self.step.merge_slot(self.step, self.run, prs)
+        return merged, pulls.merge_reason or NOT_MERGED
 
     async def route_on_green(self, prs: Sequence[PRRef], classification: Classification) -> Classification:
         """
@@ -234,12 +237,12 @@ class ChangeSetFlow(ChangeSetCI):
             if waits := self.run.pull_requests.approvals([current]):  # the approved job's result is not known yet
                 await self.run.reviews.hold_approval(event, current, waits)
                 return
-            merged = await self.step.merge_slot(self.step, self.run, [current])
+            merged, why = await self.merge([current])
             if merged == "merged":
                 await self.run.reviews.note_pushed_after_approval(event, current)
                 return
             if merged == "refused":
-                await self.run.reviews.notify_merge_refused(event)
+                await self.run.reviews.notify_not_merged(event, why)
                 return
             if left == 0:
                 limit = self.step.max_approved_syncs

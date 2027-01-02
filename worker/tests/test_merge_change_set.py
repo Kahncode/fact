@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import httpx
 import pytest
-from fact.core.change_set_inputs import MergeChangeSetInput
+from fact.core.change_set_inputs import MergeAnswer, MergeChangeSetInput
 from fact.core.types import PRRef
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.reporting import StepReporter
@@ -99,6 +99,19 @@ async def _merge(  # noqa: PLR0913 - the scripted worlds and what to merge
     run_id: str = "r",
     client: httpx.AsyncClient | None = None,
 ) -> str:
+    """Merge as `_answer` does; return the result alone."""
+    return (await _answer(fake, prs, method, api, run_id=run_id, client=client)).result
+
+
+async def _answer(  # noqa: PLR0913 - as `_merge`
+    fake: FakeGitHub,
+    prs: list[PRRef],
+    method: str = "squash",
+    api: FakeApi | None = None,
+    *,
+    run_id: str = "r",
+    client: httpx.AsyncClient | None = None,
+) -> MergeAnswer:
     """Merge as a project run's control activity does, reporting to `client`'s API: with the run's own `merge` token."""
     api = api or FakeApi(TOKEN)
     github = for_merge(run_scoped(api, httpx.MockTransport(fake.handle)))
@@ -227,9 +240,11 @@ async def test_a_retried_merge_is_one_passed_step_with_its_prs_and_method(
 async def test_a_merge_that_did_not_happen_is_a_failed_step_saying_why(
     client: httpx.AsyncClient, run_id: str, fake: FakeGitHub, result: str, reason: str
 ) -> None:
-    assert await _merge(fake, [_pr(7)], run_id=run_id, client=client) == result
+    answer = await _answer(fake, [_pr(7)], run_id=run_id, client=client)
 
     (step,) = await _steps(client, run_id)
     assert (step["outcome"], step["outputs"]["result"]) == ("failed_error", result)
-    assert reason in step["outputs"]["reason"]
-    assert _pr(7).url in step["outputs"]["reason"]
+    assert (answer.result, answer.reason) == (result, step["outputs"]["reason"])
+    assert reason in answer.reason
+    assert _pr(7).url in answer.reason
+    assert ("GitHub refused" in answer.reason) == bool(fake.merges)  # said only when GitHub was asked

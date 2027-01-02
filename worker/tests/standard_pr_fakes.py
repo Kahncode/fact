@@ -29,6 +29,7 @@ from fact.core.change_set_inputs import (
     ClassifySignalsInput,
     DescribeChangeSetInput,
     LabelChangeSetInput,
+    MergeAnswer,
     MergeChangeSetInput,
     MergeResult,
     OpenChangeSetInput,
@@ -89,6 +90,7 @@ class FakePRSteps:
     foreign_head: bool = False  # `wait_for_review` sees the head `theirs` (someone took the branch over)
     ci_head: str | None = None  # the PR head each `wait_for_ci` poll reads; one outside `own_heads` ends the wait
     merges: bool = True  # whether `merge_change_set` merges; False: GitHub refuses, so the run waits for a person
+    merge_reason: str = "PR 7 was not merged: CI not green: e2e"  # why, whenever `merge_change_set` does not merge
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
     merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
@@ -233,11 +235,11 @@ class FakePRSteps:
         self._call(REQUEST_REVIEW, spec)
 
     @activity.defn(name=MERGE_CHANGE_SET)
-    async def merge_change_set(self, spec: MergeChangeSetInput) -> MergeResult:
+    async def merge_change_set(self, spec: MergeChangeSetInput) -> MergeAnswer:
         self._call(MERGE_CHANGE_SET, spec)
         result: MergeResult = self.merge_script.pop(0) if self.merge_script else "merged" if self.merges else "refused"
         self.merge_results.append((MERGE_CHANGE_SET, result))
-        return result
+        return MergeAnswer(result=result, reason="" if result == "merged" else self.merge_reason)
 
     @activity.defn(name=BRANCH_HEADS)
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:

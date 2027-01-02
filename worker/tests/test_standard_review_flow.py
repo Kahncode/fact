@@ -113,13 +113,14 @@ async def test_a_push_landing_between_fact_s_push_and_its_read_of_the_pr_is_fore
     assert not fakes.of(MERGE_CHANGE_SET)
 
 
-async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits() -> None:
+async def test_an_approved_pr_not_merged_tells_a_person_why_and_waits() -> None:
     fakes = FakeActivities(review_script=["approved", "closed"], merges=False)
     result, _ = await run_standard(fakes, "run-approved-refused", workflow_cls=Reviewed)
 
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "closed")
-    keys = [n.dedupe_key for n in fakes.of(NOTIFY)]
-    assert "run-1:merge_refused:101" in keys
+    (told,) = [n for n in fakes.of(NOTIFY) if n.dedupe_key == "run-1:merge_refused:101"]
+    assert told.title.endswith(f"PR #{PR.number} is approved, but was not merged")
+    assert fakes.merge_reason in told.body
 
 
 async def test_changes_requested_get_one_reply_round_then_a_new_review_request() -> None:

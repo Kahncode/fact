@@ -1,10 +1,15 @@
 """`Standard` with its `ChangeSet` declared otherwise: how it merges and classifies are the step's own arguments."""
 
 import copy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from fact.core.change_set_inputs import MergeResult
+from fact.core.types import PRRef
 from fact.sdk import Agent, ChangeSet, ClassifyRules, PRDescription, codex, workflow
 from standard_env import load_standard
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 Standard = load_standard().Standard
 
@@ -26,6 +31,18 @@ def _ship(**settings: Any) -> ChangeSet:  # noqa: ANN401 - the step's merge and 
 @workflow("standard_rebased")
 class Rebased(Standard):
     ship = _ship(merge_method="rebase")
+
+
+async def _merge_once_then_refuse(ship: ChangeSet, run: Run, prs: list[PRRef]) -> MergeResult:
+    """Merge with fact's merge the first time, then answer a bare `refused`, as a project's own `merge` slot may."""
+    if run.attempts("merge"):
+        return "refused"
+    return await run.pull_requests.merge_change_set(prs, ship.merge_method)
+
+
+@workflow("standard_own_merge")
+class OwnMerge(Standard):
+    ship = _ship(merge_slot=_merge_once_then_refuse)
 
 
 @workflow("standard_reviewed")

@@ -58,6 +58,8 @@ async def test_a_home_without_fact_or_with_an_invalid_project_yaml_is_the_projec
         ("remote: Repository not found. fatal: repository 'https://github.com/o/r/' not found", RefusalClass.ACCESS),
         ("fatal: Authentication failed for 'https://github.com/o/r/'", RefusalClass.ACCESS),
         ("fatal: unable to access 'https://github.com/o/r/': Could not resolve host: github.com", RefusalClass.MACHINE),
+        ("git@github.com: Permission denied (publickey). fatal: Could not read from remote", RefusalClass.ACCESS),
+        ("fatal: could not create work tree dir 'home': Permission denied", RefusalClass.MACHINE),
     ],
 )
 def test_a_git_failure_is_access_only_when_github_refuses_the_credential(
