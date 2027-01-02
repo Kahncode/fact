@@ -6,17 +6,17 @@ import type { Fix } from "@/components/needs-you/fix-message";
 import { EditButton } from "@/components/settings/edit-button";
 
 /**
- * Fix it, on a problem of the project's `.fact/` (docs/spec/project-problems.md, Refusals): a new chat
+ * Fix, on a problem of the project's `.fact/` (docs/spec/project-problems.md, Refusals): a new chat
  * started on the problem, or its prompt for the person's agent. Off until the factory's version is known, so the message always holds it.
  */
-export function FixIt({ project, fix }: { project: string; fix: Fix }) {
+export function FixButton({ project, fix }: { project: string; fix: Fix }) {
   const known = useQuery(projectQuery(project)).data;
   const factVersion = useQuery(versionQuery).data?.fact_version;
   if (!known) return null;
   return (
     <EditButton
       project={project}
-      label="Fix it"
+      label="Fix"
       message={factVersion && fixErrorMessage({ ...fix, home: known.home_repo, factVersion })}
       about={{ fix }}
       variant="destructive"

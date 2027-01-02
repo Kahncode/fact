@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import type { Fix } from "@/components/needs-you/fix-message";
-import { FixIt } from "@/components/needs-you/fix-it";
+import { FixButton } from "@/components/needs-you/fix-button";
 import { chatOver } from "@/test/chat-over";
 import { serveSessionStart } from "@/test/chat-start";
 import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
@@ -11,7 +11,7 @@ import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Fix it (docs/spec/project-problems.md, Refusals): what its chat starts with, for a refused `.fact/` and for an
+// Fix (docs/spec/project-problems.md, Refusals): what its chat starts with, for a refused `.fact/` and for an
 // error a workflow's code raised.
 
 const SHA = "a".repeat(40);
@@ -52,12 +52,12 @@ function serveProjects() {
   );
 }
 
-/** Press Fix it as a member; return the message its chat starts with. */
+/** Press Fix as a member; return the message its chat starts with. */
 async function messageOf(fix: Fix): Promise<string> {
   serveProjects();
   const sent = serveSessionStart("fact:acme/plan-7");
-  renderWithRouter(asSignedIn("write", <FixIt project="acme" fix={fix} />));
-  const button = await screen.findByRole("button", { name: "Fix it" });
+  renderWithRouter(asSignedIn("write", <FixButton project="acme" fix={fix} />));
+  const button = await screen.findByRole("button", { name: "Fix" });
   // off until the factory's version is known, so the message always holds it
   await waitFor(() => {
     expect(button).toBeEnabled();

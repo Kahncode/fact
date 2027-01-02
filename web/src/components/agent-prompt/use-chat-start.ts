@@ -21,7 +21,7 @@ import { useShowChat } from "@/lib/show-chat";
 export type ChatAbout =
   | { chat: "task"; taskKey: string }
   | { chat: "gate"; runId: string; gateId: string }
-  /** A new chat, whatever others are open: one that changes `.fact/` (AI edit, Fix it). */
+  /** A new chat, whatever others are open: one that changes `.fact/` (AI edit, Fix). */
   | { chat: "new" }
   /** A chat on a comparison, an experiment or a benchmark task. */
   | ({ chat: "results" } & ResultsAbout)
@@ -98,7 +98,7 @@ async function onGate(client: QueryClient, runId: string, gateId: string, typed:
   );
 }
 
-/** A new chat: AI edit, Fix it and the others that ask for a change of `.fact/`. It never reopens another. */
+/** A new chat: AI edit, Fix and the others that ask for a change of `.fact/`. It never reopens another. */
 async function onNew(client: QueryClient, project: string, message: string): Promise<Opened> {
   const { key, run } = await postSession(project, { message });
   keepStart(client, key, run.run_id, message, [], true);

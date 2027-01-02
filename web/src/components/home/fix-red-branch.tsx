@@ -4,7 +4,7 @@ import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { ActionError } from "@/components/ui/action-error";
 
-// Fix it, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line.
+// Fix, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line.
 
 /**
  * Starts a new chat, its default message sent with the click with the failed checks as data, or opens the one still
@@ -22,7 +22,7 @@ export function FixRedBranch({
 }) {
   const chat = useChatStart(project);
   const fix = useAgentStart({
-    label: "Fix it",
+    label: "Fix",
     project,
     chat: {
       chat: "plan",
@@ -36,7 +36,7 @@ export function FixRedBranch({
   return (
     <>
       <AgentSplitButton
-        label="Fix it"
+        label="Fix"
         start={fix}
         size="sm"
         variant="destructive"

@@ -8,7 +8,7 @@ import { FixRedBranch } from "@/components/home/fix-red-branch";
 import { LiftBudget, Resume, ToSettings } from "@/components/home/problem-actions";
 import { ProblemLine } from "@/components/home/problem-line";
 import { Icon } from "@/components/icons";
-import { FixIt } from "@/components/needs-you/fix-it";
+import { FixButton } from "@/components/needs-you/fix-button";
 import { BannerLine } from "@/components/ui/banner-line";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,7 @@ const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
 };
 
 /**
- * The problem's actions: Fix it, a chat, for whoever may write, the others an admin's. The first
+ * The problem's actions: Fix, a chat, for whoever may write, the others an admin's. The first
  * shows at every width, the second with the whole line. None for a factory problem, which the factory's admins fix.
  */
 function problemActions(
@@ -46,7 +46,7 @@ function problemActions(
   const resume = (paused: ComponentProps<typeof Resume>["paused"]) =>
     admin && <Resume project={project} paused={paused} pool={problem.pool} />;
   const fix = write && problem.refusal && (
-    <FixIt
+    <FixButton
       project={project}
       fix={{
         refusal: problem.refusal,
@@ -67,7 +67,7 @@ function problemActions(
     case "deprecated_config":
       return {
         first: write && (
-          <FixIt project={project} fix={{ refusal: undefined, error: problem.detail }} />
+          <FixButton project={project} fix={{ refusal: undefined, error: problem.detail }} />
         ),
       };
     case "no_runner":
