@@ -56,7 +56,7 @@ class ProjectProblem(BaseModel):
     error: str = ""  # the whole error, as it was sent
     checks: list[ProblemLink] = []  # a red default branch's failed checks
     commit: ProblemLink | None = None  # and the commit they failed on
-    detail: str = ""  # what it says whole: a refusal's error (what Fix with AI is prefilled with)
+    detail: str = ""  # what it says whole: a refusal's error (what Fix it is prefilled with)
     dedupe_key: str | None = None  # its stored item's key (`fact.api.project_problem_items`)
     pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
     machine_id: str | None = None  # the runner it is about

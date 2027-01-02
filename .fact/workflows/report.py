@@ -65,7 +65,7 @@ class Report(Workflow):
             f"{self.task_name}: {'1 task' if one else f'{len(tasks)} tasks'} to review",
             f"{summary}\n\n{listed}",
             chat=NotificationChat(  # sent as the person's own words: keys only, nothing the agent wrote
-                label="Plan this task" if one else "Plan these tasks",
+                label="Plan",
                 message=f"Go through these tasks a report filed with me, and plan the ones worth doing: {keys}.",
             ),
         )

@@ -165,7 +165,7 @@ test.each([
   if (text) expectShown(text);
 });
 
-test("the red default branch's Fix with AI shows the message it sent at once", async () => {
+test("the red default branch's Fix it shows the message it sent at once", async () => {
   serveRun();
   server.use(
     http.get("/api/v1/projects/{project}/chats", ({ response }) => response(200).json([])),
@@ -179,7 +179,7 @@ test("the red default branch's Fix with AI shows the message it sent at once", a
     LIST,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Fix with AI" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   await screen.findByText("Getting ready…");
   expect(within(conversation()).getByText(/lint/)).toBeInTheDocument();

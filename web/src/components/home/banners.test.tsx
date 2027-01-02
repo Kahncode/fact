@@ -78,7 +78,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
   return resumed;
 }
 
-test("a refused config with no version running is an error banner, whose Fix with AI gives the prompt", async () => {
+test("a refused config with no version running is an error banner, whose Fix it gives the prompt", async () => {
   serve([REFUSED, PAUSED]);
   renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
 
@@ -87,10 +87,10 @@ test("a refused config with no version running is an error banner, whose Fix wit
   expect(banner).toHaveTextContent("The worker refused .fact/ of acme: no version of it runs");
   expect(banner).not.toHaveTextContent("paused");
   expect(banner).toHaveAttribute("data-tone", "error");
-  expect(await within(banner).findByRole("button", { name: "Fix with AI" })).toBeEnabled();
+  expect(await within(banner).findByRole("button", { name: "Fix it" })).toBeEnabled();
 });
 
-test("a refusal while an older version runs is a warning, whose Fix with AI starts a member's chat", async () => {
+test("a refusal while an older version runs is a warning, whose Fix it starts a member's chat", async () => {
   serve([
     projectProblem({
       ...REFUSED,
@@ -104,7 +104,7 @@ test("a refusal while an older version runs is a warning, whose Fix with AI star
 
   const banner = await screen.findByRole("status");
   expect(banner).toHaveAttribute("data-tone", "attention");
-  const fix = await within(banner).findByRole("button", { name: "Fix with AI" });
+  const fix = await within(banner).findByRole("button", { name: "Fix it" });
   await waitFor(() => {
     expect(fix).toBeEnabled();
   });

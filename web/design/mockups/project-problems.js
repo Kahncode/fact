@@ -6,7 +6,7 @@
   const H = HOME_PARTS;
   const small = (label, name, to) => btn(label, { size: "sm", icon: name, to });
   const resume = small("Resume", "start");
-  const aiFix = (o) => split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"], ...o.start });
+  const aiFix = (o) => split("Fix it", { variant: "destructive", size: "sm", to: ["chat"], ...o.start });
 
   /** Each problem: its line, the error as sent in it, and its actions, an admin's. */
   const PROBLEMS = {
@@ -71,7 +71,7 @@
   const line = (p, o, more = "") =>
     `<div class="fx-pline${o.whole ? " whole" : ""}">${icon(p.icon)}<span class="t">${p.title}</span><span class="acts">${o.readOnly ? "" : p.actions(o)}${more}</span></div>`;
 
-  /** The banner of `names`, most severe first. o: { open, whole (its line pressed), readOnly (no actions), start (Fix with AI's, `split`) }. */
+  /** The banner of `names`, most severe first. o: { open, whole (its line pressed), readOnly (no actions), start (Fix it's, `split`) }. */
   H.problems = (names, o = {}) => {
     const [first, ...others] = names.map((name) => PROBLEMS[name]);
     const toggle = others.length ? btn(`+${others.length}<span class="w"> more</span>`, { variant: "ghost", size: "sm", after: "picker" }).replace("<button", `<button aria-expanded="${Boolean(o.open)}"`) : "";
@@ -97,7 +97,7 @@
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },
     "Workflow code error, whole": { html: H.problems(["codeError"], { whole: true }), q: "paused" },
     "Newest .fact/ refused": { html: H.BANNERS.refused, q: "busy" },
-    "Fix with AI: no runner connected": { html: H.problems(["refused"], { start: { only: true } }), q: "busy", over: agentDialog("Fix with AI", "fix", NO_RUNNER) },
-    "Fix with AI: the prompt": { html: H.problems(["refused"], { start: { agent: true } }), q: "busy", over: agentDialog("Fix with AI", "fix") },
+    "Fix it: no runner connected": { html: H.problems(["refused"], { start: { only: true } }), q: "busy", over: agentDialog("Fix it", "fix", NO_RUNNER) },
+    "Fix it: the prompt": { html: H.problems(["refused"], { start: { agent: true } }), q: "busy", over: agentDialog("Fix it", "fix") },
   };
 })();

@@ -10,16 +10,16 @@ import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Fix with AI on a red default branch (docs/spec/project-problems.md, Default branch red).
+// Fix it on a red default branch (docs/spec/project-problems.md, Default branch red).
 
-test("Fix with AI on a red default branch starts a chat on its failed checks, as data", async () => {
+test("Fix it on a red default branch starts a chat on its failed checks, as data", async () => {
   const sent = serveSessionStart("fact:acme/plan-7");
   const checks = "These checks failed:\n\n- lint: https://ci/1";
   renderWithRouter(
     asSignedIn("write", <FixRedBranch project="acme" title="main is red" detail={checks} />),
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Fix with AI" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   await expect.poll(chatOver).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
   expect(sent).toEqual([
@@ -28,7 +28,7 @@ test("Fix with AI on a red default branch starts a chat on its failed checks, as
   ]);
 });
 
-test("Fix with AI on a red default branch whose chat is open on the same checks opens it, sending nothing", async () => {
+test("Fix it on a red default branch whose chat is open on the same checks opens it, sending nothing", async () => {
   const checks = "- lint: https://ci/1";
   const sent = serveSessionStart("fact:acme/plan-8");
   const key = "fact:acme/plan-7";
@@ -57,7 +57,7 @@ test("Fix with AI on a red default branch whose chat is open on the same checks 
     asSignedIn("write", <FixRedBranch project="acme" title="main is red" detail={checks} />),
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Fix with AI" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   await expect.poll(chatOver).toBe(`/projects/acme/chats/${encodeURIComponent(key)}`);
   expect(sent).toEqual([]);

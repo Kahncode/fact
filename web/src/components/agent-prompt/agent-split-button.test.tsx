@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { chatOff } from "@/components/agent-prompt/chat-off";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
-import { FixWithAi } from "@/components/needs-you/fix-with-ai";
+import { FixIt } from "@/components/needs-you/fix-it";
 import { CHAT_PLACE_KEY } from "@/lib/chat-place";
 import { SheetRowsContext } from "@/lib/narrow";
 import { AGENTS, NO_TELEMETRY, projectProblem } from "@/test/fixtures";
@@ -80,16 +80,16 @@ test("a chat starts in fact until With your agent is picked, which every chat bu
   first.unmount();
 
   // after a reload, another chat's button
-  const { router } = renderWithRouter(<FixWithAi project="acme" fix={FIX} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Fix with AI" }));
-  const dialog = await screen.findByRole("dialog", { name: "Fix with AI" });
+  const { router } = renderWithRouter(<FixIt project="acme" fix={FIX} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
+  const dialog = await screen.findByRole("dialog", { name: "Fix it" });
   expect(await within(dialog).findByLabelText("The prompt")).toHaveTextContent(FIX.error);
   expect(router.state.location.pathname).toBe("/");
 });
 
-test("with no runner connected Fix with AI is one button that gives the prompt and says why, until one connects", async () => {
+test("with no runner connected Fix it is one button that gives the prompt and says why, until one connects", async () => {
   serve();
-  const { client } = renderWithRouter(<FixWithAi project="acme" fix={FIX} />);
+  const { client } = renderWithRouter(<FixIt project="acme" fix={FIX} />);
   await screen.findByRole("button", { name: "Where this chat runs" });
 
   serve({ problems: [NO_RUNNER] });
@@ -97,8 +97,8 @@ test("with no runner connected Fix with AI is one button that gives the prompt a
   await waitFor(() => {
     expect(screen.queryByRole("button", { name: "Where this chat runs" })).toBeNull();
   });
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
-  const dialog = await screen.findByRole("dialog", { name: "Fix with AI" });
+  fireEvent.click(screen.getByRole("button", { name: "Fix it" }));
+  const dialog = await screen.findByRole("dialog", { name: "Fix it" });
   expect(dialog).toHaveTextContent("No runner of the project is connected.");
   expect(await within(dialog).findByLabelText("The prompt")).toHaveTextContent(FIX.error);
   expect(localStorage.getItem(CHAT_PLACE_KEY)).toBeNull();

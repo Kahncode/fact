@@ -54,7 +54,7 @@ export function AgentPromptDialog({
   why,
   onClose,
 }: {
-  /** The button's own label: "New chat", "Fix with AI". */
+  /** The button's own label: "New chat", "Fix it". */
   title: string;
   project: string;
   chat: ChatSubject;

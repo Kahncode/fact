@@ -81,7 +81,7 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     (told,) = fakes.of(NOTIFY)  # one for the report, none per task
     assert (told.notification_type, told.title) == (NotificationType.STEP_NOTICE, f"{NAME}: 1 task to review")
     assert told.body == "the report\n\n- gh:acme/widget#9 chore(sdk): drop the unused types module"
-    assert told.chat.label == "Plan this task"
+    assert told.chat.label == "Plan"
     assert [s.prompt_name for s in reporter.steps] == ["report"]
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not fakes.of(CHECKPOINT)  # it only reads
@@ -98,7 +98,7 @@ async def test_a_report_only_files_tasks_and_only_ties_them_to_each_other() -> N
     a, b, c = applied.proposal.create
     assert (a.ready, b.parent, b.depends_on, c.parent) == (False, "a", ["a"], None)  # no reference outside the proposal
     (told,) = fakes.of(NOTIFY)
-    assert (told.title, told.chat.label) == (f"{NAME}: 3 tasks to review", "Plan these tasks")
+    assert (told.title, told.chat.label) == (f"{NAME}: 3 tasks to review", "Plan")
     assert told.chat.message == (  # the person's own words to a chat: keys alone, no title or summary of the agent's
         "Go through these tasks a report filed with me, and plan the ones worth doing: "
         "gh:acme/widget#9, gh:acme/widget#10, gh:acme/widget#11."

@@ -99,7 +99,7 @@
     "Remove error": (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removeError: "studio" }, n),
     "Reconnect a runner": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect() }, n),
     "Reconnect a runner, local factory": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect(true) }, n),
-    "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", only: true })),
+    "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix it", { variant: "destructive", size: "sm", only: true })),
     Loading: () => loading("Loading the runners…"),
     Error: () => errorBox("Could not load the runners: the API did not answer."),
   };

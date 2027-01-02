@@ -4,7 +4,7 @@ import type { ChatSubject } from "@/components/agent-prompt/chat-prompts";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { ActionError } from "@/components/ui/action-error";
 
-// The buttons that ask for a change of `.fact/` (docs/spec/ui-chats.md, AI edit): AI edit itself, Fix with AI, New
+// The buttons that ask for a change of `.fact/` (docs/spec/ui-chats.md, AI edit): AI edit itself, Fix it, New
 // experiment, New scorer. In fact each starts a new chat, its default message sent with the click; with the person's
 // agent the prompt holds the same.
 

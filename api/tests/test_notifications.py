@@ -124,7 +124,7 @@ async def test_severity_defaults_by_notification_type_and_project_comes_from_the
 
 async def test_only_a_workflows_own_notification_carries_an_icon_and_a_chat(client: AsyncClient) -> None:
     run_id = await _run_id(client)
-    chat = {"label": "Plan these tasks", "message": "Go through gh:acme/app#1."}
+    chat = {"label": "Plan", "message": "Go through gh:acme/app#1."}
     said = _body(run_id, "n", notification_type="step_notice", icon="tasks", chat=chat)
 
     created = await client.post("/api/v1/notifications", json=said)
