@@ -122,7 +122,7 @@ The transaction removes its notifications, runs with all their records, what its
 
 Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
 
-A new table keyed to a project or its runs must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
+A new table that holds a project, its runs, its pools' keys or its tasks' keys, with or without a foreign key, must be added to `delete_rows` (`api/src/fact/api/project_delete.py`).
 
 After the response, each at best effort and logged, it deletes the runs' artifacts, the step logs on the API's machine, the Temporal Schedules of its scheduled tasks, and its Temporal namespace. A Schedule that another project's row also asks for is kept; the next sync pass deletes any left without a row.
 
