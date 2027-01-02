@@ -8608,5 +8608,336 @@
     "net": 1471,
     "files_changed": 115,
     "largest_commit": 573
+  },
+  "rework": {
+    "14": {
+      "end": "0807230d777f0687da6182834553f720855b71a7",
+      "added": 1655,
+      "survived": 1073,
+      "moved": 60,
+      "reworked": 522,
+      "modules": {
+        ".": {
+          "added": 352,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 352
+        },
+        "api": {
+          "added": 389,
+          "survived": 352,
+          "moved": 1,
+          "reworked": 36
+        },
+        "cli": {
+          "added": 144,
+          "survived": 88,
+          "moved": 11,
+          "reworked": 45
+        },
+        "core": {
+          "added": 31,
+          "survived": 21,
+          "moved": 10,
+          "reworked": 0
+        },
+        "web": {
+          "added": 451,
+          "survived": 357,
+          "moved": 33,
+          "reworked": 61
+        },
+        "worker": {
+          "added": 288,
+          "survived": 255,
+          "moved": 5,
+          "reworked": 28
+        }
+      },
+      "files": {
+        ".claude/skills/fact-diagnose/diagnose.py": {
+          "added": 80,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 80
+        },
+        "api/src/fact/api/project_home.py": {
+          "added": 4,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 1
+        },
+        "api/src/fact/api/projects.py": {
+          "added": 12,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 8
+        },
+        "api/src/fact/api/routers/project_settings.py": {
+          "added": 12,
+          "survived": 6,
+          "moved": 1,
+          "reworked": 5
+        },
+        "api/src/fact/api/routers/runner_secrets.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/src/fact/api/task_ref.py": {
+          "added": 8,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 4
+        },
+        "api/tests/test_project_onboarding.py": {
+          "added": 13,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 13
+        },
+        "api/tests/test_workflow_files.py": {
+          "added": 89,
+          "survived": 86,
+          "moved": 0,
+          "reworked": 3
+        },
+        "cli/src/fact/cli/runner_home_commands.py": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "cli/src/fact/cli/runner_join.py": {
+          "added": 18,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 2
+        },
+        "cli/src/fact/cli/temporal_admin.py": {
+          "added": 7,
+          "survived": 6,
+          "moved": 0,
+          "reworked": 1
+        },
+        "cli/tests/test_cleanup_temporal.py": {
+          "added": 44,
+          "survived": 10,
+          "moved": 0,
+          "reworked": 34
+        },
+        "cli/tests/test_runner_home.py": {
+          "added": 21,
+          "survived": 18,
+          "moved": 0,
+          "reworked": 3
+        },
+        "cli/tests/test_runner_home_leave.py": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "cli/tests/test_temporal_admin.py": {
+          "added": 25,
+          "survived": 22,
+          "moved": 0,
+          "reworked": 3
+        },
+        "docs/spec/mockups/api-tokens/index.html": {
+          "added": 222,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 222
+        },
+        "scripts/tests/test_fact_diagnose.py": {
+          "added": 50,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 50
+        },
+        "web/src/api/onboarding-queries.ts": {
+          "added": 10,
+          "survived": 8,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/components/onboarding/abandon.tsx": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/projects/first-steps.tsx": {
+          "added": 6,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/repository-setup/setup-checklist.tsx": {
+          "added": 8,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/components/runners/pool-card.tsx": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/runners/runner-waiting.tsx": {
+          "added": 2,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/runners/runners-section.tsx": {
+          "added": 12,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/components/settings/edit-on-github.tsx": {
+          "added": 7,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/src/components/settings/repository-setup.test.tsx": {
+          "added": 21,
+          "survived": 0,
+          "moved": 17,
+          "reworked": 4
+        },
+        "web/src/components/settings/workflows-section.tsx": {
+          "added": 14,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 11
+        },
+        "web/src/components/shell/user-menu.tsx": {
+          "added": 3,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/lib/github.ts": {
+          "added": 7,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/src/lib/icons.ts": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/router.tsx": {
+          "added": 30,
+          "survived": 28,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/routes/admin.test.tsx": {
+          "added": 26,
+          "survived": 23,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/src/routes/admin.tsx": {
+          "added": 18,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/src/routes/onboarding.test.tsx": {
+          "added": 5,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/routes/project.tsx": {
+          "added": 4,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/src/routes/settings.fixtures.ts": {
+          "added": 8,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/src/routes/settings.test.tsx": {
+          "added": 9,
+          "survived": 4,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker/src/fact/worker/capacity.py": {
+          "added": 6,
+          "survived": 5,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/src/fact/worker/process.py": {
+          "added": 6,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 3
+        },
+        "worker/src/fact/worker/refusals.py": {
+          "added": 13,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/src/fact/worker/runner_config.py": {
+          "added": 71,
+          "survived": 64,
+          "moved": 1,
+          "reworked": 6
+        },
+        "worker/src/fact/worker/runner_role.py": {
+          "added": 7,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 5
+        },
+        "worker/tests/test_docker_watch.py": {
+          "added": 1,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 1
+        },
+        "worker/tests/test_refusal_sweep.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/test_refusals.py": {
+          "added": 13,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker/tests/test_runner_home_reread.py": {
+          "added": 117,
+          "survived": 111,
+          "moved": 4,
+          "reworked": 2
+        },
+        "worker/tests/test_runner_hosts_projects.py": {
+          "added": 10,
+          "survived": 8,
+          "moved": 0,
+          "reworked": 2
+        }
+      }
+    }
   }
 }
