@@ -206,7 +206,7 @@ The API says what a viewer may do on a project (`read`, `write` or `admin`). The
 
 Until the API answers, the viewer may only read, so nothing is offered that they may not do.
 
-`read` shows every page but Settings and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read, and the project's problems are neither shown nor asked for. `write` enables the actions, every chat included, and the setup page, and shows the project's problems. `admin` adds Settings, the Danger zone and the actions on a project's problems, except Fix with AI and a red default branch's Plan, which `write` enables.
+`read` shows every page but Settings and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read, and the project's problems are neither shown nor asked for. `write` enables the actions, every chat included, and the setup page, and shows the project's problems. `admin` adds Settings, the Danger zone and the actions on a project's problems, except Fix, which `write` enables.
 
 Signed out, the switcher, the inbox and chats icons, the tabs' counts and Notify this device are gone too.
 

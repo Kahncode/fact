@@ -98,9 +98,9 @@ Opened by its link before anyone started it, or after a discard, the page starts
 
 ## In fact or with your agent
 
-Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, Try on live runs, Drop, updating deprecated uses), an experiment's, a comparison's or a benchmark task's [Chat](experiments.md#a-chat-on-the-results), and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
+Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix, New experiment, Ship, Try on live runs, Drop, updating deprecated uses), an experiment's, a comparison's or a benchmark task's [Chat](experiments.md#a-chat-on-the-results), and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
 
-- **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix with AI".
+- **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix".
 - **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label stays the button's own and only the icon tells the choice, because "New task with your agent" is too long for a button. fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
 - **While fact cannot run the chat**, as when no runner of the project's pool is connected, there is nothing to choose, so the button is one plain button without an arrow, with the clipboard icon. It opens the prompt, in a dialog that says why fact cannot run the chat. The remembered choice does not change, so the split button comes back once fact can run it. Home's New chat, which asks for the project first, says so in the dialog alone.
 
@@ -365,7 +365,7 @@ There is no Continue button. Why: it looked like the next step, when the next st
 **Where it starts.** Settings' header has **AI edit**. Asking for the change in any other chat does the same.
 
 - From the header, its [default message](planning-sessions.md#starting) asks what is out of date, and the agent's reply also asks what the person would like to change.
-- **Fix with AI** on a refusal sends the error, and updating deprecated uses sends their list.
+- **Fix** on a refusal sends the error, and updating deprecated uses sends their list.
 
 **A project may have several at once.** AI edit always starts a new chat, on a branch and with a PR of its own; a draft or one in review is continued from Chats. Two that change the same lines conflict on GitHub, as any two PRs do.
 

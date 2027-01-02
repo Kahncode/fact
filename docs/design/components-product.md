@@ -34,7 +34,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 | Banner | Tone | Action |
 | --- | --- | --- |
-| `ProblemBanner`, for whoever may write the project: its most severe problem, a paused project included; "+2 more" (ghost, small, icon `picker`, "+2" on a phone) at the far right opens the others under it, a line each with its own icon and action, a rule between them | By severity, the most severe one's for the whole banner: error `error`, warning `attention`, info `neutral` | The problem's own (Connect a runner, Open Runners, Resume, Lift for today), for an admin only, and Fix with AI and Plan for whoever may write. On a phone, a second action shows only with the whole line |
+| `ProblemBanner`, for whoever may write the project: its most severe problem, a paused project included; "+2 more" (ghost, small, icon `picker`, "+2" on a phone) at the far right opens the others under it, a line each with its own icon and action, a rule between them | By severity, the most severe one's for the whole banner: error `error`, warning `attention`, info `neutral` | The problem's own (Connect a runner, Open Runners, Resume, Lift for today), for an admin only, and Fix for whoever may write. On a phone, a second action shows only with the whole line |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
@@ -62,8 +62,8 @@ The leading action and Chat stay in view, and the others (Stop, Drop, Open the l
 | An approved PR waiting for a deployment approval | **Approve `<environment>`** (primary, `external`), one per Actions run, or **Review deployments** when the run's jobs are not read; **Open the run** (secondary, `runs`) |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
-| A red default branch | **Plan** (secondary, `ai`) |
-| A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
+| A red default branch | **Fix**, an `AgentSplitButton` (destructive) |
+| A refused project version | **Fix**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
 Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
 

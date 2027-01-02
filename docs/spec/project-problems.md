@@ -20,19 +20,19 @@ All of it is read from state and gone as soon as its cause is. One computation d
 
 | # | Case | Severity | Admin's action | Row on Home |
 | --- | --- | --- | --- | --- |
-| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI**; the line links the file | Yes |
+| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix**; the line links the file | Yes |
 | 2 | **Held by a factory problem** | Error | None: the factory's admins see it on Home | No: the factory's own item is there |
 | 3 | **Repository to confirm** | Error while no version runs, else warning | **Confirm**, for an admin who is `admin` on it on GitHub | Yes |
 | 4 | **No runner connected** to its pool | Error | **Connect a runner**: Settings, scrolled to Runners (`settings#runners`) | Yes |
 | 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** | While an error |
-| 6 | **Runner pool stopped by fact**: its machine is not set up, or a workflow's code raised an error | Error | **Resume**; for a code error, **Fix with AI** before it, and the line links the file | Yes |
-| 7 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** | No |
+| 6 | **Runner pool stopped by fact**: its machine is not set up, or a workflow's code raised an error | Error | **Resume**; for a code error, **Fix** before it, and the line links the file | Yes |
+| 7 | **Deprecated uses in `.fact/`** | Warning | **Fix** | No |
 | 8 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** | No |
 | 9 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** | No |
 | 10 | **Project paused** | Info | **Resume** | No |
 | 11 | **Runner pool paused by a person** | Info | **Resume** | No |
 | 12 | **A pool's machines sign in differently**: one lacks a harness another has | Warning | **Open Runners** | Yes |
-| 13 | **Default branch red** | Warning | **Plan**, for whoever may write; the line links the commit and its failed checks | Yes |
+| 13 | **Default branch red** | Warning | **Fix**, for whoever may write; the line links the commit and its failed checks | Yes |
 
 What each case covers:
 
@@ -83,7 +83,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 
 fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each of the foreman's passes also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
-**Plan**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting).
+**Fix**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting). The chat finds the cause and plans the fix as a task, since a chat never changes the code itself.
 
 ## Workflow code errors
 
@@ -92,7 +92,7 @@ The check imports a project's workflows without running them, so a call that no 
 An error a workflow's code raises is a configuration error of the project, handled as a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool) is: it pauses the run's pool with no end, only a person resumes it, the run does not count toward the task's failure cap, the task is not held, and the project has one problem (case 6).
 
 - One difference: the run ends instead of waiting. A run never moves to another version, so it would raise the same error again. A new run takes the task once the pool is resumed.
-- The problem names the file, the line and the message. **Fix with AI** opens AI edit with them; a chat is not held by a pause.
+- The problem names the file, the line and the message. **Fix** opens AI edit with them; a chat is not held by a pause.
 - Wherever the code is from, the project's `.fact/`, a base or `stock`, it is the project's error. Why: fact's maintainer may not be there, and the project's people can act: replace the file in their `.fact/`, or upgrade fact. An error in a file of fact's own also goes to fact's [error reports](telemetry.md).
 - Temporal's own errors, nondeterminism among them, keep their handling.
 
@@ -126,8 +126,8 @@ A range refusal says what to change: "`<project>` declares fact `~0.2`; this fac
 The banner's line says that the newest `.fact/` is refused, the file and line, and the error. It goes once a newer version of the project becomes current, so merging a fix resolves it; a newer refusal replaces it.
 
 - The file and line are a link: to the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
-- **Fix with AI** opens [AI edit](ui-chats.md) with its first message [sent with the click](planning-sessions.md#starting): the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
-- Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, the button gives that prompt, with no choice to make.
+- **Fix** opens [AI edit](ui-chats.md) with its first message [sent with the click](planning-sessions.md#starting): the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
+- Fix runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, the button gives that prompt, with no choice to make.
 
 Fixed means that `fact-check` passes, the sandbox builds, and the range includes the factory's version with the workflows passing the check at it.
 

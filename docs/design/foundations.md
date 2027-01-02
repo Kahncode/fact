@@ -156,7 +156,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned, or an experiment removed, in a chat on results. |
-| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Drop on an experiment, a comparison report's next steps, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
+| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix, AI edit, Analyze, Ship and Drop on an experiment, a comparison report's next steps, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `attach` | Paperclip | Attaches files to a chat's message: an icon button named "Attach files", in every composer. |
