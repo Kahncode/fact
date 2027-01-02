@@ -1,8 +1,9 @@
 # The web app
 
 How `web/` is built and behaves on every page: stack, routes, the API client, the shell, the command box, shortcuts,
-live updates, sign-in and access, theme, telemetry and tests. What each page shows is in [web pages](web-pages.md), the
-design system in [design](../design/README.md), and the rules a change follows in `web/README.md`.
+live updates, sign-in and access, theme, telemetry and tests. What each page shows is in [web pages](web-pages.md) and
+[the web app's chats](web-chats.md), the design system in [design](../design/README.md), and the rules a change follows
+in `web/README.md`.
 
 ## Frontend tech
 

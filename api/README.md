@@ -174,9 +174,11 @@ A change after which the API refuses an older generation's worker adds 1 to `API
   holds](../docs/as-built/task-holds.md) and [run start](../docs/as-built/run-start.md).
 - [Task mirror](../docs/as-built/task-mirror.md), [internal tasks](../docs/as-built/internal-tasks.md) and
   [GitHub](../docs/as-built/github.md), webhooks included.
-- [Gates and notifications](../docs/as-built/gates-and-notifications.md) and [interactive
-  sessions](../docs/as-built/interactive-sessions.md).
+- [Gates and notifications](../docs/as-built/gates-and-notifications.md), [interactive
+  sessions](../docs/as-built/interactive-sessions.md), [prepared sessions](../docs/as-built/prepared-sessions.md) and
+  [the list of chats](../docs/as-built/chat-list.md).
 - [Artifacts and streams](../docs/as-built/artifacts-and-streams.md), [secrets](../docs/as-built/secrets.md) and
   [observability](../docs/as-built/observability.md).
-- [Insights](../docs/as-built/insights.md), [experiments and benchmarks](../docs/as-built/experiments-and-benchmarks.md)
-  and [database](../docs/as-built/database.md).
+- [Insights](../docs/as-built/insights.md), [experiments and
+  benchmarks](../docs/as-built/experiments-and-benchmarks.md), [benchmarks](../docs/as-built/benchmarks.md) and
+  [database](../docs/as-built/database.md).

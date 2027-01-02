@@ -387,6 +387,10 @@ problem, and 2 when it cannot list the files (git fails, or `--changed-since` na
 runs it in its CI with `.github/actions/markdown`; fact runs it on no project. Its options and how a project adopts it
 are in the docs for agents (`scripts/agent_docs_sources/check.md`).
 
+fact's own repository runs it through `scripts/markdown_lengths.py`, which leaves out the generated docs for agents.
+CI's `markdown` job checks only the files a pull request changes, and never runs on `main`: a page a planning push left
+over a limit must neither fail every later pull request nor hold a deploy.
+
 `--fix` (`fact.sdk.markdown_fix`) breaks only lines of paragraphs, a list item's and a quote's text included. It keeps
 a break only when the top-level block around the line renders the same with it as without. Why the block and not the
 file: it holds all a break can change, so a long file stays quick.

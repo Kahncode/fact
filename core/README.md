@@ -174,5 +174,5 @@ scripts/agent_docs.py` writes them all, and its `--check` fails in CI while one 
 | Activity contract, step protocol | [workflows](../docs/as-built/workflows.md) |
 | Harness protocol, live sessions | [harnesses](../docs/as-built/harnesses.md) |
 | Gates, status and steering | [gates and notifications](../docs/as-built/gates-and-notifications.md) |
-| Experiments, scorers, benchmarks | [experiments and benchmarks](../docs/as-built/experiments-and-benchmarks.md) |
+| Experiments, scorers, benchmarks | [experiments and benchmarks](../docs/as-built/experiments-and-benchmarks.md), [benchmarks](../docs/as-built/benchmarks.md) |
 | HTTP retry, process liveness, package boundaries | [as-built overview](../docs/as-built/README.md) |

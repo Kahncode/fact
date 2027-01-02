@@ -3,7 +3,8 @@
 fact's UI: a React single-page app in strict TypeScript, built with Vite and pnpm. This page says how to work on it and
 the rules a change follows.
 
-- How it works: [web app](../docs/as-built/web-app.md) and [web pages](../docs/as-built/web-pages.md).
+- How it works: [web app](../docs/as-built/web-app.md), [web pages](../docs/as-built/web-pages.md) and [the web app's
+  chats](../docs/as-built/web-chats.md).
 - What it should be: [ui](../docs/spec/ui.md) and the pages beside it.
 - How a screen is built: [the design system](../docs/design/README.md), read before designing or changing any UI.
   `web/design/index.html` shows it rendered, and [the master mockup](../docs/design/mockups.md)

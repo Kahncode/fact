@@ -183,6 +183,7 @@ in the repository drifts from the plugin's.
 | Site | Astro (static), Tailwind CSS, pnpm | |
 | Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
 | Types | ty, on each package's `src/` (`[tool.ty]`) | Fast enough to run on the whole code at every check (about a third of pyright's time), and from the makers of uv and ruff. [Type checking](#type-checking) |
+| Markdown sizes | `fact.sdk.markdown_check`, through `scripts/markdown_lengths.py` | Checked by pre-commit and CI on the files a change touches |
 | Package boundaries, no import loops | import-linter | Checked by pre-commit and CI |
 | Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
 
