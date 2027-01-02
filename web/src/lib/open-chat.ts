@@ -47,6 +47,8 @@ export interface ChatHolds {
   /** The files its work branch changes: the spec's and backlog's, and those of `.fact/`, which open as a PR. */
   spec: FileChange[];
   fact: FileChange[];
+  /** Its work branch changes a file, also one only an earlier run of a resumed draft recorded (`changed_file`). */
+  changed: boolean;
   /** It proposes an answer (to a gate, a held task) or an ending of a chat on results. */
   answer: boolean;
   /** The agent asked something nobody answered yet. */
@@ -89,8 +91,8 @@ export function answersAlone(chat: Omit<ChatHolds, "answer" | "asks">): boolean 
 
 /** Whether it holds nothing to write or send, so that End chat may end it (`fact.api.chat_ends`). */
 export function holdsNothing(chat: ChatHolds): boolean {
-  const { proposal, answer } = chat;
-  return answersAlone(chat) && !answer && !proposal?.fact_pr && !proposal?.ending;
+  const { proposal, answer, changed } = chat;
+  return answersAlone(chat) && !changed && !answer && !proposal?.fact_pr && !proposal?.ending;
 }
 
 export type PanelTab = "spec" | "tasks" | "fact";

@@ -28,6 +28,7 @@ from planning_env import (
 )
 from results_chat_env import add_comparison, say
 from run_start_env import finish
+from sqlalchemy import func, select
 from task_repo import PROJECT
 
 CHATS = f"/api/v1/projects/{PROJECT}/chats"
@@ -94,8 +95,11 @@ async def _stopped(client: AsyncClient, run_id: str) -> None:
 async def _checkpoint(app: FastAPI, run_id: str, *changes: dict[str, str]) -> None:
     async with app.state.sessions() as session, session.begin():
         outputs = {"pushed": {}, "changes": list(changes)}
-        step = Step(run_id=run_id, stage_id="checkpoint", executor="shell", status="finished", outcome="passed")
-        step.outputs = outputs
+        before = select(func.count()).where(Step.run_id == run_id, Step.stage_id == "checkpoint")
+        attempt = (await session.scalar(before)) + 1
+        step = Step(run_id=run_id, stage_id="checkpoint", attempt=attempt, executor="shell", outputs=outputs)
+        # the later the checkpoint the lower its id: a step's id is random and orders nothing
+        step.id, step.status, step.outcome = f"{99 - attempt}-{run_id[:20]}", "finished", "passed"
         session.add(step)
 
 
@@ -201,13 +205,22 @@ async def test_end_chat_is_refused_while_the_work_branch_changes_a_file(
     resumed = (await plan(client, chat["key"], "Why?")).json()  # its turns change nothing: no checkpoint of its own
     _live(temporal, resumed)
     fake_github(monkeypatch)
+    run_id = resumed["run"]["run_id"]
 
-    refused = await _end(client, chat["key"])
-    await _checkpoint(app, resumed["run"]["run_id"])  # the change undone
+    async def refused() -> None:
+        answer = await _end(client, chat["key"])
+        assert answer.status_code == HTTPStatus.CONFLICT
+        assert path in answer.json()["detail"]
+        assert (await client.get(f"/api/v1/runs/{run_id}")).json()["changed_file"] == path  # the page hides it
+
+    await refused()
+    await _checkpoint(app, run_id)  # the change undone
+    await _checkpoint(app, run_id, CHANGE | {"path": path})  # and made again
+    await refused()
+    await _checkpoint(app, run_id)
+    assert (await client.get(f"/api/v1/runs/{run_id}")).json()["changed_file"] is None
     ended = await _end(client, chat["key"])
 
-    assert refused.status_code == HTTPStatus.CONFLICT
-    assert path in refused.json()["detail"]
     assert ended.status_code == HTTPStatus.OK, ended.text
 
 

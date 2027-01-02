@@ -10558,6 +10558,17 @@
             "title": "Can Benchmark",
             "type": "boolean"
           },
+          "changed_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed File"
+          },
           "complexity": {
             "anyOf": [
               {

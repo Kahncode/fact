@@ -84,6 +84,11 @@ test.each<[string, Schemas["SessionStatus"], Schemas["RunDetail"]]>([
   ["holds an answer", { ...ANSWERED, output: { ...OFFER, answer: { action: "done" } } }, GOING],
   ["holds a PR", { ...ANSWERED, output: { ...OFFER, fact_pr: { title: "a", body: "" } } }, GOING],
   ["holds a changed file", { ...ANSWERED, output: OFFER }, RUN],
+  [
+    "holds a file changed before it was resumed",
+    { ...ANSWERED, output: OFFER },
+    { ...GOING, changed_file: "spec/app.md" },
+  ],
 ])("there is no End chat while the chat %s", async (_, live, run) => {
   serve(live, run);
   open();

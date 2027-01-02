@@ -8223,6 +8223,8 @@ export interface components {
              * @default false
              */
             can_benchmark: boolean;
+            /** Changed File */
+            changed_file?: string | null;
             /** Complexity */
             complexity: string | null;
             /** Config Version */

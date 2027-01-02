@@ -4,7 +4,8 @@ What keeps a chat from ending with End chat (`docs/spec/planning-sessions.md`, E
 End chat writes nothing and deletes the work branch, so it is refused (409) while the agent works, its last turn is being
 saved or an action runs, and while the chat holds something to write or send (`refuse_end`): a part of its proposal
 (`HELD`), or a file its work branch changes. Those files are the ones its checkpoint steps recorded (`outputs.changes`,
-`fact.worker.plan_changes`), the source of the page's Spec tab.
+`fact.worker.plan_changes`), the source of the page's Spec tab. The page hides End chat on the same answer, which a
+chat's run gives (`RunDetail.changed_file`).
 """
 
 from typing import Any
@@ -43,7 +44,7 @@ async def refuse_end(session: AsyncSession, run: Run, live: SessionStatus | None
     output = live.output if live is not None else None
     proposal = (await _stored_proposal(session, run) if output is None else output) or {}
     held = next((what for key, what in HELD.items() if proposal.get(key)), None)
-    if held is None and (path := await _changed_file(session, run)) is not None:
+    if held is None and (path := await changed_file(session, run)) is not None:
         held = f"a change of {path}"
     if held is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The chat holds {held}: finish with it, or discard the chat")
@@ -54,7 +55,7 @@ async def _stored_proposal(session: AsyncSession, run: Run) -> dict[str, Any] | 
     return await session.scalar(query)
 
 
-async def _changed_file(session: AsyncSession, run: Run) -> str | None:
+async def changed_file(session: AsyncSession, run: Run) -> str | None:
     """
     Return a file the chat's work branch changes, by its latest checkpoint that read them; None when it changes none.
 
@@ -80,7 +81,7 @@ async def _changed_file(session: AsyncSession, run: Run) -> str | None:
         .where(or_(before.is_(None), chat.created_at > before))
         # one that failed may have read no file; one that passed read them all
         .where(Step.stage_id == CHECKPOINT_STAGE, or_(Step.outcome == StepOutcome.PASSED, path.is_not(None)))
-        .order_by(chat.created_at.desc(), Step.id.desc())
+        .order_by(chat.created_at.desc(), Step.attempt.desc())
         .limit(1)
     )
     return await session.scalar(query)
