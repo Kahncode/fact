@@ -217,6 +217,8 @@ $shared_human_task_body
 
 $shared_docs
 
+$shared_markdown
+
 ## Your reply, in your answer, each turn
 
 Your **reply** is the `reply` field of your structured answer, whole, in markdown: the person reads it as you write it, and it is all they read of the turn. Say there what you found, did and propose, and what your questions rest on, without repeating them. Keep it readable in a chat: the decisions you wrote into the spec and what you changed in `.fact/` this turn, with the files; the proposal's shape when it changed. Write nothing the person must read outside it: text you write between tool calls, or before your answer, may never reach them. Keep any notes while you work short.
