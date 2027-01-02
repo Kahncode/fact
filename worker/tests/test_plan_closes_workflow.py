@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from apply_proposal_env import FakeWriter, _registry
 from fact.core.activity_contract import RECORD_STEP_OUTCOME
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
@@ -18,7 +19,6 @@ from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import issue_run_input, run_input
 from temporal_env import terminate_if_running, time_skipping_env
-from test_apply_proposal import FakeWriter, _registry
 
 SUBJECT, STARTED = "gh:acme/widget#5", "gh:acme/widget#6"
 LATER = datetime(2100, 1, 1, tzinfo=UTC)  # long after the commit began writing
