@@ -133,7 +133,7 @@ export function DeleteRow({
           <span className="text-sm text-muted-foreground">
             {busy
               ? "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project."
-              : "Deletes its runs, tasks, costs and notifications from fact; GitHub keeps everything."}
+              : "Deletes the runs, tasks, costs and notifications from fact; GitHub keeps everything."}
           </span>
         </div>
         {busy && !project.paused ? (

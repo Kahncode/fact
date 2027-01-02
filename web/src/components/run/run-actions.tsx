@@ -24,9 +24,9 @@ type Run = Schemas["RunDetail"];
 // each is shown queued until a step takes it (`lib/steering.ts`), then in that step's Instructions tab.
 
 const STOPPING =
-  "Stopping: the run ends stopped once its worker has written the handoff note and removed its workspace.";
+  "Stopping: the run ends stopped once its worker has written the handoff note and removed the workspace.";
 const TERMINATED =
-  "Stopped at once. Its workspace is kept on disk; remove it with `uv run fact cleanup` when done.";
+  "Stopped at once. The workspace is kept on disk; remove it with `uv run fact cleanup` when done.";
 
 /** A text the action needs, its error, and its submit and cancel buttons. */
 export function ActionForm({
@@ -128,7 +128,7 @@ export function StopForm({ runId, onDone }: { runId: string; onDone: (notice?: s
     <ActionForm
       name="Stop run"
       label="Reason"
-      help="The next run reads it in its handoff note."
+      help="The next run reads it in the handoff note."
       max={LIMITS.StopIn.reason}
       noText={force}
       submitLabel="Stop run"

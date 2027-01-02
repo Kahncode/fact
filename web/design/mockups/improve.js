@@ -58,7 +58,7 @@ const IMPROVE = (() => {
   function taskPicker({ label, text, help, open }) {
     const found = [["#214", "Retry flaky checks once", "queued", "Closed"], ["#210", "Tidy the header", "queued", "Closed"], ["#219", "Say why a run waits", "queued", "Closed"]];
     const rows = found.map((t, i) => ({ row: ["", `<span class="row" style="gap:8px;flex-wrap:nowrap;width:100%">${mono(t[0])}<span style="flex:1;min-width:0">${t[1]}</span><span class="cap row" style="gap:6px;flex-wrap:nowrap">${dot(t[2])}${t[3]}</span></span>`], active: i === 0 }));
-    return `<div class="stack" style="gap:4px">${field("A number, or words of its title", { label, value: text, mono: true, ...(open ? {} : { help }) })}${open ? `<div aria-label="Tasks">${menu(rows, "100%")}</div>` : ""}</div>`;
+    return `<div class="stack" style="gap:4px">${field("A number, or words of the title", { label, value: text, mono: true, ...(open ? {} : { help }) })}${open ? `<div aria-label="Tasks">${menu(rows, "100%")}</div>` : ""}</div>`;
   }
   return { viewer, act, chatAct, why, desktop, phone, head, dots, plain, taskPicker };
 })();
@@ -123,7 +123,7 @@ const IMPROVE = (() => {
         ? I.taskPicker({ ...copied, text: "21", open: true })
         : I.taskPicker({ ...copied, text: refused ? "gh:acme/atlas#999" : "gh:acme/atlas#214", ...(refused ? {} : { help: "Retry flaky checks once" }) });
     const fields = write
-      ? `${field("", { label: "Title", value: "Add a health check endpoint" })}<div class="stack" style="gap:4px"><label class="fx-label">Body</label>${textarea("", { rows: 4, value: "GET /health answers 200 with the version once the database answers." })}</div>${field("", { label: "Base commit of acme/atlas", value: "85c997c2a41e0d6b9f3c8e71d2a5b40f6e9c1a37", mono: true, help: "The full SHA its runs start at." })}`
+      ? `${field("", { label: "Title", value: "Add a health check endpoint" })}<div class="stack" style="gap:4px"><label class="fx-label">Body</label>${textarea("", { rows: 4, value: "GET /health answers 200 with the version once the database answers." })}</div>${field("", { label: "Base commit of acme/atlas", value: "85c997c2a41e0d6b9f3c8e71d2a5b40f6e9c1a37", mono: true, help: "The full SHA the runs start at." })}`
       : copy;
     const error = refused ? actionError("Could not add the task: no task gh:acme/atlas#999 in atlas.") : "";
     const ready = state !== "Add task: finding a task";

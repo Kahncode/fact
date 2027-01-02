@@ -35,7 +35,7 @@ function Row({
           onClick={() => {
             setOpen(!open);
           }}
-          title={`${file.path}: ${open ? "hide" : "show"} its diff`}
+          title={`${file.path}: ${open ? "hide" : "show"} the diff`}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none max-lg:min-h-11 max-lg:flex-wrap max-lg:gap-y-0.5"
         >
           <span className="min-w-0 flex-1 truncate font-mono text-xs max-lg:basis-full max-lg:wrap-anywhere max-lg:whitespace-normal">

@@ -40,7 +40,7 @@ export function WhyOff({ why, children }: { why: string | undefined; children: R
 
 /** What Discard deletes and what stays, the same wherever it is offered. */
 const DISCARD_DELETES =
-  "The session's work branch and its proposal are deleted, and its run ends if it is open. This cannot be undone.";
+  "The session's work branch and proposal are deleted, and the run ends if it is open. This cannot be undone.";
 const DISCARD_STAYS = "The conversation and the runs stay, as history.";
 
 /** The request that discards a chat's draft, whichever chat it is; `onDone` once it is discarded. */

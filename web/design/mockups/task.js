@@ -98,7 +98,7 @@
       key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, second: CHAT, sheet: [...CHAT_ROWS],
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
       figures: ["1h 44m", "$4.34"], runs: [["passed", "Succeeded", "explore", "22 days ago", "41m", "$2.10", ""], ["passed", "Succeeded", "explore", "2 months ago", "1h 3m", "$2.24", ""]],
-      place: "Waiting for its next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
+      place: "Waiting for the next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
     },
     done: {
       key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "gh:acme/atlas#214 is closed: reopen it to run it again", more: [BENCH], sheet: [["benchmark", "Add to benchmarks"]],

@@ -79,7 +79,7 @@ export function PlanHeader({
   const cost = run && `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}`;
   const paused = state === "paused" ? run?.paused : undefined;
   useChatHead({ title, said, state, paused, ended: settled !== undefined, cost });
-  const itsRun = run && (
+  const runLink = run && (
     <>
       {" · "}
       <Link
@@ -87,7 +87,7 @@ export function PlanHeader({
         params={{ project, runId: run.id }}
         className="text-sage-ink hover:underline"
       >
-        its run
+        Run
       </Link>
     </>
   );
@@ -96,7 +96,7 @@ export function PlanHeader({
       <nav aria-label="Breadcrumb" className="text-xs wrap-anywhere text-muted-foreground">
         {crumbs}
         {turns && <span className="font-mono tabular-nums"> · {turns}</span>}
-        {itsRun}
+        {runLink}
       </nav>
     );
   return (
@@ -115,7 +115,7 @@ export function PlanHeader({
           <span className="font-mono tabular-nums">
             {[turns, cost].filter(Boolean).join(" · ")}
           </span>
-          {itsRun}
+          {runLink}
         </p>
       </div>
       <span role="status">

@@ -147,10 +147,10 @@ function Tabs({ project, task }: { project: string; task: Task }) {
         className="flex min-w-0 flex-col gap-6"
       >
         {tab === "task" && <BenchmarkText project={project} task={task} />}
-        {tab !== "task" && read.isPending && <Loading label="Loading its runs…" />}
+        {tab !== "task" && read.isPending && <Loading label="Loading the runs…" />}
         {tab !== "task" && read.isError && (
           <ErrorState
-            message="Could not load its runs"
+            message="Could not load the runs"
             error={read.error}
             onRetry={() => void read.refetch()}
           />

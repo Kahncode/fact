@@ -156,7 +156,7 @@ export function TaskDetail({
               {!placeholder && <HeadingCount value={task.runs.length} />}
             </Heading>
             {placeholder ? (
-              <Loading label="Loading its runs…" />
+              <Loading label="Loading the runs…" />
             ) : (
               <TaskRuns project={project} runs={task.runs} now={now} />
             )}

@@ -80,7 +80,7 @@ function SubjectLine({
     replaced: (
       <>
         The commit closes {task} as not planned, with a comment linking the tasks created, stops a
-        run waiting at a gate and closes its open PRs. Its branch stays.
+        run waiting at a gate and closes its open PRs. The branch stays.
       </>
     ),
   }[proposal.subject ?? "updated"];

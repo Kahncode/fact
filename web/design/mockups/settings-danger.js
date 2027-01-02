@@ -17,13 +17,13 @@
       err("pause", "Could not pause or resume the project: the API did not answer."),
     );
     const visibility = o.isPublic
-      ? P.dangerRow("This project is public", "Anyone, signed in or not, reads its runs, logs, transcripts and tasks. Making it private stops that from now on.", btn("Make private", { icon: "makePrivate", pending: o.pending === "private" }), n, err("private", "Could not make the project private: the API did not answer."))
-      : P.dangerRow("Make this project public", "Anyone, signed in or not, could read its runs, logs, transcripts and tasks. Every repository must be public on GitHub.", btn("Make public", { icon: "makePublic" }), n);
+      ? P.dangerRow("This project is public", "Anyone, signed in or not, reads the runs, logs, transcripts and tasks. Making it private stops that from now on.", btn("Make private", { icon: "makePrivate", pending: o.pending === "private" }), n, err("private", "Could not make the project private: the API did not answer."))
+      : P.dangerRow("Make this project public", "Anyone, signed in or not, could read the runs, logs, transcripts and tasks. Every repository must be public on GitHub.", btn("Make public", { icon: "makePublic" }), n);
     const deleteButton =
       o.busy && !o.paused
         ? btn("Pause project", { icon: "held", pending: o.pending === "delete-pause" })
         : btn("Delete project", { icon: "delete", disabled: o.busy });
-    const remove = P.dangerRow("Delete this project", o.busy ? BUSY : "Deletes its runs, tasks, costs and notifications from fact; GitHub keeps everything.", deleteButton, n);
+    const remove = P.dangerRow("Delete this project", o.busy ? BUSY : "Deletes the runs, tasks, costs and notifications from fact; GitHub keeps everything.", deleteButton, n);
     return P.danger(pause + visibility + remove);
   }
   P.dangerZone = dangerZone;

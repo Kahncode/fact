@@ -83,7 +83,7 @@
   /** The session's header: where it is, the title, its turns, cost and run, its state. */
   function header({ crumbs, title, facts, state, home }) {
     const where = `${home ? `${tag(home, true)} ` : ""}${crumbs}`;
-    const line = facts ? `<p class="facts" aria-label="Session"><span class="m">${facts}</span> · <a href="#"${go("run")}>its run</a></p>` : `<p class="facts" aria-label="Session"></p>`;
+    const line = facts ? `<p class="facts" aria-label="Session"><span class="m">${facts}</span> · <a href="#"${go("run")}>Run</a></p>` : `<p class="facts" aria-label="Session"></p>`;
     return `<header class="fx-shead"><div class="t"><nav class="fx-crumbs" aria-label="Breadcrumb">${where}</nav><h1>${title}</h1>${line}</div><span role="status">${chip(state[0], state[1], { sm: false }).replace(`fx-dot ${state[0]}`, `fx-dot ${state[0]}${state[2] ? " pulse" : ""}`)}</span></header>`;
   }
   const taskCrumbs = (key) => `<a href="#"${go("tasks")}>Tasks</a> / ${key ? `<a href="#"${go("task")} style="font-family:var(--font-mono)">${key}</a>` : "<span>New task</span>"}`;

@@ -120,8 +120,8 @@ export function VisibilityRow({ project }: { project: Schemas["ProjectOut"] }) {
           </span>
           <span className="text-sm text-muted-foreground">
             {isPublic
-              ? "Anyone, signed in or not, reads its runs, logs, transcripts and tasks. Making it private stops that from now on."
-              : "Anyone, signed in or not, could read its runs, logs, transcripts and tasks. Every repository must be public on GitHub."}
+              ? "Anyone, signed in or not, reads the runs, logs, transcripts and tasks. Making it private stops that from now on."
+              : "Anyone, signed in or not, could read the runs, logs, transcripts and tasks. Every repository must be public on GitHub."}
           </span>
         </div>
         {isPublic ? (

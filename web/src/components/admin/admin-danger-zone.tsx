@@ -92,7 +92,7 @@ function StopAllForm({ onDone }: { onDone: (notice?: string) => void }) {
     <ActionForm
       name="Stop all open runs"
       label="Reason"
-      help="Each run's next run reads it in its handoff note."
+      help="Each run's next run reads it in the handoff note."
       max={MAX}
       submitLabel="Stop all open runs"
       submitIcon="stop"

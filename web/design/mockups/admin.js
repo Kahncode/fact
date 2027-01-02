@@ -22,7 +22,7 @@
     `<form class="fx-actform" aria-label="${submit}"><label class="fx-label">${label}</label>${textarea("", { rows: 3, value })}<div class="fx-limit-row"><span class="fx-help">${helpText}</span><span class="fx-help">${value.length} / 2000</span></div><div class="row">${btn(submit, { size: "sm", variant: destructive ? "destructive" : "default", icon: name, disabled: !value })}${btn("Cancel", { size: "sm" })}</div></form>`;
   const HALT_FORM = reasonForm({ label: "Why halt it", helpText: "No run starts and no slot is granted until it is released. Runs already going carry on.", submit: "Halt", name: "held", value: "A bad release: every run fails at its checks." });
   const RELEASE_FORM = reasonForm({ label: "Why release it", helpText: "Every pool fills again at once.", submit: "Release", name: "start", destructive: false, value: "" });
-  const STOP_FORM = reasonForm({ label: "Reason", helpText: "Each run's next run reads it in its handoff note.", submit: "Stop all open runs", name: "stop", value: "An incident: runners lose their workspace." });
+  const STOP_FORM = reasonForm({ label: "Reason", helpText: "Each run's next run reads it in the handoff note.", submit: "Stop all open runs", name: "stop", value: "An incident: runners lose their workspace." });
   const STOPPED = note("success", "done", "Asked 4 runs to stop: each ends stopped once its handoff note is written.");
   const dangerButton = (label, name) => `<button class="fx-btn secondary">${icon(name)}${label}</button>`;
   const drow = (title, text, action, under = "") => `<div class="fx-danger-group" role="group"><div class="fx-danger-row"><div><b>${title}</b><span>${text}</span></div>${action}</div>${under}</div>`;

@@ -41,7 +41,7 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
                     Runs
                   </Heading>
                   {placeholder ? (
-                    <Loading label="Loading its runs…" />
+                    <Loading label="Loading the runs…" />
                   ) : (
                     <TaskRuns project={project} runs={detail.runs} now={now} />
                   )}

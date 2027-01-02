@@ -67,7 +67,7 @@ export function waitReason(run: Run, live: Live | undefined): string | null {
   const deployments = awaitedDeployments(run);
   if (deployments.length > 0) return deploymentText(deployments);
   const latest = run.steps.findLast((step) => step.status !== "finished");
-  if (latest?.stage_id === "wait_for_review") return "Waiting for a review of its PRs";
+  if (latest?.stage_id === "wait_for_review") return "Waiting for a review of the PRs";
   if (latest?.executor === "gate") return "Waiting for you at a gate";
   return "Waiting";
 }

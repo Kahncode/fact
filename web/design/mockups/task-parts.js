@@ -71,7 +71,7 @@ const TASK_PAGE_PARTS = (() => {
   const runCells = (r) => [`<span class="fx-tstate" style="display:inline-flex;align-items:center;gap:6px">${dot(r[0])}${r[1]}</span>`, r[2], `<span style="white-space:nowrap">${r[3]}</span>`, r[4], r[5], r[6] || ""];
   function runsSection(t, narrow) {
     const head = `<h4 class="fx-grouph">${icon("runs")}Runs${t.placeholder ? "" : ` <b>${t.runs.length}</b>`}</h4>`;
-    if (t.placeholder) return `<section class="fx-tgroup">${head}${loading("Loading its runs…")}</section>`;
+    if (t.placeholder) return `<section class="fx-tgroup">${head}${loading("Loading the runs…")}</section>`;
     if (!t.runs.length) return `<section class="fx-tgroup">${head}<p class="cap" style="font-size:14px">fact has not run this task yet.</p></section>`;
     const html = narrow
       ? list(t.runs.map((r) => ({ title: `${r[1]}, ${r[3]}`, facts: [dot(r[0]), r[2], r[4], r[5], ...(r[6] ? [r[6]] : [])], end: "", to: ["run"] })))
