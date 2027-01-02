@@ -5044,6 +5044,11 @@
             "title": "Name",
             "type": "string"
           },
+          "own_account": {
+            "default": false,
+            "title": "Own Account",
+            "type": "boolean"
+          },
           "secrets": {
             "default": [],
             "items": {
@@ -5063,6 +5068,103 @@
           "label"
         ],
         "title": "HarnessOption",
+        "type": "object"
+      },
+      "HarnessPause": {
+        "description": "A harness's stored pause in one pool, as `GET /api/v1/pools` and the scheduler preview show it.",
+        "properties": {
+          "harness": {
+            "title": "Harness",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "paused_until": {
+            "format": "date-time",
+            "title": "Paused Until",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool",
+          "harness",
+          "label",
+          "paused_until",
+          "reason",
+          "set_by",
+          "set_at",
+          "since"
+        ],
+        "title": "HarnessPause",
+        "type": "object"
+      },
+      "HarnessPauseIn": {
+        "properties": {
+          "label": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "reason",
+          "label"
+        ],
+        "title": "HarnessPauseIn",
+        "type": "object"
+      },
+      "HarnessPauseSet": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "pause": {
+            "$ref": "#/components/schemas/HarnessPause"
+          }
+        },
+        "required": [
+          "pause",
+          "changed"
+        ],
+        "title": "HarnessPauseSet",
         "type": "object"
       },
       "Headline": {
@@ -7827,6 +7929,13 @@
             ],
             "title": "Granted At"
           },
+          "harness_pauses": {
+            "items": {
+              "$ref": "#/components/schemas/HarnessPause"
+            },
+            "title": "Harness Pauses",
+            "type": "array"
+          },
           "hold": {
             "default": "",
             "title": "Hold",
@@ -8280,6 +8389,7 @@
           "pool_misconfigured",
           "deprecated_config",
           "pool_reserve",
+          "usage_wait",
           "budget_reached",
           "project_paused",
           "pool_paused",
@@ -11225,6 +11335,20 @@
           "cause": {
             "$ref": "#/components/schemas/PauseCause"
           },
+          "harnesses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harnesses"
+          },
           "machine_id": {
             "anyOf": [
               {
@@ -12195,6 +12319,13 @@
               "$ref": "#/components/schemas/RunnerOut"
             },
             "title": "Connections",
+            "type": "array"
+          },
+          "harness_pauses": {
+            "items": {
+              "$ref": "#/components/schemas/HarnessPause"
+            },
+            "title": "Harness Pauses",
             "type": "array"
           },
           "hold": {
@@ -13908,6 +14039,22 @@
           "ask": {
             "title": "Ask",
             "type": "boolean"
+          },
+          "harnesses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HarnessOption"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harnesses"
           },
           "past_cap": {
             "default": false,
@@ -19502,6 +19649,125 @@
           }
         },
         "summary": "List Project Pools"
+      }
+    },
+    "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause": {
+      "delete": {
+        "description": "Resume the pool's harness, then fill its project's free slots.",
+        "operationId": "resume_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "harness",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "title": "Harness",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Pool Harness"
+      },
+      "put": {
+        "description": "Pause a harness of the runner's pool until `until`, only ever later.",
+        "operationId": "pause_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "harness",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "title": "Harness",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessPauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessPauseSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Pool Harness"
       }
     },
     "/api/v1/pools/{project}/{pool}/pause": {
@@ -27542,7 +27808,7 @@
     },
     "/api/v1/runs/{run_id}/pool-hold": {
       "get": {
-        "description": "Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.",
+        "description": "Say what holds the run before its next step that needs the runner: what pauses its pool; none when it may go on.\n\n`harnesses`: as JSON, those the step's session can use (`HarnessOption`), as a slot request names them.",
         "operationId": "read_pool_hold_api_v1_runs__run_id__pool_hold_get",
         "parameters": [
           {
@@ -27552,6 +27818,22 @@
             "schema": {
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "harnesses",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Harnesses"
             }
           }
         ],

@@ -19,13 +19,16 @@ from dataclasses import dataclass, replace
 
 from fact.api.comparison_runs import CountedRun, Scope, counted_runs, open_scopes, unreached
 from fact.api.forced_starts import declares
+from fact.api.mirror.store import find_many
 from fact.api.pool_loads import pool_loads
+from fact.api.version_needs import task_needs
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkTask, Forced
 from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
 from fact.core.db import changed_rows
 from fact.core.enums import OPEN_RUN_STATUSES, RunTrigger
 from fact.core.experiments import DEFAULT_VARIANT
+from fact.core.harness_needs import Needs
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
@@ -184,6 +187,12 @@ def wanted_runs(going: Going, busy: set[str]) -> list[WantedRun]:
     return found
 
 
+async def wanted_needs(session: AsyncSession, project: str, wanted: Sequence[WantedRun]) -> dict[str, Needs]:
+    """Return what the `wanted` runs' tasks need of a pool, by key, as far as their workflows are known."""
+    rows = await find_many(session, {each.task_key for each in wanted})
+    return await task_needs(session, project, list(rows.values()))
+
+
 async def startable(
     session: AsyncSession, project: str, config: ProjectConfig, wanted: Sequence[WantedRun]
 ) -> list[WantedRun]:
@@ -191,7 +200,13 @@ async def startable(
     if not wanted:
         return []
     loads = {load.pool: load for load in await pool_loads(session, project_pools(project, config))}
-    return [each for each in wanted if each.setup.pool in loads and refusal(loads[each.setup.pool]) is None]
+    needs = await wanted_needs(session, project, wanted)
+
+    def takes(each: WantedRun) -> bool:
+        load = loads.get(each.setup.pool)
+        return load is not None and refusal(load, needs=needs.get(each.task_key, ()), kept=True) is None
+
+    return [each for each in wanted if takes(each)]
 
 
 async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:

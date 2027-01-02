@@ -171,10 +171,10 @@ The transaction removes its notifications, runs with all their records, what its
 checks due, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project
 syncs, and the minimal task rows that only its tasks or runs needed. It revokes the tokens of the project's pools, whose
 rows stay so that the API can tell the runners still holding one, and deletes the pools' heartbeats ([pool
-tokens](runner-access.md#pool-tokens)). It removes what names the project without a foreign key too: its pools' pauses
-and last grants (`pool_pauses`, `pool_grants`, matched on the whole project part of the pool's key), its scheduler lock
-and request (`pool_locks`, `pool_requests`), its prepared chat sessions, and when each person last opened the chats of
-its tasks and runs (`chat_reads`). What blocks the other projects' tasks is
+tokens](runner-access.md#pool-tokens)). It removes what names the project without a foreign key too: its pools' pauses,
+their harnesses' and last grants (`pool_pauses`, `harness_pauses`, `pool_grants`, matched on the whole project part of
+the pool's key), its scheduler lock and request (`pool_locks`, `pool_requests`), its prepared chat sessions, and when
+each person last opened the chats of its tasks and runs (`chat_reads`). What blocks the other projects' tasks is
 [recomputed](task-mirror.md#what-is-computed) in the same transaction.
 
 Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or

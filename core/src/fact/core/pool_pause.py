@@ -7,6 +7,9 @@ until a person resumes the pool, and so does fact's own (`SET_BY_FACT`) for a ru
 only a runner's, from its usage reserve or a refused session, has a time. A pause that
 has ended holds nothing: the next `start_ready` grants the runs it held, then starts tasks again.
 
+A harness of a pool is paused apart, for its account's usage (`fact.core.harness_pauses`); for a run it leaves without a
+harness, that reads as a pause of the pool.
+
 A run going on is held at its next step that needs the runner (`holds`, `RunHold`), unless a person started it while
 the pool was already paused (`since`, the start of the pause as it goes on, kept when it is moved later or replaced).
 """
@@ -58,6 +61,11 @@ class PoolPause(BaseModel):
         """Whether fact set it: a machine of the pool is not set up for its work, or a workflow's code failed (`file`)."""
         return self.set_by == SET_BY_FACT
 
+    @property
+    def labels(self) -> list[str]:
+        """The paused harnesses it is made of, as a person sees them; none: the whole pool is paused."""
+        return []
+
     def active(self, now: datetime) -> bool:
         return self.paused_until is None or self.paused_until > now
 
@@ -108,7 +116,8 @@ class RunHold(BaseModel):
 class PauseCause(StrEnum):
     """What paused a run (`RunPause.cause`): each has its words in the UI (`ui-runs.md`, Runs)."""
 
-    USAGE_RESERVE = "usage_reserve"  # its pool, by a runner: its usage reserve, or a limit reached
+    # its pool, by a runner: its usage reserve, or a limit reached; of its `harnesses` alone when it names some
+    USAGE_RESERVE = "usage_reserve"
     PERSON = "person"  # its pool, by a person
     MISCONFIGURED = "misconfigured"  # its pool, by fact: a machine not set up, or an error of a workflow's code
     DAILY_BUDGET = "daily_budget"  # its project's daily budget is spent
@@ -128,6 +137,9 @@ class RunPause(BaseModel):
     cause: PauseCause
     until: datetime | None = None  # None: no known end
     pool: str | None = None  # the key of the pool that is paused, or whose machine is gone
+    harnesses: list[str] | None = (
+        None  # USAGE_RESERVE: those paused in `pool`, as a person sees them; None: the pool is
+    )
     machine_id: str | None = None  # RUNNER_DISCONNECTED: the machine
 
     @classmethod
@@ -137,7 +149,7 @@ class RunPause(BaseModel):
             cause = PauseCause.MISCONFIGURED
         elif pause.set_by.startswith(RUNNER_PREFIX):
             cause = PauseCause.USAGE_RESERVE
-        return cls(cause=cause, until=pause.paused_until, pool=pause.pool)
+        return cls(cause=cause, until=pause.paused_until, pool=pause.pool, harnesses=pause.labels or None)
 
 
 class PoolHoldAnswer(BaseModel):

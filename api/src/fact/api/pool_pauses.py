@@ -19,6 +19,7 @@ from typing import Any
 
 from fact.api import audit
 from fact.core.db import roll_back
+from fact.core.harness_pauses import HarnessPause
 from fact.core.model_columns import as_utc, utcnow
 from fact.core.models import Run
 from fact.core.pool_pause import NO_END, SET_BY_FACT, PoolPause
@@ -65,8 +66,8 @@ async def effective_pauses(
     return {p.pool: p for p in await stored(session) if p.pool in keys and p.active(at)}
 
 
-def ended_since(pauses: Iterable[PoolPause], since: Mapping[str, datetime], at: datetime) -> list[str]:
-    """Return the pools of `since` whose pause, of `pauses`, reached its end after the pool's time there, and by `at`."""
+def ended_since(pauses: Iterable[PoolPause | HarnessPause], since: Mapping[str, datetime], at: datetime) -> list[str]:
+    """Return the pools of `since` whose pause, or a harness's, of `pauses`, reached its end after the pool's time there, and by `at`."""
     return [p.pool for p in pauses if p.paused_until and p.pool in since and since[p.pool] < p.paused_until <= at]
 
 

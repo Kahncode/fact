@@ -10,7 +10,7 @@ from collections.abc import Collection, Sequence
 from itertools import takewhile
 
 from fact.api.counted_runs import counts_as_run
-from fact.api.version_needs import RunVersion, needs_of
+from fact.api.version_needs import RunVersion, kept_session, needs_of, with_session
 from fact.core.enums import OPEN_RUN_STATUSES, RunEndCause, RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
@@ -127,6 +127,7 @@ async def slot_requests(
             Run.worker_version,
             Run.workflow_type,
             Run.choice,
+            Run.slot_harnesses,
         )
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED, *where)
@@ -147,7 +148,10 @@ async def slot_requests(
             created_at=row.created_at,
             built_in=row.built_in,
             kept_pool=row.kept_pool,
-            needs=known.of(row.choice) if (known := needs[versions[row.id]].get(row.workflow_type)) else (),
+            needs=with_session(
+                known.of(row.choice) if (known := needs[versions[row.id]].get(row.workflow_type)) else (),
+                kept_session(row.slot_harnesses),
+            ),
         )
         for row in rows
     ]

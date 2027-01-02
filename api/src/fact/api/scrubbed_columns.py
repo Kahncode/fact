@@ -20,6 +20,7 @@ SCRUBBED = frozenset({
     "pending_instructions.body",
     "pool_audit_log.detail",  # what a machine lacks, in a workflow's words
     "pool_pauses.reason",
+    "harness_pauses.reason",
     "reported_commands.commands",  # the descriptions of a repository's skills, from its files
     "projects.chat_choices",  # names and labels from the project's code
     "runner_heartbeats.hold",  # why a runner has no free slot, with a load error from the project's code

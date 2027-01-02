@@ -26,13 +26,14 @@ nothing, while a workflow ticking with nothing to do would fill Temporal's histo
 | A batch of the [to-read list](task-mirror.md#the-to-read-list) did (a webhook, or what the foreman found left) | each project whose tasks it changed |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
+| The first heartbeat on a pool after the pause of one of its [harnesses](runner-pools.md#a-paused-harness) ended | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
 | Score past runs, a benchmark's Run, a comparison started, or an Analyze whose runs are scored first | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
 | A project is resumed | that project |
-| A person clears a pool's pause | that pool's project |
+| A person clears a pool's pause, or that of one of its harnesses | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
 | A foreman's pass ends | the pass's project, and any other whose tasks an issue it read moved |
@@ -45,7 +46,7 @@ the safety net for anything an event missed.
 A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the
 end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a
 comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the
-heartbeat names, which its answer uses too.
+heartbeat names, which its answer uses too, and one of their harnesses' pauses.
 
 Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next`
 for the same end.
@@ -87,6 +88,8 @@ that pool alone (`fact.core.pool_choice.usable`), however long it waits and what
 
 - That pool's pause holds it whoever started it: it has no other pool to go to, and going past the pause would spend
   what the pause keeps.
+- It never falls back to another harness: each of its sessions waits for the first of its list that the pool has, while
+  [that one is paused](runner-pools.md#a-paused-harness).
 - A person's start on a pool that is paused or has no runner is not refused. The run starts without a slot, as a restart
   does, and asks for one (`fact.api.start_pools.must_wait`), as when that pool lacks [its
   harnesses](#which-harnesses-a-run-needs), even if another has them. A pool only at its cap or without a free slot
@@ -130,7 +133,8 @@ A project's runs use all its pools. `core/src/fact/core/pool_choice.py` picks th
 - **Only a pool with the run's harnesses is considered**, at every grant ([which harnesses a run
   needs](#which-harnesses-a-run-needs)).
 - **Priority is strict.** The highest `priority` that can take the run gets it. A lower pool gets work only while no
-  higher one can: each is paused, at its `max_concurrent_runs`, or without a free advertised slot.
+  higher one can: each is [paused for the run](runner-pools.md#a-paused-harness) (`pause_for`), at its
+  `max_concurrent_runs`, or without a free advertised slot.
 - **Equal priorities are one tier.** Within it, the pool with the fewest runs holding a slot comes first, then the one
   given a run the longest ago (`pool_grants`, one row per pool, written at each start and grant).
 - **The pool is chosen at every grant**: at a run's start, and each time it gets a slot back after a long wait. A [run
@@ -254,7 +258,8 @@ load without one.
 
 1. A run holds a slot from its start, but for a restart (below) or a person's start no pool has the harnesses for.
 2. Before a long wait (a gate, a question, a review) the run gives it back, and another task may start.
-3. Its next work that needs compute asks for one: `runs.wants_slot_at` is set.
+3. Its next work that needs compute asks for one: `runs.wants_slot_at` is set. The request may name the harnesses the
+   next session can use (`runs.slot_harnesses`, kept until the grant), which count beside its workflow's needs.
 4. `start_next` picks a pool and grants it with the `slot_granted` signal, which names that pool (`GrantedPool`).
 5. The run's end frees it.
 

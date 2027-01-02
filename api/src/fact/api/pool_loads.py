@@ -1,5 +1,5 @@
 """
-Each runner pool's load: its runs against its cap, its connected runners, its pause and when it was last given a run.
+Each runner pool's load: its runs against its cap, its connected runners, its pause, its harnesses' and when it was last given a run.
 
 What `fact.core.pool_choice` picks a project's pool from. A run counts in the pool whose slot it holds, or last held
 (`runs.pool`, chosen at each grant); only one holding a slot (`runs.holds_slot`: from its start until a long wait gives
@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from fact.api.capacity import connected
+from fact.api.harness_pauses import effective as paused_harnesses
 from fact.api.pool_pauses import effective_pauses
 from fact.api.run_counts import active_by_pool, held_by_pool
 from fact.core.capacity import RunnerSeen, capacity_hold
@@ -44,6 +45,7 @@ async def pool_loads(session: AsyncSession, pools: Sequence[RunnerPoolSettings])
     active, held = await active_by_pool(session, names), await held_by_pool(session, names)
     runners = await connected(session, datetime.now(UTC), names)
     pauses = await effective_pauses(list(pools), session)
+    harnesses = await paused_harnesses(session, names)
     grants = {g.pool: g.granted_at for g in await session.scalars(select(PoolGrant).where(PoolGrant.pool.in_(names)))}
     return [
         PoolLoad(
@@ -58,6 +60,7 @@ async def pool_loads(session: AsyncSession, pools: Sequence[RunnerPoolSettings])
             runners=runners.get(pool.name, []),
             hold=_hold(pool, runners),
             pause=pauses.get(pool.name),
+            harness_pauses=[pause for pause in harnesses if pause.pool == pool.name],
         )
         for pool in pools
     ]

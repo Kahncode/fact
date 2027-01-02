@@ -12,7 +12,8 @@ A runner pool's pause (`docs/spec/runner-pools.md`, A runner pool can be paused;
   clears it, a runner's too, then calls `start_ready` for the project, after the response.
 
 Each keeps the pool's project's stored problem of the pause (`pool_paused`, `fact.api.project_problems`) after the
-response. The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
+response. A harness of the pool is paused apart (`fact.api.routers.harness_pauses`). The pause shows in
+`GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
 """
 
 from datetime import datetime
@@ -52,10 +53,17 @@ class PauseSet(BaseModel):
     changed: bool  # false: a runner's `until` was not later than the stored one, which stays
 
 
-async def _defined(request: Request, session: AsyncSession, key: str) -> None:
+async def pool_defined(request: Request, session: AsyncSession, key: str) -> None:
     """404 when no pool is `key`'s."""
     if find_pool(await all_pools(request.app.state.settings, session), key) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown runner pool: {key}")
+
+
+def runner_name(request: Request) -> str:
+    """Return who a runner's pause is set by: `runner <machine id>`."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    machine = caller.machine_id if caller is not None and caller.machine_id else request.headers.get(MACHINE_HEADER)
+    return f"runner {(machine or 'unnamed').strip()[:200]}"
 
 
 async def _setter(request: Request, session: AsyncSession) -> tuple[str, bool]:
@@ -64,8 +72,7 @@ async def _setter(request: Request, session: AsyncSession) -> tuple[str, bool]:
     if caller is not None and caller.auth_class is AuthClass.USER:
         who = await author_of(request, session)  # a GitHub login, never an email
         return f"person {'signed in locally' if who == LOCAL_AUTHOR else who}", False
-    machine = caller.machine_id if caller is not None and caller.machine_id else request.headers.get(MACHINE_HEADER)
-    return f"runner {(machine or 'unnamed').strip()[:200]}", True
+    return runner_name(request), True
 
 
 @router.put("/pools/{project}/{pool}/pause", dependencies=[POOL, pool_writer()])
@@ -74,7 +81,7 @@ async def pause_pool(  # noqa: PLR0913, PLR0917 - the route's parameters
 ) -> PauseSet:
     """Pause the pool: a runner until `until`, only ever later; a person with no end."""
     key = pool_key(project, pool)
-    await _defined(request, session, key)
+    await pool_defined(request, session, key)
     set_by, only_later = await _setter(request, session)
     if only_later and body.until is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "a runner pauses a pool until a time: send `until`")
@@ -108,7 +115,7 @@ async def clear_pool_pause(
 ) -> Response:
     """Clear the pool's pause, then fill its project's free slots."""
     key = pool_key(project, pool)
-    await _defined(request, session, key)
+    await pool_defined(request, session, key)
     if await pool_pauses.clear(session, key):
         await audit.record(session, request, "pool.resume", key)
         await session.commit()

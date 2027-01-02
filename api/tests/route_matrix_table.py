@@ -73,6 +73,8 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.LISTED_WRITE,
     ("GET", "/api/v1/pools"): Rule.ADMIN,
     ("GET", "/api/v1/pools/{project}"): Rule.PROJECT_ADMIN,
+    ("DELETE", "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause"): Rule.POOL_PERSON,
+    ("PUT", "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause"): Rule.PROJECT_POOL,
     ("DELETE", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_PERSON,
     ("PUT", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_WRITER,
     ("POST", "/api/v1/pools/{project}/{pool}/tokens"): Rule.MAKES_TOKEN,

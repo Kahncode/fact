@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.api_paths import api_path
-from fact.core.harness_needs import HarnessOption, SessionNeed, WorkflowNeeds
+from fact.core.harness_needs import HarnessOption, SessionNeed, WorkflowNeeds, harness_key
 from fact.core.harness_spec import FACT_HARNESS, Harness, Secret
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_harnesses import session_harnesses
@@ -27,18 +27,40 @@ from fact.sdk.stages import declarations
 from fact.worker.project_version import ProjectWorkflows
 from fact.worker.secrets import SHIPPED_SIGN_INS
 
+PI = (FACT_HARNESS, "pi")
+
+
+def _uses_shipped_sign_ins(harness: Harness) -> bool:
+    shipped = harness.command[0] == FACT_HARNESS and harness.name in SHIPPED_SIGN_INS
+    return shipped and harness.sign_ins == SHIPPED_SIGN_INS[harness.name]
+
+
+def _secrets(harness: Harness) -> set[str]:
+    return {value.secret for value in harness.environment.values() if isinstance(value, Secret)}
+
+
+def key_of(harness: Harness) -> str:
+    """Return the harness's key (`fact.core.harness_needs.harness_key`), its `HarnessOption`'s when it has one."""
+    if _uses_shipped_sign_ins(harness):
+        return harness_key(harness.name)
+    ways = {way.secret for way in harness.sign_ins if isinstance(way, Secret)}
+    return harness_key(harness.name, _secrets(harness) | ways)
+
 
 def harness_option(harness: Harness) -> HarnessOption | None:
     """Return the harness as a pool is asked for it; None when no heartbeat tells whether a machine has it."""
-    secrets = {value.secret for value in harness.environment.values() if isinstance(value, Secret)}
-    shipped = harness.command[0] == FACT_HARNESS and harness.name in SHIPPED_SIGN_INS
-    signs_in = shipped and (
-        harness.sign_ins == SHIPPED_SIGN_INS[harness.name]
-        or (harness.name == "pi" and bool(secrets & set(PI_PROVIDER_KEYS.values())))  # its provider's key signs it in
-    )
+    secrets, shipped = _secrets(harness), _uses_shipped_sign_ins(harness)
+    by_provider = harness.command == PI and bool(secrets & set(PI_PROVIDER_KEYS.values()))  # its provider's key
+    signs_in = shipped or by_provider
     if not signs_in and (harness.sign_ins or not secrets):
         return None
-    return HarnessOption(name=harness.name, label=harness.shown_as, signs_in=signs_in, secrets=tuple(sorted(secrets)))
+    return HarnessOption(
+        name=harness.name,
+        label=harness.shown_as,
+        signs_in=signs_in,
+        secrets=tuple(sorted(secrets)),
+        own_account=by_provider,
+    )
 
 
 def session_need(harness: Harness | HarnessChooser) -> SessionNeed | None:

@@ -25,8 +25,11 @@ from httpx import AsyncClient
 SCOPED = {"project", "run_id", "gate_id", "key", "step_id"}  # a path naming one of these is about a project
 TASK = "gh:acme/app#7"  # mirrored in `fact`
 FILE = "sessions/s-1.jsonl"  # stored, but outside any run
-# Named by its project, but a factory admin's alone: clearing a pool's pause (`fact.api.routers.pool_pauses`)
-FACTORY_ADMINS = {("DELETE", "/api/v1/pools/{project}/{pool}/pause")}
+# Named by its project, but a factory admin's alone: clearing a pool's pause or a harness's (`fact.api.routers.pool_pauses`)
+FACTORY_ADMINS = {
+    ("DELETE", "/api/v1/pools/{project}/{pool}/pause"),
+    ("DELETE", "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause"),
+}
 # Read by whoever may write alone: every fix is theirs, and a problem's text can name a machine
 WRITERS_READS = {"/api/v1/projects/{project}/problems"}
 

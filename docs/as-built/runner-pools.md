@@ -151,6 +151,36 @@ the pause loses nothing.
 
 The run's status says `held:` with the pause's detail.
 
+### A paused harness
+
+A harness of a pool is paused apart from the pool, for its account's usage, and the pool goes on with the others.
+Nothing writes such a pause yet: a runner still pauses the whole pool for its usage.
+
+**What is paused** is a harness as it signs in, by its key (`fact.core.harness_needs.harness_key`): its name when it
+uses the sign-ins fact ships, else its name and the secrets its value references. `claude-code`,
+`claude-code:ANTHROPIC_API_KEY` and `claude-code:ZAI_API_KEY` are three. `HarnessOption.key` gives it from what a
+version reported, and `key_of` (`worker/src/fact/worker/version_needs.py`) from a harness value.
+
+`harness_pauses` holds one row per pool and key: until when, the reason, the label a person reads, who set it and when,
+and since when it is paused, kept as a pool's `since` is (`api/src/fact/api/harness_pauses.py`).
+
+**What it holds.** `fact.core.pool_choice.pause_for` is the one rule, used wherever a pause is read for a run: starts,
+grants, runs past the cap, kept pools, comparisons, the preview, `run_hold` and `paused_runs`. A pool is paused for a
+run by its own pause, else when one of the run's sessions has every harness the pool has for it paused. That lasts
+until the earliest time that gives each session one, and its `since` is when a first session had none left. Whom it
+spares is as for a [pool's pause](#what-a-pause-holds).
+
+A run holding its slot is asked about its next session alone: `GET /runs/{id}/pool-hold` takes the harnesses that
+session can use (`harnesses`, as JSON). Without them, from a step that runs no agent or an older worker, only the
+pool's own pause holds it.
+
+| `/pools/{project}/{pool}/harnesses/{key}/pause` | |
+| --- | --- |
+| `PUT` | a runner of the pool, with its pool token, until a time; it only moves the end later. A person gets 403 |
+| `DELETE`, to resume | an admin of the project or a factory admin; audited (`pool.harness_resume`), then fills the project's pools |
+
+The key is percent-encoded in the path. `GET /pools` lists each pool's (`harness_pauses`).
+
 ### A paused run
 
 `paused_runs` (`api/src/fact/api/run_holds.py`) is the one place that decides which runs show as paused, and with what
@@ -167,7 +197,8 @@ and no pause that holds the run, even with no slot free:
 2. its project's [daily budget](#daily-budget) holds it;
 3. no pool it may take has a connected runner.
 
-When no pool has the harnesses it needs, it waits for those and is not paused for want of a runner.
+When no pool has the harnesses it needs, it waits for those and is not paused for want of a runner. When harnesses alone
+pause the pool for it, the cause names them (`RunPause.harnesses`).
 
 A run holding its slot is paused when the machine of its latest step has no connected runner on its pool, and no other
 runner of the pool lists the run as its own. Its step reads paused too, as it was going when the machine went. A

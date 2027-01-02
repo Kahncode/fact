@@ -4,7 +4,7 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
 - `GET /api/v1/pools` (a factory admin): every project's every pool, with its tokens not revoked
   (and any other pool that still has some, `pool_type` null), never a token itself, its connected runners
   (`fact.api.capacity`) with why they take no new run, if they do not (`hold`), and the pause that holds it now, with
-  who set it and until when, or none for a person's (`pause`). What Settings' Runners section shows is in
+  who set it and until when, or none for a person's (`pause`), and its harnesses paused now (`harness_pauses`). What Settings' Runners section shows is in
   it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
   its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
   and free ones, last seen, fact version, hold, how each harness its machine runs signs in, never a value, and the runs it
@@ -34,6 +34,7 @@ from fact.api.pool_loads import pool_loads
 from fact.api.pools import all_pools
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import RunnerSeen, ServingState, SignIn
+from fact.core.harness_pauses import HarnessPause
 from fact.core.models import Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
@@ -96,6 +97,7 @@ class RunnerPoolOut(BaseModel):
     runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
     hold: str = ""  # why its runners take no new run: none connected, none free
     pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
+    harness_pauses: list[HarnessPause] = Field(default_factory=list)  # its harnesses paused now, for their usage
     priority: int | None = None  # among its project's pools, the highest first; null for a pool no one declares
     max_concurrent_runs: int | None = None  # its cap; null: it has none, or no one declares the pool
     slots_held: int = 0  # the runs of its project holding one of its slots
@@ -186,6 +188,7 @@ async def _listed(request: Request, session: AsyncSession, owner: str | None) ->
             runners=pool.runners if pool else [r for r in everyone.get(name, []) if r.connected(now)],
             hold=pool.hold if pool else "",
             pause=pool.pause if pool else None,
+            harness_pauses=pool.harness_pauses if pool else [],
             priority=pool.priority if pool else None,
             max_concurrent_runs=pool.max_concurrent_runs if pool else None,
             slots_held=pool.slots if pool else 0,

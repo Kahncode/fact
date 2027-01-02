@@ -16,7 +16,7 @@ from fact.sdk import (
 )
 from fact.sdk.base import FactWorkflow
 from fact.sdk.run_machine import RunMachine
-from fact.worker.version_needs import harness_option, needed_secrets, workflow_needs
+from fact.worker.version_needs import harness_option, key_of, needed_secrets, workflow_needs
 from pydantic import BaseModel
 
 OPUS, SOL = claude_code(model="opus"), codex(model="gpt-5.6-sol")
@@ -89,6 +89,24 @@ def test_a_harness_is_judged_by_its_sign_in_and_the_secrets_it_references(value:
     option = harness_option(value)
 
     assert (option and (option.signs_in, option.secrets)) == stated
+
+
+@pytest.mark.parametrize(
+    ("value", "key"),
+    [
+        (claude_code(model="opus", env={"MCP_TOKEN": secret("MCP_TOKEN")}), "claude-code"),  # the same subscription
+        (claude_code(env={"ANTHROPIC_API_KEY": secret("ANTHROPIC_API_KEY")}), "claude-code:ANTHROPIC_API_KEY"),
+        (claude_code(env={"ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY")}), "claude-code:ZAI_API_KEY"),
+        (pi(provider="openrouter", model="x"), "pi:OPENROUTER_API_KEY"),
+        (pi(provider="zai", model="x"), "pi:ZAI_API_KEY"),
+        (harness(command=["mine"], env={"KEY": secret("B"), "URL": secret("A")}), "mine:A+B"),
+    ],
+)
+def test_a_harness_has_one_key_for_each_account_it_signs_in_with(value: Harness, key: str) -> None:
+    option = harness_option(value)
+
+    assert option is not None
+    assert (option.key, key_of(value)) == (key, key)
 
 
 def test_the_secrets_a_heartbeat_checks_are_those_the_harness_values_reference() -> None:

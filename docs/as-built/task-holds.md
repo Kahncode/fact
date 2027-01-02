@@ -19,7 +19,7 @@ name it.
 | `dependency` | a dependency is not done, or a [hidden link](task-mirror.md#hidden-links) stands for one | it is, or the link is gone or readable |
 | `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered, ended or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
-| `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
+| `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run, or [every harness](runner-pools.md#a-paused-harness) one of its sessions can use there is paused | the pool does again |
 | `harness` | no runner pool of its project [has the harnesses its run needs](scheduler.md#which-harnesses-a-run-needs); the reason names the missing one | a pool has it, on every connected machine |
 | `halted` | the whole factory is [halted](runner-pools.md#halting-the-factory) | a factory admin releases it |
 

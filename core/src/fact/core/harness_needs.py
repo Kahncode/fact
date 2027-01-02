@@ -5,13 +5,28 @@ The worker reports, with each version it loads, what each of its workflows needs
 `fact.worker.version_needs`): for each agent session, the harnesses it can use, of which it runs on one. A session whose
 harness only the project's own code chooses states nothing and is left out. The API keeps them per version
 (`fact.core.version_models.VersionNeeds`), and `fact.core.pool_choice` gives a run only a pool that fits them.
+
+A harness is paused as it signs in, by its key (`HarnessOption.key`, `fact.core.harness_pauses`).
 """
+
+from collections.abc import Iterable
 
 from fact.core.capacity import RunnerSeen
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_OPTIONS = 20  # harnesses of one session, and choices of one chat
+MAX_KEY_CHARS = 500  # of a `harness_key`
 MAX_SESSIONS = 100  # of one workflow
+
+
+def harness_key(name: str, own_secrets: Iterable[str] | None = None) -> str:
+    """
+    Return what tells a harness, as it signs in, from every other: what a usage limit pauses (`HarnessPause`).
+
+    Its name when it uses the sign-ins fact ships (`own_secrets` None), else the name and the secrets its value
+    references: `claude-code`, `claude-code:ANTHROPIC_API_KEY`, `claude-code:ZAI_API_KEY`.
+    """
+    return name if own_secrets is None else f"{name}:{'+'.join(sorted(set(own_secrets)))}"
 
 
 class HarnessOption(BaseModel):
@@ -23,6 +38,13 @@ class HarnessOption(BaseModel):
     label: str = Field(max_length=100)  # how a person sees it: "Claude Code"
     signs_in: bool = True  # with the sign-ins fact ships it with; False: with its `secrets` alone
     secrets: tuple[str, ...] = ()  # the secrets its environment references, by name, sorted
+    # it pays with its `secrets` though a heartbeat tells of its sign-in (`signs_in`): Pi, on its provider's key
+    own_account: bool = False
+
+    @property
+    def key(self) -> str:
+        """Its `harness_key`: two options of one key share an account, so its usage limit pauses both."""
+        return harness_key(self.name, self.secrets if self.own_account or not self.signs_in else None)
 
     def had_by(self, runner: RunnerSeen) -> bool:
         """Whether the runner's machine can sign in to it."""

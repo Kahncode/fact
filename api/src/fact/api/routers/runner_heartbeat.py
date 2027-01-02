@@ -7,7 +7,7 @@ and how each harness the machine runs signs in (`subscription`, `api key` or `mi
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a foreman pass. It does the
-same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause at its time, a project's
+same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause, or one of its harnesses', at its time, a project's
 daily budget at 00:00 UTC; and when what the machine signs in with changes, as a run may wait for a pool that has its
 harness (`fact.core.pool_choice`). For each pool this
 machine was not connected to, whose hold it starts or stops saying, or where its harnesses sign in otherwise, it keeps its project's stored problems
@@ -28,11 +28,12 @@ after `GONE_AFTER`; its next heartbeat connects it again.
 already; `fact runner leave` and `uninstall`), so the runner is listed no more.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fact.api import audit, capacity, pool_pauses
+from fact.api import audit, capacity, harness_pauses, pool_pauses
 from fact.api.auth import RUNNER, pool_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
@@ -44,6 +45,7 @@ from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
 from fact.core.budget import day_start
 from fact.core.capacity import RunnerSeen
+from fact.core.harness_pauses import HarnessPause
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pool_pause import PoolPause
@@ -113,7 +115,7 @@ def _changed(body: RunnerHeartbeatIn, before: dict[str, list[RunnerSeen]]) -> li
 
 
 def _holds_ended(
-    pauses: list[PoolPause], pools: list[str], before: dict[str, list[RunnerSeen]], now: datetime
+    pauses: Sequence[PoolPause | HarnessPause], pools: list[str], before: dict[str, list[RunnerSeen]], now: datetime
 ) -> set[str]:
     """
     Return the projects of `pools` a hold stopped holding by itself since the last heartbeat, of any connected runner.
@@ -151,7 +153,8 @@ async def runner_heartbeat(
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
     pauses = await pool_pauses.stored(session, [p.pool for p in body.pools])
-    ended = _holds_ended(pauses, [p.pool for p in body.pools], before, now)
+    harnesses = await harness_pauses.stored(session, [p.pool for p in body.pools])
+    ended = _holds_ended([*pauses, *harnesses], [p.pool for p in body.pools], before, now)
     gained = {p.pool for p in body.pools if _signs_in_otherwise(before.get(p.pool, []), body.machine_id, p)}
     await _hint_changed(request, session, [*_changed(body, before), *gained])
     for owner in sorted({pool_owner(p) for p in {*woke, *gained}} | ended):

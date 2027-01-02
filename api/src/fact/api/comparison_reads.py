@@ -116,7 +116,7 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
     found = results(measured, scope.arms, scope.reference_arm, scope.tasks, names)
     waiting = Waiting()
     if listed.state == ComparisonState.WAITING:
-        following = {each.setup.pool for each in wanted_runs({row.id: (scope, counted)}, set())}
+        following = wanted_runs({row.id: (scope, counted)}, set())
         waiting = await waiting_of(settings, session, project, row, following)
     report = await latest_report(session, project, row.id)
     config = await config_now(settings, session, project.name)

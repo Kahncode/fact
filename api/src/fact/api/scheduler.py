@@ -30,9 +30,9 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
 
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
 (`run_ended`, which first holds an issue that reached the failure cap, then starts the analyses whose runs are all scored), a hydrate that changed a task, a runner whose
-heartbeat brought a pool's capacity back or is the first after a pause's end or 00:00 UTC, which ends a budget's hold
+heartbeat brought a pool's capacity back or is the first after the end of a pause, a pool's or a harness's, or 00:00 UTC, which ends a budget's hold
 (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
-/pools/{project}/{pool}/pause`), the end of each of the foreman's passes over its project,
+/pools/{project}/{pool}/pause`) or a harness's (`.../harnesses/{harness}/pause`), the end of each of the foreman's passes over its project,
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
 What it would start next, without starting anything, is `fact.api.scheduler_preview`.
@@ -133,7 +133,7 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
         if member is None:
             return NextStart(project=project, reason=f"no project {project}")
         pools = await pool_loads(session, member.pools)
-        requests = [r for r in await slot_requests(session, [project]) if not _over_budget(member, r)]
+        requests = [r for r in await slot_requests(session, [project]) if not member.budget_holds(r)]
     # a run kept to a pool that takes none now competes with no other run: background runs go on beside it
     asking = any(request.kept_pool is None for request in requests)
     skipped: list[Skipped] = []
@@ -156,12 +156,6 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
     else:
         started = await _first_valid(state, member, found, lease)
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
-
-
-def _over_budget(member: Member, request: SlotRequest) -> bool:
-    """Whether the project's daily budget holds the run asking for a slot (`fact.api.run_holds`)."""
-    created = request.created_at or request.asked_at
-    return member.spend is not None and member.spend.holds(by_person=request.by_person, created_at=created)
 
 
 async def _no_new_task(state: State, member: Member, *, ignore_switch: bool) -> str:

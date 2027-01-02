@@ -22,7 +22,7 @@ before starting it.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
@@ -169,13 +169,20 @@ async def candidates(
     It stops after `MAX_PAGES`: a project whose first pages hold only tasks held in ways SQL does not see (a parent
     not ready, the failure cap, no pool of `pools` with its harnesses that takes it) offers none this time, rather than a pass reading every ready task.
     """
+    return await waiting_tasks(settings, session, member, lambda task: _taken(task, pools))
+
+
+async def waiting_tasks(
+    settings: Settings, session: AsyncSession, member: Member, wanted: Callable[[ReadyTask], bool]
+) -> list[ReadyTask]:
+    """Return the project's first `CANDIDATES` tasks nothing else holds that are `wanted`, within the same limits."""
     found: list[ReadyTask] = []
     if project_hold(member) is not None:  # a held project's tasks are all held
         return found
     for page in range(MAX_PAGES):
         rows = await candidate_rows(session, member.project, offset=page * PAGE, limit=PAGE)
         tasks = await _with_holds(settings, session, rows, {member.project: member})
-        found += [t for t in tasks if t.hold is None and _taken(t, pools)]
+        found += [t for t in tasks if t.hold is None and wanted(t)]
         if len(found) >= CANDIDATES or len(rows) < PAGE:
             return sorted(found, key=start_order)[:CANDIDATES]
     log.warning("candidates_scan_capped", project=member.project, rows=MAX_PAGES * PAGE, found=len(found))

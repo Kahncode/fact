@@ -22,11 +22,16 @@ banner](#the-banner)).
 | `runner_problem` | a runner holds its slots (Docker down, the project failed or stopped on it) or refused the project; one per machine | error, or warning while another runner of its pool can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
+| `usage_wait` | a run asking for a slot, or a ready task, is held by [paused harnesses](runner-pools.md#a-paused-harness) alone in every pool that could take it; one per project, naming them, their pools and the earliest end | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
 | `pool_paused` | a person paused one of its pools; one per pool | info |
 | `sign_ins_differ` | a connected machine of one of its pools lacks a harness another one signs in to; one per pool, never of a [quiet project](scheduler.md#a-quiet-project) | warning |
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
+
+`usage_wait` (`api/src/fact/api/usage_waits.py`) reads nothing while no harness is paused. Else it reads what one
+pass of the scheduler does: the slot requests, and the first tasks held so, a few pages at most. A pool with no
+runner does not count, and one that a person or fact paused makes it none: that pause is its own problem.
 
 `project_paused` carries how many runs and chats are still open (`open_runs`, `open_chats`), which its banner says and
 links to. A chat counts by its open planning run.
@@ -100,6 +105,7 @@ passes.
 | `no_runner:<project>` | `no_runner` |
 | `runner_problem:<project>:<machine id>`: what its heartbeat says | `runner_problem` |
 | `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
+| `pool_paused:<project>:usage_wait` | `pool_paused` |
 | `budget_reached:<project>` | `budget_reached` |
 | `project_paused:<project>` | `project_paused` |
 | `sign_ins_differ:<project>:<pool>` | `sign_ins_differ` |

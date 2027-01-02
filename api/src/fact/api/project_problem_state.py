@@ -1,13 +1,13 @@
 """Reading a project's problems from the database: the state they come from (`fact.api.project_problems`)."""
 
-from fact.api.budgets import held_spends
 from fact.api.pool_loads import pool_loads
-from fact.api.pools import read_member
+from fact.api.pools import read_member, with_spend
 from fact.api.project_problem_model import RedBranch
 from fact.api.project_problems import ProblemState, ProjectProblem, problems_of
 from fact.api.projects import ref_of
 from fact.api.quiet import OpenWork, open_work, project_is_quiet
 from fact.api.repository_confirmations import usable
+from fact.api.usage_waits import usage_wait
 from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.models import Notification, Project, Repository
@@ -54,6 +54,8 @@ async def _home_branch(session: AsyncSession, project: Project) -> str:
 async def state_of(settings: Settings, session: AsyncSession, project: Project) -> ProblemState:
     """Read what the project's problems come from: its config, its pools' runners and pauses, its open refusals."""
     member = await read_member(settings, ref_of(project), paused=project.paused)
+    (member,) = await with_spend(session, [member])
+    loads = await pool_loads(session, member.pools)
     return ProblemState(
         project=project.name,
         home_repo=project.home_repo,
@@ -63,11 +65,12 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
         open_work=await open_work(session, project.id) if project.paused else OpenWork(),
         incompatible=member.incompatible,
         factory_problem=member.factory_problem,
-        pools=await pool_loads(session, member.pools),
+        pools=loads,
         notifications=await _notifications(session, project),
         config_error=member.config_error,
         red_branches=await _red_branches(session, project),
-        spend=(await held_spends(session, {project.name: member.budget_usd})).get(project.name),
+        spend=member.spend,
+        usage_wait=await usage_wait(settings, session, member, loads),
     )
 
 

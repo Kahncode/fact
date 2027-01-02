@@ -12,12 +12,13 @@ the one `route` last chose for it (`remember_route`), while neither the task nor
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from fact.api.mirror import store as mirror_store
 from fact.api.routing import Routed
-from fact.core.harness_needs import Needs, WorkflowNeeds
+from fact.core.harness_needs import HarnessOption, Needs, SessionNeed, WorkflowNeeds
 from fact.core.model_columns import utcnow
-from fact.core.models import Project
+from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.version_models import VersionNeeds
 from pydantic import BaseModel, Field
@@ -90,6 +91,28 @@ async def version_needs(session: AsyncSession, of: RunVersion) -> dict[str, Work
 async def workflow_needs(session: AsyncSession, of: RunVersion, workflow: str) -> WorkflowNeeds:
     """Return what `workflow` of the version needs: nothing when no runner reported it."""
     return (await version_needs(session, of)).get(workflow) or WorkflowNeeds(workflow=workflow)
+
+
+async def run_needs(session: AsyncSession, run: Run, asked: SessionNeed | None = None) -> Needs:
+    """
+    Return what `run` needs of the pool it waits for: its workflow's needs, and its next session's.
+
+    Those are the ones it just `asked` with, else those its slot request keeps (`runs.slot_harnesses`).
+    """
+    known = await workflow_needs(
+        session, RunVersion(run.project_id, run.built_in, run.worker_version), run.workflow_type
+    )
+    return with_session(known.of(run.choice), asked or kept_session(run.slot_harnesses))
+
+
+def kept_session(stored: list[Any] | None) -> SessionNeed | None:
+    """Read `runs.slot_harnesses`."""
+    return tuple(HarnessOption.model_validate(each) for each in stored) if stored else None
+
+
+def with_session(needs: Needs, session: SessionNeed | None) -> Needs:
+    """Return `needs` with one more session's, when it said what it can use."""
+    return needs if session is None else (*needs, session)
 
 
 async def needs_of(

@@ -1,7 +1,7 @@
 """
 ORM models of the runners and their credentials.
 
-Heartbeats (`fact.api.capacity`), pools' pauses (`fact.api.pool_pauses`), GitHub runners' dispatches
+Heartbeats (`fact.api.capacity`), pools' pauses (`fact.api.pool_pauses`), their harnesses' (`fact.api.harness_pauses`), GitHub runners' dispatches
 (`fact.api.github_jobs`) and run tokens (`fact.api.auth.run_tokens`).
 """
 
@@ -77,6 +77,26 @@ class PoolPause(Base):
     line: Mapped[int | None] = mapped_column(Integer)
     # the home's commit holding `file`; NULL when the file is not the home's own (a base's, fact's) or not known
     home_sha: Mapped[str | None] = mapped_column(String(40))
+
+
+class HarnessPause(Base):
+    """
+    A harness of a runner pool paused until a time, for its account's usage: one row per pool and harness key.
+
+    A runner only moves `paused_until` later, a person clears it (`fact.core.harness_pauses`). A row whose
+    `paused_until` has passed holds nothing and stays until the next pause replaces it.
+    """
+
+    __tablename__ = "harness_pauses"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    harness: Mapped[str] = mapped_column(String(500), primary_key=True)  # `fact.core.harness_needs.harness_key`
+    label: Mapped[str] = mapped_column(Text)  # how a person sees it
+    paused_until: Mapped[datetime] = mapped_column(UTCDateTime())
+    reason: Mapped[str] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`
+    set_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    since: Mapped[datetime] = mapped_column(UTCDateTime())  # kept while the pause is moved later before it ends
 
 
 class GitHubDispatch(Base):

@@ -25,6 +25,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import ProjectConfig, incompatible, project_pools
+from fact.core.scheduler import SlotRequest
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +58,11 @@ class Member:
     def over_budget(self) -> bool:
         """Whether its daily budget holds it: no new task starts, and its runs going hold (`fact.api.run_holds`)."""
         return self.spend is not None and self.spend.held
+
+    def budget_holds(self, request: SlotRequest) -> bool:
+        """Whether its daily budget holds the run asking for a slot."""
+        created = request.created_at or request.asked_at
+        return self.spend is not None and self.spend.holds(by_person=request.by_person, created_at=created)
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:

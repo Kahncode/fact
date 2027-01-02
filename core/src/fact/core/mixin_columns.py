@@ -36,6 +36,14 @@ class WaitingStart:
     choice: Mapped[str | None] = mapped_column(String(100))
 
 
+class SlotAsked:
+    """Columns of `runs`: what it asks of the slot it waits for."""
+
+    # while it asks for a slot: the harnesses its next session can use, when it said
+    # (`fact.core.harness_needs.SessionNeed`); None: its workflow's needs alone
+    slot_harnesses: Mapped[list[Any] | None] = mapped_column(JSON(none_as_null=True))
+
+
 class NotificationReasons:
     """Columns of `notifications` its sender records apart from its title and body: why it asks, from which step, and how it shows."""
 

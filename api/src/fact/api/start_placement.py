@@ -56,5 +56,5 @@ async def place(
             await session.rollback()  # an answer `kept_routes` holds is still to use
             await remember_route(session, key, routed)
         raise HTTPException(status.HTTP_409_CONFLICT, refused)
-    waits = options.restart or bool(refused) or (options.dry is None and must_wait(found, loads))
+    waits = options.restart or bool(refused) or (options.dry is None and must_wait(found, loads, chat.needs))
     return Placement(pool=pool, waits=waits, picked=chat.fields, choice=chat.choice)

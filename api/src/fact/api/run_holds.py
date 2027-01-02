@@ -1,8 +1,9 @@
 """
 What holds a run going on, and which runs are paused (`runner-pools.md`, What a pause holds; `runs.md`, A paused run).
 
-`run_hold` answers a run before its next step that needs the runner (`GET /runs/{id}/pool-hold`): its runner pool's
-pause, which holds every run but one a person started while the pool was already paused (`PoolPause.holds`), or its
+`run_hold` answers a run before its next step that needs the runner (`GET /runs/{id}/pool-hold`): what pauses its
+runner pool for it (`fact.core.pool_choice.pause_for`: the pool's own pause, or those of every harness its next session
+can use there), which holds every run but one a person started while the pool was already paused (`PoolPause.holds`), or its
 project's daily budget, until 00:00 UTC or an admin's lift (`DaySpend.holds`, `fact.api.budgets`). A planning or
 onboarding session never asks (`fact.sdk.pool_holds`). Held, the run gives its slot back and asks for one, which
 `start_next` grants in the next of the project's pools that can take it (`fact.core.pool_choice.pick_for`).
@@ -24,19 +25,22 @@ from collections import defaultdict
 from collections.abc import Collection, Sequence
 
 from fact.api.capacity import connected
+from fact.api.harness_pauses import effective as paused_harnesses
 from fact.api.pool_loads import pool_loads
-from fact.api.pool_pauses import now, stored
+from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, read_member, with_spend
 from fact.api.projects import ref_of
 from fact.api.run_counts import slot_requests
 from fact.api.task_run_waits import waiting_runs
+from fact.api.version_needs import run_needs, with_session
 from fact.core.budget import DaySpend
 from fact.core.enums import OPEN_RUN_STATUSES, RunStatus, StartedBy
+from fact.core.harness_needs import SessionNeed
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, Step
-from fact.core.pool_choice import fits, serves, usable
+from fact.core.pool_choice import fits, pause_for, pauses_of, usable
 from fact.core.pool_pause import NO_END, PauseCause, PoolPause, RunHold, RunHoldCause, RunPause
-from fact.core.pools import pool_owner
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, find_pool, pool_owner
 from fact.core.scheduler import PoolLoad, SlotRequest
 from fact.core.settings import Settings
 from sqlalchemy import ColumnElement, func, select
@@ -48,29 +52,39 @@ def _held_by(pause: PoolPause, run: Run) -> bool:
     return pause.holds(by_person=by_person, created_at=run.created_at)
 
 
-def pause_holds(pauses: dict[str, PoolPause], member: Member, run: Run) -> RunHold | None:
+async def _pause_hold(session: AsyncSession, member: Member, run: Run, harnesses: SessionNeed | None) -> RunHold | None:
     """
-    Return the pause that holds `run`, or None when none does (no pause, the run ended, or it is exempt).
+    Return the pause that holds `run`, or None when none does (no pause, or it is exempt).
 
-    A run holding a slot is held by its own pool's pause. One waiting for a slot takes any pool of its project, or the
-    one it keeps to, so it is held only when every such pool's pause holds it: by the one that ends first.
+    A run holding a slot is held by what pauses its own pool for its next session, which said its `harnesses` or needs
+    nothing known. One waiting for a slot takes any pool of its project with its harnesses, or the one it keeps to, so
+    it is held only when every such pool's pause holds it: by the one that ends first.
     """
-    if run.status == RunStatus.FINISHED:
+    pools = list(member.pools)
+    if run.pool is not None and find_pool(pools, run.pool) is None:  # one its project no longer declares
+        pools.append(RunnerPoolSettings(name=DEFAULT_POOL).model_copy(update={"name": run.pool}))
+    names = [pool.name for pool in pools]
+    if not await effective_pauses(pools, session) and not await paused_harnesses(session, names):
         return None
+    loads = await pool_loads(session, pools)
     if run.holds_slot:
-        pause = pauses.get(run.pool or "")
-        return RunHold.of(pause) if pause is not None and _held_by(pause, run) else None
-    able = [p.name for p in member.pools if not (run.built_in and p.runner_workflow is not None)]
-    pools = [name for name in able if run.kept_pool in {None, name}]
-    holding = [p for name in pools if (p := pauses.get(name)) is not None and _held_by(p, run)]
-    if not pools or len(holding) < len(pools):
-        return None
-    return RunHold.of(min(holding, key=lambda p: p.paused_until or NO_END))
+        able, needs = [load for load in loads if load.pool == run.pool], with_session((), harnesses)
+    else:
+        needs = await run_needs(session, run, harnesses)
+        declared = [load for load in loads if find_pool(member.pools, load.pool) is not None]
+        able = [load for load in usable(declared, built_in=run.built_in, kept=run.kept_pool) if fits(load, needs)]
+    pauses = [pause_for(load, needs, kept=run.kept_pool is not None) for load in able]
+    holding = [pause for pause in pauses if pause is not None and _held_by(pause, run)]
+    return RunHold.of(_first_to_end(holding)) if holding and len(holding) == len(able) else None
+
+
+def _first_to_end(pauses: Sequence[PoolPause]) -> PoolPause:
+    return min(pauses, key=lambda pause: pause.paused_until or NO_END)
 
 
 def budget_holds(spend: DaySpend | None, member: Member, run: Run) -> RunHold | None:
     """Return the project's budget's hold on `run`, or None when it holds nothing (none reached, lifted, or exempt)."""
-    if spend is None or run.status == RunStatus.FINISHED:
+    if spend is None:
         return None
     if not spend.holds(by_person=run.started_by == StartedBy.PERSON, created_at=run.created_at):
         return None
@@ -79,15 +93,21 @@ def budget_holds(spend: DaySpend | None, member: Member, run: Run) -> RunHold | 
     return RunHold(pool=pool, paused_until=spend.resets_at, detail=detail, held_by=RunHoldCause.DAILY_BUDGET)
 
 
-async def run_hold(settings: Settings, session: AsyncSession, run: Run) -> RunHold | None:
-    """Return what holds `run` before its next step that needs the runner; None when it may go on."""
+async def run_hold(
+    settings: Settings, session: AsyncSession, run: Run, harnesses: SessionNeed | None = None
+) -> RunHold | None:
+    """
+    Return what holds `run` before its next step that needs the runner; None when it may go on, or it ended.
+
+    `harnesses`: those the step's session can use, when it runs one and said.
+    """
+    if run.status == RunStatus.FINISHED:
+        return None
     project = await session.get(Project, run.project_id)
     if project is None:
         return None
     (member,) = await with_spend(session, [await read_member(settings, ref_of(project))])
-    at = now()
-    pauses = {p.pool: p for p in await stored(session) if p.active(at)}
-    return pause_holds(pauses, member, run) or budget_holds(member.spend, member, run)
+    return await _pause_hold(session, member, run, harnesses) or budget_holds(member.spend, member, run)
 
 
 def _asking_pause(request: SlotRequest, member: Member, loads: Sequence[PoolLoad]) -> RunPause | None:
@@ -98,17 +118,14 @@ def _asking_pause(request: SlotRequest, member: Member, loads: Sequence[PoolLoad
     first. With no pool paused, the budget is, then that no runner is connected.
     """
     allowed = usable(loads, built_in=request.built_in, kept=request.kept_pool)
-    pools = [p for p in allowed if fits(p, request.needs)]
-    holding = [p.pause for p in pools if p.pause is not None and request.held_by(p.pause)]
-    can_give = [p for p in pools if serves(p) and (p.pause is None or not request.held_by(p.pause))]
-    if holding and not can_give:
-        return RunPause.of(min(holding, key=lambda pause: pause.paused_until or NO_END))
-    asked = request.created_at or request.asked_at
-    if member.spend is not None and member.spend.holds(by_person=request.by_person, created_at=asked):
+    found = pauses_of(allowed, request.needs, request.held_by, kept=request.kept_pool is not None)
+    if found.pauses and not found.can_give:
+        return RunPause.of(_first_to_end(found.pauses))
+    if member.spend is not None and member.budget_holds(request):
         return RunPause(cause=PauseCause.DAILY_BUDGET, until=member.spend.resets_at)
     # no pool has its harness, or its project's pools are not known: it waits for those, not for a runner
-    known = bool(pools) or (request.kept_pool is not None and not allowed)
-    return RunPause(cause=PauseCause.NO_RUNNER) if known and not can_give else None
+    known = any(fits(p, request.needs) for p in allowed) or (request.kept_pool is not None and not allowed)
+    return RunPause(cause=PauseCause.NO_RUNNER) if known and not found.can_give else None
 
 
 async def _gone_machines(session: AsyncSession, where: Sequence[ColumnElement[bool]]) -> dict[str, RunPause]:

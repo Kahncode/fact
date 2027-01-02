@@ -104,6 +104,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
 | `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
+| `harness_pauses` | One pause per harness of a runner pool, by its key, with its end, its reason, its label and who set it ([runner pools](runner-pools.md#a-paused-harness)). |
 | `version_needs` | The harnesses each version's workflows and scorers need, one row per project and build id, fact's built-in workflows' included ([scheduler](scheduler.md#which-harnesses-a-run-needs)). |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |

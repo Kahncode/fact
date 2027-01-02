@@ -180,6 +180,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_pool_pauses.test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_member_cannot",
         "test_pool_pauses.test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_persons",
     ],
+    ("/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause", "PUT"): [
+        "test_harness_pauses.test_a_runner_only_moves_the_end_later_and_a_key_is_escaped_in_the_url"
+    ],
+    ("/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause", "DELETE"): [
+        "test_harness_pauses.test_a_task_on_the_paused_harness_waits_saying_so_until_a_person_resumes_it"
+    ],
     ("/api/v1/pools/{project}/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
     ],

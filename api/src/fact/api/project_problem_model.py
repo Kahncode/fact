@@ -7,6 +7,7 @@ from enum import StrEnum
 from fact.api.quiet import OpenWork
 from fact.core.budget import DaySpend
 from fact.core.enums import NotificationSeverity
+from fact.core.harness_pauses import HarnessPause
 from fact.core.models import Notification
 from fact.core.pools import KEY_SEPARATOR
 from fact.core.refusals import Refusal
@@ -26,6 +27,7 @@ class ProblemCase(StrEnum):
     POOL_MISCONFIGURED = "pool_misconfigured"
     DEPRECATED_CONFIG = "deprecated_config"  # #844: no source yet
     POOL_RESERVE = "pool_reserve"
+    USAGE_WAIT = "usage_wait"
     BUDGET_REACHED = "budget_reached"
     PROJECT_PAUSED = "project_paused"
     POOL_PAUSED = "pool_paused"
@@ -61,7 +63,7 @@ class ProjectProblem(BaseModel):
     pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
     machine_id: str | None = None  # the runner it is about
     refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
-    # a usage reserve's pause, or a daily budget's hold: when it ends (the UI shows it in local time)
+    # a usage reserve's pause, a wait for usage or a daily budget's hold: when it ends (the UI shows it in local time)
     paused_until: datetime | None = None
     reason: str = ""  # a pool pause's reason, as its sender wrote it
     # a paused project's: its runs still open, and its chats; None for any other problem
@@ -86,6 +88,14 @@ class RedBranch:
 
 
 @dataclass(frozen=True)
+class UsageWait:
+    """The paused harnesses that hold work of a project (`fact.api.usage_waits`), and when the first of it can go on."""
+
+    harnesses: tuple[HarnessPause, ...]
+    until: datetime
+
+
+@dataclass(frozen=True)
 class ProblemState:
     """What a project's problems are read from."""
 
@@ -102,6 +112,7 @@ class ProblemState:
     config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
     red_branches: list[RedBranch] = field(default_factory=list)  # its repositories whose default branch is red
     spend: DaySpend | None = None  # its spend of the day against its daily budget; None: it sets none
+    usage_wait: UsageWait | None = None  # the paused harnesses its work waits for; None: none does
 
 
 def pool_name(key: str) -> str:

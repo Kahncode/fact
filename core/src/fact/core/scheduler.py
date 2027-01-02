@@ -16,6 +16,7 @@ from enum import StrEnum
 from fact.core.capacity import RunnerSeen
 from fact.core.enums import RunTrigger
 from fact.core.harness_needs import Needs
+from fact.core.harness_pauses import HarnessPause
 from fact.core.pool_pause import PoolPause
 from fact.core.types import Priority
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,8 +38,8 @@ class Hold(StrEnum):
     # none of its project's runner pools takes it (`fact.core.pool_choice`):
     CAP = "cap"  # one is at its `max_concurrent_runs`, and no other takes it
     RUNNERS = "runners"  # none has a runner connected with a free slot
-    # every one is paused (`fact.core.pool_pause`): its runners' account is inside its usage reserve, or a person
-    # paused it; `paused` is the project's
+    # every one is paused for its run (`fact.core.pool_choice.pause_for`): by a person, by fact, or because every
+    # harness one of its sessions can use there reached its usage limit; `paused` is the project's
     POOL_PAUSED = "pool_paused"
     HARNESS = "harness"  # none has the harnesses its run needs: a machine signs in to them, or one that does joins
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
@@ -103,7 +104,9 @@ class PoolLoad(_Model):
     granted_at: datetime | None = None  # when it was last given a run: between equals, the longest ago is next
     runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say
     hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, none free
-    pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
+    pause: PoolPause | None = None  # its own pause, while it holds (`fact.core.pool_pause`)
+    # its harnesses paused now: what holds a run is `fact.core.pool_choice.pause_for`, never `pause` alone
+    harness_pauses: list[HarnessPause] = Field(default_factory=list)
 
 
 class SlotRequest(_Model):
@@ -118,7 +121,8 @@ class SlotRequest(_Model):
     created_at: datetime | None = None
     built_in: bool = False  # its workflow is fact's own, which a `github` pool's job never serves
     kept_pool: str | None = None  # the key of the one pool it runs on; None: any of its project's
-    needs: Needs = ()  # the harnesses its sessions run on, by its own version; empty: any pool
+    # the harnesses its sessions run on, by its own version, and its next one's when it said; empty: any pool
+    needs: Needs = ()
 
     def held_by(self, pause: PoolPause) -> bool:
         """Whether `pause` holds the run (`PoolPause.holds`); always one kept to its pool, which waits for it."""

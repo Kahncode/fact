@@ -27,6 +27,7 @@ KEPT: dict[ProblemCase, NotificationType] = {
     ProblemCase.RUNNER_PROBLEM: NotificationType.RUNNER_PROBLEM,
     ProblemCase.POOL_MISCONFIGURED: NotificationType.POOL_PAUSED,
     ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
+    ProblemCase.USAGE_WAIT: NotificationType.POOL_PAUSED,
     ProblemCase.BUDGET_REACHED: NotificationType.BUDGET_REACHED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
     ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
@@ -75,7 +76,7 @@ def case_of(notification_type: str, key: str, refusal_class: str | None) -> Prob
         if key.startswith(FACTORY_HELD):
             return ProblemCase.FACTORY_HELD
         return REFUSED_CASES.get(refusal_class or "", ProblemCase.CONFIG_REFUSED)
-    if notification_type == NotificationType.POOL_PAUSED:  # `pool_paused:<project>:<pool>:<case>`
+    if notification_type == NotificationType.POOL_PAUSED:  # `pool_paused:<project>[:<pool>]:<case>`
         return ProblemCase(key.rsplit(":", 1)[-1])
     return ProblemCase(notification_type)
 

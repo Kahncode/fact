@@ -593,6 +593,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pause Pool Harness
+         * @description Pause a harness of the runner's pool until `until`, only ever later.
+         */
+        put: operations["pause_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_put"];
+        post?: never;
+        /**
+         * Resume Pool Harness
+         * @description Resume the pool's harness, then fill its project's free slots.
+         */
+        delete: operations["resume_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pools/{project}/{pool}/pause": {
         parameters: {
             query?: never;
@@ -3279,7 +3303,9 @@ export interface paths {
         };
         /**
          * Read Pool Hold
-         * @description Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on.
+         * @description Say what holds the run before its next step that needs the runner: what pauses its pool; none when it may go on.
+         *
+         *     `harnesses`: as JSON, those the step's session can use (`HarnessOption`), as a slot request names them.
          */
         get: operations["read_pool_hold_api_v1_runs__run_id__pool_hold_get"];
         put?: never;
@@ -6108,6 +6134,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Own Account
+             * @default false
+             */
+            own_account: boolean;
+            /**
              * Secrets
              * @default []
              */
@@ -6117,6 +6148,55 @@ export interface components {
              * @default true
              */
             signs_in: boolean;
+        };
+        /**
+         * HarnessPause
+         * @description A harness's stored pause in one pool, as `GET /api/v1/pools` and the scheduler preview show it.
+         */
+        HarnessPause: {
+            /** Harness */
+            harness: string;
+            /** Label */
+            label: string;
+            /**
+             * Paused Until
+             * Format: date-time
+             */
+            paused_until: string;
+            /** Pool */
+            pool: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
+            /** Set By */
+            set_by: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /** HarnessPauseIn */
+        HarnessPauseIn: {
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /** HarnessPauseSet */
+        HarnessPauseSet: {
+            /** Changed */
+            changed: boolean;
+            pause: components["schemas"]["HarnessPause"];
         };
         /**
          * Headline
@@ -7098,6 +7178,8 @@ export interface components {
             active: number;
             /** Granted At */
             granted_at?: string | null;
+            /** Harness Pauses */
+            harness_pauses?: components["schemas"]["HarnessPause"][];
             /**
              * Hold
              * @default
@@ -7243,7 +7325,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "sign_ins_differ" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "usage_wait" | "budget_reached" | "project_paused" | "pool_paused" | "sign_ins_differ" | "default_branch_red";
         /**
          * ProblemLink
          * @description Something a problem's line names, and its page on GitHub when known.
@@ -8381,6 +8463,8 @@ export interface components {
          */
         RunPause: {
             cause: components["schemas"]["PauseCause"];
+            /** Harnesses */
+            harnesses?: string[] | null;
             /** Machine Id */
             machine_id?: string | null;
             /** Pool */
@@ -8667,6 +8751,8 @@ export interface components {
         RunnerPoolOut: {
             /** Connections */
             connections?: components["schemas"]["RunnerOut"][];
+            /** Harness Pauses */
+            harness_pauses?: components["schemas"]["HarnessPause"][];
             /**
              * Hold
              * @default
@@ -9338,6 +9424,8 @@ export interface components {
         SlotChange: {
             /** Ask */
             ask: boolean;
+            /** Harnesses */
+            harnesses?: components["schemas"]["HarnessOption"][] | null;
             /**
              * Past Cap
              * @default false
@@ -11798,6 +11886,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunnerPoolOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                pool: string;
+                harness: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HarnessPauseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessPauseSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_pool_harness_api_v1_pools__project___pool__harnesses__harness__pause_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                pool: string;
+                harness: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -16372,7 +16528,9 @@ export interface operations {
     };
     read_pool_hold_api_v1_runs__run_id__pool_hold_get: {
         parameters: {
-            query?: never;
+            query?: {
+                harnesses?: string | null;
+            };
             header?: never;
             path: {
                 run_id: string;

@@ -250,6 +250,7 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
     seeded.shared = {
         "notification_id": str(notification),
         "pool": POOL,
+        "harness": "claude-code",  # a harness key of a pool
         "key": "k",  # an output's or a message's key
         "workflow_type": "standard",
         "stage_id": "implement",

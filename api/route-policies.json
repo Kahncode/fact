@@ -237,6 +237,19 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause",
+    "class": "user",
+    "policy": "pool_writer",
+    "chat": "admin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/pools/{project}/{pool}/harnesses/{harness}/pause",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "user",
     "policy": "pool_writer",

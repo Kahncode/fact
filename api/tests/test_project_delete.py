@@ -21,7 +21,7 @@ from fact.core.models import Notification, Project, Repository, Run, RunOutputRo
 from fact.core.onboarding import OnboardingChoices
 from fact.core.pools import RunnerPoolSettings, keyed, pool_key
 from fact.core.prepared_session_models import PreparedSession
-from fact.core.runner_models import PoolPause
+from fact.core.runner_models import HarnessPause, PoolPause
 from fact.core.scheduler_models import PoolGrant, ProjectLock, ProjectRequest
 from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.settings import Settings
@@ -123,6 +123,16 @@ def _by_name(project: str, user_id: int) -> list[object]:
     pool, at = pool_key(project, "local"), datetime.now(UTC)
     return [
         PoolPause(pool=pool, paused_until=at, reason="r", set_by="fact", set_at=at),
+        HarnessPause(
+            pool=pool,
+            harness="codex",
+            label="Codex",
+            paused_until=at,
+            reason="r",
+            set_by="runner m",
+            set_at=at,
+            since=at,
+        ),
         PoolGrant(pool=pool, granted_at=at),
         ProjectLock(project=project, holder="h", expires_at=at),
         ProjectRequest(project=project),
@@ -144,7 +154,7 @@ def _files(settings: Settings, run_id: str) -> list[bool]:
 def _name_counts(project: str) -> dict[str, Select[tuple[int]]]:
     pools = {
         model.__tablename__: select(func.count()).where(model.pool.startswith(f"{project}/", autoescape=True))
-        for model in (PoolPause, PoolGrant)
+        for model in (PoolPause, HarnessPause, PoolGrant)
     }
     named = {
         model.__tablename__: select(func.count()).select_from(model).where(model.project == project)

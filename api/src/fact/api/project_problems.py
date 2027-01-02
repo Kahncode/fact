@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
-Fourteen cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Fifteen cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner, and Home has one row per project with a
 problem a person must fix (`has_row`):
@@ -26,6 +26,7 @@ problem a person must fix (`has_row`):
    machine not set up for its work, or for an error a workflow's code raised, whose file and line are its `refusal`'s
    (`fact.api.routers.runner_configuration`), until a person resumes it; one per pool: an error.
 7. `pool_reserve`: one of its pools is paused by a runner's usage reserve, until its reset: a warning.
+`usage_wait`, after case 7: a run or a ready task waits for paused harnesses alone (`fact.api.usage_waits`): a warning.
 8. `budget_reached`: the project spent the daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
 9. `project_paused`: the project is paused: info; it counts the runs and the chats still open.
@@ -61,6 +62,7 @@ from fact.api.project_problem_model import (
 )
 from fact.api.project_problem_runners import runner_problems
 from fact.api.project_problem_sign_ins import sign_in_problems
+from fact.api.project_problem_usage import usage_problems
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.pool_pause import PoolPause, split_machine_reason
@@ -279,7 +281,7 @@ def problems_of(state: ProblemState) -> list[ProjectProblem]:
     refused = _access_refused(state)
     found = [*_config_refused(state), *_factory_held(state), *refused, *_pool_problems(state)]
     found += runner_problems(state, access_refused=bool(refused))
-    found += [*_budget_reached(state), *sign_in_problems(state), *red_branch_problems(state)]
+    found += [*usage_problems(state), *_budget_reached(state), *sign_in_problems(state), *red_branch_problems(state)]
     if state.paused:
         found.append(
             ProjectProblem(

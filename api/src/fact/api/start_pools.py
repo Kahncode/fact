@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from fact.api.pool_loads import pool_loads
 from fact.api.run_start import FoundTask
 from fact.core.harness_needs import Needs
-from fact.core.pool_choice import fits, pick, pick_past_cap, runner_hold, serves, undeclared_pool, usable
+from fact.core.pool_choice import fits, pause_for, pick, pick_past_cap, runner_hold, serves, undeclared_pool, usable
 from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import project_pools
 from fact.core.scheduler import PoolLoad
@@ -55,11 +55,11 @@ async def start_loads(session: AsyncSession, found: FoundTask) -> list[PoolLoad]
     return usable(loads, built_in=found.built_in, kept=found.kept_pool)
 
 
-def must_wait(found: FoundTask, loads: list[PoolLoad]) -> bool:
-    """Whether the one pool the start is kept to is paused or has no runner; never for a start by priority."""
+def must_wait(found: FoundTask, loads: list[PoolLoad], needs: Needs) -> bool:
+    """Whether the one pool the start is kept to is paused for it or has no runner; never for a start by priority."""
     if found.kept_pool is None:
         return False
-    return not any(serves(load) and load.pause is None for load in loads)
+    return not any(serves(load) and pause_for(load, needs, kept=True) is None for load in loads)
 
 
 def pick_prepared(found: FoundTask, loads: list[PoolLoad], needs: Needs) -> RunnerPoolSettings | None:
@@ -69,7 +69,7 @@ def pick_prepared(found: FoundTask, loads: list[PoolLoad], needs: Needs) -> Runn
     A `github` pool's job starts with its run, and a paused pool or one with no free slot would not take it now.
     """
     best = pick_past_cap(loads, needs).pool
-    if best is None or best.pause is not None or runner_hold(best):
+    if best is None or pause_for(best, needs) is not None or runner_hold(best):
         return None
     pool = find_pool(start_pools(found), best.pool)
     return None if pool is None or pool.runner_workflow is not None else pool
@@ -86,11 +86,9 @@ def pick_start(
     workspace is there. With no pool to give, the first is returned.
     """
     pools = start_pools(found)
-    kept = [p for p in loads if prepared and p.pool == prepared.pool and p.runners and p.pause is None]
-    if within_cap:
-        picked = pick(loads, needs=needs, kept=found.kept_pool)
-    else:
-        picked = pick_past_cap([p for p in kept if fits(p, needs)] or loads, needs)
+    at_hand = [p for p in loads if prepared and p.pool == prepared.pool and p.runners and fits(p, needs)]
+    kept = [p for p in at_hand if pause_for(p, needs) is None]
+    picked = pick(loads, needs=needs, kept=found.kept_pool) if within_cap else pick_past_cap(kept or loads, needs)
     if picked.pool is None:
         return pools[0], picked.detail
     return find_pool(pools, picked.pool.pool) or pools[0], ""

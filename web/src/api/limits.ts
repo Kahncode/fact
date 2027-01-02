@@ -18,6 +18,7 @@ export const LIMITS = {
   GitHubJobCancelIn: { repository: 300 },
   GitHubJobDispatchIn: { ref: 250, repository: 300, workflow: 200 },
   GitHubJobFindIn: { repository: 300, workflow: 200 },
+  HarnessPauseIn: { label: 2000, reason: 2000 },
   InstructionIn: { text: 8000 },
   InvitationIn: { email: 320 },
   KillSwitchIn: { reason: 2000 },

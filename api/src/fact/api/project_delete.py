@@ -4,7 +4,7 @@ Deleting a project (`docs/spec/ui-settings.md`, Deleting a project): everything 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records, chats' tokens, requests (another project's chats' about it too) and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `derived.refresh` recomputes what the others wait on of them), the task cursors of repositories no other project syncs,
-its people's roles (`project_access`), its pools' heartbeats, pauses and last grants (`pool_pauses`, `pool_grants`), its
+its people's roles (`project_access`), its pools' heartbeats, pauses and last grants (`pool_pauses`, `harness_pauses`, `pool_grants`), its
 scheduler lock and request (`pool_locks`, `pool_requests`), its prepared chat sessions, when each person last opened the
 chats of its tasks and runs (`chat_reads`), its checks due (`push_checks`), its audit log rows, its repositories and the project row. Its pools' tokens are revoked, their rows
 kept, so that the API can tell the runners still holding them. It refuses (`ProjectBusyError`) a project with an open run; the project row
@@ -42,7 +42,7 @@ from fact.core.pools import pool_key
 from fact.core.prepared_session_models import PreparedSession
 from fact.core.push_models import PushCheck
 from fact.core.recovery_models import LostRun
-from fact.core.runner_models import GitHubDispatch, PoolPause, RunToken
+from fact.core.runner_models import GitHubDispatch, HarnessPause, PoolPause, RunToken
 from fact.core.scheduler_models import PoolGrant, ProjectLock, ProjectRequest
 from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.scorers import ScorerRow
@@ -146,7 +146,7 @@ async def _delete_by_name(session: AsyncSession, project: Project) -> None:
     """Delete the rows no foreign key ties to the project: by its name, its pools' keys and its tasks' keys."""
     # the project part compared whole: `LIKE` would take `_` as a wildcard and, on SQLite, ignore case
     owned = pool_key(project.name, "")
-    for model in (PoolPause, PoolGrant):
+    for model in (PoolPause, HarnessPause, PoolGrant):
         await _bulk(session, delete(model).where(func.substr(model.pool, 1, len(owned)) == owned))
     for model in (ProjectLock, ProjectRequest, PreparedSession):
         await _bulk(session, delete(model).where(model.project == project.name))
