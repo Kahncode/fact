@@ -24,7 +24,7 @@ Its state is the first of these that holds (`chat_state`, `api/src/fact/api/chat
 | `your_turn` | its agent [asked to act](chat-access.md#a-request-to-act) and its person has not answered, whatever its run does |
 | `in_review` | its run opened its `.fact/` PR, still open |
 | `draft` | the run ended, however it ended |
-| `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking` or `applying`, a turn the agent started by itself included |
+| `answering` | the person spoke last in the open run, or nobody yet; or the session is `thinking`, a turn the agent started by itself included |
 | `committing_plan` | the session is `committing`, or the run is in no session any more: its step ended and it finishes |
 | `opening_pr` | the same, when the commit opens a PR and writes nothing else: the session's proposal holds its `fact_pr` alone |
 | `saving_draft` | the session is `stopping` |

@@ -61,7 +61,9 @@ class Planner:
         self.applied: list[ApplyProposalInput] = []
         self.started: list[StartedTasks] = []  # what each read of the started tasks answers, in turn; then none
         self.read_started: list[StartedTasksInput] = []
-        self.apply_errors: list[ApplicationError] = []  # what each Apply raises, in turn, before `apply_failures`
+        self.apply_errors: list[
+            ApplicationError
+        ] = []  # what each `apply_proposal` raises, in turn, before `apply_failures`
         self.merges: list[MergePlanPRResult] = []  # what each poll of the merge answers, in turn; then merged
 
     @activity.defn(name=AGENT_STEP)

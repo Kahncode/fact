@@ -36,7 +36,7 @@ executor, a notification's type, a policy's class); the name has to tell which o
 | Inbox UI: `kind-icon.tsx`, `KindIcon`, `KindFilter`, `KindChoice`, `KIND_FILTERS`, `ofKind`, `countKinds` | `notification-type-icon.tsx`, `NotificationTypeIcon`, `NotificationTypeFilter`, `NotificationTypeChoice`, `NOTIFICATION_TYPE_FILTERS`, `ofNotificationType`, `countNotificationTypes` | the Inbox page and the Needs you cards |
 | `OutputKind`, `run_outputs.kind`, `RunOutput.kind`, a step-protocol `output` event's `kind` | `OutputType`, `run_outputs.output_type`, `RunOutput.output_type`, `{"output": {"output_type": ...}}` | `change_set`, `deployment`, `tasks`, `proposal`, `project`; an output's key defaults to its `output_type` |
 | `AuthorKind`, `task_messages.author_kind` | `AuthorType`, `task_messages.author_type` | `person`, `agent`, `fact` |
-| `SessionActionKind`, `SessionAction.kind` | `SessionAction.action` (of `SessionActionType`) | `send`, `apply`, `edit`, `finish`, `commit`, `pause`, `cancel`, `answered` |
+| `SessionActionKind`, `SessionAction.kind` | `SessionAction.action` (of `SessionActionType`) | `send`, `edit`, `commit`, `pause`, `cancel`, `answered` |
 | `pools.<name>.kind`, `PoolOut.kind`, pool tokens' `kind` and `kinds` | `pools.<name>.type`, `PoolType`, `pool_type`, `pool_types` | `local`, `docker` |
 | `task_source.kind: github`, `TaskSourceConfig.kind` | `task_source.type: github` | `.fact/project.yaml`, the SDK schema |
 | `SourceKind`, `TaskKey.kind` | `TaskKey.prefix` | `gh` or `fact`, a task key's prefix |

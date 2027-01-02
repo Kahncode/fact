@@ -19,10 +19,10 @@ import { runsKey } from "@/api/runs-key";
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state
 // (the conversation is `conversation-queries.ts`), New task and Plan (Continue), and the person's actions in the session (Send, edit the
 // proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so its run's hint on the stream
-// refetches them: a message recorded in the conversation sends one. While a turn, an Apply or a commit runs, or the last
+// refetches them: a message recorded in the conversation sends one. While a turn or a commit runs, or the last
 // turn is saved, the session is polled too: its phase sends no hint.
 
-/** The step's state, last reply, output and what the last Apply wrote; only while its run goes. */
+/** The step's state, last reply and output; only while its run goes. */
 export function sessionQuery(runId: string, active: boolean) {
   return queryOptions({
     queryKey: runsKey("session", runId),

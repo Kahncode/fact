@@ -12,7 +12,7 @@ from fact.core.types import PRRef, RunOutput
 
 CHANGE_SET_KEY = "change_set"
 MERGE_REVIEW_FIELD = "merge_review"  # a merged change set output's data: how it merged (`MergeReview`)
-TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
+TASKS_KEY = "tasks"  # a planning run's output: what its commits created (key by ref) and edited
 PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
 DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
 # the stop reason of a chat an answer on its task settled (a gate's chat: its gate closed), and its `proposal` output's

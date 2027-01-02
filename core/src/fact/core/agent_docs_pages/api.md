@@ -187,14 +187,12 @@ project.
 | `GET /api/v1/runs/{run_id}/messages/{key}/files/{file_id}` | read | Read one file of a message, for whoever may read its conversation: a picture, a text or an agent's page inline. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |
-| `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none. |
-| `POST /api/v1/runs/{run_id}/session/apply` | write | Apply the session's current output (the workflow's apply callable); 409 when there is none to apply. |
+| `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, committing, waiting for you), last reply and output; 409 if none. |
 | `POST /api/v1/runs/{run_id}/session/cancel` | write | Drop the message queued behind the running turn: it never runs. 409 when none is queued. |
 | `POST /api/v1/runs/{run_id}/session/commit` | write | Commit a planning session's plan: land its spec, write its tasks, end the run (`planning-sessions.md`, Proposal and commit). |
-| `POST /api/v1/runs/{run_id}/session/finish` | write | End the interactive step: it returns its last output and the run goes on. |
 | `POST /api/v1/runs/{run_id}/session/messages` | write | Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`). |
 | `PUT /api/v1/runs/{run_id}/session/output` | write | Replace the step's current output with the person's edit (a card edited in the planning view). |
-| `POST /api/v1/runs/{run_id}/session/pause` | write | Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it). |
+| `POST /api/v1/runs/{run_id}/session/pause` | write | Pause the session: its run ends `stopped` at once, keeping its draft (a message resumes it). |
 | `GET /api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream` | read | Stream a step attempt's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each chunk. |
 | `GET /api/v1/runs/{run_id}/status` | read | Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far. |
 | `POST /api/v1/runs/{run_id}/stop` | write | Cancel the run's workflow with a reason; it ends `stopped`, leaving a handoff note, its branch and its PRs. |

@@ -17,6 +17,7 @@ from fact.sdk import (
 from fact.sdk.base import FactWorkflow
 from fact.sdk.run_machine import RunMachine
 from fact.worker.version_needs import harness_option, needed_secrets, workflow_needs
+from pydantic import BaseModel
 
 OPUS, SOL = claude_code(model="opus"), codex(model="gpt-5.6-sol")
 
@@ -42,7 +43,9 @@ class _Talk(Workflow):
     talk = Interactive("Talk", choices={"Opus": OPUS, "Sol": SOL})
 
     async def steps(self) -> None:
-        await self.talk()
+        await self.talk(commit=self.commit)
+
+    async def commit(self, output: BaseModel) -> None: ...
 
 
 class _Glm(Workflow):

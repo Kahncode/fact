@@ -37,14 +37,14 @@ QUEUE = "wf-test"
 
 @workflow.defn(name="one_session", sandboxed=False)
 class OneSession:
-    """Waits in an interactive step, taking every action until Finish; returns them as `<action>:<author>:<text>`."""
+    """Waits in an interactive step, taking every action until Pause; returns them as `<action>:<author>:<text>`."""
 
     def __init__(self) -> None:
         self._actions: list[SessionAction] = []
 
     @workflow.run
     async def run(self) -> list[str]:
-        await workflow.wait_condition(lambda: any(a.action == SessionActionType.FINISH for a in self._actions))
+        await workflow.wait_condition(lambda: any(a.action == SessionActionType.PAUSE for a in self._actions))
         return [f"{a.action}:{a.author}:{a.text or a.output or ''}" for a in self._actions]
 
     @workflow.update(name=SEND_MESSAGE)
@@ -56,9 +56,6 @@ class OneSession:
 
     @send_message.validator
     def _validate(self, action: SessionAction) -> None:
-        if action.action == SessionActionType.APPLY and not self._actions:
-            msg = "there is no output to apply yet"
-            raise ValueError(msg)
         if action.action == SessionActionType.COMMIT and not any(
             a.action == SessionActionType.EDIT for a in self._actions
         ):
@@ -109,7 +106,7 @@ async def _run(client: AsyncClient, workflow_id: str, task_key: str = "task:M9-0
     return response.json()["id"]
 
 
-async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
+async def test_send_edit_commit_pause_and_the_sessions_state(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
 ) -> None:
     app.state.temporal = connection = _Connection(env.client)
@@ -118,9 +115,6 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
     async with Worker(env.client, task_queue=QUEUE, workflows=[OneSession]):
         handle = await env.client.start_workflow(OneSession.run, id="run-session-1", task_queue=QUEUE)
 
-        early = await client.post(f"{base}/apply")
-        assert early.status_code == HTTPStatus.CONFLICT
-        assert "no output to apply" in early.json()["detail"]
         refused = await client.post(f"{base}/commit")
         assert refused.status_code == HTTPStatus.CONFLICT
         assert "plan is complete" in refused.json()["detail"]
@@ -141,8 +135,6 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
         assert edited.status_code == HTTPStatus.OK, edited.text
         assert (await client.post(f"{base}/commit")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/pause")).status_code == HTTPStatus.OK
-        assert (await client.post(f"{base}/apply")).status_code == HTTPStatus.OK
-        assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
 
         assert await handle.result() == [
             "send:you:Question: Which one?\nAnswer: The widget",  # the answers are its text
@@ -151,8 +143,6 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
             "edit:you:{'create': []}",
             "commit:you:",
             "pause:you:",
-            "apply:you:",
-            "finish:you:",
         ]
     assert connection.namespaces == {"fact-fact"}  # `send_message` and the status query: the run's namespace
 
@@ -249,11 +239,11 @@ async def test_people_are_authored_by_their_github_login_and_an_anonymous_conver
         handle = await env.client.start_workflow(OneSession.run, id="run-authors-1", task_queue=QUEUE)
         assert (await ada.post(f"{base}/messages", json={"text": "hello"})).status_code == HTTPStatus.OK
         assert (await root.post(f"{base}/messages", json={"text": "hi"})).status_code == HTTPStatus.OK
-        assert (await root.post(f"{base}/finish")).status_code == HTTPStatus.OK
+        assert (await root.post(f"{base}/pause")).status_code == HTTPStatus.OK
         actions = await handle.result()
         signs = [(await each.get("/api/v1/auth/session")).json()["author"] for each in (ada, root)]
     assert signs == ["ada-gh", "factory admin"]  # what the UI heads "You" for each
-    assert actions == ["send:ada-gh:hello", "send:factory admin:hi", "finish:factory admin:"]
+    assert actions == ["send:ada-gh:hello", "send:factory admin:hi", "pause:factory admin:"]
 
     for key, action in enumerate(actions[:2]):  # recorded as the worker records them (`record_message`)
         _, author, text = action.split(":")

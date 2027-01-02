@@ -235,7 +235,7 @@ created; one that makes it wait links it to each task created as blocked by it
 
 ### Applying twice creates nothing twice
 
-Each created body ends with `<!-- fact:proposed <run id>/<ref> -->`. Another Apply of the run finds the task by its
+Each created body ends with `<!-- fact:proposed <run id>/<ref> -->`. Applying again in the run finds the task by its
 marker, brings its title, body and labels in line, and writes only the links still missing. The marker counts only in an
 issue the App's bot user wrote.
 

@@ -36,7 +36,6 @@ const SESSION: Schemas["SessionStatus"] = {
   turns: 0,
   reply: "",
   output: null,
-  can_apply: false,
   plan_complete: false,
   can_commit: false,
   joins_turn: false,

@@ -180,8 +180,8 @@ its data, and `pushed`, which says its work is off the workspace. The change set
 
 A step records an output with `record_output`. The run keeps them by key and sends only one that changed.
 
-Tasks the run created, edited or closed, through Apply or its follow-ups, are its `tasks` output, so such a run ends
-`succeeded`. Each Apply also records its tasks on the step that proposed them.
+Tasks the run created, edited or closed, through a proposal or its follow-ups, are its `tasks` output, so such a run
+ends `succeeded`. Each proposal written also records its tasks on the step that proposed them.
 
 ## Stopping a run
 
@@ -251,8 +251,9 @@ Every agent session of the next run reads the note at the end of its task block
 ## Long waits
 
 A wait on a person may last weeks, so a run holds no slot and no workspace during one
-(`sdk/src/fact/sdk/long_waits.py`). Long waits are an open gate, an agent's question, the wait for review, and an
-interactive session left idle or paused. Waiting for CI is not one: it keeps both.
+(`sdk/src/fact/sdk/long_waits.py`). Long waits are an open gate, an agent's question and the wait for review. An
+interactive session left idle or paused is none: its run ends
+([idle and pause](interactive-sessions.md#idle-and-pause)). Waiting for CI is not one: it keeps both.
 
 Before the wait, the run:
 

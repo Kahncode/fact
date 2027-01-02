@@ -36,7 +36,7 @@ NAME = run_input().task.title
 
 
 class Reporter:
-    """The fake harness's answer and the task source's Apply."""
+    """The fake harness's answer and the task source's writes."""
 
     def __init__(self, answer: dict[str, object]) -> None:
         self.answer = answer
@@ -70,7 +70,7 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     reporter = Reporter(FOUND)
     result, fakes = await _run(reporter, "run-report-found")
 
-    assert result.outcome == RunOutcome.SUCCEEDED  # the Apply's tasks are its output
+    assert result.outcome == RunOutcome.SUCCEEDED  # the tasks it filed are its output
     assert [o.data["created"] for o in result.outputs] == [{"dead": "gh:acme/widget#9"}]
     [step] = fakes.of(RECORD_STEP_OUTCOME)
     assert (step.step_id, step.outcome) == ("step-report", None)  # the report step keeps its outcome

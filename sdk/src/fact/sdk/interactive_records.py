@@ -89,8 +89,8 @@ class InteractiveRecords(Component):
             self._clock.container_started(ms)
 
     async def _store_proposal(self, session: Session) -> None:
-        """Record a planning session's current output as the run's `proposal` output (unchanged, nothing is sent)."""
-        if session.commit is not None and session.output is not None:
+        """Record the current output as the run's `proposal` output (unchanged, nothing is sent)."""
+        if session.output is not None:
             await self.run.lifecycle.record_output(turns.proposal_output(session.output))
 
     async def _record_timings(self, clock: TurnClock, result: StepResult) -> None:
@@ -106,7 +106,7 @@ class InteractiveRecords(Component):
         )
         await run.record(RECORD_STEP_OUTCOME, spec)
         last = run.last_step
-        if last is not None and last.step_id == step_id:  # a later patch (an Apply's tasks) keeps them
+        if last is not None and last.step_id == step_id:  # a later patch (a commit's tasks) keeps them
             outputs = {**last.outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
             run.last_step = last.model_copy(update={"outputs": outputs})
 

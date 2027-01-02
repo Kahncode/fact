@@ -16,7 +16,7 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
   again changes nothing, so a retry is harmless.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
-  `Script` whose result does not match its output model), or its outputs alone (the tasks an Apply filed after it
+  `Script` whose result does not match its output model), or its outputs alone (the tasks a proposal filed after it
   ended, an interactive turn's phase timings, `outputs.timings`, which it also logs as one `interactive_turn_timing`
   event with the run's project and workflow, `fact.core.turn_timings`); patching it again changes nothing.
 - `record_step_instructions`: every instruction an agent step's session received, once the step ended, when some
