@@ -142,6 +142,8 @@ A runner without Docker stays up. It runs `docker info` at its start and every `
 - before an image build, and after one that fails;
 - at each check while the pools are held.
 
+An image removed between the check's list and its `docker run` (`No such image`) says nothing about Docker: the check tries the next one, and passes when all are gone.
+
 A command that starts a container is given 60 s, one that deletes or fills a volume 300 s. A check in a throwaway container that does not answer fails the step, and is never read as "the tool is missing".
 
 While either fails, it holds those pools: 0 free slots in its heartbeat, with the reason, and no poll for a run. It sends one `machine` refusal for itself, however many projects it cannot load.
