@@ -3,9 +3,9 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
 
     uv run python scripts/check.py [lint|test] [--paths PATH ...]
 
-No mode runs both. `lint` fixes what it can (Markdown lines, ruff, ESLint, Prettier) before the checks that only report; the run's lint
-step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
-plus uncommitted and untracked files (`--paths` gives them instead).
+No mode runs both. `lint` fixes what it can (Markdown lines, ruff, ESLint, Prettier) before the checks that only report;
+the run's lint step commits those fixes. CI's own lint never fixes. The changed paths are the diff of
+`origin/<default branch>...HEAD` plus uncommitted and untracked files (`--paths` gives them instead).
 
 `lint` follows the paths the way CI's `paths` job does. In `web/`, ESLint and Prettier read only the changed files (all of
 them when what they read their rules from changed, `WEB_LINT_CONFIG`): ESLint's typed rules over the whole UI took most of

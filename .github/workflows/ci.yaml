@@ -19,10 +19,10 @@ concurrency:
 jobs:
   paths:
     # What a PR touches, so each job below runs only for what it checks. A push to `main` and a run by hand always run
-    # every job but `markdown`: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
-    # inert files for agents) runs only `markdown`, and `lint` when it changes AGENTS.md, whose size `lint` checks
-    # (scripts/agents_size.py). `markdown` runs on no push to `main` and no run by hand (below). `lint` also runs for a committed pencil mask, which it checks against
-    # its source (scripts/pencil_masks.py).
+    # every job but `markdown`: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md,
+    # CLAUDE.md, READMEs: inert files for agents) runs only `markdown`, and `lint` when it changes AGENTS.md, whose size
+    # `lint` checks (scripts/agents_size.py). `markdown` runs on no push to `main` and no run by hand (below). `lint`
+    # also runs for a committed pencil mask, which it checks against its source (scripts/pencil_masks.py).
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -181,8 +181,8 @@ jobs:
   markdown:
     needs: paths
     if: needs.paths.outputs.markdown == 'true'
-    # The Markdown this pull request changes is within its limits (AGENTS.md, Quality gates), on one of only docs too. Only
-    # its own files: a page left over a limit by a planning push, or by a pull request whose CI passed earlier, must not
+    # The Markdown this pull request changes is within its limits (AGENTS.md, Quality gates), on one of only docs too.
+    # Only its own files: a page left over a limit by a planning push, or by a pull request whose CI passed earlier, must not
     # fail every later one. Never on `main`, where such a page must not hold a deploy.
     runs-on: ubuntu-latest
     steps:
