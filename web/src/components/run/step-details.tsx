@@ -10,7 +10,7 @@ import { Heading } from "@/components/ui/heading";
 import { StatusDot } from "@/components/ui/status-dot";
 import { foldedWarnings } from "@/lib/folded-steps";
 import { formatDuration, formatUsd } from "@/lib/format";
-import { stepState, stepStatus } from "@/lib/run-status";
+import { stepState, stepStatus, type StepRun } from "@/lib/run-status";
 import { askedModel, otherModels, othersText, shownModel } from "@/lib/usage";
 
 type Run = Schemas["RunDetail"];
@@ -20,7 +20,7 @@ type Step = Schemas["StepOut"];
 // status, timings, harness, provider and model (the main one that answered, else the one asked for, named apart where they
 // differ; a script's model alone), the harness CLI's version when reported, cost, each model when several answered, an interactive turn's phase timings and outputs.
 
-function Status({ run, step, now }: { run: Pick<Run, "paused">; step: Step; now: Date }) {
+function Status({ run, step, now }: { run: StepRun; step: Step; now: Date }) {
   const asked = askedModel(step);
   const others = othersText(otherModels(step));
   return (
@@ -131,15 +131,7 @@ function Outputs({ step }: { step: Step }) {
 }
 
 /** Everything recorded about the attempt, in two columns where its container has room. */
-export function StepDetails({
-  run,
-  step,
-  now,
-}: {
-  run: Pick<Run, "paused">;
-  step: Step;
-  now: Date;
-}) {
+export function StepDetails({ run, step, now }: { run: StepRun; step: Step; now: Date }) {
   return (
     <div className="grid gap-x-6 gap-y-3 @2xl:grid-cols-2">
       <Status run={run} step={step} now={now} />

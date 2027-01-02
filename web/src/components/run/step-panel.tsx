@@ -6,7 +6,7 @@ import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { CloseButton } from "@/components/ui/close-button";
 import { ContentTabs } from "@/components/ui/content-tabs";
 import { Heading } from "@/components/ui/heading";
-import { stepState, stepStatus } from "@/lib/run-status";
+import { stepState, stepStatus, type StepRun } from "@/lib/run-status";
 import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
 import { stageLabels, stepDescription, stepLabel } from "@/lib/step-order";
 import { cn } from "@/lib/utils";
@@ -23,17 +23,7 @@ type Step = Schemas["StepOut"];
 // shows the step on a page of its own instead (`StepPage`).
 
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
-function Details({
-  run,
-  step,
-  now,
-  open,
-}: {
-  run: Pick<Run, "paused">;
-  step: Step;
-  now: Date;
-  open: boolean;
-}) {
+function Details({ run, step, now, open }: { run: StepRun; step: Step; now: Date; open: boolean }) {
   return (
     <details open={open} className={cn(CARD, "group shrink-0 text-sm")}>
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">

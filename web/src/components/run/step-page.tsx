@@ -8,7 +8,7 @@ import { FoldedWarnings, StepDetails, Warnings } from "@/components/run/step-det
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
-import { stepState, stepStatus } from "@/lib/run-status";
+import { stepState, stepStatus, type StepRun } from "@/lib/run-status";
 import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
 import { attemptsOf, stageLabels, stepDescription, stepLabel } from "@/lib/step-order";
 import { useFillHeight } from "@/lib/use-fill-height";
@@ -93,7 +93,7 @@ function Summary({
   open,
   onToggle,
 }: {
-  run: Pick<Run, "paused">;
+  run: StepRun;
   step: Step;
   now: Date;
   open: boolean;

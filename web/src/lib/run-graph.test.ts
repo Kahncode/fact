@@ -7,7 +7,8 @@ const NOW = new Date("2026-11-01T12:00:00Z");
 
 const graphOf = (stages: string[], endedBy?: string) => {
   const end = endedBy ? { stage: endedBy, attempt: 1, cause: "not_passed" as const } : null;
-  return buildGraph(STANDARD, { steps: stepsOf(...stages), end, finished: end !== null }, NOW);
+  const run = { steps: stepsOf(...stages), end, outcome: null, finished: end !== null };
+  return buildGraph(STANDARD, run, NOW);
 };
 const statusOf = (graph: Graph, stage: string) =>
   graph.nodes.find((node) => node.stage === stage)?.status;
@@ -78,7 +79,7 @@ test("a stage hidden until it started hangs under its stage, and only where it r
     stage.id === "fact_check" ? { ...stage, ...hidden } : stage,
   );
   const drawn = (ran: string[] | undefined, moves: { source: string; target: string }[] = []) => {
-    const run = ran && { steps: stepsOf(...ran), finished: false };
+    const run = ran && { steps: stepsOf(...ran), outcome: null, finished: false };
     return buildGraph(manifest, run, NOW, moves);
   };
 
@@ -96,9 +97,12 @@ test("stages the manifest does not list keep their places as the run reaches the
     { source: "implement", target: "alpha" },
   ];
   const stagesOf = (ran: string[]) =>
-    buildGraph(STANDARD, { steps: stepsOf(...ran), finished: false }, NOW, moves).nodes.map(
-      (node) => node.stage,
-    );
+    buildGraph(
+      STANDARD,
+      { steps: stepsOf(...ran), outcome: null, finished: false },
+      NOW,
+      moves,
+    ).nodes.map((node) => node.stage);
 
   expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
 });
@@ -122,7 +126,7 @@ test.each([
     outcome: null,
   }));
   const paused = { cause, until: null, pool: null, machine_id: "build-01" };
-  const graph = buildGraph(STANDARD, { steps, paused, finished: false }, NOW);
+  const graph = buildGraph(STANDARD, { steps, paused, outcome: null, finished: false }, NOW);
   expect(statusOf(graph, "implement")).toBe(status);
   expect(graph.cursor).toBe("implement");
 });
@@ -131,7 +135,7 @@ test("a checkpoint is no node: its warning is on the step it follows, and the ru
   const steps = stepsOf("implement", "checkpoint", "lint", "implement", "checkpoint").map((step) =>
     step.id === "checkpoint-2" ? { ...step, outputs: { warning: "the push failed" } } : step,
   );
-  const graph = buildGraph(STANDARD, { steps, finished: false }, NOW);
+  const graph = buildGraph(STANDARD, { steps, outcome: null, finished: false }, NOW);
 
   expect(statusOf(graph, "checkpoint")).toBeUndefined();
   expect(graph.nodes.filter((node) => node.warnings.length > 0)).toEqual([
@@ -151,7 +155,11 @@ test.each([
   { ran: ["implement"], finished: true, address: "not_needed" },
   { ran: ["review", "address"], finished: true, address: "passed" },
 ])("after $ran (finished: $finished) an alternative path is $address", (row) => {
-  const graph = buildGraph(STANDARD, { steps: stepsOf(...row.ran), finished: row.finished }, NOW);
+  const graph = buildGraph(
+    STANDARD,
+    { steps: stepsOf(...row.ran), outcome: null, finished: row.finished },
+    NOW,
+  );
   expect(statusOf(graph, "address")).toBe(row.address);
 });
 
@@ -186,4 +194,41 @@ test("a step off the main path hangs under the stage it ran after, and where it 
     "implement->merge",
     "sync_base->wait_for_ci",
   ]);
+});
+
+/** A run whose review asked for changes (a gate ended `needs_human`), then the step after it. */
+const afterReview = () =>
+  stepsOf("wait_for_review", "review_reply").map((step) =>
+    step.stage_id === "wait_for_review"
+      ? { ...step, executor: "gate" as const, outcome: "needs_human" as const }
+      : { ...step, status: "running" as const, outcome: null, ended_at: null },
+  );
+
+test("a gate that is over while the run goes on is not approved, and the run is past it", () => {
+  const graph = buildGraph(STANDARD, { steps: afterReview(), outcome: null, finished: false }, NOW);
+
+  expect(statusOf(graph, "wait_for_review")).toBe("not_approved");
+  expect(graph.cursor).toBe("review_reply");
+});
+
+test.each([
+  { endedAt: 1, status: "waiting" },
+  { endedAt: 2, status: "not_approved" }, // another attempt of the stage ended the run
+])("a finished gate of a run needing a person at attempt $endedAt is $status", (row) => {
+  const steps = afterReview().slice(0, 1);
+  const end = { stage: "wait_for_review", attempt: row.endedAt, cause: "not_passed" as const };
+  const run = { steps, end, outcome: "needs_human" as const, finished: true };
+
+  expect(statusOf(buildGraph(STANDARD, run, NOW), "wait_for_review")).toBe(row.status);
+});
+
+test.each([
+  { outcome: "needs_human", status: "waiting" }, // an agent that is blocked is no gate
+  { outcome: "stopped", status: "stopped" },
+] as const)("an agent step that ended $outcome is $status", ({ outcome, status }) => {
+  const steps = stepsOf("implement").map((step) => ({ ...step, outcome }));
+  const graph = buildGraph(STANDARD, { steps, outcome: null, finished: true }, NOW);
+
+  expect(statusOf(graph, "implement")).toBe(status);
+  expect(statusOf(graph, "lint")).toBe("skipped");
 });

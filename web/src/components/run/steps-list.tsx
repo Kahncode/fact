@@ -6,7 +6,7 @@ import { CARD } from "@/components/ui/surface";
 import { foldedWarnings, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
-import { stepState, stepStatus } from "@/lib/run-status";
+import { stepState, stepStatus, type StepRun } from "@/lib/run-status";
 import { failedPart, inOrder, stageLabels, stepLabel } from "@/lib/step-order";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ function Row({
   now,
   onSelect,
 }: {
-  run: Pick<Run, "paused">;
+  run: StepRun;
   step: Step;
   label: string;
   /** What the steps folded into it warned of. */
@@ -79,7 +79,7 @@ export function StepsList({
   now,
   onSelect,
 }: {
-  run: Pick<Run, "steps" | "manifest" | "outcome" | "paused">;
+  run: Pick<Run, "steps" | "manifest" | "outcome" | "end" | "paused">;
   now: Date;
   onSelect: (step: Step) => void;
 }) {
