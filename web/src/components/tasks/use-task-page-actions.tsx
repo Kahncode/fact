@@ -7,8 +7,9 @@ import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { DiscardDraftButton } from "@/components/plan/session-actions";
 import { DropButton } from "@/components/tasks/drop-task";
 import {
-  GoingRun,
   MarkReadyButton,
+  OpenChat,
+  OpenRun,
   PlanButton,
   RunNowButton,
 } from "@/components/tasks/task-actions";
@@ -22,7 +23,8 @@ type RunNow = ReturnType<typeof useRunNow>;
 
 /**
  * A task page's actions, for its header (`DetailHeader`): `actions` the main one, Run now (or where its run going is
- * followed), else Plan; `second` the one other in view, Plan, else Mark ready; `more` the rest, behind `⋯`: Mark ready (a
+ * followed, else its chat going), else Plan; `second` the one other in view, Plan or Chat (none beside a work run going:
+ * the header's chats icon opens a chat about the task; a chat going has its run), else Mark ready; `more` the rest, behind `⋯`: Mark ready (a
  * scheduled task switched off too; Mark planned is the sidebar's Ready switch, as an issue's is), Add to benchmarks (when
  * the task's read says it can), Discard draft (confirmed) and Drop last (on an idea, a planned or a ready task, `canDrop`).
  * Each is `null` when there is none. The key above its title opens it in its tracker. `runNow` is the page's (`useRunNow`):
@@ -41,31 +43,37 @@ export function useTaskPageActions({
   runNow: RunNow;
   onDrop: () => void;
 }): { actions: ReactNode; second: ReactNode; more: ReactNode } {
-  const { going } = runNow;
+  const { going } = runNow; // the run that works on it, whatever its chat does
+  const chatRun = task.runs.find((run) => run.trigger === "plan" && run.status !== "finished");
+  const quiet = !going && !chatRun;
   // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action. A
   // human task never runs: no Run now, its Needs you card closes it, and Plan is its first action.
-  const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
-  const plans = !going && task.state !== "closed";
+  const planned = (task.state === "planned" || task.state === "idea") && !task.schedule;
+  const runs = !planned && !isHumanTask(task);
+  const plans = quiet && task.state !== "closed";
   const planFirst = plans && (planned || isHumanTask(task));
-  const plan = <PlanButton project={project} task={task} primary={planned} />;
+  const draft = plans && hasDraft(task);
+  const plan = (primary: boolean) => <PlanButton project={project} task={task} primary={primary} />;
+  const main = () => {
+    if (going) return <OpenRun project={project} run={going} />;
+    if (chatRun) return <OpenChat project={project} taskKey={task.key} />;
+    return planFirst ? plan(planned || draft) : runs && <RunNowButton runNow={runNow} />;
+  };
+  const markReady = canMarkReady(task) && <MarkReadyButton project={project} taskKey={task.key} />;
+  const second = () => {
+    if (going) return null;
+    if (chatRun) return <OpenRun project={project} run={chatRun} variant="secondary" />;
+    return plans && !planFirst ? plan(draft) : markReady;
+  };
   const actions = (
     <>
-      {going ? (
-        <GoingRun project={project} task={task} run={going} />
-      ) : (
-        !planned && !isHumanTask(task) && <RunNowButton runNow={runNow} />
-      )}
-      {planFirst && plan}
+      {main()}
       <OutsideSheet>
         <ActionError error={runNow.start.error} className="basis-full lg:text-right" />
       </OutsideSheet>
     </>
   );
-  const markReady = canMarkReady(task) && <MarkReadyButton project={project} taskKey={task.key} />;
-  // a run going has its own links in view
-  const second = plans && !planFirst ? plan : going ? null : markReady;
-  const last = second === markReady ? null : markReady;
-  const draft = plans && hasDraft(task);
+  const last = quiet && planFirst ? null : markReady;
   const more =
     last || task.can_benchmark || draft || canDrop(task) ? (
       <>
@@ -75,5 +83,5 @@ export function useTaskPageActions({
         {canDrop(task) && <DropButton onClick={onDrop} />}
       </>
     ) : null;
-  return { actions, second, more };
+  return { actions, second: second(), more };
 }

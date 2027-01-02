@@ -200,6 +200,7 @@ class Session[O: BaseModel]:
             check=None if check is None else (check.label, self.check_passed, self.check_summary or ""),
             spec_changed=self.spec_changed,
             gate=run.plan_task is not None,
+            closed=run.task_closed,
         )
 
     def status(self, run: RunInput) -> SessionStatus:

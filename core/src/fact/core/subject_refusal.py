@@ -11,8 +11,14 @@ from fact.core.proposal import Proposal
 from fact.core.tasks.base import is_internal
 
 
-def subject_refusal(
-    proposal: Proposal, task_key: str, *, idea: bool = False, human: bool = False, gate: bool = False
+def subject_refusal(  # noqa: PLR0913 - what the session's task is, each a keyword
+    proposal: Proposal,
+    task_key: str,
+    *,
+    idea: bool = False,
+    human: bool = False,
+    gate: bool = False,
+    closed: bool = False,
 ) -> str | None:
     """
     Say why committing `proposal` in a session on `task_key` does not fit what it says of that task; None when it fits.
@@ -22,7 +28,7 @@ def subject_refusal(
     created; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`. An `idea` is never left
     one: it is updated or replaced. A `human` task has no next run: it takes no Reschedule but to wait, and no
     instructions, as its card (`_human_refusal`). In a `gate`'s chat, `task_key` is the gated run's
-    task (`_gate_refusal`). Whatever the task, the tasks the proposal closes are checked first (`close_refusal`).
+    task (`_gate_refusal`). A `closed` task is left as it is (`_closed_refusal`). Whatever the task, the tasks the proposal closes are checked first (`close_refusal`).
     """
     if (problem := close_refusal(proposal.close, task_key)) is not None:
         return problem
@@ -30,6 +36,8 @@ def subject_refusal(
         return _gate_refusal(proposal, task_key)
     if is_internal(task_key):
         return None
+    if closed:
+        return _closed_refusal(proposal, task_key)
     subject, answer = proposal.subject, proposal.answer
     if subject is None:
         return f"the proposal does not say what becomes of {task_key}: set subject"
@@ -66,6 +74,17 @@ def subject_refusal(
     ]
     problem = next((problem for failed, problem in checks if failed), None)
     return problem or (_human_refusal(proposal, task_key) if human else None)
+
+
+def _closed_refusal(proposal: Proposal, task_key: str) -> str | None:
+    """Say why a plan made after its session's task closed does not leave that task as it is; None when it does."""
+    if proposal.subject not in {None, SubjectFate.STAYS}:
+        return f"{task_key} is closed and stays so, but the subject is {proposal.subject}: set subject to stays"
+    if any(edit.key == task_key for edit in proposal.edit):
+        return f"{task_key} is closed: the plan cannot edit it, create a task for what is left"
+    if proposal.answer is not None:
+        return f"{task_key} is closed: nothing waits for an answer on it, leave answer out"
+    return None
 
 
 def _gate_refusal(proposal: Proposal, task_key: str) -> str | None:

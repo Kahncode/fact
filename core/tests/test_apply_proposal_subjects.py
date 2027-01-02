@@ -54,6 +54,22 @@ def test_a_proposal_says_what_becomes_of_its_sessions_tracker_task(
 
 
 @pytest.mark.parametrize(
+    ("proposal", "refused"),
+    [
+        (Proposal(create=[A]), None),
+        (Proposal(subject="stays", create=[A]), None),
+        (Proposal(subject="waits", create=[A]), "stays so"),
+        (Proposal(create=[A], edit=[TaskEdit(key=SUBJECT, ready=True)]), "cannot edit it"),
+        (Proposal(subject="stays", create=[A], answer=RESCHEDULE), "leave answer out"),
+    ],
+)
+def test_a_plan_made_after_its_task_closed_leaves_it_as_it_is(proposal: Proposal, refused: str | None) -> None:
+    problem = subject_refusal(proposal, SUBJECT, idea=True, closed=True)  # an idea closed is no idea to plan
+
+    assert (problem is None) if refused is None else (refused in (problem or ""))
+
+
+@pytest.mark.parametrize(
     ("subject", "answer", "refused"),
     [
         ("goes_on", TaskAnswer(action="reschedule"), "done or drop"),  # no run would follow

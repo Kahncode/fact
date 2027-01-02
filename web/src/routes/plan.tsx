@@ -13,7 +13,7 @@ import { TaskCrumbs } from "@/components/plan/plan-header";
 import { restOfRun, useTaskChat } from "@/components/plan/use-task-chat";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
-import { holdsDraft, isDiscarded, isEnded, lastRun } from "@/lib/planning-draft";
+import { holdsDraft, isDiscarded, isEnded, lastSession } from "@/lib/planning-draft";
 import { startedTask } from "@/lib/started-task";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,7 @@ function planningRun(task: Task) {
 /** Where the task's chat stands once `run` ended. */
 function restOf(task: Task, run: Schemas["RunDetail"]): Rest {
   if (run.outcome === "succeeded" || isEnded(run)) return restOfRun(run);
-  const last = lastRun(task.runs);
+  const last = lastSession(task.runs);
   // the run read by itself says it ended before the task's copy does: its questions are asked at once
   return holdsDraft(last?.id === run.id ? run : last) ? "draft" : "afresh";
 }
@@ -101,8 +101,8 @@ function TaskChat({
         rest: (run) => restOf(task, run),
         restart: {
           ...restart,
-          // a committed chat's message starts a new one
-          prepares: (rest) => (rest === "committed" ? {} : restart.prepares(rest)),
+          // a committed session task's message starts a new chat; a tracker task's goes on with it, on the task
+          prepares: (rest) => (own && rest === "committed" ? {} : restart.prepares(rest)),
           first: own ? "" : (taskMessage(task) ?? ""),
         },
       }}

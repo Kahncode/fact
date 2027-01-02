@@ -11,7 +11,7 @@ type Run = Schemas["RunDetail"];
 type TaskDetail = Schemas["TaskDetail"];
 
 // Run now on a failed run's page: the task page's button and form, the same rules (off, with why, while the task cannot
-// start), offered where the failure is read. Only on the task's newest run: an older run's page is history. Never in the
+// start), offered where the failure is read. Only on the task's newest run, its chat's aside: an older run's page is history. Never in the
 // header's command box (`page-actions.ts`).
 
 function RunNow({ project, task }: { project: string; task: TaskDetail }) {
@@ -33,6 +33,7 @@ export function RunAgain({ run, project }: { run: Run; project: string | undefin
     ...taskQuery(project ?? "", run.task_key),
     enabled: failed && Boolean(project),
   }).data;
-  if (!failed || !project || task?.runs[0]?.id !== run.id) return null;
+  const newest = task?.runs.find((each) => each.trigger !== "plan");
+  if (!task || !failed || !project || newest?.id !== run.id) return null;
   return <RunNow project={project} task={task} />;
 }

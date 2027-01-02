@@ -25,7 +25,7 @@ from fact.api.mirror.conditions import Condition, offered, running, start_order_
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import MAX_ANCESTORS, load_links
 from fact.api.mirror.store import find_many
-from fact.core.enums import RunStatus
+from fact.core.enums import RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
@@ -84,11 +84,14 @@ async def with_blockers(session: AsyncSession, rows: Iterable[MirroredTask]) -> 
 
 
 def _run_in_progress() -> ColumnElement[bool]:
-    """Whether the row's task has a run of its project not finished: the scheduler never offers it."""
+    """Whether the row's task has a work run of its project not finished: the scheduler never offers it."""
     runs = select(Run.id).join(Project, Project.id == Run.project_id)
     return exists(
         runs.where(
-            Run.task_key == MirroredTask.key, Project.name == MirroredTask.project, Run.status != RunStatus.FINISHED
+            Run.task_key == MirroredTask.key,
+            Project.name == MirroredTask.project,
+            Run.status != RunStatus.FINISHED,
+            Run.trigger != RunTrigger.PLAN,
         )
     )
 
@@ -113,8 +116,8 @@ async def candidate_rows(
     """
     Read a page of the project's rows nothing obvious holds (matching `where`), in start order: a superset of the candidates.
 
-    SQL leaves out what holds a task by itself (not ready, not trusted, `fact:needs-human`, a dependency, a run in
-    progress); the rest (an internal task's rules, a parent not ready, the failure cap) is decided on the page in Python.
+    SQL leaves out what holds a task by itself (not ready, not trusted, `fact:needs-human`, a dependency, a work run
+    in progress); the rest (an internal task's rules, a parent not ready, the failure cap) is decided on the page in Python.
     """
     issue_ready = and_(labels_name(READY_LABEL), MirroredTask.trust == TRUSTED)
     query = (

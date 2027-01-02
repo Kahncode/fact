@@ -13,7 +13,7 @@ Where a chat on results is (`docs/spec/experiments.md`, A chat on the results), 
 from dataclasses import dataclass
 from typing import Literal
 
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.planning_sessions import latest_draft
 from fact.api.task_prs import OpenPR, open_prs
 from fact.core.change_set_data import change_set_prs
@@ -43,7 +43,7 @@ async def chat_state(session: AsyncSession, project: str, task: MirroredTask) ->
 
 
 async def _open(session: AsyncSession, project: str, task: MirroredTask) -> ChatStands:
-    run = await last_open_or_started(session, task.key)
+    run = await last_planning_run(session, task.key)
     owner = await session.scalar(select(Project).where(Project.name == project))
     prs = (await open_prs(session, owner, task.key))[0] if owner is not None else []
     pr = prs[0] if prs else None
@@ -55,7 +55,7 @@ async def _open(session: AsyncSession, project: str, task: MirroredTask) -> Chat
 
 
 async def _ended(session: AsyncSession, task: MirroredTask) -> ChatStands:
-    run = await last_open_or_started(session, task.key)
+    run = await last_planning_run(session, task.key)
     found = await _last_pr(session, task.key)
     if found is None:
         return ChatStands("ended", run)

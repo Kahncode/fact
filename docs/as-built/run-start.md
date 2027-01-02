@@ -136,7 +136,12 @@ Why a run and not a note on the task: the open run is what wakes the project, an
 
 The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, unless the run [asks for one](scheduler.md#slots) first, and a scheduled task's fire is consumed in the same commit.
 
-A task has at most one run going, however its starts race. The check for an active run is made early, to refuse before routing, and again in the transaction that inserts the row, under the task's lock (`fact.api.task_start_lock`): a transaction-level advisory lock on Postgres, keyed by the project and the task, and on SQLite its one write lock. The second of two starts waits for the first to commit, then answers 409 naming its run; the scheduler goes on to its next candidate.
+A task has at most one run going of each sort, however its starts race: one work run, and one planning run, its chat's.
+Neither refuses the other, so Run now starts a task whose chat is open. The check for an active run of the same sort
+(`fact.api.run_start.active_run_id`) is made early, to refuse before routing, and again in the transaction that inserts
+the row, under the task's lock (`fact.api.task_start_lock`): a transaction-level advisory lock on Postgres, keyed by the
+project and the task, and on SQLite its one write lock. The second of two starts waits for the first to commit, then
+answers 409 naming its run; the scheduler goes on to its next candidate.
 
 The lock covers the check and the insert alone, never routing or a call to GitHub or Temporal. A start that never reaches Temporal finishes its row, which frees the task.
 
@@ -162,10 +167,12 @@ A dry run starts from its base SHAs instead, with no handoff note, releases no h
 
 ## The handoff note
 
-A run gets the note its task's last run left, whatever that run's outcome: what it did and why it ended. What writes it is in [run lifecycle](run-lifecycle.md).
+A run gets the note its task's last work run left, whatever chat ended since, and whatever that run's outcome: what it
+did and why it ended. What writes it is in [run lifecycle](run-lifecycle.md).
 
 Only the latest finished run counts, skipping starts that never reached Temporal. An older note is never used, because it describes an older state of the branch.
 
-There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded, ended by End chat or settled by an answer on its task, since Plan then starts afresh.
+There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end
+recorded from Temporal).
 
 A scheduled task's run never gets one: each is new work on a fresh branch.

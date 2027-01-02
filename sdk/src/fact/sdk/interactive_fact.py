@@ -121,4 +121,5 @@ def chat_refusal(session: Session, run: RunInput) -> str | None:
         return missing[0][0]
     if session.fact_tree and not output.has_plan and not session.spec_changed:
         return None  # its PR alone: nothing is said of the task
-    return subject_refusal(output, run.plan_task or run.task.key, gate=run.plan_task is not None)
+    task_key, gate = run.plan_task or run.task.key, run.plan_task is not None
+    return subject_refusal(output, task_key, gate=gate, closed=run.task_closed)

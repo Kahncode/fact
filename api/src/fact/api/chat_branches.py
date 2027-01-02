@@ -8,7 +8,7 @@ a squash merge landed already. GitHub deletes only a merged PR's branch, and onl
 
 from collections.abc import Sequence
 
-from fact.api.counted_runs import last_open_or_started
+from fact.api.counted_runs import last_planning_run
 from fact.api.draft_branches import delete_branches, open_prs
 from fact.api.planning_sessions import proposal_settled
 from fact.core.enums import RunOutcome, RunTrigger
@@ -28,7 +28,7 @@ async def delete_ended_branch(session: AsyncSession, app: GitHubApp, run_id: str
     run = await session.get(Run, run_id)
     if run is None or run.trigger != RunTrigger.PLAN:
         return
-    newest = await last_open_or_started(session, run.task_key, project_id=run.project_id, trigger=RunTrigger.PLAN)
+    newest = await last_planning_run(session, run.task_key, project_id=run.project_id)
     if newest is not None and newest.outcome != RunOutcome.SUCCEEDED and not await proposal_settled(session, newest.id):
         return
     branch = planning_branch(run.task_key)

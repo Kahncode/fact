@@ -7,12 +7,15 @@ its reviews, so they go in as untrusted data (`untrusted_block`).
 """
 
 import httpx
+from fact.api.planning_sessions import created_tasks, last_session
 from fact.api.question_answers import said_in
 from fact.api.task_prs import OpenPR
 from fact.core.conversation_models import TaskMessage
+from fact.core.enums import RunOutcome
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
+from fact.core.models import Project
 from fact.core.payload_text import untrusted_block
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -60,6 +63,42 @@ async def conversation(session: AsyncSession, key: str, body: str = "") -> list[
     said = [f"**{each.author_type}** ({each.author}): {said_in(each)}" for each in await session.scalars(query)]
     first = [f"**person**: {body}"] if body.strip() else []
     return ["## Its conversation so far", "", *(line for each in [*first, *said] for line in (each, ""))]
+
+
+async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
+    """
+    Return the first context of a session continuing the committed, or ended, session of `row`: its conversation, the keys created.
+
+    The keys are its last planning run's `tasks` output; the conversation is the task's, across its runs, after the
+    person's first message, the task's body.
+    """
+    project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == (row.project or "").lower()))
+    run = await last_session(session, project_id, row.key) if project_id else None
+    ended = run is not None and run.outcome != RunOutcome.SUCCEEDED
+    created = await created_tasks(session, run.id) if run is not None else []
+    query = (
+        select(TaskMessage)
+        .where(TaskMessage.project_id == project_id, func.lower(TaskMessage.task_key) == row.key.lower())
+        .order_by(TaskMessage.at, TaskMessage.id)
+    )
+    messages = (await session.scalars(query)).all() if project_id is not None else []
+    committed = [
+        (
+            f"Continues the committed planning session {row.key} ({row.title}). Its plan was committed: propose edits "
+            "to the tasks it created, or new ones."
+        ),
+        "",
+        "## The tasks it created",
+        "",
+        *([f"- {key}" for key in created] or ["None."]),
+    ]
+    opening = [f"Continues the chat {row.key} ({row.title}), which wrote no plan."] if ended else committed
+    lines = [*opening, "", "## Its conversation", ""]
+    if row.body and (not messages or messages[0].body != row.body):  # a first message with files is recorded too
+        lines.append(f"**person**: {row.body}")
+    for message in messages:
+        lines += ["", f"**{message.author_type}** ({message.author}): {said_in(message)}"]
+    return "\n".join(lines)
 
 
 async def review_comments(settings: Settings, pr: OpenPR) -> str:

@@ -16101,7 +16101,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). Its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is the\nrun its state is read from: a work run going, else a chat's going, else its newest (None for a task fact never ran, and in Mark ready's answer). Its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
           "after": {
             "items": {
@@ -16508,7 +16508,7 @@
         "type": "object"
       },
       "TaskRun": {
-        "description": "The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
+        "description": "The last run of a task (`TaskOut.last_run`), as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
         "properties": {
           "chat_open": {
             "anyOf": [
@@ -24105,7 +24105,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's chat workflow on the task, or go on with its chat; 409 while it has a run going, unless a message follows up its ended chat.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the\ngate is closed) and one on results take a message, never a blank one.",
+        "description": "Plan: start the project's chat workflow on the task, or go on with its chat; 409 while the chat has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. A chat whose `.fact/` PR is open starts a\nnew session on that PR's branch, its conversation and the PR's review comments its first context. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context. A gate's chat (its task made the first time, 409 once the\ngate is closed) and one on results take a message, never a blank one. The task's own run goes on beside it. A closed\ntask takes only the next session of a chat it has (409 else).",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {

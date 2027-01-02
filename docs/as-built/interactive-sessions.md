@@ -183,7 +183,13 @@ The run checkpoints, saves the agent's session file, writes the handoff note, te
 
 ## Drafts
 
-A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor ended by [End chat](#end-chat), nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([a gate's chat](gate-and-results-chats.md#how-a-gates-chat-ends)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered, ended or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch
+and the saved agent session. A task holds a draft when its last planning run did not succeed and was not discarded,
+nor ended by [End chat](#end-chat), nor settled by an answer on its task
+([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([a
+gate's chat](gate-and-results-chats.md#how-a-gates-chat-ends)). A work run since changes nothing of it. A draft never
+expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered, ended or
+discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
 
 A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
 
@@ -281,7 +287,12 @@ Nothing of it lives only in memory. A runner's start removes every chat folder n
 
 ## Chats
 
-A chat is a task whose last run that is open or started is a session run, whatever it is about, and which is not settled. It is settled once that run succeeded, its draft was discarded, [End chat](#end-chat) ended it, an answer on its task settled it (its proposal `answered`), or its task closed and the run ended, since a closed task has no draft to resume. A chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes, whatever its plan did to its task. A chat on results whose ending started runs is settled at once. A gate's chat is settled as soon as its task closed, when its gate closed ([a gate's chat](gate-and-results-chats.md#a-gates-chat)).
+A chat is a task whose last session run that is open or started is not settled, whatever it is about and whatever work
+run followed it. It is settled once that run succeeded, its draft was discarded, [End chat](#end-chat) ended it, an
+answer on its task settled it (its proposal `answered`), or its task closed after the run started and the run ended. A
+chat whose commit opened a [`.fact/` PR](planning.md#a-fact-change) stays, `in_review`, until the PR merges or closes,
+whatever its plan did to its task. A chat on results whose ending started runs is settled at once. A gate's chat is
+settled as soon as its task closed, when its gate closed ([a gate's chat](gate-and-results-chats.md#a-gates-chat)).
 
 `GET /projects/{project}/chats` lists a project's chats and `GET /chats` those of every project the person sees, newest message first. A gate's chat counts for the project of its run. Each says its workflow: `plan`, `edit`, `gate` or `improve` (a chat on results), and the start of its last message, a file it shows as its caption, and one of files alone as their names. `edit`, the AI edit tag, is no workflow of its own: it is a chat whose stored proposal opens a `.fact/` PR and writes nothing else, whatever button opened it.
 

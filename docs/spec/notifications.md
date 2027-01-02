@@ -44,7 +44,10 @@ Why: whether a good end is news depends on the work. fact deciding it for every 
 
 `secret_scrubbed` is informational because what was posted went out scrubbed. A push that holds a secret fact holds ends its run `needs_human`, whose `task_held` asks for the action ([secrets.md](secrets.md)).
 
-**`chat_open`** is sent once for a chat that [keeps a ready task from starting](planning-sessions.md#the-scheduler-leaves-the-task-alone), 24 hours after its last message, and again 24 hours after a later one. Every other draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
+**`chat_open`** is sent once for a chat that
+[keeps a ready task from starting](planning-sessions.md#the-scheduler-leaves-the-task-alone),
+24 hours after its last message, and again 24 hours after a later one, or when the chat keeps the task from starting
+again after a run that failed. Every other draft sends nothing: it waits in [Chats](ui-chats.md) with its state.
 
 ### What a gate asks
 

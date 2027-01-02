@@ -1,7 +1,7 @@
 """
 The runs the scheduler counts: run histories, active runs, slots held and the runs asking for one.
 
-Each task's run history, the tasks with a run in progress, the active runs per project and per pool, the slots held of each pool against its
+Each task's run history, the tasks with a work run in progress, the active runs per project and per pool, the slots held of each pool against its
 cap, the runs asking for a slot, and whether the project's next start is a background run's.
 """
 
@@ -70,8 +70,9 @@ async def active_by_project(session: AsyncSession) -> dict[str, int]:
 
 
 async def running_tasks(session: AsyncSession) -> set[str]:
-    """Return the keys, lowercased, of the tasks with a run in progress (queued, running or waiting)."""
-    query = select(func.lower(Run.task_key)).where(Run.status.in_(OPEN_RUN_STATUSES)).distinct()
+    """Return the keys, lowercased, of the tasks with a work run in progress (queued, running or waiting), no chat's."""
+    query = select(func.lower(Run.task_key)).where(Run.status.in_(OPEN_RUN_STATUSES), Run.trigger != RunTrigger.PLAN)
+    query = query.distinct()
     return set(await session.scalars(query))
 
 

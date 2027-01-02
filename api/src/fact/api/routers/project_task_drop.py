@@ -33,9 +33,10 @@ from fact.api.filed_notifications import task_triaged
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror_writes.internal import internal_source, read_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
+from fact.api.run_start import active_run_id
 from fact.api.task_schemas import TaskOut
 from fact.api.write_through import write_through
-from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType, RunTrigger
+from fact.core.enums import ChangeSetState, OutputType
 from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
@@ -74,16 +75,6 @@ class DropIn(BaseModel):
     chat: bool = False  # the task's chat answers it: neither its hold nor the chat's own run refuses it
 
 
-async def _working(session: AsyncSession, project: str) -> set[str]:
-    """Keys of the project's tasks with a run going that is not a planning run: a chat's own is no reason to refuse."""
-    query = (
-        select(Run.task_key)
-        .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES), Run.trigger != RunTrigger.PLAN)
-    )
-    return set((await session.scalars(query)).all())
-
-
 async def _in_review(session: AsyncSession, project: str, key: str) -> bool:
     """Whether a run of the task left its change set open: its PRs are the task's work, closed or merged on GitHub."""
     query = (
@@ -103,14 +94,14 @@ async def _refusal(session: AsyncSession, project: str, view: TaskView, *, chat:
     held = view.state == TaskState.needs_human and (chat or is_human_task(view.labels))  # a human task: Drop or Done
     if view.state not in DROPPABLE and not held:
         return _WHY.get(view.state, f"it is {view.state}")
-    if is_session_task(key):
-        return "it is a planning session's task: Discard ends it"
-    if results_chat_of(key) is not None:
-        return "it is a chat on results: Discard ends it"
+    if is_session_task(key) or results_chat_of(key) is not None:
+        return "it is a chat's own task: Discard ends it"
     if is_internal(key):
         row = await mirror_store.find(session, key)
         if row is None or row.cron is not None:
             return "it is a scheduled task: the Ready switch turns it off"
+    if not (chat or held) and await active_run_id(session, project, key, planning=True) is not None:
+        return "its chat is going: pause, end or discard the chat first"
     if await _in_review(session, project, key):
         return "the change set is open: close or merge the PR on GitHub"
     return None
@@ -147,7 +138,7 @@ async def drop_task(  # noqa: PLR0913 - the route's parameters
     """
     _check_key(key)
     note, chat = (body.note, body.chat) if body is not None else ("", False)
-    running = await (_working if chat else _running)(session, project)
+    running = await _running(session, project)
     if is_internal(key):
         view = await read_internal(session, project, key, running)
         await _refuse_unless_droppable(session, project, view, chat=chat)

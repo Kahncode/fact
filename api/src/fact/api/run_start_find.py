@@ -5,6 +5,8 @@ The task a start runs (`fact.api.start_task`): found in its source, refused when
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from fact.api.counted_runs import last_planning_run
+from fact.api.planning_sessions import proposal_state
 from fact.api.projects import registered
 from fact.api.run_now_rule import (
     closed_refusal,
@@ -20,10 +22,12 @@ from fact.api.run_start_internal import find_internal
 from fact.api.run_start_search import find_task
 from fact.api.task_ref import TaskReadError
 from fact.core.config_files import ConfigError
+from fact.core.enums import RunStatus
 from fact.core.generations import refused_incompatible
 from fact.core.project_config import incompatible
+from fact.core.run_output_keys import DISCARDED
 from fact.core.settings import Settings
-from fact.core.tasks import is_internal
+from fact.core.tasks import is_chat_task, is_internal
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +40,8 @@ async def find_to_start(
 ) -> FoundTask:
     """
     Find the task to start; refuse (409) one no run of may start now, whoever starts it.
+
+    A closed task takes none but the next session (`plan`) of a chat it has.
 
     `run_now`: a person's Run now, which the task itself may refuse too (`fact.api.run_now_rule.own_refusal`).
     """
@@ -59,7 +65,8 @@ async def find_to_start(
     refused = None if found.built_in else refused_incompatible(settings.data_dir, found.ref.name)
     if reason := str(mismatch) if mismatch else refused:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
-    if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
+    # every start, scheduled or manual: the mirror may predate the close
+    if found.check.closed and not (plan and await _chat_goes_on(session, body.task_key)):
         raise HTTPException(status.HTTP_409_CONFLICT, closed_refusal(body.task_key))
     task = found.check.task
     if run_now and (reason := own_refusal(task.key, task.labels, closed=False)):
@@ -70,6 +77,16 @@ async def find_to_start(
     if not body.override_deps:
         _refuse_blocked(body.task_key, found)
     return found
+
+
+async def _chat_goes_on(session: AsyncSession, key: str) -> bool:
+    """Whether a chat on the closed task `key` goes on with one it has: one that ended and was not discarded."""
+    if is_chat_task(key):  # its closing ends it: Continue opens the task again, or starts another
+        return False
+    last = await last_planning_run(session, key)
+    return (
+        last is not None and last.status == RunStatus.FINISHED and await proposal_state(session, last.id) != DISCARDED
+    )
 
 
 def _refuse_blocked(key: str, found: FoundTask) -> None:

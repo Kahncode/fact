@@ -159,7 +159,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, key)
         await session.commit()
         background.add_task(start_ready, request.app.state, project)
-        return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
+        return TaskOut.of(await read_internal(session, project, key, running))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
         if is_human_task(view.labels):
@@ -167,7 +167,6 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
                 request, session, background, source, view, project=project, instructions=instructions
             )
         await settle_chat(request, session, project, view.task.key)  # once nothing refuses the release
-        running = await _running(session, project)  # without the chat's run, which just ended
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await write_through(request, session, background, view.task.key, project=project, remove=[NEEDS_HUMAN])
     log.info("task_released", task_key=view.task.key)

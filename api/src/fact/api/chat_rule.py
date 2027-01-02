@@ -6,21 +6,28 @@ chat), `ended_chat` its History's (`fact.api.chat_history`). Each is a condition
 and limits on it and reads no other chat.
 
 A chat may take several session runs, as a message to a draft starts the next one: they are one chat, which ended as its
-last run did. Discard marks that last run alone, so a draft that a later, discarded run went on with is discarded too.
+last run did, whatever work run went between them. Discard marks that last run alone, so a draft that a later, discarded run went on with is discarded too.
 """
 
 from fact.api.counted_runs import open_or_started
+from fact.core.conversation_models import TaskMessage
 from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.models import MirroredTask, Run, RunOutputRow
 from fact.core.run_output_keys import ANSWERED, CHANGE_SET_KEY, DISCARDED, ENDED, PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_
 from sqlalchemy.orm import aliased
 
 
 def same_task(one: type[Run], other: type[Run]) -> ColumnElement[bool]:
     """Match the runs of one task, whatever the case of its key."""
     return and_(one.project_id == other.project_id, func.lower(one.task_key) == func.lower(other.task_key))
+
+
+def said_in_chat() -> ColumnElement[bool]:
+    """Match the messages of a chat's sessions, not those its task's work runs recorded beside it in the conversation."""
+    of_work = aliased(Run)
+    return ~exists().where(of_work.id == TaskMessage.run_id, of_work.trigger != RunTrigger.PLAN)
 
 
 def _newer(one: type[Run], other: type[Run]) -> ColumnElement[bool]:
@@ -41,25 +48,34 @@ def _pr_open(run: type[Run]) -> ColumnElement[bool]:
 
 def _task_closed(run: type[Run]) -> ColumnElement[bool]:
     """
-    Match the chats settled by their task: closed, once their run ended.
+    Match the chats settled by their task's closing, once their run ended: those that started before it.
 
-    A gate's chat and one on results are settled even while their run still ends.
+    One a message went on with after the closing is settled by itself alone. A gate's chat and one on results are
+    settled once their task is closed, even while their run still ends.
     """
     # correlated to the run alone: a query may join the task itself
     task = exists().where(func.lower(MirroredTask.key) == func.lower(run.task_key)).correlate(run)
     is_open = task.where(MirroredTask.state == "open")
+    went_on = task.where(MirroredTask.closed_at < run.created_at)  # never of a task whose closing time is not known
     ends_with_task = or_(*(run.task_key.regexp_match(key.pattern) for key in (GATE_CHAT_TASK_KEY, RESULTS_CHAT_KEY)))
-    return and_(~is_open, or_(ends_with_task, and_(run.status == RunStatus.FINISHED, task)))
+    return and_(~is_open, or_(ends_with_task, and_(run.status == RunStatus.FINISHED, task, ~went_on)))
+
+
+def _newer_session(run: type[Run]) -> ColumnElement[bool]:
+    """Match the runs a newer session of their task followed; a work run goes beside a chat and changes nothing of it."""
+    later = aliased(Run)
+    return exists().where(
+        same_task(later, run), _newer(later, run), open_or_started(later), later.trigger == RunTrigger.PLAN
+    )
 
 
 def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
     """
-    Match the last run of each chat not settled: its task's newest run that is open or started, a session's.
+    Match the last run of each chat not settled: its task's newest session run that is open or started.
 
-    A committed chat whose `.fact/` PR is open stays whatever its plan did to its task: closed, or started since. Only
-    the PR's end, or a newer session, settles it.
+    A committed chat whose `.fact/` PR is open stays whatever its plan did to its task, closed included: only the PR's
+    end, or a newer session, settles it.
     """
-    later = aliased(Run)
     pr_open = _pr_open(run)
     uncommitted = or_(run.status.in_(OPEN_RUN_STATUSES), run.outcome.is_(None), run.outcome != RunOutcome.SUCCEEDED)
     return and_(
@@ -67,31 +83,18 @@ def open_chat(run: type[Run] = Run) -> ColumnElement[bool]:
         open_or_started(run),
         or_(uncommitted, pr_open),
         ~_proposal_is(run, *SETTLED_PROPOSALS),
-        ~exists().where(
-            same_task(later, run),
-            _newer(later, run),
-            open_or_started(later),
-            or_(~pr_open, later.trigger == RunTrigger.PLAN),
-        ),
+        ~_newer_session(run),
         or_(pr_open, ~_task_closed(run)),
     )
 
 
 def _kept_chat(run: type[Run]) -> ColumnElement[bool]:
     """Match the last session run of each chat that was not discarded, open or not."""
-    after = aliased(Run)
-    next_trigger = (
-        select(after.trigger)
-        .where(same_task(after, run), _newer(after, run), open_or_started(after))
-        .order_by(after.created_at, after.id)
-        .limit(1)
-        .scalar_subquery()
-    )
     settled = or_(run.outcome == RunOutcome.SUCCEEDED, _proposal_is(run, ANSWERED, ENDED))
     return and_(
         run.trigger == RunTrigger.PLAN,
         open_or_started(run),
-        or_(settled, func.coalesce(next_trigger, "") != RunTrigger.PLAN),  # else the next session went on with it
+        or_(settled, ~_newer_session(run)),  # else the next session went on with it
         ~_proposal_is(run, DISCARDED),
     )
 

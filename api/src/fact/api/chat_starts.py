@@ -15,9 +15,8 @@ it is about only decides its task and its first context (`RunInput.opening_conte
 
 A chat whose `.fact/` PR is open starts a session on that PR's branch, with its conversation and the PR's reviews
 (`fact.api.chat_reviews`). A message to a chat that ended starts the next one: a session task's as
-`fact.api.routers.planning` says, a results chat's as its subject's next, and any other task's on that task, with the
-conversation when End chat ended it, or on a session task about it while that task can take no chat
-(`fact.api.chat_follow_ups`).
+`fact.api.routers.planning` says, a results chat's as its subject's next, and any other task's on that task, whatever
+its work is doing and also once it is closed, with the conversation (`fact.api.task_chat_context`).
 """
 
 from collections.abc import Sequence
@@ -25,12 +24,10 @@ from dataclasses import dataclass
 
 from fact.api import chat_reviews, prepared_sessions
 from fact.api.authors import author_of
-from fact.api.chat_about import chat_about
 from fact.api.chat_about_context import about_context
-from fact.api.chat_about_schemas import AboutSubject, ChatAbout, ChatAboutIn, kept_about
-from fact.api.chat_continuation import conversation
-from fact.api.chat_follow_ups import followed_apart
-from fact.api.counted_runs import last_open_or_started
+from fact.api.chat_about_schemas import ChatAbout, kept_about
+from fact.api.chat_continuation import continuation_body
+from fact.api.counted_runs import last_planning_run
 from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import chat_task, gate_of_key
 from fact.api.lookups import project_or_404
@@ -38,8 +35,6 @@ from fact.api.mirror.store import find
 from fact.api.planning_schemas import PlanningStarted
 from fact.api.planning_sessions import (
     DROPPED,
-    chat_ended,
-    continuation_body,
     create_session_task,
     reopen_session_task,
     session_committed,
@@ -50,6 +45,7 @@ from fact.api.results_chat_context import chat_context
 from fact.api.results_chats import create_chat, find_chat, open_chat, subject_title
 from fact.api.start_pools import Prepared
 from fact.api.start_task import RunStart, RunStarted, start_task
+from fact.api.task_chat_context import task_context
 from fact.core.chat_files import ChatFile
 from fact.core.chat_questions import QuestionAnswer
 from fact.core.logging import get_logger
@@ -161,24 +157,15 @@ class ChatStart:
         row = await find(self.session, key) if is_session_task(key) else None
         if row is not None and row.project == self.project and row.state == "closed":
             return await self._on_closed(row, said)
-        if (said.text or said.files) and (apart := await self._apart(key, said)) is not None:
-            return apart
         prepared = await self._prepared(key)
         about = await self._about(await kept_about(self.session, key))
-        context = "\n\n".join(filter(None, [about, await self._review(key) or await self._ended(key)]))
+        project = await project_or_404(self.session, self.project)
+        task = await task_context(self.session, project, key, await self._review(key))
+        context = "\n\n".join(filter(None, [about, task]))
         return PlanningStarted(key=key, run=await self._run(key, said, context, prepared))
 
     async def _review(self, key: str) -> str:
         return await chat_reviews.review_context(self.request.app.state.settings, self.session, self.project, key)
-
-    async def _ended(self, key: str) -> str:
-        """Return the conversation of the chat on task `key` when End chat ended it, else ""."""
-        project = await project_or_404(self.session, self.project)
-        if not await chat_ended(self.session, project.id, key):
-            return ""
-        return "\n".join(
-            ["Continues this chat, which ended with nothing to write.", "", *await conversation(self.session, key)]
-        )
 
     async def _on_closed(self, row: MirroredTask, said: Said) -> PlanningStarted:
         """Continue a closed session: an uncommitted one opens again, a committed one goes on in a new session task."""
@@ -191,16 +178,6 @@ class ChatStart:
         await reopen_session_task(self.session, row)
         await self.session.commit()
         return await self._run_or_undo(key, said, context, closed=closed)
-
-    async def _apart(self, key: str, said: Said) -> PlanningStarted | None:
-        """Go on with the ended chat of task `key` in a session task about it, when the task takes no chat now."""
-        project = await project_or_404(self.session, self.project)
-        if (row := await followed_apart(self.session, project, key)) is None:
-            return None
-        asked = ChatAboutIn(subject=AboutSubject.TASK, ref=row.key)
-        about = await chat_about(self.request.app.state.settings, self.session, project, asked)
-        body = await continuation_body(self.session, row)
-        return await self.start_new(body, said, title=row.title, about=about)
 
     async def _on_gate(self, key: str, said: Said) -> PlanningStarted:
         session = self.session
@@ -231,7 +208,7 @@ class ChatStart:
         prepared = await self._prepared(key)
         before = await self._review(key) or await chat_reviews.said_before(session, key)
         context = await chat_context(self.request.app.state.settings, session, row, key, before)
-        if await last_open_or_started(session, key, project_id=row.id) is None:
+        if await last_planning_run(session, key, project_id=row.id) is None:
             return await self._run_or_undo(key, said, context, prepared)
         # its draft or its PR in review: a start refused leaves the chat as it was, for the next try
         return PlanningStarted(key=key, run=await self._run(key, said, context, prepared))
